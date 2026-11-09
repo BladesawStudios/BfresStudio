@@ -1,0 +1,3 @@
+[submodule "vendor/BfresSharp"]
+	path = vendor/BfresSharp
+	url = https://github.com/BladesawStudios/BfresSharp
