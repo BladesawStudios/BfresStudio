@@ -5,7 +5,7 @@ namespace BfresStudio.Rendering;
 
 /// <summary>Draws the viewport's scene into an image of the requested size and returns the texture the UI shows.</summary>
 /// <remarks>
-/// A frame is the background gradient, then the floor grid. It owns its target and passes and is used from the GL thread only. After <see cref="Render"/> the default
+/// A frame is the background gradient, the model, then the floor grid, so the floor is hidden by the model where it should be. It owns its target and passes and is used from the GL thread only. After <see cref="Render"/> the default
 /// framebuffer is bound again, so the UI's own drawing continues unaffected.
 /// </remarks>
 public sealed class ViewportRenderer : IDisposable
@@ -14,6 +14,8 @@ public sealed class ViewportRenderer : IDisposable
     private readonly ViewportTarget _target;
     private readonly BackgroundPass _background;
     private readonly GridPass _grid;
+    private readonly ModelPass _model;
+    private static readonly Vector3 SelectionColor = new(0.28f, 0.45f, 0.70f);
 
     public ViewportRenderer(GL gl)
     {
@@ -21,15 +23,19 @@ public sealed class ViewportRenderer : IDisposable
         _target = new ViewportTarget(gl);
         _background = new BackgroundPass(gl);
         _grid = new GridPass(gl);
+        _model = new ModelPass(gl);
     }
 
-    public uint Render(OrbitCamera camera, ViewportSettings settings, int width, int height)
+    public void SetDocument(ModelDocument? document) => _model.Load(document);
+
+    public uint Render(OrbitCamera camera, ViewportSettings settings, ShapeSelection? selected, int width, int height)
     {
         _target.Begin(width, height);
         _gl.ClearDepth(1.0);
         _gl.Clear(ClearBufferMask.DepthBufferBit | ClearBufferMask.ColorBufferBit);
         Matrix4x4 viewProjection = camera.View * camera.Projection(Math.Max(width, 1) / (float)Math.Max(height, 1));
         _background.Draw();
+        _model.Draw(viewProjection, camera.Eye, selected, SelectionColor);
         _grid.Draw(camera, viewProjection, settings);
         _target.Resolve();
         return _target.Texture;
@@ -37,6 +43,7 @@ public sealed class ViewportRenderer : IDisposable
 
     public void Dispose()
     {
+        _model.Dispose();
         _grid.Dispose();
         _background.Dispose();
         _target.Dispose();
