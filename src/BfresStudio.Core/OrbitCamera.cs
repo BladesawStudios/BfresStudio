@@ -1,0 +1,101 @@
+using System.Numerics;
+
+namespace BfresStudio;
+
+/// <summary>A camera that orbits a target point at a distance, with a perspective or an orthographic lens.</summary>
+/// <remarks>
+/// Yaw turns around the Y axis and pitch tilts above or below the target; at yaw and pitch 0 the camera sits on +Z looking at the target. The camera's own axes are built from
+/// yaw and pitch, never from a world up vector, so the top and bottom views do not degenerate. Matrices follow OpenGL's clip space (depth from -1 to 1) and are meant to be
+/// uploaded as they are. The orthographic lens shows the same height at the target as the perspective one, so switching keeps the framing.
+/// </remarks>
+public sealed class OrbitCamera
+{
+    public const float MaxPitch = MathF.PI / 2f;
+    public const float MinDistance = 0.01f;
+
+    public Vector3 Target { get; set; }
+
+    public float Distance { get; set; } = 6f;
+
+    public float Yaw { get; set; } = 0.55f;
+
+    public float Pitch { get; set; } = 0.38f;
+
+    public float FovDegrees { get; set; } = 40f;
+
+    public float NearPlane { get; set; } = 0.05f;
+
+    public float FarPlane { get; set; } = 4000f;
+
+    public bool Orthographic { get; set; }
+
+    public Vector3 Backward => new(MathF.Cos(Pitch) * MathF.Sin(Yaw), MathF.Sin(Pitch), MathF.Cos(Pitch) * MathF.Cos(Yaw));
+
+    public Vector3 Right => new(MathF.Cos(Yaw), 0f, -MathF.Sin(Yaw));
+
+    public Vector3 Up => Vector3.Cross(Backward, Right);
+
+    public Vector3 Eye => Target + Backward * Distance;
+
+    public Matrix4x4 View => Matrix4x4.CreateLookAt(Eye, Target, Up);
+
+    public Matrix4x4 Projection(float aspect)
+    {
+        float fov = FovDegrees * MathF.PI / 180f;
+        float height = 2f * Distance * MathF.Tan(fov / 2f);
+        if (Orthographic) return Orthographic4(height * aspect, height, -FarPlane, FarPlane);
+        float f = 1f / MathF.Tan(fov / 2f), n = NearPlane, r = FarPlane;
+        return new Matrix4x4(
+            f / aspect, 0, 0, 0,
+            0, f, 0, 0,
+            0, 0, (r + n) / (n - r), -1,
+            0, 0, 2f * r * n / (n - r), 0);
+    }
+
+    public void Orbit(float deltaYaw, float deltaPitch)
+    {
+        Yaw += deltaYaw;
+        Pitch = Math.Clamp(Pitch + deltaPitch, -MaxPitch, MaxPitch);
+    }
+
+    // Moves the target along the camera's right and up axes; one pixel of drag moves it by one pixel's worth of the view at the target.
+    public void Pan(float pixelsX, float pixelsY, float viewportHeight)
+    {
+        float perPixel = 2f * Distance * MathF.Tan(FovDegrees * MathF.PI / 360f) / MathF.Max(viewportHeight, 1f);
+        Target += (-Right * pixelsX + Up * pixelsY) * perPixel;
+    }
+
+    // Each step of the wheel scales the distance, so zooming feels the same at every range.
+    public void Zoom(float steps) => Distance = MathF.Max(MinDistance, Distance * MathF.Pow(0.85f, steps));
+
+    public void Snap(ViewPreset view)
+    {
+        (Yaw, Pitch) = view switch
+        {
+            ViewPreset.Front => (0f, 0f),
+            ViewPreset.Back => (MathF.PI, 0f),
+            ViewPreset.Right => (MathF.PI / 2f, 0f),
+            ViewPreset.Left => (-MathF.PI / 2f, 0f),
+            ViewPreset.Top => (Yaw, MaxPitch),
+            _ => (Yaw, -MaxPitch),
+        };
+    }
+
+    public void Frame(Vector3 center, float radius)
+    {
+        Target = center;
+        Distance = MathF.Max(MinDistance, radius / MathF.Sin(FovDegrees * MathF.PI / 360f) * 1.1f);
+    }
+
+    public void Reset()
+    {
+        OrbitCamera fresh = new();
+        (Target, Distance, Yaw, Pitch) = (fresh.Target, fresh.Distance, fresh.Yaw, fresh.Pitch);
+    }
+
+    private static Matrix4x4 Orthographic4(float width, float height, float near, float far) => new(
+        2f / width, 0, 0, 0,
+        0, 2f / height, 0, 0,
+        0, 0, -2f / (far - near), 0,
+        0, 0, -(far + near) / (far - near), 1);
+}
