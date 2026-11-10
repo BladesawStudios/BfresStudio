@@ -11,6 +11,7 @@ namespace BfresStudio.UI;
 public static class Theme
 {
     public static readonly Vector4 Gap = Hex(0x141414), Area = Hex(0x232323), Header = Hex(0x2b2b2b), Section = Hex(0x303030), SectionBody = Hex(0x282828);
+    public static readonly Vector4 TabIdle = Hex(0x1b1b1b), TabIdleHover = Hex(0x262626), TabBody = Hex(0x2b2b2b);
     public static readonly Vector4 Field = Hex(0x1b1b1b), FieldHover = Hex(0x2e2e2e), Button = Hex(0x393939), ButtonHover = Hex(0x484848), ButtonActive = Hex(0x555555);
     public static readonly Vector4 Accent = Hex(0x4772b3), AccentHover = Hex(0x5580c4), AccentActive = Hex(0x3a62a0);
     public static readonly Vector4 Text = Hex(0xd4d4d4), TextDim = Hex(0x8c8c8c), TextBright = Hex(0xf2f2f2), Outline = Hex(0x0f0f0f), Separator = Hex(0x1a1a1a);

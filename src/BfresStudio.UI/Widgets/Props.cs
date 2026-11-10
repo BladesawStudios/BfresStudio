@@ -46,6 +46,17 @@ public static class Props
         ImGui.PopFont();
     }
 
+    // A value that may be wider than the row: it is cut from the left with dots (the end of a path or name is the part that matters) and shows in full as a tooltip.
+    public static void Clipped(string label, string text)
+    {
+        Row(label);
+        float room = ImGui.GetContentRegionAvail().X - RightInset;
+        int cut = 0;
+        while (cut < text.Length - 4 && ImGui.CalcTextSize("..." + text[cut..]).X > room && ImGui.CalcTextSize(text).X > room) cut++;
+        ImGui.TextUnformatted(cut == 0 ? text : "..." + text[cut..]);
+        if (cut > 0 && ImGui.IsItemHovered()) ImGui.SetTooltip(text);
+    }
+
     public static bool Segmented(string label, ref int selected, ReadOnlySpan<string> options)
     {
         Row(label);

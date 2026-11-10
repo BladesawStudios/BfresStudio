@@ -12,7 +12,7 @@ namespace BfresStudio.UI;
 public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
 {
     private readonly ViewportHeader _header = new(state);
-    private readonly ViewportNavigation _navigation = new();
+    private readonly ViewportNavigation _navigation = new(state);
     private readonly NavigationGizmo _gizmo = new();
 
     public void Draw(Rect rect)
@@ -22,7 +22,7 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
 
         Vector2 origin = ImGui.GetWindowPos() + new Vector2(0, Theme.HeaderHeight + 1f);
         Vector2 size = new(rect.Width, rect.Height - Theme.HeaderHeight - 1f);
-        uint texture = renderer.Render(state.Camera, state.Viewport, (int)size.X, (int)size.Y);
+        uint texture = renderer.Render(state.Camera, state.Viewport, state.Selected, (int)size.X, (int)size.Y);
 
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         draw.AddImageRounded((IntPtr)texture, origin, origin + size, new Vector2(0, 1), new Vector2(1, 0), 0xFFFFFFFF, Theme.AreaRounding, ImDrawFlags.RoundCornersBottom);
@@ -31,7 +31,7 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
         ImGui.InvisibleButton("##scene", size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonMiddle | ImGuiButtonFlags.MouseButtonRight);
         bool hovered = ImGui.IsItemHovered(), dragging = ImGui.IsItemActive();
         bool overGizmo = _gizmo.Draw(draw, new Rect(origin.X, origin.Y, size.X, size.Y), state.Camera);
-        _navigation.Update(state.Camera, hovered && !overGizmo, dragging, size.Y);
+        _navigation.Update(hovered && !overGizmo, dragging, size.Y);
         Area.End();
     }
 }

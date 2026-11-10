@@ -1,4 +1,5 @@
 using BfresStudio.Rendering;
+using ImGuiNET;
 
 namespace BfresStudio.UI;
 
@@ -10,27 +11,44 @@ namespace BfresStudio.UI;
 public sealed class StudioShell
 {
     private readonly ShellLayout _layout = new();
-    private readonly TopBar _topBar = new();
+    private readonly StudioState _state;
+    private readonly TopBar _topBar;
     private readonly StatusBar _statusBar;
-    private readonly OutlinerPanel _outliner = new();
-    private readonly PropertiesPanel _properties;
+    private readonly OutlinerPanel _outliner;
+    private readonly InspectorPanel _inspector;
     private readonly ViewportPanel _viewport;
+    private readonly SettingsWindow _settings;
 
     public StudioShell(StudioState state, ViewportRenderer renderer, string rendererName)
     {
-        _statusBar = new StatusBar(rendererName);
-        _properties = new PropertiesPanel(state);
+        _state = state;
+        _topBar = new TopBar(state);
+        _statusBar = new StatusBar(state, rendererName);
+        _outliner = new OutlinerPanel(state);
+        _inspector = new InspectorPanel(state);
         _viewport = new ViewportPanel(state, renderer);
+        _settings = new SettingsWindow(state);
     }
 
     public bool Draw(System.Numerics.Vector2 window)
     {
         _layout.Place(window);
+        Shortcuts();
         bool quit = _topBar.Draw(_layout.TopBar);
         _outliner.Draw(_layout.Left);
         _viewport.Draw(_layout.Viewport);
-        _properties.Draw(_layout.Right);
+        _inspector.Draw(_layout.Right);
         _statusBar.Draw(_layout.StatusBar);
+        _settings.Draw(window);
         return quit;
+    }
+
+    // Ctrl+O and Ctrl+, work anywhere except while a text field has the keyboard, and not under the preferences window.
+    private void Shortcuts()
+    {
+        var io = ImGui.GetIO();
+        if (!io.KeyCtrl || io.WantTextInput || _state.SettingsOpen) return;
+        if (ImGui.IsKeyPressed(ImGuiKey.O, false)) _state.RequestOpen();
+        if (ImGui.IsKeyPressed(ImGuiKey.Comma, false)) _state.SettingsOpen = true;
     }
 }

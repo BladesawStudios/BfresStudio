@@ -1,7 +1,9 @@
 using System.Numerics;
+using BfresStudio.Import;
 using BfresStudio.Rendering;
 using BfresStudio.UI;
 using ImGuiNET;
+using NativeFileDialogSharp;
 using Silk.NET.Input;
 using Silk.NET.Maths;
 using Silk.NET.OpenGL;
@@ -15,7 +17,7 @@ namespace BfresStudio;
 /// Each frame updates ImGui, lets the shell lay out and draw the interface (which renders the viewport into its own image), then clears the window and has ImGui draw. The window is
 /// created on an OpenGL 4.3 core context with vertical sync. Everything is released when the window closes.
 /// </remarks>
-internal sealed unsafe class StudioApp
+internal sealed unsafe class StudioApp(string? startupFile)
 {
     private readonly StudioState _state = new();
     private IWindow _window = null!;
@@ -38,6 +40,7 @@ internal sealed unsafe class StudioApp
         _window = Window.Create(options);
         _window.Load += Load;
         _window.Render += Render;
+        _window.FileDrop += paths => OpenFile(paths.FirstOrDefault());
         _window.Closing += Close;
         _window.Run();
         _window.Dispose();
@@ -58,6 +61,36 @@ internal sealed unsafe class StudioApp
         Theme.Apply();
         _renderer = new ViewportRenderer(_gl);
         _shell = new StudioShell(_state, _renderer, _gl.GetStringS(StringName.Renderer));
+
+        SettingsStore.Load(_state.Settings, SettingsStore.DefaultPath);
+        _state.Settings.Changed += () =>
+        {
+            if (!SettingsStore.Save(_state.Settings, SettingsStore.DefaultPath)) _state.Message = "Could not save the preferences.";
+        };
+        _state.DocumentChanged += () => _renderer.SetDocument(_state.Document);
+        _state.OpenRequested += PickFile;
+        if (startupFile is not null) OpenFile(startupFile);
+    }
+
+    // The dialog blocks until it closes; the frame loop resumes afterwards.
+    private void PickFile()
+    {
+        DialogResult result = Dialog.FileOpen("bfres", _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path));
+        if (result.IsOk) OpenFile(result.Path);
+    }
+
+    private void OpenFile(string? path)
+    {
+        if (path is null) return;
+        try
+        {
+            _state.Open(BfresImporter.Load(path));
+            _state.Message = $"Opened {Path.GetFileName(path)}";
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            _state.Message = e.Message;
+        }
     }
 
     private void Render(double delta)
