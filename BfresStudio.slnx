@@ -1,11 +1,13 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/BfresStudio.Core/BfresStudio.Core.csproj" />
+    <Project Path="src/BfresStudio.Import/BfresStudio.Import.csproj" />
     <Project Path="src/BfresStudio.Rendering/BfresStudio.Rendering.csproj" />
     <Project Path="src/BfresStudio.UI/BfresStudio.UI.csproj" />
     <Project Path="src/BfresStudio.App/BfresStudio.App.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/BfresStudio.Core.Tests/BfresStudio.Core.Tests.csproj" />
+    <Project Path="tests/BfresStudio.Import.Tests/BfresStudio.Import.Tests.csproj" />
   </Folder>
 </Solution>

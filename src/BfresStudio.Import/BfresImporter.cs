@@ -1,0 +1,202 @@
+using System.Buffers.Binary;
+using System.Numerics;
+using BfresSharp;
+using BfresSharp.Container;
+using BfresSharp.Gx2;
+using BfresSharp.Model;
+using BfresSharp.Model.Geometry;
+using BfresSharp.Model.Skeleton;
+using BntxSharp;
+using OwlRenderingSharp.Content.Geometry;
+
+namespace BfresStudio.Import;
+
+/// <summary>Reads a BFRES file into a <see cref="ModelDocument"/>: every model's shapes posed in the bind pose, its materials, and the textures the file carries.</summary>
+/// <remarks>
+/// Vertex attributes are decoded with the content library's <see cref="VertexDecoder"/>, so every format the game's models use reads the same here as it does in the renderer. Only the
+/// Switch layout is read; a Wii U file raises <see cref="InvalidDataException"/> with a message the UI shows. A shape draws its first mesh (the highest level of detail) as triangle
+/// lists. A shape with no bone binding (skin count 0) is moved by its own bone's world matrix, a rigidly skinned one (count 1) by the bone each vertex names, and a smoothly skinned one
+/// (two or more) is already in model space. Normals are rotated by the same matrix.
+/// </remarks>
+public static class BfresImporter
+{
+    public static ModelDocument Load(string path) => Read(File.ReadAllBytes(path), path);
+
+    public static ModelDocument Read(byte[] bytes, string path)
+    {
+        ResFile file;
+        try { file = BfresFile.Read(bytes); }
+        catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"{Path.GetFileName(path)} is not a BFRES model file: {e.Message}", e); }
+        if (file.Platform == BfresPlatform.WiiU) throw new InvalidDataException("Wii U BFRES files are not supported yet; only the Switch layout is read.");
+        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), [.. file.Models.Select(m => Model(m.Value))], Textures(file));
+    }
+
+    private static ModelData Model(ResModel model)
+    {
+        Matrix4x4[] world = WorldMatrices(model.Skeleton);
+        var shapes = model.Shapes.Select(s => Shape(model, s.Value, world)).ToList();
+        var materials = model.Materials.Select(m => Material(m.Value)).ToList();
+        return new ModelData(model.Name, shapes, materials);
+    }
+
+    private static Matrix4x4[] WorldMatrices(Skeleton skeleton)
+    {
+        int count = skeleton.Bones.Count;
+        var world = new Matrix4x4[count];
+        var done = new bool[count];
+        for (int i = 0; i < count; i++) World(skeleton, i, world, done, 0);
+        return world;
+    }
+
+    private static Matrix4x4 World(Skeleton skeleton, int index, Matrix4x4[] world, bool[] done, int depth)
+    {
+        if (done[index]) return world[index];
+        Bone bone = skeleton.Bones.Values[index];
+        Vector4 r = bone.Rotation;
+        Quaternion rotation = bone.FlagsRotation == BoneFlagsRotation.EulerXYZ
+            ? Quaternion.CreateFromAxisAngle(Vector3.UnitX, r.X) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, r.Y) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, r.Z)
+            : Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W));
+        Matrix4x4 local = Matrix4x4.CreateScale(bone.Scale) * Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(bone.Position);
+        int parent = bone.ParentIndex;
+        // The depth guard stops a malformed file whose bones name each other as parents.
+        Matrix4x4 result = parent >= 0 && parent < skeleton.Bones.Count && parent != index && depth < skeleton.Bones.Count ? local * World(skeleton, parent, world, done, depth + 1) : local;
+        world[index] = result;
+        done[index] = true;
+        return result;
+    }
+
+    private static ShapeData Shape(ResModel model, Shape shape, Matrix4x4[] world)
+    {
+        if (shape.VertexBufferIndex >= model.VertexBuffers.Count) throw new InvalidDataException($"Shape {shape.Name} uses vertex buffer {shape.VertexBufferIndex} of {model.VertexBuffers.Count}.");
+        VertexBuffer buffer = model.VertexBuffers[shape.VertexBufferIndex];
+        int count = (int)buffer.VertexCount;
+        var positions = new float[count * 3];
+        var normals = new float[count * 3];
+        var uvs = new float[count * 2];
+        Attribute? position = Find(buffer, "_p0"), normal = Find(buffer, "_n0"), uv = Find(buffer, "_u0"), index = Find(buffer, "_i0");
+        Span<uint> words = stackalloc uint[4];
+        Matrix4x4 own = shape.BoneIndex < world.Length ? world[shape.BoneIndex] : Matrix4x4.Identity;
+        for (int v = 0; v < count; v++)
+        {
+            if (position is { } p) { p.Read(v, words); Store(positions, v, 3, words); }
+            if (normal is { } n) { n.Read(v, words); Store(normals, v, 3, words); }
+            if (uv is { } u) { u.Read(v, words); Store(uvs, v, 2, words); }
+            if (shape.VertexSkinCount > 1) continue;
+            Matrix4x4 matrix = own;
+            if (shape.VertexSkinCount == 1 && index is { } i)
+            {
+                i.Read(v, words);
+                matrix = RigidMatrix(model.Skeleton, shape, (int)words[0], world) ?? own;
+            }
+
+            Vector3 moved = Vector3.Transform(new Vector3(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]), matrix);
+            Vector3 turned = Vector3.TransformNormal(new Vector3(normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]), matrix);
+            if (turned != Vector3.Zero) turned = Vector3.Normalize(turned);
+            (positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]) = (moved.X, moved.Y, moved.Z);
+            (normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]) = (turned.X, turned.Y, turned.Z);
+        }
+
+        uint[] indices = Indices(shape, count);
+        (Vector3 min, Vector3 max) = Bounds(positions, indices);
+        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max);
+    }
+
+    // A rigid vertex names a slot of the shape's bone list; the slot maps to a matrix of the skeleton and that to a bone. A file that stores bone indices directly is read as that.
+    private static Matrix4x4? RigidMatrix(Skeleton skeleton, Shape shape, int slot, Matrix4x4[] world)
+    {
+        if (slot < 0 || slot >= shape.SkinBoneIndices.Count) return null;
+        int matrix = shape.SkinBoneIndices[slot];
+        int bone = matrix < skeleton.MatrixToBoneList.Count ? skeleton.MatrixToBoneList[matrix] : matrix;
+        return bone < world.Length ? world[bone] : null;
+    }
+
+    private static void Store(float[] target, int vertex, int count, ReadOnlySpan<uint> words)
+    {
+        for (int c = 0; c < count; c++)
+        {
+            float value = BitConverter.UInt32BitsToSingle(words[c]);
+            target[vertex * count + c] = float.IsFinite(value) ? value : 0f;
+        }
+    }
+
+    private static uint[] Indices(Shape shape, int vertexCount)
+    {
+        if (shape.Meshes.Count == 0 || shape.Meshes[0].PrimitiveType != GX2PrimitiveType.Triangles) return [];
+        Mesh mesh = shape.Meshes[0];
+        ReadOnlySpan<byte> data = mesh.IndexData.Span;
+        int size = mesh.IndexSize, count = data.Length / size / 3 * 3;
+        var kept = new List<uint>(count);
+        for (int t = 0; t < count; t += 3)
+        {
+            uint a = Index(data, size, t, mesh.FirstVertex), b = Index(data, size, t + 1, mesh.FirstVertex), c = Index(data, size, t + 2, mesh.FirstVertex);
+            // A triangle that names a vertex the buffer lacks would read outside it on the GPU, so the file's broken triangles are dropped.
+            if (a < vertexCount && b < vertexCount && c < vertexCount) kept.AddRange([a, b, c]);
+        }
+
+        return [.. kept];
+    }
+
+    private static uint Index(ReadOnlySpan<byte> data, int size, int i, uint first) => first + size switch
+    {
+        1 => data[i],
+        2 => BinaryPrimitives.ReadUInt16LittleEndian(data[(i * 2)..]),
+        _ => BinaryPrimitives.ReadUInt32LittleEndian(data[(i * 4)..]),
+    };
+
+    private static (Vector3, Vector3) Bounds(float[] positions, uint[] indices)
+    {
+        if (indices.Length == 0) return (Vector3.Zero, Vector3.Zero);
+        Vector3 min = new(float.MaxValue), max = new(float.MinValue);
+        foreach (uint i in indices)
+        {
+            Vector3 p = new(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
+            min = Vector3.Min(min, p);
+            max = Vector3.Max(max, p);
+        }
+
+        return (min, max);
+    }
+
+    private static Attribute? Find(VertexBuffer buffer, string name)
+    {
+        if (!buffer.Attributes.TryGetValue(name, out VertexAttrib? attrib) || attrib.BufferIndex >= buffer.Streams.Count) return null;
+        VertexStream stream = buffer.Streams[attrib.BufferIndex];
+        try { return new Attribute(VertexFormat.FromWord((uint)attrib.Format), stream.Data, stream.Stride, attrib.Offset); }
+        catch (BfShaderSharp.Errors.BfShaderUnsupportedException) { return null; }
+    }
+
+    private readonly record struct Attribute(VertexFormat Format, ReadOnlyMemory<byte> Data, int Stride, int Offset)
+    {
+        public void Read(int vertex, Span<uint> words)
+        {
+            int start = vertex * Stride + Offset;
+            if (start < 0 || start + Format.ByteSize > Data.Length) { words.Clear(); return; }
+            VertexDecoder.Decode(Format, Data.Span[start..], words);
+        }
+    }
+
+    private static MaterialData Material(BfresSharp.Model.Material.Material material)
+    {
+        BfresSharp.Model.Material.ShaderAssign assign = material.ShaderAssign;
+        var options = assign.ShaderOptions.Select(o => new KeyValuePair<string, string>(o.Key, o.Value)).ToList();
+        var textures = new List<MaterialTexture>();
+        for (int i = 0; i < material.TextureRefs.Count; i++)
+            textures.Add(new MaterialTexture(i < material.Samplers.Count ? material.Samplers.Keys[i] : $"#{i}", material.TextureRefs[i]));
+        return new MaterialData(material.Name, assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count);
+    }
+
+    private static List<TextureInfo> Textures(ResFile file)
+    {
+        var result = new List<TextureInfo>();
+        foreach (var external in file.ExternalFiles)
+        {
+            if (!BntxFile.IsBntx(external.Value.Data.Span)) continue;
+            BntxFile bntx;
+            try { bntx = BntxFile.Load(external.Value.Data.Span); }
+            catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { continue; }
+            result.AddRange(bntx.Textures.Select(t => new TextureInfo(t.Name, t.Format.ToString(), t.Width, t.Height, t.Depth, t.ArrayLength, t.MipCount)));
+        }
+
+        return result;
+    }
+}

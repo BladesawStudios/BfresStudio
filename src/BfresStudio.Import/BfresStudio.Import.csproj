@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>BfresStudio.Import</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BfresStudio.Core\BfresStudio.Core.csproj" />
+    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\src\OwlRenderingSharp.Content\OwlRenderingSharp.Content.csproj" />
+    <!-- BfresSharp comes from the copy inside Owl's own vendor tree, so the studio and the content library share one assembly. -->
+    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\lib\vendor\BfresSharp\src\BfresSharp\BfresSharp.csproj" />
+    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\lib\vendor\BfresSharp\lib\vendor\BntxSharp\src\BntxSharp\BntxSharp.csproj" />
+  </ItemGroup>
+
+</Project>
