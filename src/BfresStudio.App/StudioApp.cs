@@ -1,0 +1,83 @@
+using System.Numerics;
+using BfresStudio.Rendering;
+using BfresStudio.UI;
+using ImGuiNET;
+using Silk.NET.Input;
+using Silk.NET.Maths;
+using Silk.NET.OpenGL;
+using Silk.NET.OpenGL.Extensions.ImGui;
+using Silk.NET.Windowing;
+
+namespace BfresStudio;
+
+/// <summary>The application: creates the window and the OpenGL context, starts ImGui and runs the frame loop.</summary>
+/// <remarks>
+/// Each frame updates ImGui, lets the shell lay out and draw the interface (which renders the viewport into its own image), then clears the window and has ImGui draw. The window is
+/// created on an OpenGL 4.3 core context with vertical sync. Everything is released when the window closes.
+/// </remarks>
+internal sealed unsafe class StudioApp
+{
+    private readonly StudioState _state = new();
+    private IWindow _window = null!;
+    private GL _gl = null!;
+    private IInputContext _input = null!;
+    private ImGuiController _imgui = null!;
+    private ViewportRenderer _renderer = null!;
+    private StudioShell _shell = null!;
+
+    public void Run()
+    {
+        WindowOptions options = WindowOptions.Default with
+        {
+            Size = new Vector2D<int>(1600, 900),
+            Title = "BfresStudio",
+            VSync = true,
+            API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, ContextFlags.ForwardCompatible, new APIVersion(4, 3)),
+            PreferredDepthBufferBits = 24,
+        };
+        _window = Window.Create(options);
+        _window.Load += Load;
+        _window.Render += Render;
+        _window.Closing += Close;
+        _window.Run();
+        _window.Dispose();
+    }
+
+    private void Load()
+    {
+        DarkTitleBar.Apply(_window);
+        _gl = _window.CreateOpenGL();
+        _input = _window.CreateInput();
+        float scale = _window.FramebufferSize.X / (float)Math.Max(_window.Size.X, 1);
+        _imgui = new ImGuiController(_gl, _window, _input, null, () =>
+        {
+            // No imgui.ini: the shell places every area itself, so there is nothing to remember.
+            ImGui.GetIO().NativePtr->IniFilename = null;
+            Fonts.Load(scale);
+        });
+        Theme.Apply();
+        _renderer = new ViewportRenderer(_gl);
+        _shell = new StudioShell(_state, _renderer, _gl.GetStringS(StringName.Renderer));
+    }
+
+    private void Render(double delta)
+    {
+        _imgui.Update((float)delta);
+        if (_shell.Draw(ImGui.GetIO().DisplaySize)) _window.Close();
+
+        _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+        _gl.Viewport(0, 0, (uint)_window.FramebufferSize.X, (uint)_window.FramebufferSize.Y);
+        Vector4 gap = Theme.Gap;
+        _gl.ClearColor(gap.X, gap.Y, gap.Z, 1f);
+        _gl.Clear(ClearBufferMask.ColorBufferBit);
+        _imgui.Render();
+    }
+
+    private void Close()
+    {
+        _renderer.Dispose();
+        _imgui.Dispose();
+        _input.Dispose();
+        _gl.Dispose();
+    }
+}
