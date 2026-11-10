@@ -1,0 +1,86 @@
+using System.Numerics;
+using ImGuiNET;
+
+namespace BfresStudio.UI;
+
+/// <summary>Every colour, size and spacing of the interface, and the ImGui style built from them.</summary>
+/// <remarks>
+/// The look is Blender's dark theme taken darker: a near-black gap between flat areas, area headers a step lighter than their bodies, flat inputs and one blue accent. Panels
+/// read their colours from here and never hard-code one. <see cref="Apply"/> runs once after the font atlas is built.
+/// </remarks>
+public static class Theme
+{
+    public static readonly Vector4 Gap = Hex(0x141414), Area = Hex(0x232323), Header = Hex(0x2b2b2b), Section = Hex(0x303030), SectionBody = Hex(0x282828);
+    public static readonly Vector4 Field = Hex(0x1b1b1b), FieldHover = Hex(0x2e2e2e), Button = Hex(0x393939), ButtonHover = Hex(0x484848), ButtonActive = Hex(0x555555);
+    public static readonly Vector4 Accent = Hex(0x4772b3), AccentHover = Hex(0x5580c4), AccentActive = Hex(0x3a62a0);
+    public static readonly Vector4 Text = Hex(0xd4d4d4), TextDim = Hex(0x8c8c8c), TextBright = Hex(0xf2f2f2), Outline = Hex(0x0f0f0f), Separator = Hex(0x1a1a1a);
+
+    public const float AreaRounding = 7f, WidgetRounding = 4f, GapSize = 3f;
+    public const float HeaderHeight = 28f, StatusHeight = 24f, TopBarHeight = 30f, RowHeight = 22f, LabelWidth = 118f;
+
+    public static Vector4 Hex(int rgb, float alpha = 1f) => new(((rgb >> 16) & 0xff) / 255f, ((rgb >> 8) & 0xff) / 255f, (rgb & 0xff) / 255f, alpha);
+
+    public static void Apply()
+    {
+        ImGuiStylePtr s = ImGui.GetStyle();
+        s.WindowPadding = new Vector2(0, 0);
+        s.FramePadding = new Vector2(8, 4);
+        s.ItemSpacing = new Vector2(6, 5);
+        s.ItemInnerSpacing = new Vector2(6, 4);
+        s.IndentSpacing = 14;
+        s.ScrollbarSize = 10;
+        s.GrabMinSize = 10;
+        s.WindowBorderSize = 0;
+        s.ChildBorderSize = 0;
+        s.PopupBorderSize = 1;
+        s.FrameBorderSize = 1;
+        s.WindowRounding = AreaRounding;
+        s.ChildRounding = WidgetRounding;
+        s.FrameRounding = WidgetRounding;
+        s.PopupRounding = 6;
+        s.ScrollbarRounding = 6;
+        s.GrabRounding = WidgetRounding;
+        s.TabRounding = WidgetRounding;
+        s.ButtonTextAlign = new Vector2(0.5f, 0.5f);
+        s.WindowMenuButtonPosition = ImGuiDir.None;
+
+        Vector4[] c = new Vector4[(int)ImGuiCol.COUNT];
+        c[(int)ImGuiCol.Text] = Text;
+        c[(int)ImGuiCol.TextDisabled] = TextDim;
+        c[(int)ImGuiCol.WindowBg] = Area;
+        c[(int)ImGuiCol.ChildBg] = Vector4.Zero;
+        c[(int)ImGuiCol.PopupBg] = Hex(0x1e1e1e, 0.98f);
+        c[(int)ImGuiCol.Border] = Outline;
+        c[(int)ImGuiCol.BorderShadow] = Vector4.Zero;
+        c[(int)ImGuiCol.FrameBg] = Field;
+        c[(int)ImGuiCol.FrameBgHovered] = FieldHover;
+        c[(int)ImGuiCol.FrameBgActive] = FieldHover;
+        c[(int)ImGuiCol.TitleBg] = Header;
+        c[(int)ImGuiCol.TitleBgActive] = Header;
+        c[(int)ImGuiCol.TitleBgCollapsed] = Header;
+        c[(int)ImGuiCol.MenuBarBg] = Header;
+        c[(int)ImGuiCol.ScrollbarBg] = Vector4.Zero;
+        c[(int)ImGuiCol.ScrollbarGrab] = Hex(0x3f3f3f);
+        c[(int)ImGuiCol.ScrollbarGrabHovered] = Hex(0x505050);
+        c[(int)ImGuiCol.ScrollbarGrabActive] = Hex(0x606060);
+        c[(int)ImGuiCol.CheckMark] = TextBright;
+        c[(int)ImGuiCol.SliderGrab] = Accent;
+        c[(int)ImGuiCol.SliderGrabActive] = AccentHover;
+        c[(int)ImGuiCol.Button] = Button;
+        c[(int)ImGuiCol.ButtonHovered] = ButtonHover;
+        c[(int)ImGuiCol.ButtonActive] = ButtonActive;
+        c[(int)ImGuiCol.Header] = Accent with { W = 0.55f };
+        c[(int)ImGuiCol.HeaderHovered] = Hex(0x3a3a3a);
+        c[(int)ImGuiCol.HeaderActive] = Accent;
+        c[(int)ImGuiCol.Separator] = Separator;
+        c[(int)ImGuiCol.SeparatorHovered] = Accent;
+        c[(int)ImGuiCol.SeparatorActive] = Accent;
+        c[(int)ImGuiCol.ResizeGrip] = Vector4.Zero;
+        c[(int)ImGuiCol.ResizeGripHovered] = Vector4.Zero;
+        c[(int)ImGuiCol.ResizeGripActive] = Vector4.Zero;
+        c[(int)ImGuiCol.TextSelectedBg] = Accent with { W = 0.45f };
+        c[(int)ImGuiCol.NavHighlight] = Vector4.Zero;
+        c[(int)ImGuiCol.ModalWindowDimBg] = new Vector4(0, 0, 0, 0.5f);
+        for (int i = 0; i < c.Length; i++) s.Colors[i] = c[i];
+    }
+}
