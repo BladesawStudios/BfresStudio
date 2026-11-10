@@ -3,11 +3,12 @@ using Silk.NET.OpenGL;
 
 namespace BfresStudio.Rendering;
 
-/// <summary>Draws the opened model's shapes as lit grey clay, with the selected shape tinted.</summary>
+/// <summary>Draws the opened model's shapes in the chosen <see cref="RenderMode"/>, with the selected shape tinted.</summary>
 /// <remarks>
-/// <see cref="Load"/> uploads every shape of every model of a document as one interleaved vertex buffer (position, normal, uv) and one index buffer, and drops what was uploaded before.
-/// Shading is a headlight with a sky-and-ground ambient term, so the form reads from any side without a light rig; faces are drawn from both sides since the importer does not
-/// know a file's winding. No material textures are used yet.
+/// <see cref="Load"/> uploads every shape of every model of a document as one interleaved vertex buffer (position, normal, uv) and one index buffer, uploads the document's decoded textures, and
+/// drops what was uploaded before. Clay and textured shading use a headlight with a sky-and-ground ambient term, so the form reads from any side without a light rig; faces are drawn from both
+/// sides since the importer does not know a file's winding. Textured draws each material's picked albedo texture and falls back to clay colour for a material without one. Wireframe draws the
+/// edges of every triangle in one colour, with nothing hidden behind a face.
 /// </remarks>
 public sealed unsafe class ModelPass : IDisposable
 {
@@ -15,13 +16,16 @@ public sealed unsafe class ModelPass : IDisposable
         #version 430 core
         layout(location = 0) in vec3 position;
         layout(location = 1) in vec3 normal;
+        layout(location = 2) in vec2 uv;
         uniform mat4 viewProjection;
         out vec3 worldNormal;
         out vec3 worldPosition;
+        out vec2 texCoord;
         void main()
         {
             worldNormal = normal;
             worldPosition = position;
+            texCoord = uv;
             gl_Position = viewProjection * vec4(position, 1.0);
         }
         """;
@@ -30,20 +34,31 @@ public sealed unsafe class ModelPass : IDisposable
         #version 430 core
         in vec3 worldNormal;
         in vec3 worldPosition;
+        in vec2 texCoord;
         uniform vec3 eye;
         uniform vec3 tint;
         uniform float tintAmount;
+        uniform int mode;
+        uniform float hasTexture;
+        uniform sampler2D albedo;
         out vec4 color;
         void main()
         {
+            if (mode == 2)
+            {
+                color = vec4(mix(vec3(0.80), tint, tintAmount), 1.0);
+                return;
+            }
+
             vec3 n = normalize(worldNormal);
             vec3 toEye = normalize(eye - worldPosition);
             if (dot(n, toEye) < 0.0) n = -n;
             float headlight = max(dot(n, toEye), 0.0);
             float sky = n.y * 0.5 + 0.5;
             vec3 ambient = mix(vec3(0.16, 0.15, 0.15), vec3(0.34, 0.35, 0.37), sky);
-            vec3 clay = vec3(0.70, 0.69, 0.67);
-            vec3 lit = clay * (ambient + headlight * 0.62);
+            vec3 baseColor = vec3(0.70, 0.69, 0.67);
+            if (mode == 1 && hasTexture > 0.5) baseColor = texture(albedo, texCoord).rgb;
+            vec3 lit = baseColor * (ambient + headlight * 0.62);
             color = vec4(mix(lit, tint * (0.35 + headlight * 0.75), tintAmount), 1.0);
         }
         """;
@@ -51,6 +66,7 @@ public sealed unsafe class ModelPass : IDisposable
     private readonly GL _gl;
     private readonly ShaderProgram _program;
     private readonly List<Piece> _pieces = [];
+    private readonly List<uint> _textures = [];
     private uint _vao, _vbo, _ebo;
 
     public ModelPass(GL gl)
@@ -59,13 +75,14 @@ public sealed unsafe class ModelPass : IDisposable
         _program = new ShaderProgram(gl, "model", Vertex, Fragment);
     }
 
-    private readonly record struct Piece(int Model, int Shape, int FirstIndex, int IndexCount);
+    private readonly record struct Piece(int Model, int Shape, int FirstIndex, int IndexCount, uint Texture);
 
     public void Load(ModelDocument? document)
     {
         Release();
         _pieces.Clear();
         if (document is null) return;
+        Dictionary<string, uint> textures = UploadTextures(document);
         var vertices = new List<float>();
         var indices = new List<uint>();
         for (int m = 0; m < document.Models.Count; m++)
@@ -81,7 +98,7 @@ public sealed unsafe class ModelPass : IDisposable
                     vertices.AddRange([shape.Uvs[v * 2], shape.Uvs[v * 2 + 1]]);
                 }
 
-                _pieces.Add(new Piece(m, s, indices.Count, shape.Indices.Length));
+                _pieces.Add(new Piece(m, s, indices.Count, shape.Indices.Length, AlbedoOf(document.Models[m], shape, textures)));
                 indices.AddRange(shape.Indices.Select(i => i + baseVertex));
             }
 
@@ -103,25 +120,33 @@ public sealed unsafe class ModelPass : IDisposable
         _gl.BindVertexArray(0);
     }
 
-    public void Draw(in Matrix4x4 viewProjection, Vector3 eye, ShapeSelection? selected, Vector3 selectionColor)
+    public void Draw(in Matrix4x4 viewProjection, Vector3 eye, RenderMode mode, ShapeSelection? selected, Vector3 selectionColor)
     {
         if (_pieces.Count == 0) return;
         _program.Use();
         _program.Set("viewProjection", viewProjection);
         _program.Set("eye", eye);
         _program.Set("tint", selectionColor);
+        _program.Set("mode", mode == RenderMode.Wireframe ? 2 : mode == RenderMode.Textured ? 1 : 0);
+        _program.Set("albedo", 0);
         _gl.Enable(EnableCap.DepthTest);
         _gl.DepthFunc(DepthFunction.Lequal);
         _gl.DepthMask(true);
         _gl.Disable(EnableCap.CullFace);
+        if (mode == RenderMode.Wireframe) _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Line);
+        _gl.ActiveTexture(TextureUnit.Texture0);
         _gl.BindVertexArray(_vao);
         foreach (Piece piece in _pieces)
         {
-            _program.Set("tintAmount", selected is { } s && s.Model == piece.Model && s.Shape == piece.Shape ? 0.55f : 0f);
+            bool isSelected = selected is { } s && s.Model == piece.Model && s.Shape == piece.Shape;
+            _program.Set("tintAmount", isSelected ? (mode == RenderMode.Wireframe ? 1f : 0.55f) : 0f);
+            _program.Set("hasTexture", mode == RenderMode.Textured && piece.Texture != 0 ? 1f : 0f);
+            if (piece.Texture != 0) _gl.BindTexture(TextureTarget.Texture2D, piece.Texture);
             _gl.DrawElements(PrimitiveType.Triangles, (uint)piece.IndexCount, DrawElementsType.UnsignedInt, (void*)(piece.FirstIndex * sizeof(uint)));
         }
 
         _gl.BindVertexArray(0);
+        _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
     }
 
     public void Dispose()
@@ -130,8 +155,76 @@ public sealed unsafe class ModelPass : IDisposable
         _program.Dispose();
     }
 
+    private static uint AlbedoOf(ModelData model, ShapeData shape, Dictionary<string, uint> textures)
+    {
+        if (shape.MaterialIndex < 0 || shape.MaterialIndex >= model.Materials.Count) return 0;
+        string? name = AlbedoPicker.Pick(model.Materials[shape.MaterialIndex]);
+        return name is not null && textures.TryGetValue(name, out uint handle) ? handle : 0;
+    }
+
+    private Dictionary<string, uint> UploadTextures(ModelDocument document)
+    {
+        Dictionary<string, uint> handles = [];
+        foreach (TextureImage image in document.Images ?? [])
+        {
+            uint texture = _gl.GenTexture();
+            _gl.BindTexture(TextureTarget.Texture2D, texture);
+            for (int level = 0; level < image.Levels.Count; level++)
+            {
+                uint width = (uint)Math.Max(1, image.Width >> level), height = (uint)Math.Max(1, image.Height >> level);
+                byte[] bytes = image.Levels[level];
+                fixed (byte* data = bytes)
+                {
+                    if (image.Encoding is PixelEncoding.Rgba8 or PixelEncoding.Rgba8Srgb) _gl.TexImage2D(TextureTarget.Texture2D, level, InternalFormat.Rgba8, width, height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, data);
+                    else _gl.CompressedTexImage2D(TextureTarget.Texture2D, level, Compressed(image.Encoding), width, height, 0, (uint)bytes.Length, data);
+                }
+            }
+
+            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMaxLevel, image.Levels.Count - 1);
+            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)(image.Levels.Count > 1 ? TextureMinFilter.LinearMipmapLinear : TextureMinFilter.Linear));
+            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
+            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.Repeat);
+            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.Repeat);
+            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleR, Source(image.Channels, 0));
+            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleG, Source(image.Channels, 1));
+            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleB, Source(image.Channels, 2));
+            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleA, Source(image.Channels, 3));
+            _textures.Add(texture);
+            handles[image.Name] = texture;
+        }
+
+        _gl.BindTexture(TextureTarget.Texture2D, 0);
+        return handles;
+    }
+
+    // The stored value is always shown as it is, so the sRGB variants upload as plain unorm: the view has no gamma stage to undo the conversion.
+    private static InternalFormat Compressed(PixelEncoding encoding) => encoding switch
+    {
+        PixelEncoding.Bc1 or PixelEncoding.Bc1Srgb => (InternalFormat)0x83F1,
+        PixelEncoding.Bc2 or PixelEncoding.Bc2Srgb => (InternalFormat)0x83F2,
+        PixelEncoding.Bc3 or PixelEncoding.Bc3Srgb => (InternalFormat)0x83F3,
+        PixelEncoding.Bc4 => (InternalFormat)0x8DBB,
+        PixelEncoding.Bc4Snorm => (InternalFormat)0x8DBC,
+        PixelEncoding.Bc5 => (InternalFormat)0x8DBD,
+        PixelEncoding.Bc5Snorm => (InternalFormat)0x8DBE,
+        _ => (InternalFormat)0x8E8C,
+    };
+
+    // BNTX numbers a channel's source zero 0, one 1, red 2, green 3, blue 4, alpha 5; GL's swizzle takes the matching enum.
+    private static int Source(uint channels, int channel) => (int)((channels >> (8 * channel)) & 0xFF) switch
+    {
+        0 => 0,
+        1 => 1,
+        3 => (int)GLEnum.Green,
+        4 => (int)GLEnum.Blue,
+        5 => (int)GLEnum.Alpha,
+        _ => (int)GLEnum.Red,
+    };
+
     private void Release()
     {
+        foreach (uint texture in _textures) _gl.DeleteTexture(texture);
+        _textures.Clear();
         if (_vao == 0) return;
         _gl.DeleteVertexArray(_vao);
         _gl.DeleteBuffer(_vbo);

@@ -35,7 +35,7 @@ public sealed class ViewportRenderer : IDisposable
         _gl.Clear(ClearBufferMask.DepthBufferBit | ClearBufferMask.ColorBufferBit);
         Matrix4x4 viewProjection = camera.View * camera.Projection(Math.Max(width, 1) / (float)Math.Max(height, 1));
         _background.Draw();
-        _model.Draw(viewProjection, camera.Eye, selected, SelectionColor);
+        _model.Draw(viewProjection, camera.Eye, settings.Mode, selected, SelectionColor);
         _grid.Draw(camera, viewProjection, settings);
         _target.Resolve();
         return _target.Texture;

@@ -28,7 +28,10 @@ public static class BfresImporter
         try { file = BfresFile.Read(bytes); }
         catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"{Path.GetFileName(path)} is not a BFRES model file: {e.Message}", e); }
         if (file.Platform == BfresPlatform.WiiU) throw new InvalidDataException("Wii U BFRES files are not supported yet; only the Switch layout is read.");
-        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), [.. file.Models.Select(m => Model(m.Value))], Textures(file));
+        List<ModelData> models = [.. file.Models.Select(m => Model(m.Value))];
+        var wanted = models.SelectMany(m => m.Materials).Select(AlbedoPicker.Pick).OfType<string>().ToHashSet();
+        var (infos, images) = TextureLoader.Load(file, wanted);
+        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images);
     }
 
     private static ModelData Model(ResModel model)
@@ -183,20 +186,5 @@ public static class BfresImporter
         for (int i = 0; i < material.TextureRefs.Count; i++)
             textures.Add(new MaterialTexture(i < material.Samplers.Count ? material.Samplers.Keys[i] : $"#{i}", material.TextureRefs[i]));
         return new MaterialData(material.Name, assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count);
-    }
-
-    private static List<TextureInfo> Textures(ResFile file)
-    {
-        var result = new List<TextureInfo>();
-        foreach (var external in file.ExternalFiles)
-        {
-            if (!BntxFile.IsBntx(external.Value.Data.Span)) continue;
-            BntxFile bntx;
-            try { bntx = BntxFile.Load(external.Value.Data.Span); }
-            catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { continue; }
-            result.AddRange(bntx.Textures.Select(t => new TextureInfo(t.Name, t.Format.ToString(), t.Width, t.Height, t.Depth, t.ArrayLength, t.MipCount)));
-        }
-
-        return result;
     }
 }

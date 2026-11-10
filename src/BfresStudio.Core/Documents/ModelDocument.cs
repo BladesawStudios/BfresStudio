@@ -4,9 +4,10 @@ namespace BfresStudio;
 
 /// <summary>What one opened model file holds, in the form the panels and the renderer read: the file's identity, its models, and its textures.</summary>
 /// <remarks>
+/// <see cref="Images"/> holds the decoded pixels of the textures the textured view needs, which is the picked albedo of each material and not every texture in the file.
 /// It is plain data built by the importer and never changed afterwards. Geometry is already posed in the skeleton's bind pose, in model space, so the renderer needs no bones.
 /// </remarks>
-public sealed record ModelDocument(string Path, string Platform, string Version, IReadOnlyList<ModelData> Models, IReadOnlyList<TextureInfo> Textures)
+public sealed record ModelDocument(string Path, string Platform, string Version, IReadOnlyList<ModelData> Models, IReadOnlyList<TextureInfo> Textures, IReadOnlyList<TextureImage>? Images = null)
 {
     public string Name => System.IO.Path.GetFileName(Path);
 

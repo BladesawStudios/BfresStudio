@@ -3,7 +3,7 @@ using ImGuiNET;
 
 namespace BfresStudio.UI;
 
-/// <summary>The header strip of the viewport: the View menu, the lens switch and the overlays menu.</summary>
+/// <summary>The header strip of the viewport: the View menu, the render mode menu, the lens switch and the overlays menu.</summary>
 /// <remarks>It edits the camera and the viewport settings in the state. The overlays menu is right-aligned, as in Blender, and the view entries show the numpad key that does the same.</remarks>
 public sealed class ViewportHeader(StudioState state)
 {
@@ -24,6 +24,14 @@ public sealed class ViewportHeader(StudioState state)
         }
 
         ImGui.SameLine();
+        if (HeaderMenu.Begin(state.Viewport.Mode.ToString()))
+        {
+            foreach (RenderMode mode in Enum.GetValues<RenderMode>())
+                if (ImGui.MenuItem(Label(mode), null, state.Viewport.Mode == mode)) state.Viewport.Mode = mode;
+            HeaderMenu.End();
+        }
+
+        ImGui.SameLine();
         string lens = state.Camera.Orthographic ? "Orthographic" : "Perspective";
         if (ImGui.Button(lens + "##lens", new Vector2(ImGui.CalcTextSize("Orthographic").X + 20f, ImGui.GetFrameHeight()))) state.Camera.Orthographic = !state.Camera.Orthographic;
 
@@ -39,6 +47,12 @@ public sealed class ViewportHeader(StudioState state)
 
         Area.EndHeader();
     }
+
+    internal static string Label(RenderMode mode) => mode switch
+    {
+        RenderMode.Textured => "Textured (approximate)",
+        _ => mode.ToString(),
+    };
 
     private void View(string name, string shortcut, ViewPreset preset)
     {

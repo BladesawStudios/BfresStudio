@@ -1,0 +1,61 @@
+using BfShaderSharp.Errors;
+using BfShaderSharp.Pack.Records;
+using BfresSharp.Model;
+using BntxSharp;
+using OwlRenderingSharp.Content.Textures;
+
+namespace BfresStudio.Import;
+
+/// <summary>Lists the textures a BFRES file carries in its embedded BNTX files and decodes the ones asked for.</summary>
+/// <remarks>
+/// Every texture is described, but only those named in <c>wanted</c> are deswizzled and decoded, since that is the slow part. Decoding is Owl's <see cref="TextureDecoding"/>: block-compressed
+/// formats the GPU reads are passed through and the rest become RGBA8. A texture that cannot be read (an array, a cube, an unknown format) is described but has no image.
+/// </remarks>
+public static class TextureLoader
+{
+    public static (List<TextureInfo> Infos, List<TextureImage> Images) Load(ResFile file, IReadOnlySet<string> wanted)
+    {
+        List<TextureInfo> infos = [];
+        List<TextureImage> images = [];
+        foreach (var external in file.ExternalFiles)
+        {
+            if (!BntxFile.IsBntx(external.Value.Data.Span)) continue;
+            BntxFile bntx;
+            try { bntx = BntxFile.Load(external.Value.Data.Span); }
+            catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { continue; }
+            foreach (BntxTexture texture in bntx.Textures)
+            {
+                infos.Add(new TextureInfo(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount));
+                if (wanted.Contains(texture.Name) && images.All(i => i.Name != texture.Name) && Decode(texture) is { } image) images.Add(image);
+            }
+        }
+
+        return (infos, images);
+    }
+
+    private static TextureImage? Decode(BntxTexture texture)
+    {
+        try
+        {
+            if (texture.ArrayLength > 1 || texture.Depth > 1 || texture.MipCount == 0) return null;
+            List<uint> sizes = [];
+            using MemoryStream levels = new();
+            for (int mip = 0; mip < texture.MipCount; mip++)
+            {
+                byte[] bytes = texture.GetDeswizzledData(mip);
+                levels.Write(bytes);
+                sizes.Add((uint)bytes.Length);
+            }
+
+            uint channels = 0;
+            for (int i = 0; i < 4; i++) channels |= (uint)((byte)(texture.ChannelTypes.Length > i ? texture.ChannelTypes[i] : (ChannelType)(2 + i)) & 0xFF) << (8 * i);
+            TextureRecord record = new(default, 0, (uint)texture.Format, texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount, TextureStorage.Linear, sizes, channels);
+            DecodedTexture decoded = TextureDecoding.Decode(record, levels.GetBuffer().AsSpan(0, (int)levels.Length));
+            return new TextureImage(texture.Name, decoded.Width, decoded.Height, Enum.Parse<PixelEncoding>(decoded.Encoding.ToString()), decoded.Levels, decoded.Channels);
+        }
+        catch (Exception e) when (e is BfShaderUnsupportedException or BfShaderFormatException or ArgumentException or InvalidDataException or IndexOutOfRangeException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+}
