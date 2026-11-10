@@ -65,6 +65,17 @@ public sealed class OrbitCamera
         Target += (-Right * pixelsX + Up * pixelsY) * perPixel;
     }
 
+    // Turns the view around the eye instead of the target: the eye stays put and the target swings to keep the same distance in front of it.
+    public void Look(float deltaYaw, float deltaPitch)
+    {
+        Vector3 eye = Eye;
+        Orbit(deltaYaw, deltaPitch);
+        Target = eye - Backward * Distance;
+    }
+
+    // Moves the camera by x along its right axis, y along its up axis and z forward; the target travels with it.
+    public void Fly(Vector3 movement) => Target += Right * movement.X + Up * movement.Y - Backward * movement.Z;
+
     // Each step of the wheel scales the distance, so zooming feels the same at every range.
     public void Zoom(float steps) => Distance = MathF.Max(MinDistance, Distance * MathF.Pow(0.85f, steps));
 

@@ -1,0 +1,51 @@
+using System.Text.Json;
+
+namespace BfresStudio;
+
+/// <summary>Reads and writes <see cref="StudioSettings"/> as a small JSON file in the user's application data folder.</summary>
+/// <remarks>
+/// A missing or unreadable file gives the defaults rather than an error: preferences are a convenience and must never stop the tool from starting. Unknown fields are ignored and
+/// out-of-range values are clamped by the settings themselves, so a file edited by hand or written by another version still loads.
+/// </remarks>
+public static class SettingsStore
+{
+    private sealed record Stored(string? Navigation, float? OrbitSensitivity, float? ZoomSpeed, float? FlySpeed, bool? InvertZoom);
+
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
+
+    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BfresStudio", "settings.json");
+
+    public static void Load(StudioSettings settings, string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return;
+            Stored? stored = JsonSerializer.Deserialize<Stored>(File.ReadAllText(path), Options);
+            if (stored is null) return;
+            if (Enum.TryParse(stored.Navigation, true, out NavigationStyle style)) settings.Navigation = style;
+            if (stored.OrbitSensitivity is { } orbit) settings.OrbitSensitivity = orbit;
+            if (stored.ZoomSpeed is { } zoom) settings.ZoomSpeed = zoom;
+            if (stored.FlySpeed is { } fly) settings.FlySpeed = fly;
+            if (stored.InvertZoom is { } invert) settings.InvertZoom = invert;
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    /// <summary>Writes the settings; returns false when the file could not be written.</summary>
+    public static bool Save(StudioSettings settings, string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            Stored stored = new(settings.Navigation.ToString(), settings.OrbitSensitivity, settings.ZoomSpeed, settings.FlySpeed, settings.InvertZoom);
+            File.WriteAllText(path, JsonSerializer.Serialize(stored, Options));
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+}

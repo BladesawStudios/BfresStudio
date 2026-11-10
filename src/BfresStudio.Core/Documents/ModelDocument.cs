@@ -1,0 +1,44 @@
+using System.Numerics;
+
+namespace BfresStudio;
+
+/// <summary>What one opened model file holds, in the form the panels and the renderer read: the file's identity, its models, and its textures.</summary>
+/// <remarks>
+/// It is plain data built by the importer and never changed afterwards. Geometry is already posed in the skeleton's bind pose, in model space, so the renderer needs no bones.
+/// </remarks>
+public sealed record ModelDocument(string Path, string Platform, string Version, IReadOnlyList<ModelData> Models, IReadOnlyList<TextureInfo> Textures)
+{
+    public string Name => System.IO.Path.GetFileName(Path);
+
+    public int ShapeCount => Models.Sum(m => m.Shapes.Count);
+
+    public int MaterialCount => Models.Sum(m => m.Materials.Count);
+
+    public int TriangleCount => Models.Sum(m => m.Shapes.Sum(s => s.Indices.Length / 3));
+
+    /// <summary>The box around every shape of every model; a degenerate box at the origin when the file draws nothing.</summary>
+    public (Vector3 Min, Vector3 Max) Bounds
+    {
+        get
+        {
+            var boxes = Models.SelectMany(m => m.Shapes).Where(s => s.Indices.Length > 0).ToList();
+            if (boxes.Count == 0) return (Vector3.Zero, Vector3.Zero);
+            return (boxes.Select(s => s.Min).Aggregate(Vector3.Min), boxes.Select(s => s.Max).Aggregate(Vector3.Max));
+        }
+    }
+}
+
+public sealed record ModelData(string Name, IReadOnlyList<ShapeData> Shapes, IReadOnlyList<MaterialData> Materials);
+
+/// <summary>One drawable piece: interleaved-free vertex arrays (three floats a position and a normal, two a uv) and triangle indices.</summary>
+public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, Vector3 Min, Vector3 Max)
+{
+    public int VertexCount => Positions.Length / 3;
+}
+
+public sealed record MaterialData(string Name, string ShaderArchive, string ShadingModel, IReadOnlyList<KeyValuePair<string, string>> Options, IReadOnlyList<MaterialTexture> Textures, int ParameterCount, int RenderInfoCount);
+
+/// <summary>One texture a material uses: the shader's sampler name and the texture it is bound to.</summary>
+public sealed record MaterialTexture(string Sampler, string Texture);
+
+public sealed record TextureInfo(string Name, string Format, int Width, int Height, int Depth, int ArrayLength, int MipCount);

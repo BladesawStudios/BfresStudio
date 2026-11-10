@@ -1,3 +1,6 @@
 [submodule "vendor/BfresSharp"]
 	path = vendor/BfresSharp
 	url = https://github.com/BladesawStudios/BfresSharp
+[submodule "vendor/OwlRenderingSharp"]
+	path = vendor/OwlRenderingSharp
+	url = https://github.com/BladesawStudios/OwlRenderingSharp

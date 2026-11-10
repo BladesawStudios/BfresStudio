@@ -1,10 +1,68 @@
 namespace BfresStudio;
 
-/// <summary>Everything the panels show and edit: the viewport camera and what the viewport draws.</summary>
-/// <remarks>Panels hold no state of their own beyond what is on screen. The state is created once by the app and passed to every panel.</remarks>
+/// <summary>Everything the panels show and edit: the viewport camera, what the viewport draws, the opened file and what is selected in it.</summary>
+/// <remarks>
+/// Panels hold no state of their own beyond what is on screen. The state is created once by the app and passed to every panel. <see cref="Open"/> replaces the document and resets the
+/// selection; <see cref="DocumentChanged"/> tells the app to upload the new geometry and frame it.
+/// </remarks>
 public sealed class StudioState
 {
     public OrbitCamera Camera { get; } = new();
 
     public ViewportSettings Viewport { get; } = new();
+
+    public StudioSettings Settings { get; } = new();
+
+    public ModelDocument? Document { get; private set; }
+
+    public ShapeSelection? Selected { get; private set; }
+
+    public MaterialSelection? SelectedMaterial { get; set; }
+
+    public int SelectedTexture { get; set; } = -1;
+
+    public InspectorTab Tab { get; set; }
+
+    public bool SettingsOpen { get; set; }
+
+    public string? Message { get; set; }
+
+    public event Action? DocumentChanged;
+
+    public event Action? OpenRequested;
+
+    /// <summary>Asks the app to let the user pick a file; the app answers with <see cref="Open"/> or a <see cref="Message"/>.</summary>
+    public void RequestOpen() => OpenRequested?.Invoke();
+
+    public void Open(ModelDocument document)
+    {
+        Document = document;
+        Selected = null;
+        SelectedMaterial = null;
+        SelectedTexture = -1;
+        Message = null;
+        var (min, max) = document.Bounds;
+        Camera.Frame((min + max) / 2f, MathF.Max((max - min).Length() / 2f, 0.01f));
+        DocumentChanged?.Invoke();
+    }
+
+    /// <summary>Selects a shape (or nothing) and, with it, the material the shape uses.</summary>
+    public void SelectShape(ShapeSelection? selection)
+    {
+        Selected = selection;
+        if (selection is not { } s || Document is null) return;
+        ModelData model = Document.Models[s.Model];
+        int material = model.Shapes[s.Shape].MaterialIndex;
+        if (material >= 0 && material < model.Materials.Count) SelectedMaterial = new MaterialSelection(s.Model, material);
+    }
+
+    /// <summary>Selects the texture with this name and shows it in the textures tab, if the file has one by that name.</summary>
+    public bool ShowTexture(string name)
+    {
+        int index = Document?.Textures.ToList().FindIndex(t => t.Name == name) ?? -1;
+        if (index < 0) return false;
+        SelectedTexture = index;
+        Tab = InspectorTab.Textures;
+        return true;
+    }
 }
