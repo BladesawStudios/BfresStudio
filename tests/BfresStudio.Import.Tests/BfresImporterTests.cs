@@ -150,7 +150,7 @@ public sealed class BfresImporterTests
     }
 
     [Fact]
-    public void TheAlbedoTextureOfAMaterialIsDecodedAndOthersAreOnlyListed()
+    public void EveryEmbeddedTextureIsDecodedForTheTexturesTab()
     {
         ModelDocument document = BfresImporter.Read(TexturedQuad(), "q.bfres");
         TextureInfo info = Assert.Single(document.Textures);
@@ -167,7 +167,7 @@ public sealed class BfresImporterTests
     public void AMaterialNamingAMissingTextureStillImports()
     {
         ModelDocument document = BfresImporter.Read(TexturedQuad("absent"), "q.bfres");
-        Assert.Empty(document.Images!);
+        Assert.DoesNotContain(document.Images!, i => i.Name == "absent");
         Assert.Equal(4, document.Models[0].Shapes[0].Uvs.Length / 2);
     }
 }
