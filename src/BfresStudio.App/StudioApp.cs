@@ -65,7 +65,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _shell = new StudioShell(_state, _renderer, _gl.GetStringS(StringName.Renderer));
 
         SettingsStore.Load(_state.Settings, SettingsStore.DefaultPath);
-        _shaded = new ShadedView(_gl, _state.Settings);
+        _shaded = new ShadedView(_gl, _state.Settings, _state.ShadedLook);
         _state.Shaded = _shaded;
         _state.BrowseRomfsRequested += PickRomfs;
         _state.Settings.Changed += () =>

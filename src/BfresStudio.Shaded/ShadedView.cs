@@ -17,11 +17,12 @@ namespace BfresStudio.Shaded;
 /// </remarks>
 public sealed class ShadedView : IShadedProvider, IDisposable
 {
-    private const float KeyPower = 6f;
     private const long SettleMilliseconds = 160;
 
     private readonly GL _gl;
     private readonly StudioSettings _settings;
+    private readonly ShadedSettings _look;
+    private int _appliedLook = -1;
     private readonly GpuDevice _device;
     private readonly CollectingDiagnostics _diagnostics = new();
     private volatile string _status = "";
@@ -34,10 +35,11 @@ public sealed class ShadedView : IShadedProvider, IDisposable
     private readonly System.Diagnostics.Stopwatch _still = System.Diagnostics.Stopwatch.StartNew();
     private (Matrix4x4 View, float Fov, int Width, int Height) _key;
 
-    public ShadedView(GL gl, StudioSettings settings)
+    public ShadedView(GL gl, StudioSettings settings, ShadedSettings look)
     {
         _gl = gl;
         _settings = settings;
+        _look = look;
         _device = new GpuDevice(gl);
     }
 
@@ -66,7 +68,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         if (!Ready()) return null;
         try
         {
-            _scene ??= new Scene(_device, _diagnostics, _pack!.Result);
+            _scene ??= new Scene(_device, _diagnostics, _pack!.Result, _look);
             return Draw(_scene, camera, width, height);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -132,6 +134,13 @@ public sealed class ShadedView : IShadedProvider, IDisposable
     {
         width = Math.Max(width, 16);
         height = Math.Max(height, 16);
+        if (_appliedLook != _look.Version)
+        {
+            scene.Apply(_look);
+            _appliedLook = _look.Version;
+            _key = default;
+        }
+
         var key = (orbit.View, orbit.FovDegrees, width, height);
         bool changed = key != _key || _frame is null;
         if (changed)
@@ -179,6 +188,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
     private void DisposeScene()
     {
+        _appliedLook = -1;
         _scene?.Dispose();
         _scene = null;
     }
@@ -193,11 +203,13 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         private readonly ModelDrawer _drawer;
         private readonly SkyProbe _probe;
         private readonly GpuDevice _device;
-        private readonly SnapshotScene _scene;
-        private readonly PostSettings _post;
+        private SnapshotScene _scene;
+        private PostSettings _post;
+        private readonly OotEnvironment _environment = OotEnvironment.Neutral;
+        private float _keyPower, _wetness;
         private readonly Vector3 _toSun;
 
-        public Scene(GpuDevice device, CollectingDiagnostics diagnostics, PreparedModel prepared)
+        public Scene(GpuDevice device, CollectingDiagnostics diagnostics, PreparedModel prepared, ShadedSettings look)
         {
             _device = device;
             _content = new ContentSet(diagnostics);
@@ -205,7 +217,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             _content.AddShaders("Model", prepared.Shaders);
             _services = new RenderServices(device, _content);
             _model = new ModelResourcesBuilder(_services).Build(prepared.Name);
-            OotEnvironment environment = OotEnvironment.Neutral;
+            OotEnvironment environment = _environment;
             _profile = new OotBlockProfile(new OotBlockLayouts(), environment);
             _drawer = new ModelDrawer(_services, _profile);
 
@@ -221,12 +233,34 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             _post = OotPost.From(environment.Palette);
             _scene = new SnapshotScene(null, null, _toSun, 20f, _probe.Textures, 1f, 0.15f, ["Mt_Skin", "Mt_Face"], new SubsurfacePass.Settings(Strength: 0.5f), OotAtmosphere.Fog(environment.Palette, 1f), OotAtmosphere.Focus(2));
             _ = sky;
+            Apply(look);
+        }
+
+        // The controls that need no rebuild: the profile's sun, the wetness written into the materials, the light power, and the scene's occlusion, scatter and fog and the post chain's exposure.
+        public void Apply(ShadedSettings look)
+        {
+            _profile.SunScale = look.SunStrength;
+            if (look.Wetness != _wetness)
+            {
+                _wetness = look.Wetness;
+                _profile.Wetness = _wetness;
+                WetnessControl.Apply(_model, _wetness);
+            }
+
+            _keyPower = look.KeyLight;
+            _post = OotPost.From(_environment.Palette, look.Exposure);
+            _scene = _scene with
+            {
+                OcclusionStrength = look.Occlusion,
+                Subsurface = look.Subsurface > 0f ? new SubsurfacePass.Settings(Strength: look.Subsurface) : null,
+                Fog = OotAtmosphere.Fog(_environment.Palette, look.FogDensity),
+            };
         }
 
         public byte[] Render(Camera camera, int width, int height, int supersample)
         {
             Vector3 forward = Vector3.Normalize(camera.Target - camera.Eye), right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY)), up = Vector3.Cross(right, forward);
-            Vector3 white = Vector3.One * KeyPower;
+            Vector3 white = Vector3.One * _keyPower;
             float d = Vector3.Distance(camera.Eye, camera.Target);
             _drawer.SetClusterLights([
                 new ClusterLight(camera.Target - forward * d * 0.8f - right * d * 0.4f + up * d * 0.4f, white, 20f),

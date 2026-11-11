@@ -11,6 +11,7 @@ public sealed class GeneralPage(StudioState state)
     {
         File();
         Display();
+        if (state.Viewport.Mode == RenderMode.Shaded) Lighting();
         Camera();
     }
 
@@ -47,6 +48,24 @@ public sealed class GeneralPage(StudioState state)
         bool grid = state.Viewport.ShowGrid, axes = state.Viewport.ShowAxes;
         if (Props.Check("Grid", ref grid)) state.Viewport.ShowGrid = grid;
         if (Props.Check("Axes", ref axes)) state.Viewport.ShowAxes = axes;
+    }
+
+    private void Lighting()
+    {
+        ShadedSettings look = state.ShadedLook;
+        using Section section = Section.Begin("Shaded Lighting");
+        if (!section.Open) return;
+        float sun = look.SunStrength, key = look.KeyLight, exposure = look.Exposure, wet = look.Wetness, fog = look.FogDensity, occlusion = look.Occlusion, skin = look.Subsurface;
+        if (Props.Slider("Sun Strength", ref sun, 0f, 8f, "%.2f")) look.SunStrength = sun;
+        if (Props.Slider("Key Light", ref key, 0f, 20f, "%.1f")) look.KeyLight = key;
+        if (Props.Slider("Exposure", ref exposure, 0.02f, 1f, "%.2f")) look.Exposure = exposure;
+        if (Props.Slider("Wetness", ref wet, 0f, 1f, "%.2f")) look.Wetness = wet;
+        if (Props.Slider("Fog Density", ref fog, 0f, 4f, "%.2f")) look.FogDensity = fog;
+        if (Props.Slider("Occlusion", ref occlusion, 0f, 2f, "%.2f")) look.Occlusion = occlusion;
+        if (Props.Slider("Skin Scatter", ref skin, 0f, 1f, "%.2f")) look.Subsurface = skin;
+        ImGui.Dummy(new Vector2(0, 4));
+        ImGui.SetCursorPosX(Theme.LabelWidth + ImGui.GetCursorStartPos().X);
+        if (ImGui.Button("Reset", new Vector2(90, 0))) look.Reset();
     }
 
     private void Camera()

@@ -13,6 +13,8 @@ public sealed class StudioState
 
     public StudioSettings Settings { get; } = new();
 
+    public ShadedSettings ShadedLook { get; } = new();
+
     public ModelDocument? Document { get; private set; }
 
     /// <summary>The bridge that draws the Shaded mode, or null when the app has none.</summary>
