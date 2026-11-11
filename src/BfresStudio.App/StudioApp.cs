@@ -110,10 +110,20 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         if (ModelFiles.FindRomfs(path) is { } romfs) _state.OfferRomfsPath(romfs);
     }
 
+    // Like Blender, the pointer disappears while a drag moves the camera and comes back where it was; disabled mode also keeps the drag going past the screen's edge.
+    private void HidePointerWhileDragging()
+    {
+        if (_input.Mice.Count == 0) return;
+        ICursor cursor = _input.Mice[0].Cursor;
+        CursorMode wanted = _state.CameraDragging ? CursorMode.Disabled : CursorMode.Normal;
+        if (cursor.CursorMode != wanted) cursor.CursorMode = wanted;
+    }
+
     private void Render(double delta)
     {
         _imgui.Update((float)delta);
         if (_shell.Draw(ImGui.GetIO().DisplaySize)) _window.Close();
+        HidePointerWhileDragging();
 
         _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
         _gl.Viewport(0, 0, (uint)_window.FramebufferSize.X, (uint)_window.FramebufferSize.Y);

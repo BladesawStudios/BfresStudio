@@ -30,6 +30,9 @@ public sealed class StudioState
 
     public string? Message { get; set; }
 
+    /// <summary>True while a drag is moving the camera, so the app hides the pointer and lets it travel without reaching the edge of the screen.</summary>
+    public bool CameraDragging { get; set; }
+
     public event Action? DocumentChanged;
 
     public event Action? OpenRequested;

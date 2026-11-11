@@ -22,6 +22,7 @@ public sealed class ViewportNavigation(StudioState state)
         NavigationInput input = new(io.MouseDelta, io.MouseWheel, buttons, modifiers, Vector3.Zero, viewportHeight, io.DeltaTime, hovered, dragging);
         if (style.WantsFlyKeys(input)) input = input with { Fly = FlyAxes() };
         style.Apply(camera, input, state.Settings);
+        state.CameraDragging = dragging && (input.Has(MouseButtons.Middle) || input.Has(MouseButtons.Right) || (input.Has(KeyModifiers.Alt) && input.Has(MouseButtons.Left)));
         camera.Tick(io.DeltaTime);
         if (hovered) Keys(camera, io.KeyCtrl);
     }
