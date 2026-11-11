@@ -29,7 +29,13 @@ public sealed record ModelDocument(string Path, string Platform, string Version,
     }
 }
 
-public sealed record ModelData(string Name, IReadOnlyList<ShapeData> Shapes, IReadOnlyList<MaterialData> Materials);
+public sealed record ModelData(string Name, IReadOnlyList<ShapeData> Shapes, IReadOnlyList<MaterialData> Materials, IReadOnlyList<BoneData>? Bones = null)
+{
+    public IReadOnlyList<BoneData> Skeleton => Bones ?? [];
+}
+
+/// <summary>One bone of a model's skeleton: its place in the hierarchy (the index of its parent, or -1 for a root) and its local transform, the rotation as degrees about X, Y and Z.</summary>
+public sealed record BoneData(string Name, int Parent, Vector3 Position, Vector3 RotationDegrees, Vector3 Scale);
 
 /// <summary>One drawable piece: interleaved-free vertex arrays (three floats a position and a normal, two a uv) and triangle indices.</summary>
 public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, Vector3 Min, Vector3 Max)

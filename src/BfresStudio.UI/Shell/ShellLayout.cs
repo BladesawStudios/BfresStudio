@@ -12,7 +12,7 @@ public sealed class ShellLayout
 {
     private const float MinSide = 180f, MaxSide = 520f, MinViewport = 320f, Hit = 6f;
 
-    private float _left = 230f, _right = 320f;
+    private float _left = 270f, _right = 320f;
 
     public Rect TopBar { get; private set; }
 

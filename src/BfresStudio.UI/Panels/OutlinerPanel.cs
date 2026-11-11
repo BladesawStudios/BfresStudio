@@ -3,10 +3,25 @@ using ImGuiNET;
 
 namespace BfresStudio.UI;
 
-/// <summary>The area at the left that lists what is open, like Blender's outliner: each model of the file with its shapes, one click to select.</summary>
-/// <remarks>With nothing open it offers to open a file. Selecting a shape highlights it in the viewport and shows its material in the Materials tab; clicking it again deselects it.</remarks>
+/// <summary>The area at the left that lists what is open, like Blender's outliner: the archive, and under it each model's objects and skeleton, with a filter.</summary>
+/// <remarks>
+/// The archive opens to its models; each model opens to its Objects (the shapes, one click to select and highlight in the viewport, with the material shown in the Materials tab; clicking
+/// again deselects) and its Skeleton (the bones in their hierarchy, with the local transform in a tooltip). Materials and textures live in the inspector, where they can be previewed.
+/// A file with a single model leaves the model level out. Typing in the filter shows only the matching rows and the groups that hold them. With nothing open it offers to open a file.
+/// </remarks>
 public sealed class OutlinerPanel(StudioState state)
 {
+    private const float Indent = 14f;
+    private const int OpenDepth = 1;
+
+    private enum Glyph { Archive, Model, Group, Mesh, Bone }
+
+    // Which rows are expanded; a row is opened by default the first time it is seen, so a collapse sticks.
+    private readonly HashSet<string> _open = [], _seen = [];
+    private string _filter = "";
+
+    private bool Filtering => _filter.Length > 0;
+
     public void Draw(Rect rect)
     {
         Area.Begin("Outliner", rect, Theme.Area);
@@ -24,39 +39,232 @@ public sealed class OutlinerPanel(StudioState state)
 
     private void Empty()
     {
-        GeneralPage.Dim("Nothing is open.");
-        ImGui.Dummy(new Vector2(0, 4));
-        if (ImGui.Button("Open File...", new Vector2(ImGui.GetContentRegionAvail().X, 0))) state.RequestOpen();
+        float width = ImGui.GetContentRegionAvail().X;
+        ImGui.Dummy(new Vector2(0, 14));
+        Centered("Nothing is open", Theme.Text, width);
+        Centered("Open a .bfres model to see its", Theme.TextDim, width);
+        Centered("objects and skeleton here.", Theme.TextDim, width);
+        ImGui.Dummy(new Vector2(0, 8));
+        if (ImGui.Button("Open File...", new Vector2(width, 0))) state.RequestOpen();
         ImGui.Dummy(new Vector2(0, 2));
-        GeneralPage.Dim("or drop a .bfres here");
+        Centered("or drop a file on the window", Theme.TextDim, width);
+    }
+
+    private static void Centered(string text, Vector4 color, float width)
+    {
+        string shown = Props.Elide(text, width);
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0f, (width - ImGui.CalcTextSize(shown).X) / 2f));
+        ImGui.PushStyleColor(ImGuiCol.Text, color);
+        ImGui.TextUnformatted(shown);
+        ImGui.PopStyleColor();
     }
 
     private void Tree(ModelDocument document)
     {
-        ImGui.TextUnformatted(document.Name);
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
+        ImGui.InputTextWithHint("##filter", "Filter", ref _filter, 64);
         ImGui.Dummy(new Vector2(0, 2));
-        for (int m = 0; m < document.Models.Count; m++)
+
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(0, 1));
+        int shown = 0;
+        Row(0, "archive", Glyph.Archive, document.Name, $"{document.Models.Count} {(document.Models.Count == 1 ? "model" : "models")}", Expandable("archive", true), false, document.Path, out bool toggled);
+        if (toggled) Toggle("archive");
+        if (IsOpen("archive", true))
         {
-            ModelData model = document.Models[m];
-            ImGui.PushID(m);
-            ImGui.SetNextItemOpen(true, ImGuiCond.Once);
-            if (ImGui.TreeNodeEx($"{model.Name} ({model.Shapes.Count})###model", ImGuiTreeNodeFlags.SpanAvailWidth))
+            bool single = document.Models.Count == 1;
+            for (int m = 0; m < document.Models.Count; m++)
             {
-                ImGui.Indent(10f);
-                for (int s = 0; s < model.Shapes.Count; s++)
+                ModelData model = document.Models[m];
+                string key = "m" + m;
+                int depth = 1;
+                bool open = true;
+                if (!single)
                 {
-                    bool picked = state.Selected is { } sel && sel.Model == m && sel.Shape == s;
-                    bool empty = model.Shapes[s].Indices.Length == 0;
-                    if (empty) ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);
-                    if (ImGui.Selectable(model.Shapes[s].Name + "##shape" + s, picked)) state.SelectShape(picked ? null : new ShapeSelection(m, s));
-                    if (empty) ImGui.PopStyleColor();
+                    Row(depth, key, Glyph.Model, model.Name, null, Expandable(key, true), false, null, out bool modelToggled);
+                    if (modelToggled) Toggle(key);
+                    open = IsOpen(key, true);
+                    depth++;
                 }
 
-                ImGui.Unindent(10f);
-                ImGui.TreePop();
+                if (open) shown += Sections(model, m, key, depth);
             }
+        }
 
-            ImGui.PopID();
+        ImGui.PopStyleVar();
+        if (Filtering && shown == 0)
+        {
+            ImGui.Dummy(new Vector2(0, 6));
+            GeneralPage.Dim("Nothing matches.");
         }
     }
+
+    // The Objects and Skeleton groups of one model; returns how many leaf rows matched the filter.
+    private int Sections(ModelData model, int m, string key, int depth)
+    {
+        int matched = 0;
+        List<int> shapes = [.. Enumerable.Range(0, model.Shapes.Count).Where(s => Matches(model.Shapes[s].Name))];
+        if (!Filtering || shapes.Count > 0)
+        {
+            string id = key + "/objects";
+            Row(depth, id, Glyph.Group, "Objects", Filtering ? $"{shapes.Count} of {model.Shapes.Count}" : model.Shapes.Count.ToString(), Expandable(id, true), false, null, out bool toggled);
+            if (toggled) Toggle(id);
+            if (IsOpen(id, true))
+                foreach (int s in shapes)
+                {
+                    ShapeData shape = model.Shapes[s];
+                    bool picked = state.Selected is { } sel && sel.Model == m && sel.Shape == s;
+                    bool empty = shape.Indices.Length == 0;
+                    string tip = $"{shape.Name}\nMaterial: {(shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count ? model.Materials[shape.MaterialIndex].Name : "none")}\n{shape.Indices.Length / 3:N0} triangles, {shape.VertexCount:N0} vertices" + (empty ? "\nDraws nothing" : "");
+                    if (Row(depth + 1, id + "/" + s, Glyph.Mesh, shape.Name, empty ? "empty" : null, null, picked, tip, out _, dim: empty))
+                        state.SelectShape(picked ? null : new ShapeSelection(m, s));
+                    matched++;
+                }
+        }
+
+        IReadOnlyList<BoneData> bones = model.Skeleton;
+        if (bones.Count > 0)
+        {
+            bool[] show = ShownBones(bones);
+            int count = show.Count(b => b);
+            if (!Filtering || count > 0)
+            {
+                string id = key + "/skeleton";
+                Row(depth, id, Glyph.Bone, "Skeleton", Filtering ? $"{bones.Count(b => Matches(b.Name))} of {bones.Count}" : bones.Count.ToString(), Expandable(id, true), false, null, out bool toggled);
+                if (toggled) Toggle(id);
+                if (IsOpen(id, true)) matched += Bones(bones, show, id, depth + 1);
+            }
+        }
+
+        return matched;
+    }
+
+    // The bones in their hierarchy: each bone's children follow it one level deeper.
+    private int Bones(IReadOnlyList<BoneData> bones, bool[] show, string key, int depth)
+    {
+        List<int>[] children = new List<int>[bones.Count];
+        List<int> roots = [];
+        for (int i = 0; i < bones.Count; i++)
+        {
+            children[i] = [];
+        }
+
+        for (int i = 0; i < bones.Count; i++)
+        {
+            int parent = bones[i].Parent;
+            if (parent >= 0 && parent < bones.Count && parent != i) children[parent].Add(i); else roots.Add(i);
+        }
+
+        int matched = 0;
+        bool[] visited = new bool[bones.Count];
+        void Walk(int i, int level)
+        {
+            if (visited[i]) return;
+            visited[i] = true;
+            if (!show[i]) return;
+            BoneData bone = bones[i];
+            List<int> kids = [.. children[i].Where(c => show[c])];
+            string id = key + "/" + i;
+            bool parent = kids.Count > 0;
+            Row(level, id, Glyph.Bone, bone.Name, parent ? kids.Count.ToString() : null, parent ? Expandable(id, level - depth < OpenDepth) : null, false, BoneTip(bone), out bool toggled);
+            if (toggled) Toggle(id);
+            if (Matches(bone.Name)) matched++;
+            if (parent && IsOpen(id, level - depth < OpenDepth)) foreach (int c in kids) Walk(c, level + 1);
+        }
+
+        foreach (int root in roots) Walk(root, depth);
+        return matched;
+    }
+
+    private static string BoneTip(BoneData bone) =>
+        $"{bone.Name}\nPosition  {bone.Position.X:0.###}  {bone.Position.Y:0.###}  {bone.Position.Z:0.###}\nRotation  {bone.RotationDegrees.X:0.#}  {bone.RotationDegrees.Y:0.#}  {bone.RotationDegrees.Z:0.#}\nScale  {bone.Scale.X:0.###}  {bone.Scale.Y:0.###}  {bone.Scale.Z:0.###}";
+
+    // A bone is shown when it matches the filter or one of its descendants does; with no filter every bone is.
+    private bool[] ShownBones(IReadOnlyList<BoneData> bones)
+    {
+        bool[] show = new bool[bones.Count];
+        for (int i = 0; i < bones.Count; i++)
+        {
+            if (!Matches(bones[i].Name)) continue;
+            // Walk up the parents, marking each; the guard stops a malformed file whose bones name each other.
+            int at = i, guard = 0;
+            while (at >= 0 && at < bones.Count && guard++ <= bones.Count)
+            {
+                if (show[at] && at != i) break;
+                show[at] = true;
+                int parent = bones[at].Parent;
+                if (parent == at) break;
+                at = parent;
+            }
+        }
+
+        return show;
+    }
+
+    private bool Matches(string name) => !Filtering || name.Contains(_filter, StringComparison.OrdinalIgnoreCase);
+
+    private bool? Expandable(string id, bool byDefault)
+    {
+        if (_seen.Add(id) && byDefault) _open.Add(id);
+        return _open.Contains(id) || Filtering;
+    }
+
+    private bool IsOpen(string id, bool byDefault) => Expandable(id, byDefault) == true;
+
+    private void Toggle(string id)
+    {
+        if (!_open.Remove(id)) _open.Add(id);
+    }
+
+    // One row of the tree, the full width of the area: the disclosure triangle (for a row that can open), a glyph, the name cut to fit, and a dim detail at the right. Returns whether it was clicked
+    // (and, for a row that can open, <paramref name="toggled"/> says the click was on it); the tooltip is the full text.
+    private static bool Row(int depth, string id, Glyph glyph, string label, string? detail, bool? open, bool selected, string? tip, out bool toggled, bool dim = false)
+    {
+        float height = Theme.RowHeight, width = ImGui.GetContentRegionAvail().X;
+        Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(width, height);
+        bool clicked = ImGui.InvisibleButton(id, new Vector2(width, height));
+        bool hot = ImGui.IsItemHovered();
+        toggled = clicked && open is not null;
+        ImDrawListPtr draw = ImGui.GetWindowDrawList();
+        if (selected) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Accent with { W = 0.75f }), Theme.WidgetRounding);
+        else if (hot) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Hex(0x333333)), Theme.WidgetRounding);
+
+        // Guide lines, one for each level above this row, so the nesting reads at a glance.
+        for (int level = 1; level < depth; level++)
+        {
+            float x = min.X + 4f + level * Indent + 1f;
+            draw.AddLine(new Vector2(x, min.Y), new Vector2(x, max.Y), ImGui.GetColorU32(Theme.Hex(0x303030)));
+        }
+
+        float left = min.X + 4f + depth * Indent, middle = (min.Y + max.Y) / 2f;
+        uint text = ImGui.GetColorU32(selected ? Theme.TextBright : dim ? Theme.TextDim : Theme.Text), faint = ImGui.GetColorU32(Theme.TextDim);
+        if (open is { } isOpen) Icons.Arrow(draw, new Vector2(left + 7f, middle), isOpen, hot || selected ? text : faint);
+        Vector2 center = new(left + 23f, middle);
+        uint icon = ImGui.GetColorU32(selected ? Theme.TextBright : GlyphColor(glyph, dim));
+        switch (glyph)
+        {
+            case Glyph.Archive: Icons.Archive(draw, center, icon); break;
+            case Glyph.Model: Icons.Cube(draw, center, icon); break;
+            case Glyph.Group: Icons.Cube(draw, center, icon); break;
+            case Glyph.Mesh: Icons.Mesh(draw, center, icon); break;
+            default: Icons.Bone(draw, center, icon); break;
+        }
+
+        float textX = left + 37f, detailWidth = detail is null ? 0f : ImGui.CalcTextSize(detail).X, room = max.X - 8f - detailWidth - (detail is null ? 0f : 8f) - textX;
+        string shown = Props.Elide(label, room);
+        float textY = middle - ImGui.GetTextLineHeight() / 2f;
+        draw.AddText(new Vector2(textX, textY), text, shown);
+        if (detail is not null) draw.AddText(new Vector2(max.X - 8f - detailWidth, textY), selected ? ImGui.GetColorU32(Theme.TextBright with { W = 0.8f }) : faint, detail);
+        if (hot && (tip is not null || shown != label)) ImGui.SetTooltip(tip ?? label);
+        return clicked;
+    }
+
+    // Groups and the archive are tinted so the kinds of row tell apart: archive and model blue-grey, objects warm, bones cool.
+    private static Vector4 GlyphColor(Glyph glyph, bool dim) => dim ? Theme.TextDim : glyph switch
+    {
+        Glyph.Archive => Theme.Hex(0x9bb7e0),
+        Glyph.Model => Theme.Hex(0x9bb7e0),
+        Glyph.Group => Theme.Hex(0xb8b8b8),
+        Glyph.Mesh => Theme.Hex(0xe0a96a),
+        _ => Theme.Hex(0x8fcf9a),
+    };
 }

@@ -53,7 +53,26 @@ public static class BfresImporter
         Matrix4x4[] world = WorldMatrices(model.Skeleton);
         var shapes = model.Shapes.Select(s => Shape(model, s.Value, world)).ToList();
         var materials = model.Materials.Select(m => Material(m.Value)).ToList();
-        return new ModelData(model.Name, shapes, materials);
+        return new ModelData(model.Name, shapes, materials, [.. model.Skeleton.Bones.Values.Select(ReadBone)]);
+    }
+
+    private static BoneData ReadBone(BfresSharp.Model.Skeleton.Bone bone)
+    {
+        Vector4 r = bone.Rotation;
+        Vector3 degrees;
+        if (bone.FlagsRotation == BoneFlagsRotation.EulerXYZ) degrees = new Vector3(r.X, r.Y, r.Z) * (180f / MathF.PI);
+        else
+        {
+            // A quaternion's equivalent X, Y, Z angles, for reading only.
+            Quaternion q = Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W));
+            float sinP = 2f * (q.W * q.Y - q.Z * q.X);
+            degrees = new Vector3(
+                MathF.Atan2(2f * (q.W * q.X + q.Y * q.Z), 1f - 2f * (q.X * q.X + q.Y * q.Y)),
+                MathF.Abs(sinP) >= 1f ? MathF.CopySign(MathF.PI / 2f, sinP) : MathF.Asin(sinP),
+                MathF.Atan2(2f * (q.W * q.Z + q.X * q.Y), 1f - 2f * (q.Y * q.Y + q.Z * q.Z))) * (180f / MathF.PI);
+        }
+
+        return new BoneData(bone.Name, bone.ParentIndex, bone.Position, degrees, bone.Scale);
     }
 
     private static Matrix4x4[] WorldMatrices(Skeleton skeleton)

@@ -52,6 +52,53 @@ public static class Icons
         draw.AddLine(c + new Vector2(0, 2f), c + new Vector2(3.5f, -1.5f), color, 1.3f);
     }
 
+    /// <summary>The disclosure triangle of a tree row: pointing down when open, right when closed.</summary>
+    public static void Arrow(ImDrawListPtr draw, Vector2 c, bool open, uint color)
+    {
+        if (open) draw.AddTriangleFilled(c + new Vector2(-3.5f, -2f), c + new Vector2(3.5f, -2f), c + new Vector2(0, 2.5f), color);
+        else draw.AddTriangleFilled(c + new Vector2(-2f, -3.5f), c + new Vector2(-2f, 3.5f), c + new Vector2(2.5f, 0), color);
+    }
+
+    /// <summary>A file box with a lid: the archive.</summary>
+    public static void Archive(ImDrawListPtr draw, Vector2 c, uint color)
+    {
+        draw.AddRect(c + new Vector2(-6f, -5f), c + new Vector2(6f, 5.5f), color, 2f, ImDrawFlags.None, 1.2f);
+        draw.AddLine(c + new Vector2(-6f, -1.5f), c + new Vector2(6f, -1.5f), color, 1.2f);
+        draw.AddLine(c + new Vector2(-2f, 1.5f), c + new Vector2(2f, 1.5f), color, 1.2f);
+    }
+
+    /// <summary>A cube seen corner-on: a model.</summary>
+    public static void Cube(ImDrawListPtr draw, Vector2 c, uint color)
+    {
+        Vector2[] corners = new Vector2[6];
+        for (int i = 0; i < 6; i++)
+        {
+            float a = float.DegreesToRadians(30f + 60f * i);
+            corners[i] = c + new Vector2(MathF.Cos(a), MathF.Sin(a)) * 6.5f;
+        }
+
+        draw.AddPolyline(ref corners[0], 6, color, ImDrawFlags.Closed, 1.2f);
+        for (int i = 1; i < 6; i += 2) draw.AddLine(c, corners[i], color, 1.1f);
+    }
+
+    /// <summary>A triangle with a vertex marked at each corner: a mesh.</summary>
+    public static void Mesh(ImDrawListPtr draw, Vector2 c, uint color)
+    {
+        // A quad split by a diagonal into two triangles, a vertex at each corner; not a bare triangle, which reads as a warning sign.
+        Vector2 a = c + new Vector2(-5f, -4f), b = c + new Vector2(5.5f, -5f), d = c + new Vector2(5f, 4.5f), e = c + new Vector2(-5.5f, 5f);
+        draw.AddQuad(a, b, d, e, color, 1.2f);
+        draw.AddLine(a, d, color, 1f);
+        foreach (Vector2 p in new[] { a, b, d, e }) draw.AddCircleFilled(p, 1.6f, color, 8);
+    }
+
+    /// <summary>A bone: a slanted shaft with a joint at each end.</summary>
+    public static void Bone(ImDrawListPtr draw, Vector2 c, uint color)
+    {
+        draw.AddLine(c + new Vector2(-4.5f, 4.5f), c + new Vector2(4.5f, -4.5f), color, 1.6f);
+        draw.AddCircleFilled(c + new Vector2(-4.5f, 4.5f), 2.4f, color, 10);
+        draw.AddCircleFilled(c + new Vector2(4.5f, -4.5f), 2.4f, color, 10);
+    }
+
     private static void Ellipse(ImDrawListPtr draw, Vector2 c, float rx, float ry, uint color)
     {
         Vector2[] points = new Vector2[28];
