@@ -1,0 +1,140 @@
+namespace BfresStudio;
+
+/// <summary>What is in a picture that decides how it can be stored, measured by whoever loads it.</summary>
+/// <param name="HasAlpha">Some pixel is not opaque, so a format without alpha would lose something.</param>
+/// <param name="IsGrey">Every pixel has equal red, green and blue, so one channel holds it all.</param>
+/// <param name="LooksLikeNormalMap">The picture is the blue-violet or yellow of a tangent-space normal map: its pixels sit near (0.5, 0.5, 1) or carry no blue at all.</param>
+public readonly record struct PictureTraits(bool HasAlpha, bool IsGrey, bool LooksLikeNormalMap);
+
+/// <summary>How much the stored texture may cost: <see cref="Game"/> follows the game's own habits for that kind of texture, <see cref="High"/> spends more space for fewer artefacts.</summary>
+public enum TextureQuality
+{
+    Game,
+    High,
+}
+
+/// <summary>How a picture is to be stored as a game texture: the format, the channel selectors the shader reads it through, the size and the number of mip levels.</summary>
+/// <param name="Swizzle">What each of the texture's four channels reads from, as letters: <c>R</c>, <c>G</c>, <c>B</c>, <c>A</c>, <c>0</c>, <c>1</c> (<c>RRR1</c> is a grey map, <c>RG11</c> a two-channel normal map).</param>
+/// <param name="Packing">What the encoder puts in the stored channels, so the picture ends up where the swizzle reads it.</param>
+public sealed record TexturePlan(TextureTarget Target, string Swizzle, int Width, int Height, int Mips, TexturePacking Packing, string Why);
+
+/// <summary>How the pixels of a picture fill the channels of a stored texture.</summary>
+public enum TexturePacking
+{
+    /// <summary>Red, green, blue and alpha as they are.</summary>
+    Colour,
+
+    /// <summary>The brightness of the picture in the one channel the format has (or in the red channel the swizzle repeats).</summary>
+    Luminance,
+
+    /// <summary>Red and green of a normal map in the two channels, the blue left for the shader to work out.</summary>
+    NormalXY,
+
+    /// <summary>The X of a normal in red and its Y in alpha, as the ASTC normal maps are kept.</summary>
+    NormalXA,
+}
+
+/// <summary>Decides how a new texture is stored so that it matches what the game would have done: by its name (which says what it is for), its size and its picture.</summary>
+/// <remarks>
+/// <para>
+/// The game's textures are named for their use (<c>_Alb</c> a colour, <c>_Nrm</c> a normal map, <c>_Rgh</c> a roughness mask), and the rules in <c>TextureRules.Generated.cs</c> were learnt from the name, its prefix and
+/// size of every texture the two games ship (see <c>tools/TextureRules</c>): the format each kind is made in, and the channel selectors its shader reads it through. That reproduces the game's own choice for about
+/// nine textures in ten in Tears of the Kingdom and three in four in Ocarina of Time. What is left is not in the name or the size: the Switch 2 game's tool picks an ASTC block size from the picture itself.
+/// </para>
+/// <para>
+/// The picture then corrects the guess where the guess would lose something: a colour with alpha cannot go in BC1; a normal map goes in the two-channel layout of its slot; a single-channel slot takes brightness.
+/// </para>
+/// </remarks>
+public static partial class TextureRules
+{
+    /// <summary>The largest side a new texture is made at; a larger picture is scaled down to it.</summary>
+    public const int MaxSide = 2048;
+
+    private static readonly string[] AstcLadder = ["12x12", "10x10", "10x8", "8x8", "8x6", "8x5", "6x6", "6x5", "5x5", "5x4", "4x4"];
+
+    /// <summary>The format the game would have made a texture of this name and size in, ignoring its picture.</summary>
+    public static TextureTarget Choose(TextureGame game, string name, int width, int height) =>
+        Learned(game, TextureName.Role(name), TextureName.Prefix(name), width, height);
+
+    /// <summary>The channel selectors the game gave a texture of this name in this format.</summary>
+    public static string Swizzle(TextureGame game, string name, string family) => LearnedSwizzle(game, TextureName.Role(name), family);
+
+    /// <summary>The number of mip levels the game gives a texture of this size: every level down to one pixel, except the 16-bit maps and lightmaps it keeps whole.</summary>
+    public static int MipCount(TextureTarget target, int width, int height) =>
+        target.Family is "R16" or "RGBA16F" or "R11G11B10" ? 1 : 1 + (int)Math.Floor(Math.Log2(Math.Max(1, Math.Max(width, height))));
+
+    public static TexturePlan Plan(TextureGame game, string name, int width, int height, PictureTraits picture, TextureQuality quality = TextureQuality.Game)
+    {
+        double scale = Math.Min(1.0, (double)MaxSide / Math.Max(width, height));
+        int w = Math.Max(1, (int)Math.Round(width * scale)), h = Math.Max(1, (int)Math.Round(height * scale));
+        string role = TextureName.Role(name);
+        TextureTarget target = role == TextureName.Unknown ? Guess(game, picture) : Choose(game, name, w, h);
+        string why = role == TextureName.Unknown ? "the name says nothing, so by the picture" : $"the game's own choice for {role} textures";
+        string swizzle = Swizzle(game, name, target.Family);
+        if (role == TextureName.Unknown) swizzle = DefaultSwizzle(target.Family, picture);
+
+        // The picture's alpha has nowhere to go in a format without it.
+        if (picture.HasAlpha && target.Family == "BC1")
+        {
+            // Every alpha colour the Switch 1 game ships is BC3 in sRGB; the Switch 2 game's colour is BC7 in sRGB as well.
+            target = new TextureTarget(game == TextureGame.Oot ? "BC7" : "BC3", true);
+            swizzle = "RGBA";
+            why += "; BC1 has no alpha, so " + target.Family;
+        }
+
+        if (quality == TextureQuality.High)
+        {
+            TextureTarget up = Raise(target);
+            if (up != target)
+            {
+                why += $"; raised from {target.Family} to {up.Family}";
+                target = up;
+            }
+        }
+
+        TexturePacking packing = PackingOf(target.Family, swizzle, picture);
+        // A picture with alpha keeps it even where the slot's usual selectors would have set alpha to one.
+        if (packing == TexturePacking.Colour && picture.HasAlpha && swizzle == "RGB1") swizzle = "RGBA";
+        return new TexturePlan(target, swizzle, w, h, MipCount(target, w, h), packing, why);
+    }
+
+    // A single channel, a two-channel normal or a colour, from what the format and swizzle hold.
+    private static TexturePacking PackingOf(string family, string swizzle, PictureTraits picture)
+    {
+        if (family is "BC4" or "R8" or "R16" || swizzle is "RRRR" or "RRR1" or "R000") return TexturePacking.Luminance;
+        if (swizzle == "RA01") return TexturePacking.NormalXA;
+        if (family is "BC5" or "BC5S" or "RG8" || swizzle is "RG11" or "RG01" or "RGGG" or "RRRG") return TexturePacking.NormalXY;
+        return TexturePacking.Colour;
+    }
+
+    // With no role to go by, the picture decides.
+    private static TextureTarget Guess(TextureGame game, PictureTraits picture)
+    {
+        if (picture.IsGrey && !picture.HasAlpha) return new TextureTarget("BC4", false);
+        if (picture.LooksLikeNormalMap) return game == TextureGame.Oot ? new TextureTarget("ASTC_5x5", false) : new TextureTarget("BC5", false);
+        if (picture.HasAlpha) return game == TextureGame.Oot ? new TextureTarget("BC7", true) : new TextureTarget("BC3", true);
+        return game == TextureGame.Oot ? new TextureTarget("BC1", true) : new TextureTarget("BC1", false);
+    }
+
+    private static string DefaultSwizzle(string family, PictureTraits picture) => family switch
+    {
+        "BC4" or "R8" => "RRR1",
+        "BC5" or "BC5S" or "RG8" => "RG11",
+        "ASTC_5x5" when picture.LooksLikeNormalMap => "RA01",
+        _ => picture.HasAlpha ? "RGBA" : "RGB1",
+    };
+
+    // The next format up in quality: BC1 colour becomes BC7, and an ASTC block becomes the next smaller. Formats that are already exact (one or two channels, BC7) stay.
+    private static TextureTarget Raise(TextureTarget target)
+    {
+        if (target.Family == "BC1") return new TextureTarget("BC7", target.Srgb);
+        if (target.Family == "BC3") return new TextureTarget("BC7", target.Srgb);
+        if (target.Family.StartsWith("ASTC_", StringComparison.Ordinal))
+        {
+            int at = Array.IndexOf(AstcLadder, target.Family[5..]);
+            if (at >= 0 && at < AstcLadder.Length - 1) return target with { Family = "ASTC_" + AstcLadder[Math.Min(at + 2, AstcLadder.Length - 1)] };
+        }
+
+        return target;
+    }
+}
