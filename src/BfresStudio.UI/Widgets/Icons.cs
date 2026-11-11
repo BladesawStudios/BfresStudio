@@ -62,41 +62,52 @@ public static class Icons
     /// <summary>A file box with a lid: the archive.</summary>
     public static void Archive(ImDrawListPtr draw, Vector2 c, uint color)
     {
-        draw.AddRect(c + new Vector2(-6f, -5f), c + new Vector2(6f, 5.5f), color, 2f, ImDrawFlags.None, 1.2f);
-        draw.AddLine(c + new Vector2(-6f, -1.5f), c + new Vector2(6f, -1.5f), color, 1.2f);
-        draw.AddLine(c + new Vector2(-2f, 1.5f), c + new Vector2(2f, 1.5f), color, 1.2f);
+        // A box with a solid lid and a latch: body tinted, lid and outline full colour.
+        draw.AddRectFilled(c + new Vector2(-7f, -6f), c + new Vector2(7f, 6.5f), Fade(color, 0.28f), 2.5f);
+        draw.AddRectFilled(c + new Vector2(-7f, -6f), c + new Vector2(7f, -2f), Fade(color, 0.85f), 2.5f, ImDrawFlags.RoundCornersTop);
+        draw.AddRect(c + new Vector2(-7f, -6f), c + new Vector2(7f, 6.5f), color, 2.5f, ImDrawFlags.None, 1.3f);
+        draw.AddRectFilled(c + new Vector2(-2.2f, 0f), c + new Vector2(2.2f, 2f), color, 1f);
     }
 
     /// <summary>A cube seen corner-on: a model.</summary>
     public static void Cube(ImDrawListPtr draw, Vector2 c, uint color)
     {
-        Vector2[] corners = new Vector2[6];
-        for (int i = 0; i < 6; i++)
-        {
-            float a = float.DegreesToRadians(30f + 60f * i);
-            corners[i] = c + new Vector2(MathF.Cos(a), MathF.Sin(a)) * 6.5f;
-        }
-
-        draw.AddPolyline(ref corners[0], 6, color, ImDrawFlags.Closed, 1.2f);
-        for (int i = 1; i < 6; i += 2) draw.AddLine(c, corners[i], color, 1.1f);
+        // Three shaded faces, lightest on top, so it reads as a solid.
+        const float r = 7.5f, h = r * 0.866f, s = r * 0.5f;
+        Vector2 top = c + new Vector2(0, -r), ur = c + new Vector2(h, -s), lr = c + new Vector2(h, s), bottom = c + new Vector2(0, r), ll = c + new Vector2(-h, s), ul = c + new Vector2(-h, -s);
+        Face(draw, [top, ur, c, ul], Fade(color, 0.95f));
+        Face(draw, [ul, c, bottom, ll], Fade(color, 0.35f));
+        Face(draw, [c, ur, lr, bottom], Fade(color, 0.6f));
+        Vector2[] hex = [top, ur, lr, bottom, ll, ul];
+        draw.AddPolyline(ref hex[0], 6, Fade(0xFF111111, 0.9f), ImDrawFlags.Closed, 1f);
+        draw.AddLine(c, ul, 0xE6111111, 1f);
+        draw.AddLine(c, ur, 0xE6111111, 1f);
+        draw.AddLine(c, bottom, 0xE6111111, 1f);
     }
 
     /// <summary>A triangle with a vertex marked at each corner: a mesh.</summary>
     public static void Mesh(ImDrawListPtr draw, Vector2 c, uint color)
     {
-        // A quad split by a diagonal into two triangles, a vertex at each corner; not a bare triangle, which reads as a warning sign.
-        Vector2 a = c + new Vector2(-5f, -4f), b = c + new Vector2(5.5f, -5f), d = c + new Vector2(5f, 4.5f), e = c + new Vector2(-5.5f, 5f);
-        draw.AddQuad(a, b, d, e, color, 1.2f);
-        draw.AddLine(a, d, color, 1f);
-        foreach (Vector2 p in new[] { a, b, d, e }) draw.AddCircleFilled(p, 1.6f, color, 8);
+        // A low-poly gem of two faces with a vertex marked at each corner; a kite, not a bare triangle, which reads as a warning sign.
+        Vector2 top = c + new Vector2(0, -7f), left = c + new Vector2(-6.5f, 1.5f), right = c + new Vector2(6.5f, 1.5f), front = c + new Vector2(0, 7f);
+        Face(draw, [top, left, front], Fade(color, 0.4f));
+        Face(draw, [top, right, front], Fade(color, 0.8f));
+        Vector2[] outline = [top, left, front, right];
+        draw.AddPolyline(ref outline[0], 4, color, ImDrawFlags.Closed, 1.2f);
+        draw.AddLine(top, front, color, 1f);
+        foreach (Vector2 p in outline) draw.AddCircleFilled(p, 1.7f, color, 8);
     }
 
     /// <summary>A bone: a slanted shaft with a joint at each end.</summary>
     public static void Bone(ImDrawListPtr draw, Vector2 c, uint color)
     {
-        draw.AddLine(c + new Vector2(-4.5f, 4.5f), c + new Vector2(4.5f, -4.5f), color, 1.6f);
-        draw.AddCircleFilled(c + new Vector2(-4.5f, 4.5f), 2.4f, color, 10);
-        draw.AddCircleFilled(c + new Vector2(4.5f, -4.5f), 2.4f, color, 10);
+        // An octahedral bone, as in Blender: a tapered diamond from a round joint to a point.
+        Vector2 head = c + new Vector2(-5f, 5f), tail = c + new Vector2(6f, -6f), along = Vector2.Normalize(tail - head), side = new Vector2(-along.Y, along.X);
+        Vector2 waist = head + (tail - head) * 0.3f;
+        Vector2[] body = [head, waist + side * 3.2f, tail, waist - side * 3.2f];
+        Face(draw, body, Fade(color, 0.55f));
+        draw.AddPolyline(ref body[0], 4, color, ImDrawFlags.Closed, 1.2f);
+        draw.AddCircleFilled(head, 2.6f, color, 12);
     }
 
     private static void Ellipse(ImDrawListPtr draw, Vector2 c, float rx, float ry, uint color)
@@ -125,6 +136,8 @@ public static class Icons
 
         draw.AddConvexPolyFilled(ref points[0], points.Length, color);
     }
+
+    private static void Face(ImDrawListPtr draw, Vector2[] points, uint color) => draw.AddConvexPolyFilled(ref points[0], points.Length, color);
 
     private static uint Fade(uint color, float alpha)
     {
