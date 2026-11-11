@@ -12,6 +12,7 @@ namespace BfresStudio.UI;
 public sealed class MaterialsPage(StudioState state, FrameImage images)
 {
     private const float Thumb = 72f;
+    private readonly AddMaterialPicker _picker = new(state);
 
     public void Draw()
     {
@@ -22,6 +23,7 @@ public sealed class MaterialsPage(StudioState state, FrameImage images)
         }
 
         Grid(document);
+        _picker.Draw();
         if (state.SelectedMaterial is not { } selected) return;
         MaterialData material = document.Models[selected.Model].Materials[selected.Material];
         Shader(material);
@@ -34,6 +36,9 @@ public sealed class MaterialsPage(StudioState state, FrameImage images)
     {
         using Section section = Section.Begin("Materials");
         if (!section.Open) return;
+        ImGui.BeginDisabled(document.Editor is null);
+        if (ImGui.Button("Add Material...")) _picker.Open();
+        ImGui.EndDisabled();
         if (document.MaterialCount == 0)
         {
             GeneralPage.Dim("This file has no materials.");

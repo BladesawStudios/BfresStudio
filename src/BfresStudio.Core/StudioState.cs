@@ -192,6 +192,12 @@ public sealed class StudioState
 
     public event Action? OpenRequested;
 
+    /// <summary>Every kind of material the game has, once its models have been read; null until then.</summary>
+    public MaterialCatalogue? Catalogue { get; set; }
+
+    /// <summary>What the catalogue is doing ("Reading materials: 250 of 7,896 models"), or null.</summary>
+    public string? CatalogueStatus { get; set; }
+
     /// <summary>Raised when the user asks to add a texture from a picture file; the app asks which file and makes the edit.</summary>
     public event Action? AddTextureRequested;
 

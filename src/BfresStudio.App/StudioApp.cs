@@ -85,6 +85,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.DocumentEdited += geometry => _renderer.Edited(_state.Document, geometry);
         _state.OpenRequested += PickFile;
         _state.AddTextureRequested += AddTexture;
+        _state.DocumentChanged += StartCatalogue;
         if (startupMode is { } mode) _state.Viewport.Mode = mode;
         if (startupFile is not null) OpenFile(startupFile);
     }
@@ -115,6 +116,35 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         {
             _state.Message = e.Message;
         }
+    }
+
+    // The game's materials are read once per romfs on a worker thread and kept in a file; until they are there the Add Material window says so.
+    private string? _catalogueRomfs;
+
+    private void StartCatalogue()
+    {
+        if (_state.Document is not { } document) return;
+        string? romfs = ModelFiles.FindRomfs(document.Path) ?? _state.Settings.RomfsPaths.FirstOrDefault(ModelFiles.HasDictionaries);
+        if (romfs is null || romfs == _catalogueRomfs) return;
+        _catalogueRomfs = romfs;
+        _state.Catalogue = MaterialCatalogueBuilder.LoadSaved(romfs);
+        if (_state.Catalogue is not null) return;
+        _state.CatalogueStatus = "Reading the game's materials...";
+        Task.Run(() =>
+        {
+            try
+            {
+                using BfShaderSharp.Assets.RomfsFiles files = new(romfs);
+                MaterialCatalogue built = MaterialCatalogueBuilder.Build(romfs, files.ExternalNames(), new Progress<string>(text => _state.CatalogueStatus = text));
+                if (built.Kinds.Count > 0) MaterialCatalogueBuilder.Save(romfs, built);
+                _state.Catalogue = built;
+                _state.CatalogueStatus = built.Kinds.Count == 0 ? "No model files were found in this romfs." : null;
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
+            {
+                _state.CatalogueStatus = $"The game's materials could not be read: {e.Message}";
+            }
+        });
     }
 
     private void PickRomfs()

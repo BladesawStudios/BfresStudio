@@ -33,10 +33,23 @@ public static class BfresImporter
         {
             string? file = files.TextureFile(name) ?? (unify.TargetOf(name) is { } target ? files.TextureFile(target) : null);
             return file is null ? null : files.Read(file);
-        }, files.ExternalNames());
+        }, files.ExternalNames(), ReadModel(romfs));
     }
 
-    public static ModelDocument Read(byte[] bytes, string path, Func<string, byte[]?>? external = null, IReadOnlyDictionary<ulong, string>? names = null)
+    // Reads a model file of the game (decompressed) by its path relative to the romfs, for a material to be copied from.
+    private static Func<string, byte[]?> ReadModel(string romfs)
+    {
+        ZsDicSharp.ZsDic? dictionaries = null;
+        return relative =>
+        {
+            string path = Path.Combine(romfs, relative);
+            if (!File.Exists(path)) return null;
+            dictionaries ??= ZsDicSharp.ZsDic.FromRomfs(romfs);
+            return dictionaries.DecompressFile(path);
+        };
+    }
+
+    public static ModelDocument Read(byte[] bytes, string path, Func<string, byte[]?>? external = null, IReadOnlyDictionary<ulong, string>? names = null, Func<string, byte[]?>? readExample = null)
     {
         ResFile file;
         try { file = BfresFile.Read(bytes); }
@@ -50,7 +63,7 @@ public static class BfresImporter
                 try { foreach (BntxTexture texture in BntxFile.Load(embedded.Value.Data.Span).Textures) wanted.Add(texture.Name); }
                 catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
         var (infos, images) = TextureLoader.Load(file, wanted, external);
-        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images, new BfresEditor(file));
+        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images, new BfresEditor(file, readExample));
     }
 
     private static ModelData Model(ResModel model, IReadOnlyDictionary<ulong, string>? names)
@@ -217,7 +230,7 @@ public static class BfresImporter
         }
     }
 
-    private static MaterialData Material(BfresSharp.Model.Material.Material material, IReadOnlyDictionary<ulong, string>? names)
+    internal static MaterialData Material(BfresSharp.Model.Material.Material material, IReadOnlyDictionary<ulong, string>? names)
     {
         BfresSharp.Model.Material.ShaderAssign assign = material.ShaderAssign;
         var options = assign.ShaderOptions.Select(o => new KeyValuePair<string, string>(Named(o.Key, names), o.Value)).ToList();

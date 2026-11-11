@@ -14,7 +14,7 @@ namespace BfresStudio.Import;
 /// Dirty compares the top of the undo stack with the one that was there when the file was last written, so undoing back to the saved state is clean again and a new edit after an undo never looks clean.
 /// </para>
 /// </remarks>
-public sealed class BfresEditor(ResFile file) : IModelEditor
+public sealed class BfresEditor(ResFile file, Func<string, byte[]?>? readModel = null) : IModelEditor
 {
     private sealed record Step(ModelEdit Edit, ModelDocument Before, ModelDocument After, Action Revert, Action Reapply);
 
@@ -75,6 +75,7 @@ public sealed class BfresEditor(ResFile file) : IModelEditor
         DeleteMaterial e => DeleteMaterialAt(doc, e),
         DeleteBone e => DeleteBoneAt(doc, e),
         AddTexture e => AddTextureTo(doc, e),
+        AddMaterial e => AddMaterialTo(doc, e),
         Batch e => Several(doc, e),
         _ => throw new InvalidOperationException("That edit is not supported."),
     };
@@ -221,6 +222,35 @@ public sealed class BfresEditor(ResFile file) : IModelEditor
             Images = image is null ? doc.Images : [.. doc.Images ?? [], image],
         };
         return (next, () => external.Data = before, () => external.Data = after);
+    }
+
+    // The material is read from the game's model it was found in and put at the end of the model's materials under its new name. Its textures are named, not carried, so they resolve from the game as they did there.
+    private (ModelDocument, Action, Action) AddMaterialTo(ModelDocument doc, AddMaterial e)
+    {
+        ResModel model = ModelAt(e.Model);
+        string name = e.Name.Trim();
+        if (name.Length == 0) throw new InvalidOperationException("A material needs a name.");
+        if (model.Materials.ContainsKey(name)) throw new InvalidOperationException($"\"{name}\" is already used.");
+        byte[]? bytes = readModel?.Invoke(e.Kind.ExampleFile) ?? throw new InvalidOperationException("The game's model files are needed to copy a material; add the romfs folder in Preferences.");
+        ResFile source = BfresFile.Read(bytes);
+        BfresSharp.Model.Material.Material? material = null;
+        foreach (ResModel candidate in source.Models.Values)
+            if (candidate.Materials.TryGetValue(e.Kind.ExampleMaterial, out BfresSharp.Model.Material.Material? found)) { material = found; break; }
+        if (material is null) throw new InvalidOperationException($"{e.Kind.ExampleMaterial} is no longer in {e.Kind.ExampleFile}.");
+        material.Name = name;
+        material.Visible = true;
+        int index = model.Materials.Count;
+        if (_materialOrder.TryGetValue(e.Model, out List<int>? order)) order.Add(-1);
+        model.Materials.Insert(index, name, material);
+        return (With(doc, e.Model, m => m with { Materials = [.. m.Materials, BfresImporter.Material(material, null)] }), () =>
+        {
+            model.Materials.RemoveAt(index);
+            order?.RemoveAt(order.Count - 1);
+        }, () =>
+        {
+            model.Materials.Insert(index, name, material);
+            order?.Add(-1);
+        });
     }
 
     private (ModelDocument, Action, Action) DeleteMaterialAt(ModelDocument doc, DeleteMaterial e)
