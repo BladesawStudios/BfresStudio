@@ -36,13 +36,33 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Pick pictures to add to this file's textures, in the formats the game uses for their names.");
         ImGui.SameLine();
-        if (ImGui.Button("Export Files...")) state.RequestExportTextures();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Turn pictures into the game's own texture files (TXTG or BNTX) in a folder.");
+        if (ImGui.Button("Make Game Files...")) state.RequestExportTextures();
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Turn picture files into the game's own texture files (TXTG or BNTX) in a folder.");
         ImGui.SameLine();
         bool high = state.HighQualityTextures;
         if (ImGui.Checkbox("High quality", ref high)) state.HighQualityTextures = high;
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Make the texture in a better format than the game used for that kind of texture.");
+        ExportRow(document);
         ImGui.Dummy(new Vector2(0, 2));
+    }
+
+    private static readonly string[] KindNames = ["PNG (as the game reads it)", "PNG (channels as stored)", "DDS (every mip, stored format)"];
+
+    // Writes this file's textures out as image files: the picked one or all of them.
+    private void ExportRow(ModelDocument document)
+    {
+        bool picked = state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count;
+        ImGui.BeginDisabled(document.Editor is null || !picked);
+        if (ImGui.Button("Export Selected...")) state.RequestExportImages(false);
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.BeginDisabled(document.Editor is null || document.Textures.Count == 0);
+        if (ImGui.Button("Export All...")) state.RequestExportImages(true);
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(220);
+        int kind = (int)state.ImageKind;
+        if (ImGui.Combo("##imagekind", ref kind, KindNames, KindNames.Length)) state.ImageKind = (ImageFileKind)kind;
     }
 
     private void Grid(ModelDocument document)

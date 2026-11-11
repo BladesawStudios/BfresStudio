@@ -214,6 +214,14 @@ public sealed class StudioState
 
     public void RequestExportTextures() => ExportTexturesRequested?.Invoke();
 
+    /// <summary>Raised when the user asks to write the file's textures as image files into a folder: all of them or only the selected one, in the given kind.</summary>
+    public event Action<bool, ImageFileKind>? ExportImagesRequested;
+
+    /// <summary>How the Textures tab writes image files.</summary>
+    public ImageFileKind ImageKind { get; set; }
+
+    public void RequestExportImages(bool all) => ExportImagesRequested?.Invoke(all, ImageKind);
+
     public event Action? BrowseRomfsRequested;
 
     /// <summary>Asks the app to let the user pick a folder to add to <see cref="StudioSettings.RomfsPaths"/>.</summary>

@@ -86,6 +86,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.OpenRequested += PickFile;
         _state.AddTextureRequested += AddTextures;
         _state.ExportTexturesRequested += ExportTextures;
+        _state.ExportImagesRequested += ExportImages;
         _state.DocumentChanged += StartCatalogue;
         if (startupMode is { } mode) _state.Viewport.Mode = mode;
         if (startupFile is not null) OpenFile(startupFile);
@@ -134,6 +135,26 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
 
             _state.Edit(edits.Count == 1 ? edits[0] : new Batch($"Add {edits.Count} Textures", edits));
             if (_state.Message is null) _state.Message = $"Added {edits.Count} texture{(edits.Count == 1 ? "" : "s")} as {GameProfiles.Name(game)} would store them. Plug them into materials on the Materials tab.";
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
+        {
+            _state.Message = e.Message;
+        }
+    }
+
+    // The file's own textures as image files in a folder: the selected one or all of them, as it is now (edits included, saved or not).
+    private void ExportImages(bool all, ImageFileKind kind)
+    {
+        if (_state.Document is not { Editor: { } editor } document) return;
+        HashSet<string>? names = all ? null : _state.SelectedTexture >= 0 && _state.SelectedTexture < document.Textures.Count ? [document.Textures[_state.SelectedTexture].Name] : null;
+        if (!all && names is null) return;
+        DialogResult folder = Dialog.FolderPicker(Path.GetDirectoryName(document.Path));
+        if (!folder.IsOk) return;
+        try
+        {
+            List<string> skipped = [];
+            List<string> written = TextureImages.Write(editor.Write(), names, kind, folder.Path, skipped);
+            _state.Message = $"Wrote {written.Count} image file{(written.Count == 1 ? "" : "s")} to {folder.Path}." + (skipped.Count == 0 ? "" : $" Skipped {skipped.Count}: {skipped[0]}");
         }
         catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
         {

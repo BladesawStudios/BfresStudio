@@ -119,4 +119,36 @@ public sealed class TextureBakerTests
         editor.Undo();
         Assert.Equal(before, editor.Write());
     }
+
+    [Theory]
+    [InlineData(ImageFileKind.Png)]
+    [InlineData(ImageFileKind.PngStored)]
+    [InlineData(ImageFileKind.Dds)]
+    public void AnAddedTextureIsExportedAsAnImageFileThatReadsBack(ImageFileKind kind)
+    {
+        ModelDocument document = BfresImporter.Read(BfresImporterTests.Triangle(default), "t.bfres");
+        IModelEditor editor = document.Editor!;
+        TexturePlan plan = TextureRules.Plan(TextureGame.Oot, "Mt_New_Alb", 16, 16, new PictureTraits(false, false, false));
+        editor.Apply(document, new AddTexture("Mt_New_Alb", 16, 16, Ramp(16), plan));
+        string folder = Path.Combine(Path.GetTempPath(), "bfresstudio_img_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            List<string> skipped = [];
+            List<string> paths = TextureImages.Write(editor.Write(), new HashSet<string> { "Mt_New_Alb", "Missing" }, kind, folder, skipped);
+            string path = Assert.Single(paths);
+            Assert.EndsWith(TextureImages.Extension(kind), path);
+            Assert.Single(skipped);
+            byte[] bytes = File.ReadAllBytes(path);
+            if (kind == ImageFileKind.Dds) Assert.True(TexSharp.DdsImage.IsDds(bytes));
+            else
+            {
+                LoadedPicture picture = TextureBaker.Read(path);
+                Assert.Equal((16, 16), (picture.Width, picture.Height));
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
+    }
 }
