@@ -51,7 +51,7 @@ public sealed class GeneralPage(StudioState state)
             BoneData bone = model.Skeleton[picked.Bone];
             using Section section = Section.Begin("Bone");
             if (!section.Open) return;
-            Props.Clipped("Name", bone.Name);
+            if (Props.Editable("Name", $"bone{picked.Model}.{picked.Bone}", bone.Name) is { } boneName) state.Edit(new RenameBone(picked.Model, picked.Bone, boneName));
             Props.Clipped("Parent", bone.Parent >= 0 && bone.Parent < model.Skeleton.Count ? model.Skeleton[bone.Parent].Name : "none");
             Props.Value("Position", Triple(bone.Position, "0.###"));
             Props.Value("Rotation", Triple(bone.RotationDegrees, "0.#"));
@@ -64,7 +64,7 @@ public sealed class GeneralPage(StudioState state)
             ShapeData shape = model.Shapes[s.Shape];
             using Section section = Section.Begin("Object");
             if (!section.Open) return;
-            Props.Clipped("Name", shape.Name);
+            if (Props.Editable("Name", $"shape{s.Model}.{s.Shape}", shape.Name) is { } shapeName) state.Edit(new RenameShape(s.Model, s.Shape, shapeName));
             Props.Clipped("Material", shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count ? model.Materials[shape.MaterialIndex].Name : "none");
             Props.Value("Triangles", (shape.Indices.Length / 3).ToString("N0"));
             Props.Value("Vertices", shape.VertexCount.ToString("N0"));

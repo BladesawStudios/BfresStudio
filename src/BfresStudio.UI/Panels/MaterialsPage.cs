@@ -83,11 +83,12 @@ public sealed class MaterialsPage(StudioState state, FrameImage images)
         else state.SelectMaterial(new MaterialSelection(model, material));
     }
 
-    private static void Shader(MaterialData material)
+    private void Shader(MaterialData material)
     {
         using Section section = Section.Begin("Shader");
         if (!section.Open) return;
-        Props.Clipped("Name", material.Name);
+        if (Props.Editable("Name", $"material{state.SelectedMaterial?.Model}.{state.SelectedMaterial?.Material}", material.Name) is { } name && state.SelectedMaterial is { } picked)
+            state.Edit(new RenameMaterial(picked.Model, picked.Material, name));
         Props.Clipped("Archive", material.ShaderArchive);
         Props.Clipped("Shading Model", material.ShadingModel);
         Props.Value("Parameters", material.ParameterCount.ToString());

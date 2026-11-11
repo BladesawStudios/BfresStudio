@@ -19,6 +19,7 @@ public sealed class StudioShell
     private readonly ViewportPanel _viewport;
     private readonly SettingsWindow _settings;
     private readonly RomfsOfferDialog _offer;
+    private readonly UnsavedDialog _unsaved;
 
     public StudioShell(StudioState state, ViewportRenderer renderer, string rendererName)
     {
@@ -30,6 +31,7 @@ public sealed class StudioShell
         _viewport = new ViewportPanel(state, renderer);
         _settings = new SettingsWindow(state);
         _offer = new RomfsOfferDialog(state);
+        _unsaved = new UnsavedDialog(state);
     }
 
     public bool Draw(System.Numerics.Vector2 window)
@@ -43,15 +45,21 @@ public sealed class StudioShell
         _statusBar.Draw(_layout.StatusBar);
         _settings.Draw(window);
         _offer.Draw(window);
+        _unsaved.Draw(window);
         return quit;
     }
 
-    // Ctrl+O and Ctrl+, work anywhere except while a text field has the keyboard, and not under the preferences window.
+    // The shortcuts work anywhere except while a text field has the keyboard, and not under a window that asks something.
     private void Shortcuts()
     {
         var io = ImGui.GetIO();
-        if (!io.KeyCtrl || io.WantTextInput || _state.SettingsOpen || _state.RomfsOffer is not null) return;
+        if (io.WantTextInput || _state.SettingsOpen || _state.RomfsOffer is not null || _state.PendingAfterUnsaved is not null) return;
+        if (ImGui.IsKeyPressed(ImGuiKey.Delete, false)) DeleteSelection.Run(_state);
+        if (!io.KeyCtrl) return;
         if (ImGui.IsKeyPressed(ImGuiKey.O, false)) _state.RequestOpen();
         if (ImGui.IsKeyPressed(ImGuiKey.Comma, false)) _state.SettingsOpen = true;
+        if (ImGui.IsKeyPressed(ImGuiKey.S, false)) { if (io.KeyShift) _state.RequestSaveAs(); else _state.RequestSave(); }
+        if (ImGui.IsKeyPressed(ImGuiKey.Z, true)) { if (io.KeyShift) _state.Redo(); else _state.Undo(); }
+        if (ImGui.IsKeyPressed(ImGuiKey.Y, true)) _state.Redo();
     }
 }

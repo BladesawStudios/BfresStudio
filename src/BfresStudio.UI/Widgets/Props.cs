@@ -68,6 +68,27 @@ public static class Props
         if (shown != text && ImGui.IsItemHovered()) ImGui.SetTooltip(text);
     }
 
+    private static string _nameBuffer = "", _nameFor = "";
+
+    /// <summary>A name that can be typed over: returns the new name when Enter is pressed or the field is left after a change, else null. The field follows <paramref name="current"/> while it is not being edited, so undo shows.</summary>
+    public static string? Editable(string label, string id, string current)
+    {
+        Row(label);
+        if (_nameFor != id)
+        {
+            _nameFor = id;
+            _nameBuffer = current;
+        }
+
+        ImGui.SetNextItemWidth(-RightInset);
+        bool enter = ImGui.InputText("##" + id, ref _nameBuffer, 128, ImGuiInputTextFlags.EnterReturnsTrue);
+        bool left = ImGui.IsItemDeactivatedAfterEdit();
+        bool active = ImGui.IsItemActive();
+        string typed = _nameBuffer.Trim();
+        if (!active) _nameBuffer = current;
+        return (enter || left) && typed.Length > 0 && typed != current ? typed : null;
+    }
+
     // A value that may be wider than the row: it is cut from the left with dots (the end of a path or name is the part that matters) and shows in full as a tooltip.
     public static void Clipped(string label, string text)
     {

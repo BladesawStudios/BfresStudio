@@ -11,7 +11,7 @@ namespace BfresStudio.UI;
 /// </remarks>
 public sealed class TopBar(StudioState state)
 {
-    private const string FileMenu = "file menu";
+    private const string FileMenu = "file menu", EditMenu = "edit menu";
     private const float ButtonWidth = 46f;
 
     public bool Draw(Rect rect)
@@ -28,7 +28,6 @@ public sealed class TopBar(StudioState state)
         ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 0);
         ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);
         if (ImGui.Button("File")) ImGui.OpenPopup(FileMenu);
-        float menuEnd = ImGui.GetItemRectMax().X - origin.X;
         ImGui.SetNextWindowPos(new Vector2(ImGui.GetItemRectMin().X, ImGui.GetItemRectMax().Y + 3f));
         ImGui.SetNextWindowSizeConstraints(new Vector2(190, 0), new Vector2(float.MaxValue, float.MaxValue));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(4, 4));
@@ -36,18 +35,38 @@ public sealed class TopBar(StudioState state)
         if (ImGui.BeginPopup(FileMenu))
         {
             if (ImGui.MenuItem("Open...", "Ctrl+O")) state.RequestOpen();
+            if (ImGui.MenuItem("Save", "Ctrl+S", false, state.Document?.Editor is not null && state.Dirty)) state.RequestSave();
+            if (ImGui.MenuItem("Save As...", "Ctrl+Shift+S", false, state.Document?.Editor is not null)) state.RequestSaveAs();
+            ImGui.Separator();
             if (ImGui.MenuItem("Preferences...", "Ctrl+,")) state.SettingsOpen = true;
             ImGui.Separator();
             if (ImGui.MenuItem("Quit", "Alt+F4")) quit = true;
             ImGui.EndPopup();
         }
 
+        ImGui.SameLine(0f, 2f);
+        if (ImGui.Button("Edit")) ImGui.OpenPopup(EditMenu);
+        float menuEnd = ImGui.GetItemRectMax().X - origin.X;
+        ImGui.SetNextWindowPos(new Vector2(ImGui.GetItemRectMin().X, ImGui.GetItemRectMax().Y + 3f));
+        ImGui.SetNextWindowSizeConstraints(new Vector2(220, 0), new Vector2(float.MaxValue, float.MaxValue));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(4, 4));
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(6, 5));
+        if (ImGui.BeginPopup(EditMenu))
+        {
+            if (ImGui.MenuItem(state.UndoLabel is { } undo ? $"Undo {undo}" : "Undo", "Ctrl+Z", false, state.UndoLabel is not null)) state.Undo();
+            if (ImGui.MenuItem(state.RedoLabel is { } redo ? $"Redo {redo}" : "Redo", "Ctrl+Shift+Z", false, state.RedoLabel is not null)) state.Redo();
+            ImGui.Separator();
+            if (ImGui.MenuItem("Delete Selected Objects", "Delete", false, state.SelectedShapes.Count > 0 && state.Document?.Editor is not null)) DeleteSelection.Run(state);
+            ImGui.EndPopup();
+        }
+
+        ImGui.PopStyleVar(2);
         ImGui.PopStyleVar(2);
         ImGui.PopStyleColor();
         ImGui.PopStyleVar(2);
 
         float buttons = state.CustomTitleBar ? ButtonWidth * 3f : 0f, right = rect.Width - buttons;
-        string title = state.Document is { } document ? Path.GetFileName(document.Path) : "BfresStudio";
+        string title = state.Document is { } document ? Path.GetFileName(document.Path) + (state.Dirty ? " *" : "") : "BfresStudio";
         string shown = Props.Elide(title, Math.Max(40f, right - menuEnd - 40f));
         Vector2 size = ImGui.CalcTextSize(shown);
         float center = Math.Clamp(rect.Width / 2f, menuEnd + 20f + size.X / 2f, Math.Max(right - 20f - size.X / 2f, menuEnd + 20f + size.X / 2f));

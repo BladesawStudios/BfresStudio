@@ -22,6 +22,51 @@ public sealed class OutlinerPanel(StudioState state)
 
     private bool Filtering => _filter.Length > 0;
 
+    // The row being renamed and what is typed, and whether the click that just came through Row hit its eye.
+    private string? _renaming;
+    private string _renameText = "";
+    private bool _renameFocus;
+    private static bool _eyeHit;
+
+    private void StartRename(string id, string current)
+    {
+        _renaming = id;
+        _renameText = current;
+        _renameFocus = true;
+    }
+
+    // Draws the text field in place of the row being renamed. Returns true while it is the one being renamed; newName is set on the frame the name is committed (Enter, or leaving the field after a change).
+    private bool Renaming(string id, string current, int depth, out string? newName)
+    {
+        newName = null;
+        if (_renaming != id) return false;
+        float left = 4f + depth * Indent + 37f - 6f;
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + left);
+        ImGui.SetNextItemWidth(-6f);
+        if (_renameFocus)
+        {
+            ImGui.SetKeyboardFocusHere();
+            _renameFocus = false;
+        }
+
+        bool enter = ImGui.InputText("##rename", ref _renameText, 128, ImGuiInputTextFlags.EnterReturnsTrue | ImGuiInputTextFlags.AutoSelectAll);
+        bool left2 = ImGui.IsItemDeactivated();
+        if (ImGui.IsKeyPressed(ImGuiKey.Escape))
+        {
+            _renaming = null;
+            return true;
+        }
+
+        if (enter || left2)
+        {
+            string typed = _renameText.Trim();
+            if (typed.Length > 0 && typed != current) newName = typed;
+            _renaming = null;
+        }
+
+        return true;
+    }
+
     public void Draw(Rect rect)
     {
         Area.Begin("Outliner", rect, Theme.Area);
@@ -115,8 +160,22 @@ public sealed class OutlinerPanel(StudioState state)
                     bool picked = state.SelectedShapes.Contains(new ShapeSelection(m, s));
                     bool empty = shape.Indices.Length == 0;
                     string tip = $"{shape.Name}\nMaterial: {(shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count ? model.Materials[shape.MaterialIndex].Name : "none")}\n{shape.Indices.Length / 3:N0} triangles, {shape.VertexCount:N0} vertices" + (empty ? "\nDraws nothing" : "");
-                    if (Row(depth + 1, id + "/" + s, Glyph.Mesh, shape.Name, empty ? "empty" : null, null, picked, tip, out _, dim: empty))
-                        state.SelectShape(picked && state.SelectedShapes.Count == 1 ? null : new ShapeSelection(m, s));
+                    bool materialKnown = shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count;
+                    bool shown = !materialKnown || !state.IsHidden(m, shape.MaterialIndex);
+                    string rowId = id + "/" + s;
+                    if (Renaming(rowId, shape.Name, depth + 1, out string? newName))
+                    {
+                        if (newName is not null) state.Edit(new RenameShape(m, s, newName));
+                    }
+                    else
+                    {
+                        bool clicked = Row(depth + 1, rowId, Glyph.Mesh, shape.Name, empty ? "empty" : null, null, picked, tip, out _, dim: empty, selectable: true, eye: materialKnown ? (shown ? 1 : 0) : -1);
+                        if (_eyeHit && materialKnown) state.SetMaterialHidden(m, shape.MaterialIndex, shown);
+                        else if (clicked) state.SelectShape(picked && state.SelectedShapes.Count == 1 ? null : new ShapeSelection(m, s));
+                        if (picked && state.SelectedShapes.Count == 1 && ImGui.IsKeyPressed(ImGuiKey.F2, false) && !ImGui.GetIO().WantTextInput) StartRename(rowId, shape.Name);
+                        if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && !_eyeHit) StartRename(rowId, shape.Name);
+                    }
+
                     matched++;
                 }
         }
@@ -167,9 +226,20 @@ public sealed class OutlinerPanel(StudioState state)
             string id = key + "/" + i;
             bool parent = kids.Count > 0;
             bool picked = state.SelectedBone is { } sel && sel.Model == model && sel.Bone == i;
-            bool clicked = Row(level, id, Glyph.Bone, bone.Name, parent ? kids.Count.ToString() : null, parent ? Expandable(id, level - depth < OpenDepth) : null, picked, BoneTip(bone), out bool toggled, selectable: true);
-            if (toggled) Toggle(id);
-            else if (clicked) state.SelectBone(picked ? null : new BoneSelection(model, i));
+            if (Renaming(id, bone.Name, level, out string? newName))
+            {
+                if (newName is not null) state.Edit(new RenameBone(model, i, newName));
+            }
+            else
+            {
+                bool clicked = Row(level, id, Glyph.Bone, bone.Name, parent ? kids.Count.ToString() : null, parent ? Expandable(id, level - depth < OpenDepth) : null, picked, BoneTip(bone), out bool toggled, selectable: true, eye: bone.Visible ? 1 : 0);
+                if (_eyeHit) state.Edit(new SetBoneVisible(model, i, !bone.Visible));
+                else if (toggled) Toggle(id);
+                else if (clicked) state.SelectBone(picked ? null : new BoneSelection(model, i));
+                if (picked && ImGui.IsKeyPressed(ImGuiKey.F2, false) && !ImGui.GetIO().WantTextInput) StartRename(id, bone.Name);
+                if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && !_eyeHit && !toggled) StartRename(id, bone.Name);
+            }
+
             if (Matches(bone.Name)) matched++;
             if (parent && IsOpen(id, level - depth < OpenDepth)) foreach (int c in kids) Walk(c, level + 1);
         }
@@ -220,12 +290,20 @@ public sealed class OutlinerPanel(StudioState state)
 
     // One row of the tree, the full width of the area: the disclosure triangle (for a row that can open), a glyph, the name cut to fit, and a dim detail at the right. Returns whether it was clicked
     // (and, for a row that can open, <paramref name="toggled"/> says the click was on it); the tooltip is the full text.
-    private static bool Row(int depth, string id, Glyph glyph, string label, string? detail, bool? open, bool selected, string? tip, out bool toggled, bool dim = false, bool selectable = false)
+    private static bool Row(int depth, string id, Glyph glyph, string label, string? detail, bool? open, bool selected, string? tip, out bool toggled, bool dim = false, bool selectable = false, int eye = -1)
     {
+        _eyeHit = false;
         float height = Theme.RowHeight, width = ImGui.GetContentRegionAvail().X;
         Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(width, height);
         bool clicked = ImGui.InvisibleButton(id, new Vector2(width, height));
         bool hot = ImGui.IsItemHovered();
+        Vector2 eyeAt = new(max.X - 14f, (min.Y + max.Y) / 2f);
+        if (clicked && eye >= 0 && Vector2.Distance(ImGui.GetMousePos(), eyeAt) < 10f)
+        {
+            _eyeHit = true;
+            clicked = false;
+        }
+
         float arrowEdge = min.X + 4f + depth * Indent + 16f;
         toggled = clicked && open is not null && (!selectable || ImGui.GetMousePos().X < arrowEdge);
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
@@ -253,11 +331,12 @@ public sealed class OutlinerPanel(StudioState state)
             default: Icons.Bone(draw, center, icon); break;
         }
 
-        float textX = left + 37f, detailWidth = detail is null ? 0f : ImGui.CalcTextSize(detail).X, room = max.X - 8f - detailWidth - (detail is null ? 0f : 8f) - textX;
+        float textX = left + 37f, detailWidth = detail is null ? 0f : ImGui.CalcTextSize(detail).X, room = max.X - (eye >= 0 ? 26f : 8f) - detailWidth - (detail is null ? 0f : 8f) - textX;
         string shown = Props.Elide(label, room);
         float textY = middle - ImGui.GetTextLineHeight() / 2f;
         draw.AddText(new Vector2(textX, textY), text, shown);
-        if (detail is not null) draw.AddText(new Vector2(max.X - 8f - detailWidth, textY), selected ? ImGui.GetColorU32(Theme.TextBright with { W = 0.8f }) : faint, detail);
+        if (eye >= 0 && (hot || eye == 0 || selected)) Icons.Eye(draw, eyeAt, eye == 1, ImGui.GetColorU32(selected ? Theme.TextBright : eye == 0 ? Theme.TextDim : Theme.Text with { W = 0.75f }));
+        if (detail is not null) draw.AddText(new Vector2(max.X - (eye >= 0 ? 26f : 8f) - detailWidth, textY), selected ? ImGui.GetColorU32(Theme.TextBright with { W = 0.8f }) : faint, detail);
         if (hot && (tip is not null || shown != label)) ImGui.SetTooltip(tip ?? label);
         return clicked;
     }
