@@ -77,6 +77,18 @@ public sealed class NavigationTests
     }
 
     [Fact]
+    public void UnityWheelChangesTheFlySpeedWhileTheRightButtonIsHeld()
+    {
+        StudioSettings settings = new();
+        OrbitCamera camera = new();
+        float before = settings.FlySpeed, distance = camera.Distance;
+        new UnityNavigation().Apply(camera, Input(MouseButtons.Right, wheel: 2f), settings);
+        camera.Tick(1f);
+        Assert.True(settings.FlySpeed > before);
+        Assert.Equal(distance, camera.Distance);
+    }
+
+    [Fact]
     public void UnityFliesForwardWhenTheForwardKeyIsHeld()
     {
         OrbitCamera camera = new();

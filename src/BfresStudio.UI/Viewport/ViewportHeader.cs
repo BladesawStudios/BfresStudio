@@ -3,14 +3,18 @@ using ImGuiNET;
 
 namespace BfresStudio.UI;
 
-/// <summary>The header strip of the viewport: the View menu, the render mode menu, the lens switch and the overlays menu.</summary>
+/// <summary>The header strip of the viewport: the View menu and the lens switch on the left, the shading style buttons and the overlays menu on the right.</summary>
 /// <remarks>It edits the camera and the viewport settings in the state. The overlays menu is right-aligned, as in Blender, and the view entries show the numpad key that does the same.</remarks>
 public sealed class ViewportHeader(StudioState state)
 {
+    private static readonly string[] Lenses = ["Persp", "Ortho"];
+    private static readonly string[] Shadings = ["Wire", "Clay", "Textured", "Shaded"];
+    private static readonly string[] Tips = ["Wireframe", "Clay: grey and lit", "Textured (approximate): albedo textures", "Shaded: the game's own shaders"];
+
     public void Draw(float areaWidth)
     {
         Area.BeginHeader();
-        if (HeaderMenu.Begin("View"))
+        if (HeaderMenu.Begin("View", flat: true))
         {
             View("Front", "Numpad 1", ViewPreset.Front);
             View("Back", "Ctrl Numpad 1", ViewPreset.Back);
@@ -23,20 +27,23 @@ public sealed class ViewportHeader(StudioState state)
             HeaderMenu.End();
         }
 
+        // The lens is a joined pair of buttons, as the shading styles are: the one in use is lit.
         ImGui.SameLine();
-        if (HeaderMenu.Begin(state.Viewport.Mode.ToString()))
-        {
-            foreach (RenderMode mode in Enum.GetValues<RenderMode>())
-                if (ImGui.MenuItem(Label(mode), null, state.Viewport.Mode == mode)) state.Viewport.Mode = mode;
-            HeaderMenu.End();
-        }
+        int lens = state.Camera.Orthographic ? 1 : 0;
+        ImGui.PushID("lens");
+        if (Props.Strip(Props.StripWidth(Lenses), ref lens, Lenses, ["Perspective view", "Orthographic view"])) state.Camera.Orthographic = lens == 1;
+        ImGui.PopID();
+
+        // On the right, as in Blender: the shading style as one row of buttons, then the overlays menu.
+        float overlays = ImGui.CalcTextSize("Overlays").X + 16f + 22f, strip = Props.StripWidth(Shadings);
+        float left = ImGui.GetCursorPosX() + 12f;
+        ImGui.SameLine(Math.Max(left, areaWidth - overlays - strip - 16f));
+        int mode = (int)state.Viewport.Mode;
+        ImGui.PushID("shading");
+        if (Props.Strip(strip, ref mode, Shadings, Tips)) state.Viewport.Mode = (RenderMode)mode;
+        ImGui.PopID();
 
         ImGui.SameLine();
-        string lens = state.Camera.Orthographic ? "Orthographic" : "Perspective";
-        if (ImGui.Button(lens + "##lens", new Vector2(ImGui.CalcTextSize("Orthographic").X + 20f, ImGui.GetFrameHeight()))) state.Camera.Orthographic = !state.Camera.Orthographic;
-
-        float menuWidth = ImGui.CalcTextSize("Overlays").X + 16f + 22f;
-        ImGui.SameLine(areaWidth - menuWidth - 8f);
         if (HeaderMenu.Begin("Overlays"))
         {
             bool grid = state.Viewport.ShowGrid, axes = state.Viewport.ShowAxes;

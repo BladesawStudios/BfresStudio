@@ -20,9 +20,23 @@ namespace BfresStudio.Import;
 /// </remarks>
 public static class BfresImporter
 {
-    public static ModelDocument Load(string path, IEnumerable<string> romfsPaths) => Read(ModelFiles.ReadBytes(path, romfsPaths), path);
+    public static ModelDocument Load(string path, IEnumerable<string> romfsPaths)
+    {
+        IReadOnlyList<string> folders = [.. romfsPaths];
+        byte[] bytes = ModelFiles.ReadBytes(path, folders);
+        string? romfs = ModelFiles.FindRomfs(path) ?? folders.FirstOrDefault(ModelFiles.HasDictionaries);
+        if (romfs is null) return Read(bytes, path);
+        // Textures the file does not carry are looked up by name in the game's Tex folder, as the game does.
+        using BfShaderSharp.Assets.RomfsFiles files = new(romfs);
+        BfShaderSharp.Assets.UnifyTex unify = BfShaderSharp.Assets.UnifyTex.Load(files);
+        return Read(bytes, path, name =>
+        {
+            string? file = files.TextureFile(name) ?? (unify.TargetOf(name) is { } target ? files.TextureFile(target) : null);
+            return file is null ? null : files.Read(file);
+        });
+    }
 
-    public static ModelDocument Read(byte[] bytes, string path)
+    public static ModelDocument Read(byte[] bytes, string path, Func<string, byte[]?>? external = null)
     {
         ResFile file;
         try { file = BfresFile.Read(bytes); }
@@ -30,7 +44,7 @@ public static class BfresImporter
         if (file.Platform == BfresPlatform.WiiU) throw new InvalidDataException("Wii U BFRES files are not supported yet; only the Switch layout is read.");
         List<ModelData> models = [.. file.Models.Select(m => Model(m.Value))];
         var wanted = models.SelectMany(m => m.Materials).Select(AlbedoPicker.Pick).OfType<string>().ToHashSet();
-        var (infos, images) = TextureLoader.Load(file, wanted);
+        var (infos, images) = TextureLoader.Load(file, wanted, external);
         return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images);
     }
 

@@ -13,7 +13,9 @@ public sealed class UnityNavigation : INavigationStyle
     public void Apply(OrbitCamera camera, NavigationInput input, StudioSettings settings)
     {
         float direction = settings.InvertZoom ? -1f : 1f;
-        if (input.Hovered && input.Wheel != 0f) camera.ZoomSmooth(input.Wheel * settings.ZoomSpeed * direction);
+        // With the right button held the wheel sets how fast the camera flies, as in Unity; otherwise it zooms.
+        if (input.Wheel != 0f && input.Dragging && input.Has(MouseButtons.Right) && !input.Has(KeyModifiers.Alt)) settings.FlySpeed *= MathF.Pow(1.2f, input.Wheel);
+        else if (input.Hovered && input.Wheel != 0f) camera.ZoomSmooth(input.Wheel * settings.ZoomSpeed * direction);
         if (!input.Dragging) return;
         bool alt = input.Has(KeyModifiers.Alt);
         if (input.Has(MouseButtons.Middle)) camera.Pan(input.Delta.X, input.Delta.Y, input.ViewportHeight);

@@ -11,6 +11,8 @@
     <!-- BfresSharp comes from the copy inside Owl's own vendor tree, so the studio and the content library share one assembly. -->
     <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\lib\vendor\BfresSharp\src\BfresSharp\BfresSharp.csproj" />
     <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\lib\vendor\BfresSharp\lib\vendor\BntxSharp\src\BntxSharp\BntxSharp.csproj" />
+    <!-- The asset library finds a texture the model file does not carry in the game's Tex folder. -->
+    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\src\BfShaderSharp.Assets\BfShaderSharp.Assets.csproj" />
   </ItemGroup>
 
 </Project>

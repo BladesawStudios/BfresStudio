@@ -9,6 +9,9 @@ public static class Props
 {
     private const float RightInset = 8f;
 
+    // The sliders being dragged, as of the last frame: the bar is drawn before the widget runs, so it reads the state the widget left.
+    private static readonly HashSet<uint> _dragging = [];
+
     public static bool Check(string label, ref bool value)
     {
         Row(label);
@@ -22,8 +25,27 @@ public static class Props
     {
         Row(label);
         ImGui.PushID(label);
-        Fill();
+        float width = Math.Max(20f, ImGui.GetContentRegionAvail().X - RightInset), height = ImGui.GetFrameHeight();
+        Vector2 origin = ImGui.GetCursorScreenPos(), corner = origin + new Vector2(width, height);
+        uint id = ImGui.GetID("##value");
+        bool active = _dragging.Contains(id), hot = active || ImGui.IsMouseHoveringRect(origin, corner);
+        // The bar fills to the value and brightens when the pointer is over it and again while it is being dragged, so a grab is visible; ImGui's own grab and frame are left invisible.
+        ImDrawListPtr draw = ImGui.GetWindowDrawList();
+        draw.AddRectFilled(origin, corner, ImGui.GetColorU32(hot ? Theme.FieldHover : Theme.Field), Theme.WidgetRounding);
+        float fraction = max > min ? Math.Clamp((value - min) / (max - min), 0f, 1f) : 0f;
+        if (fraction > 0f)
+            draw.AddRectFilled(origin, new Vector2(origin.X + Math.Max(width * fraction, Theme.WidgetRounding * 2f), corner.Y), ImGui.GetColorU32(active ? Theme.AccentHover : hot ? Theme.Accent : Theme.AccentActive), Theme.WidgetRounding);
+        if (active) draw.AddRect(origin, corner, ImGui.GetColorU32(Theme.TextBright with { W = 0.55f }), Theme.WidgetRounding);
+        ImGui.PushStyleColor(ImGuiCol.FrameBg, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.FrameBgActive, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.SliderGrab, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.Border, Vector4.Zero);
+        ImGui.SetNextItemWidth(width);
         bool changed = ImGui.SliderFloat("##value", ref value, min, max, format);
+        if (ImGui.IsItemActive()) _dragging.Add(id); else _dragging.Remove(id);
+        ImGui.PopStyleColor(6);
         ImGui.PopID();
         return changed;
     }
@@ -41,7 +63,9 @@ public static class Props
     public static void Value(string label, string text)
     {
         Row(label);
-        ImGui.TextUnformatted(text);
+        string shown = Fit(text, ImGui.GetContentRegionAvail().X - RightInset);
+        ImGui.TextUnformatted(shown);
+        if (shown != text && ImGui.IsItemHovered()) ImGui.SetTooltip(text);
     }
 
     // A value that may be wider than the row: it is cut from the left with dots (the end of a path or name is the part that matters) and shows in full as a tooltip.
@@ -65,10 +89,27 @@ public static class Props
     {
         Row(label);
         ImGui.PushID(label);
+        bool changed = Strip(ImGui.GetContentRegionAvail().X - RightInset, ref selected, options);
+        ImGui.PopID();
+        return changed;
+    }
+
+    /// <summary>The natural width of a strip of joined buttons with these labels.</summary>
+    public static float StripWidth(ReadOnlySpan<string> options)
+    {
+        float total = 0f;
+        foreach (string option in options) total += ImGui.CalcTextSize(option).X + 26f;
+        return total;
+    }
+
+    /// <summary>A row of joined buttons, one selected, drawn at the cursor and filling <paramref name="width"/>; the caller owns the ID scope.</summary>
+    public static bool Strip(float width, ref int selected, ReadOnlySpan<string> options, string[]? tips = null)
+    {
         Vector2 origin = ImGui.GetCursorScreenPos();
-        float width = ImGui.GetContentRegionAvail().X - RightInset, height = ImGui.GetFrameHeight();
+        float height = ImGui.GetFrameHeight();
         // Each segment is as wide as its label plus padding, scaled so the row fills the field.
-        float[] weights = [.. options.ToArray().Select(o => ImGui.CalcTextSize(o).X + 26f)];
+        float texts = options.ToArray().Sum(o => ImGui.CalcTextSize(o).X), pad = Math.Clamp((width - texts) / Math.Max(options.Length, 1), 3f, 26f);
+        float[] weights = [.. options.ToArray().Select(o => ImGui.CalcTextSize(o).X + pad)];
         float scale = width / weights.Sum(), at = 0f;
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         bool changed = false;
@@ -85,16 +126,18 @@ public static class Props
             }
 
             bool on = selected == i, hot = ImGui.IsItemHovered();
+            if (hot && tips is not null && i < tips.Length) ImGui.SetTooltip(tips[i]);
             ImDrawFlags corners = i == 0 ? ImDrawFlags.RoundCornersLeft : i == options.Length - 1 ? ImDrawFlags.RoundCornersRight : ImDrawFlags.RoundCornersNone;
             draw.AddRectFilled(min, max, ImGui.GetColorU32(on ? Theme.Accent : hot ? Theme.ButtonHover : Theme.Button), Theme.WidgetRounding, corners);
             if (i > 0) draw.AddLine(min, new Vector2(min.X, max.Y), ImGui.GetColorU32(Theme.Outline));
-            Vector2 text = ImGui.CalcTextSize(options[i]);
-            draw.AddText(min + (new Vector2(each, height) - text) / 2f, ImGui.GetColorU32(on ? Theme.TextBright : Theme.Text), options[i]);
+            string shown = Elide(options[i], each - 1f);
+            Vector2 text = ImGui.CalcTextSize(shown);
+            draw.AddText(min + (new Vector2(each, height) - text) / 2f, ImGui.GetColorU32(on ? Theme.TextBright : Theme.Text), shown);
         }
 
-        ImGui.SetCursorScreenPos(new Vector2(origin.X, origin.Y + height));
-        ImGui.Dummy(Vector2.Zero);
-        ImGui.PopID();
+        // The cursor ends just after the strip on its line, so a caller may continue the line with SameLine or start the next one.
+        ImGui.SetCursorScreenPos(new Vector2(origin.X + width, origin.Y));
+        ImGui.Dummy(new Vector2(0, height));
         return changed;
     }
 
@@ -104,8 +147,19 @@ public static class Props
     {
         ImGui.AlignTextToFramePadding();
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);
-        ImGui.TextUnformatted(label);
+        string shown = Elide(label, Theme.LabelWidth - 12f);
+        ImGui.TextUnformatted(shown);
         ImGui.PopStyleColor();
+        if (shown != label && ImGui.IsItemHovered()) ImGui.SetTooltip(label);
         ImGui.SameLine(Theme.LabelWidth);
+    }
+
+    /// <summary>The text cut from the right with dots until it fits the width; unchanged when it already does. Used wherever text shares a line with a control, so it can never run under it.</summary>
+    public static string Elide(string text, float room)
+    {
+        if (ImGui.CalcTextSize(text).X <= room) return text;
+        int length = text.Length;
+        while (length > 1 && ImGui.CalcTextSize(text[..length] + "...").X > room) length--;
+        return text[..length].TrimEnd() + "...";
     }
 }

@@ -9,15 +9,16 @@ public static class HeaderMenu
 {
     private const float ArrowSpace = 22f;
 
-    public static bool Begin(string label)
+    /// <param name="flat">Draws it as Blender's menus are: plain text with no arrow and no background until the pointer is over it or it is open.</param>
+    public static bool Begin(string label, bool flat = false)
     {
-        Vector2 size = new(ImGui.CalcTextSize(label).X + 16f + ArrowSpace, ImGui.GetFrameHeight());
+        Vector2 size = new(ImGui.CalcTextSize(label).X + 16f + (flat ? 0f : ArrowSpace), ImGui.GetFrameHeight());
         Vector2 min = ImGui.GetCursorScreenPos();
-        ImGui.PushStyleColor(ImGuiCol.Button, Theme.Button);
+        ImGui.PushStyleColor(ImGuiCol.Button, flat && !ImGui.IsPopupOpen(label) ? Vector4.Zero : Theme.Button);
         bool clicked = ImGui.Button(label + "##menu", size);
         ImGui.PopStyleColor();
         Vector2 arrow = new(min.X + size.X - 14f, min.Y + size.Y / 2f);
-        ImGui.GetWindowDrawList().AddTriangleFilled(arrow + new Vector2(-4, -2), arrow + new Vector2(4, -2), arrow + new Vector2(0, 3), ImGui.GetColorU32(Theme.TextDim));
+        if (!flat) ImGui.GetWindowDrawList().AddTriangleFilled(arrow + new Vector2(-4, -2), arrow + new Vector2(4, -2), arrow + new Vector2(0, 3), ImGui.GetColorU32(Theme.TextDim));
         if (clicked) ImGui.OpenPopup(label);
         ImGui.SetNextWindowPos(new Vector2(min.X, min.Y + size.Y + 3f));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(4, 4));

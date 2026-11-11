@@ -35,6 +35,14 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
         bool hovered = ImGui.IsItemHovered(), dragging = ImGui.IsItemActive();
         bool overGizmo = _gizmo.Draw(draw, new Rect(origin.X, origin.Y, size.X, size.Y), state.Camera);
         _navigation.Update(hovered && !overGizmo, dragging, size.Y);
+        if (dragging && ImGui.IsMouseDown(ImGuiMouseButton.Right) && state.Settings.Navigation == NavigationStyle.Unity && !ImGui.GetIO().KeyAlt)
+        {
+            string speed = $"Fly speed {state.Settings.FlySpeed:0.00}   (scroll to change)";
+            Vector2 text = ImGui.CalcTextSize(speed), at = new(origin.X + (size.X - text.X) / 2f, origin.Y + size.Y - text.Y - 22f);
+            draw.AddRectFilled(at - new Vector2(10, 5), at + text + new Vector2(10, 5), ImGui.GetColorU32(new Vector4(0, 0, 0, 0.55f)), Theme.WidgetRounding);
+            draw.AddText(at, ImGui.GetColorU32(Theme.TextBright), speed);
+        }
+
         Area.End();
     }
 }

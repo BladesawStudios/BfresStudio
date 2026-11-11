@@ -45,11 +45,11 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
     public string Status => _status;
 
-    public bool Busy => _pack is { IsCompleted: false } || (_announced && _scene is null && _pack is { IsFaulted: false });
+    public bool Busy => _pack is { IsCompleted: false } || (_announced && _scene is null && _pack is { IsFaulted: false }) || _scene is { Warming: true };
 
-    public float Progress => -1f;
+    public float Progress => _scene is { Warming: true } warming ? warming.WarmProgress : -1f;
 
-    public string Activity => _pack is { IsCompleted: false } ? "Preparing the model for the game's renderer" : "Compiling the game's shaders for your GPU";
+    public string Activity => _pack is { IsCompleted: false } ? "Preparing the model for the game's renderer" : _scene is { Warming: true } warming ? $"Compiling the game's shaders for your GPU ({warming.WarmDone} of {warming.WarmTotal})" : "Compiling the game's shaders for your GPU";
 
     // The romfs the opened file sits in, else the first romfs path in Preferences that is a game folder.
     private string? Romfs() => (_document is null ? null : Import.ModelFiles.FindRomfs(_document.Path)) ?? _settings.RomfsPaths.FirstOrDefault(Import.ModelFiles.HasDictionaries);
@@ -69,6 +69,15 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         try
         {
             _scene ??= new Scene(_device, _diagnostics, _pack!.Result, _look);
+            if (_scene.Warming)
+            {
+                // The GPU compiles a shader the first time it is drawn, and each compile stalls the window. They are drawn one material at a time, a frame apiece, so the interface keeps
+                // redrawing and shows how far along it is, instead of freezing for the whole lot.
+                _scene.WarmStep(ToCamera(camera));
+                _status = "";
+                return null;
+            }
+
             return Draw(_scene, camera, width, height);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -151,15 +160,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
         bool settled = !changed && _still.ElapsedMilliseconds >= SettleMilliseconds;
         if (!changed && (_frameIsFine || !settled)) return _frame!;
-        Camera camera = new()
-        {
-            Eye = orbit.Eye,
-            Target = orbit.Target,
-            Up = orbit.Up,
-            FovRadians = float.DegreesToRadians(orbit.FovDegrees),
-            NearPlane = MathF.Max(orbit.NearPlane, 0.01f),
-            FarPlane = orbit.FarPlane,
-        };
+        Camera camera = ToCamera(orbit);
         // Full quality is the default; the cheaper moving picture is something the user opts into.
         bool cheap = _settings.FastShadedPreview && !settled;
         int w = cheap ? Math.Max(16, width / 2) : width, h = cheap ? Math.Max(16, height / 2) : height;
@@ -169,6 +170,16 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         else _status = "";
         return _frame;
     }
+
+    private static Camera ToCamera(OrbitCamera orbit) => new()
+    {
+        Eye = orbit.Eye,
+        Target = orbit.Target,
+        Up = orbit.Up,
+        FovRadians = float.DegreesToRadians(orbit.FovDegrees),
+        NearPlane = MathF.Max(orbit.NearPlane, 0.01f),
+        FarPlane = orbit.FarPlane,
+    };
 
     // Owl turns on zero-to-one depth and leaves its own targets and states bound; the studio's passes assume the OpenGL defaults.
     private void ResetState()
@@ -231,6 +242,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             _post = OotPost.From(environment.Palette);
             _scene = new SnapshotScene(null, null, OotLights.ToSun(environment), 20f, _probe.Textures, 1f, 0.15f, ["Mt_Skin", "Mt_Face"], new SubsurfacePass.Settings(Strength: 0.5f), OotAtmosphere.Fog(environment.Palette, 1f), OotAtmosphere.Focus(2));
             _reflections = look.Reflections;
+            _warmMaterials = [.. _model.Shapes.Select(s => s.MaterialIndex).Distinct().Order()];
             Apply(look);
         }
 
@@ -273,7 +285,26 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             };
         }
 
-        public byte[] Render(Camera camera, int width, int height, int supersample)
+        private int _warmStep;
+        private readonly int[] _warmMaterials;
+
+        public bool Warming => _warmStep < _warmMaterials.Length;
+
+        public int WarmDone => _warmStep;
+
+        public int WarmTotal => _warmMaterials.Length;
+
+        public float WarmProgress => _warmMaterials.Length == 0 ? 1f : (float)_warmStep / _warmMaterials.Length;
+
+        /// <summary>Draws one material's shapes into a tiny picture so the GPU compiles the programs for it, and the screen effects the first time.</summary>
+        public void WarmStep(Camera camera)
+        {
+            int material = _warmMaterials[_warmStep++];
+            ModelResources part = new(_model.Name, _model.Skeleton, [.. _model.Shapes.Where(s => s.MaterialIndex == material)], _model.Materials);
+            Render(camera, 32, 32, 1, part);
+        }
+
+        public byte[] Render(Camera camera, int width, int height, int supersample, ModelResources? only = null)
         {
             Vector3 forward = Vector3.Normalize(camera.Target - camera.Eye), right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY)), up = Vector3.Cross(right, forward);
             Vector3 white = Vector3.One * _keyPower;
@@ -281,7 +312,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             _drawer.SetClusterLights([
                 new ClusterLight(camera.Target - forward * d * 0.8f - right * d * 0.4f + up * d * 0.4f, white, 20f),
                 new ClusterLight(camera.Target - forward * d * 0.8f + right * d * 0.5f - up * d * 0.1f, white * 0.3f, 20f)]);
-            return ModelSnapshot.RenderSmooth(_device, _drawer, _model, camera, width, height, new Vector4(0f, 0f, 0f, 1f), _scene, _post, supersample, true, null, true);
+            return ModelSnapshot.RenderSmooth(_device, _drawer, only ?? _model, camera, width, height, new Vector4(0f, 0f, 0f, 1f), _scene, _post, supersample, true, null, true);
         }
 
         public void Dispose()

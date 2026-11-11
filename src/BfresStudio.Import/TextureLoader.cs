@@ -13,7 +13,7 @@ namespace BfresStudio.Import;
 /// </remarks>
 public static class TextureLoader
 {
-    public static (List<TextureInfo> Infos, List<TextureImage> Images) Load(ResFile file, IReadOnlySet<string> wanted)
+    public static (List<TextureInfo> Infos, List<TextureImage> Images) Load(ResFile file, IReadOnlySet<string> wanted, Func<string, byte[]?>? resolver = null)
     {
         List<TextureInfo> infos = [];
         List<TextureImage> images = [];
@@ -29,6 +29,25 @@ public static class TextureLoader
                 if (wanted.Contains(texture.Name) && images.All(i => i.Name != texture.Name) && Decode(texture) is { } image) images.Add(image);
             }
         }
+
+        // A wanted texture the file does not carry is read from its own file in the game's Tex folder, when a resolver is given.
+        if (resolver is not null)
+            foreach (string name in wanted.Where(w => images.All(i => i.Name != w) && infos.All(i => i.Name != w)))
+            {
+                byte[]? data;
+                try { data = resolver(name); }
+                catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { continue; }
+                if (data is null || !BntxFile.IsBntx(data)) continue;
+                try
+                {
+                    foreach (BntxTexture texture in BntxFile.Load(data).Textures.Where(t => t.Name == name || wanted.Contains(t.Name)))
+                    {
+                        infos.Add(new TextureInfo(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount));
+                        if (images.All(i => i.Name != texture.Name) && Decode(texture) is { } image) images.Add(image);
+                    }
+                }
+                catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
+            }
 
         return (infos, images);
     }
