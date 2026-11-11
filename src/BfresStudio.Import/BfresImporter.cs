@@ -152,7 +152,7 @@ public static class BfresImporter
 
         uint[] indices = Indices(shape, count);
         (Vector3 min, Vector3 max) = Bounds(positions, indices);
-        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max);
+        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys]);
     }
 
     // A rigid vertex names a slot of the shape's bone list; the slot maps to a matrix of the skeleton and that to a bone. A file that stores bone indices directly is read as that.

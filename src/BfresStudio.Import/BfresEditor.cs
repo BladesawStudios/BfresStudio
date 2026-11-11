@@ -250,12 +250,12 @@ public sealed class BfresEditor(ResFile file, Func<string, byte[]?>? readModel =
         string name = e.Name.Trim();
         if (name.Length == 0) throw new InvalidOperationException("A material needs a name.");
         if (model.Materials.ContainsKey(name)) throw new InvalidOperationException($"\"{name}\" is already used.");
-        byte[]? bytes = readModel?.Invoke(e.Kind.ExampleFile) ?? throw new InvalidOperationException("The game's model files are needed to copy a material; add the romfs folder in Preferences.");
+        byte[]? bytes = readModel?.Invoke(e.File) ?? throw new InvalidOperationException("The game's model files are needed to copy a material; add the romfs folder in Preferences.");
         ResFile source = BfresFile.Read(bytes);
         BfresSharp.Model.Material.Material? material = null;
         foreach (ResModel candidate in source.Models.Values)
-            if (candidate.Materials.TryGetValue(e.Kind.ExampleMaterial, out BfresSharp.Model.Material.Material? found)) { material = found; break; }
-        if (material is null) throw new InvalidOperationException($"{e.Kind.ExampleMaterial} is no longer in {e.Kind.ExampleFile}.");
+            if (candidate.Materials.TryGetValue(e.Key, out BfresSharp.Model.Material.Material? found)) { material = found; break; }
+        if (material is null) throw new InvalidOperationException($"{e.Key} is no longer in {e.File}.");
         material.Name = name;
         material.Visible = true;
         int index = model.Materials.Count;

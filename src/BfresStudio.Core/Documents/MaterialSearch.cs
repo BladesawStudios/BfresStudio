@@ -1,0 +1,144 @@
+namespace BfresStudio;
+
+/// <summary>One material that matched a search: its position in the catalogue's entries, how well it matched, and whether the model's vertex data can feed it.</summary>
+public readonly record struct MaterialMatch(int Entry, int Score, bool Compatible);
+
+/// <summary>Finds materials of the game's catalogue by what is typed: the material's name, the model it comes from, and its shader, options and samplers.</summary>
+/// <remarks>
+/// <para>
+/// Every word typed must match something, so each word narrows the list. A word matches the material's name or the model's name best when it is a whole part of it (parts are split at underscores, dots and
+/// changes of case), a little less when it starts a part, and least when it is only inside one. A word that begins with <c>@</c> looks in the model's name only (<c>@Link</c>), one that begins with <c>#</c> in the
+/// shader's description only. Results are ordered compatible first, then by score, then by name; there is no limit on how many are returned.
+/// </para>
+/// <para>
+/// A material is compatible when every vertex attribute its shader reads (<see cref="MaterialKind.Attributes"/>) is one the given shapes have, so it will draw them. With no attributes given nothing is known and every material counts as compatible.
+/// </para>
+/// </remarks>
+public sealed class MaterialSearch
+{
+    private readonly MaterialCatalogue _catalogue;
+    private readonly string[][] _nameParts, _modelParts;
+    private readonly string[] _name, _model, _kind;
+
+    public MaterialSearch(MaterialCatalogue catalogue)
+    {
+        _catalogue = catalogue;
+        int count = catalogue.Entries.Count;
+        _name = new string[count];
+        _model = new string[count];
+        _nameParts = new string[count][];
+        _modelParts = new string[count][];
+        _kind = [.. catalogue.Kinds.Select(k => $"{k.ShadingModel} {k.Archive} {string.Join(' ', k.Options.Select(o => o.Key + "=" + o.Value))} {string.Join(' ', k.Samplers)}".ToLowerInvariant())];
+        Dictionary<int, string> models = [];
+        Dictionary<int, string[]> modelParts = [];
+        for (int i = 0; i < count; i++)
+        {
+            MaterialEntry entry = catalogue.Entries[i];
+            _name[i] = entry.Name.ToLowerInvariant();
+            _nameParts[i] = Parts(entry.Name);
+            if (!models.TryGetValue(entry.File, out string? model))
+            {
+                string display = catalogue.ModelOf(entry);
+                models[entry.File] = model = display.ToLowerInvariant();
+                modelParts[entry.File] = Parts(display);
+            }
+
+            _model[i] = model;
+            _modelParts[i] = modelParts[entry.File];
+        }
+    }
+
+    public IReadOnlyList<MaterialMatch> Run(string query, IReadOnlyCollection<string>? shapeAttributes, bool onlyCompatible)
+    {
+        string[] words = query.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+        bool[] compatibleKind = new bool[_catalogue.Kinds.Count];
+        for (int k = 0; k < compatibleKind.Length; k++)
+            compatibleKind[k] = shapeAttributes is null || _catalogue.Kinds[k].Attributes.All(a => shapeAttributes.Contains(a));
+        List<MaterialMatch> found = [];
+        for (int i = 0; i < _catalogue.Entries.Count; i++)
+        {
+            bool compatible = compatibleKind[_catalogue.Entries[i].Kind];
+            if (onlyCompatible && !compatible) continue;
+            int score = Score(i, words);
+            if (score >= 0) found.Add(new MaterialMatch(i, score, compatible));
+        }
+
+        found.Sort((a, b) =>
+        {
+            int c = b.Compatible.CompareTo(a.Compatible);
+            if (c != 0) return c;
+            c = b.Score.CompareTo(a.Score);
+            return c != 0 ? c : string.CompareOrdinal(_name[a.Entry], _name[b.Entry]) is var n and not 0 ? n : a.Entry.CompareTo(b.Entry);
+        });
+        return found;
+    }
+
+    /// <summary>The model names that match the words (those that begin with <c>@</c>, or any word against the model's name), with how many materials each has, for browsing by model.</summary>
+    public IReadOnlyList<(string Model, int Materials)> Models(string query)
+    {
+        string[] words = [.. query.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries).Select(w => w.TrimStart('@', '#'))];
+        Dictionary<string, int> counts = [];
+        for (int i = 0; i < _catalogue.Entries.Count; i++)
+        {
+            if (!words.All(w => _model[i].Contains(w, StringComparison.Ordinal))) continue;
+            string display = _catalogue.ModelOf(_catalogue.Entries[i]);
+            counts[display] = counts.GetValueOrDefault(display) + 1;
+        }
+
+        return [.. counts.OrderBy(c => c.Key, StringComparer.OrdinalIgnoreCase).Select(c => (c.Key, c.Value))];
+    }
+
+    // -1 when some word matches nothing; otherwise the sum of the best each word does.
+    private int Score(int i, string[] words)
+    {
+        int total = 0;
+        foreach (string raw in words)
+        {
+            string word = raw.ToLowerInvariant();
+            int best;
+            if (word.StartsWith('@')) best = Field(word[1..], _model[i], _modelParts[i], 60);
+            else if (word.StartsWith('#')) best = _kind[_catalogue.Entries[i].Kind].Contains(word[1..], StringComparison.Ordinal) ? 30 : -1;
+            else
+            {
+                best = Math.Max(Field(word, _name[i], _nameParts[i], 100), Field(word, _model[i], _modelParts[i], 60));
+                if (_kind[_catalogue.Entries[i].Kind].Contains(word, StringComparison.Ordinal)) best = Math.Max(best, 20);
+            }
+
+            if (best < 0) return -1;
+            total += best;
+        }
+
+        return total;
+    }
+
+    // A whole part of the name is worth the full weight, a part's start 70% of it, and anywhere else 40%.
+    private static int Field(string word, string whole, string[] parts, int weight)
+    {
+        if (word.Length == 0) return 0;
+        if (parts.Contains(word)) return weight;
+        if (parts.Any(p => p.StartsWith(word, StringComparison.Ordinal))) return weight * 7 / 10;
+        return whole.Contains(word, StringComparison.Ordinal) ? weight * 4 / 10 : -1;
+    }
+
+    // "Link_Child_Mt_Face2" is link, child, mt, face, 2: split at anything that is not a letter or digit and at a change from lower to upper case.
+    private static string[] Parts(string name)
+    {
+        List<string> parts = [];
+        System.Text.StringBuilder part = new();
+        for (int i = 0; i < name.Length; i++)
+        {
+            char c = name[i];
+            if (!char.IsLetterOrDigit(c) || (i > 0 && char.IsUpper(c) && char.IsLower(name[i - 1])))
+            {
+                if (part.Length > 0) parts.Add(part.ToString());
+                part.Clear();
+                if (!char.IsLetterOrDigit(c)) continue;
+            }
+
+            part.Append(char.ToLowerInvariant(c));
+        }
+
+        if (part.Length > 0) parts.Add(part.ToString());
+        return [.. parts];
+    }
+}

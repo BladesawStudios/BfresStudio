@@ -1,30 +1,44 @@
 namespace BfresStudio;
 
-/// <summary>One kind of material the game has: a shader, a shading model and the options and samplers that set it apart, with a material that is one to copy.</summary>
-/// <remarks>Two materials that differ only in their colours and textures are one kind. The example is the lowest named of the materials of the kind, so the choice is the same every time.</remarks>
+/// <summary>One kind of material the game has: a shader, a shading model and the options, samplers and vertex attributes that set it apart.</summary>
+/// <remarks>Two materials that differ only in their colours and textures are one kind.</remarks>
 public sealed record MaterialKind(
     string Id,
     string Archive,
     string ShadingModel,
     IReadOnlyDictionary<string, string> Options,
     IReadOnlyList<string> Samplers,
-    int Uses,
-    string ExampleFile,
-    string ExampleMaterial,
-    string ExampleName)
+    IReadOnlyList<string> Attributes,
+    int Uses)
 {
     /// <summary>A line to find the kind by: its shading model and the options it sets.</summary>
     public string Summary => Options.Count == 0 ? ShadingModel : $"{ShadingModel}  ({string.Join(", ", Options.Select(o => $"{o.Key}={o.Value}").Take(4))}{(Options.Count > 4 ? ", ..." : "")})";
 }
 
-/// <summary>Every kind of material found in a game's model files.</summary>
-public sealed record MaterialCatalogue(IReadOnlyList<MaterialKind> Kinds)
+/// <summary>One material of one of the game's models: which kind it is, the model file it is in (an index into <see cref="MaterialCatalogue.Files"/>), the key it has there and its name.</summary>
+public sealed record MaterialEntry(int Kind, int File, string Key, string Name);
+
+/// <summary>Every material of every model of a game, grouped into kinds.</summary>
+/// <remarks>Each material is listed, not only one example per kind, so one can be found by the model it belongs to and a whole family of materials seen together.</remarks>
+public sealed record MaterialCatalogue(IReadOnlyList<MaterialKind> Kinds, IReadOnlyList<string> Files, IReadOnlyList<MaterialEntry> Entries)
 {
-    public static MaterialCatalogue Empty { get; } = new([]);
+    public static MaterialCatalogue Empty { get; } = new([], [], []);
+
+    /// <summary>The model file (a path in the romfs) an entry was found in.</summary>
+    public string FileOf(MaterialEntry entry) => Files[entry.File];
+
+    /// <summary>The model's name as the game's files call it: the file name without its folders and compression suffix.</summary>
+    public string ModelOf(MaterialEntry entry)
+    {
+        string name = Path.GetFileName(Files[entry.File]);
+        foreach (string suffix in new[] { ".zs", ".mc" })
+            if (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) name = name[..^suffix.Length];
+        return name.EndsWith(".bfres", StringComparison.OrdinalIgnoreCase) ? name[..^6] : name;
+    }
 }
 
 /// <summary>Points a texture slot of a material at the texture of that name.</summary>
 public sealed record SetMaterialTexture(int Model, int Material, int Slot, string Texture) : ModelEdit("Set Texture");
 
 /// <summary>Adds a copy of a material of the game to a model: its shader, options, parameters, render state and texture names, under a new name.</summary>
-public sealed record AddMaterial(int Model, MaterialKind Kind, string Name) : ModelEdit("Add Material");
+public sealed record AddMaterial(int Model, string File, string Key, string Name) : ModelEdit("Add Material");
