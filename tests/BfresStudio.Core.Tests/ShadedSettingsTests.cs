@@ -41,4 +41,19 @@ public class ShadedSettingsTests
         Assert.Equal(ShadedSettings.DefaultFogDensity, look.FogDensity);
         Assert.Equal(ShadedSettings.DefaultSubsurface, look.Subsurface);
     }
+
+    [Fact]
+    public void ExposureStartsAt034AndTheSunAngleStaysInRange()
+    {
+        ShadedSettings look = new() { SunAzimuth = 400f, SunElevation = -5f };
+        Assert.Equal(0.34f, ShadedSettings.DefaultExposure);
+        Assert.Equal(180f, look.SunAzimuth);
+        Assert.Equal(0f, look.SunElevation);
+    }
+
+    [Fact]
+    public void TheFastPreviewIsOffUntilTheUserTurnsItOn()
+    {
+        Assert.False(new StudioSettings().FastShadedPreview);
+    }
 }

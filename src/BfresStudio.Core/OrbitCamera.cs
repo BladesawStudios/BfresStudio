@@ -58,6 +58,14 @@ public sealed class OrbitCamera
         Pitch = Math.Clamp(Pitch + deltaPitch, -MaxPitch, MaxPitch);
     }
 
+    // Turns the camera in place, as a first-person view does: the eye stays where it is and the target swings round it.
+    public void Look(float deltaYaw, float deltaPitch)
+    {
+        Vector3 eye = Eye;
+        Orbit(deltaYaw, deltaPitch);
+        Target = eye - Backward * Distance;
+    }
+
     // Moves the target along the camera's right and up axes; one pixel of drag moves it by one pixel's worth of the view at the target.
     public void Pan(float pixelsX, float pixelsY, float viewportHeight)
     {

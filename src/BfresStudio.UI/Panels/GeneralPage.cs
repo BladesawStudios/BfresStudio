@@ -12,6 +12,7 @@ public sealed class GeneralPage(StudioState state)
         File();
         Display();
         if (state.Viewport.Mode == RenderMode.Shaded) Lighting();
+        Performance();
         Camera();
     }
 
@@ -50,15 +51,27 @@ public sealed class GeneralPage(StudioState state)
         if (Props.Check("Axes", ref axes)) state.Viewport.ShowAxes = axes;
     }
 
+    private void Performance()
+    {
+        using Section section = Section.Begin("Performance");
+        if (!section.Open) return;
+        bool fast = state.Settings.FastShadedPreview;
+        if (Props.Check("Fast Preview While Moving", ref fast)) state.Settings.FastShadedPreview = fast;
+    }
+
     private void Lighting()
     {
         ShadedSettings look = state.ShadedLook;
         using Section section = Section.Begin("Shaded Lighting");
         if (!section.Open) return;
+        float azimuth = look.SunAzimuth, elevation = look.SunElevation, reflections = look.Reflections;
         float sun = look.SunStrength, key = look.KeyLight, exposure = look.Exposure, wet = look.Wetness, fog = look.FogDensity, occlusion = look.Occlusion, skin = look.Subsurface;
         if (Props.Slider("Sun Strength", ref sun, 0f, 8f, "%.2f")) look.SunStrength = sun;
+        if (Props.Slider("Sun Angle", ref azimuth, -180f, 180f, "%.0f deg")) look.SunAzimuth = azimuth;
+        if (Props.Slider("Sun Height", ref elevation, 0f, 90f, "%.0f deg")) look.SunElevation = elevation;
         if (Props.Slider("Key Light", ref key, 0f, 20f, "%.1f")) look.KeyLight = key;
         if (Props.Slider("Exposure", ref exposure, 0.02f, 1f, "%.2f")) look.Exposure = exposure;
+        if (Props.Slider("Reflections", ref reflections, 0f, 2f, "%.2f")) look.Reflections = reflections;
         if (Props.Slider("Wetness", ref wet, 0f, 1f, "%.2f")) look.Wetness = wet;
         if (Props.Slider("Fog Density", ref fog, 0f, 4f, "%.2f")) look.FogDensity = fog;
         if (Props.Slider("Occlusion", ref occlusion, 0f, 2f, "%.2f")) look.Occlusion = occlusion;

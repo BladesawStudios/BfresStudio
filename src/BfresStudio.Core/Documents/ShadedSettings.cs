@@ -7,9 +7,9 @@ namespace BfresStudio;
 /// </remarks>
 public sealed class ShadedSettings
 {
-    public const float DefaultSunStrength = 2.5f, DefaultKeyLight = 6f, DefaultExposure = 0.18f, DefaultOcclusion = 1f, DefaultSubsurface = 0.5f, DefaultFogDensity = 1f;
+    public const float DefaultSunStrength = 2.5f, DefaultKeyLight = 6f, DefaultExposure = 0.34f, DefaultOcclusion = 1f, DefaultSubsurface = 0.5f, DefaultFogDensity = 1f, DefaultSunAzimuth = 0f, DefaultSunElevation = 50f, DefaultReflections = 0.3f;
 
-    private float _sunStrength = DefaultSunStrength, _keyLight = DefaultKeyLight, _exposure = DefaultExposure, _wetness, _fogDensity = DefaultFogDensity, _occlusion = DefaultOcclusion, _subsurface = DefaultSubsurface;
+    private float _sunStrength = DefaultSunStrength, _keyLight = DefaultKeyLight, _exposure = DefaultExposure, _sunAzimuth = DefaultSunAzimuth, _sunElevation = DefaultSunElevation, _reflections = DefaultReflections, _wetness, _fogDensity = DefaultFogDensity, _occlusion = DefaultOcclusion, _subsurface = DefaultSubsurface;
 
     public event Action? Changed;
 
@@ -21,6 +21,15 @@ public sealed class ShadedSettings
 
     /// <summary>The power of the two lights placed in front of the model at the camera's side, which give the eyes their catchlights.</summary>
     public float KeyLight { get => _keyLight; set => Set(ref _keyLight, Math.Clamp(value, 0f, 20f)); }
+
+    /// <summary>Where the sun is around the model in degrees, from -180 to 180: 0 is in front (+Z) and 90 is toward +X.</summary>
+    public float SunAzimuth { get => _sunAzimuth; set => Set(ref _sunAzimuth, Math.Clamp(value, -180f, 180f)); }
+
+    /// <summary>How high the sun stands in degrees: 0 on the horizon, 90 straight overhead.</summary>
+    public float SunElevation { get => _sunElevation; set => Set(ref _sunElevation, Math.Clamp(value, 0f, 90f)); }
+
+    /// <summary>How strongly the sky shows in reflections: 0 none, 1 the sky at full strength. Low keeps skin from glinting.</summary>
+    public float Reflections { get => _reflections; set => Set(ref _reflections, Math.Clamp(value, 0f, 2f)); }
 
     public float Exposure { get => _exposure; set => Set(ref _exposure, Math.Clamp(value, 0.02f, 1f)); }
 
@@ -39,6 +48,9 @@ public sealed class ShadedSettings
     public void Reset()
     {
         SunStrength = DefaultSunStrength;
+        SunAzimuth = DefaultSunAzimuth;
+        SunElevation = DefaultSunElevation;
+        Reflections = DefaultReflections;
         KeyLight = DefaultKeyLight;
         Exposure = DefaultExposure;
         Wetness = 0f;

@@ -22,9 +22,10 @@ public static class NavigationBindings
 
     private static readonly NavigationBinding[] Unity =
     [
-        new("Orbit", "Right Mouse, or Alt + Left Mouse"),
+        new("Orbit", "Alt + Left Mouse"),
         new("Pan", "Middle Mouse"),
         new("Zoom", "Wheel, or Alt + Right Mouse"),
+        new("Look around", "Right Mouse"),
         new("Fly", "Right Mouse + W A S D Q E, Shift for speed"),
         new("Front / Right / Top", "Numpad 1 / 3 / 7"),
         new("Perspective / Orthographic", "Numpad 5"),

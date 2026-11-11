@@ -67,12 +67,12 @@ public sealed class NavigationTests
     }
 
     [Fact]
-    public void UnityRightButtonOrbitsTheModelKeepingTheTarget()
+    public void UnityRightButtonTurnsTheCameraInPlace()
     {
         OrbitCamera camera = new();
-        Vector3 target = camera.Target;
+        Vector3 eye = camera.Eye;
         new UnityNavigation().Apply(camera, Input(MouseButtons.Right, delta: new Vector2(60, 25)), Defaults);
-        Assert.Equal(target, camera.Target);
+        Assert.True(Vector3.Distance(eye, camera.Eye) < 1e-4f);
         Assert.NotEqual(new OrbitCamera().Yaw, camera.Yaw);
     }
 

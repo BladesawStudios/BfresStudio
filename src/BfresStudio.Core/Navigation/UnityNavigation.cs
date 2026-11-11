@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace BfresStudio;
 
-/// <summary>Unity's scene view controls: Alt with the left button orbits, Alt with the right button zooms, middle mouse pans, the wheel zooms, and holding the right button orbits the model and flies with the movement keys.</summary>
+/// <summary>Unity's scene view controls: Alt with the left button orbits, Alt with the right button zooms, middle mouse pans, the wheel zooms, and holding the right button turns the camera in place, as a first-person view does, and flies with the movement keys.</summary>
 /// <remarks>Flying moves the camera at a speed proportional to its distance from the target, so a large model and a small one both feel the same; Shift doubles it.</remarks>
 public sealed class UnityNavigation : INavigationStyle
 {
@@ -24,7 +24,7 @@ public sealed class UnityNavigation : INavigationStyle
 
     private static void Fly(OrbitCamera camera, NavigationInput input, StudioSettings settings)
     {
-        camera.Orbit(-input.Delta.X * OrbitPerPixel * settings.OrbitSensitivity, input.Delta.Y * OrbitPerPixel * settings.OrbitSensitivity);
+        camera.Look(-input.Delta.X * OrbitPerPixel * settings.OrbitSensitivity, input.Delta.Y * OrbitPerPixel * settings.OrbitSensitivity);
         if (input.Fly == Vector3.Zero) return;
         float speed = FlyUnitsPerSecond * settings.FlySpeed * camera.Distance * (input.Has(KeyModifiers.Shift) ? 2f : 1f) * input.DeltaTime;
         camera.Fly(input.Fly * speed);

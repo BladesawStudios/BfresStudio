@@ -13,7 +13,7 @@ namespace BfresStudio.Shaded;
 /// Preparing runs in the background and <see cref="Status"/> says what is happening: the opened model is prepared on its own from the game's romfs, into a small pack and a prepared
 /// archive of just the shader programs its materials use (it keeps its own textures and takes the rest from the romfs). Drawing is the Owl snapshot path: a neutral environment, a sky and sphere-harmonic
 /// probe, two key lights placed relative to the camera, ambient occlusion, subsurface, fog and depth of field, then the game's tone map and FXAA. It is used from the GL thread only. While the
-/// camera moves the picture is rendered at half size and one sample a pixel so dragging stays responsive, and once it is still it is rendered at full size and two samples. Owl changes global GL state, so it is put back afterwards.
+/// camera moves the picture is rendered at full size and two samples, unless the user has opted into the faster preview, which draws half size and one sample while the camera moves. Owl changes global GL state, so it is put back afterwards.
 /// </remarks>
 public sealed class ShadedView : IShadedProvider, IDisposable
 {
@@ -128,8 +128,8 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         return true;
     }
 
-    // While the camera moves the picture is drawn at half the size in each direction and one sample a pixel, and the viewport stretches it, which keeps a drag responsive; once the camera has
-    // been still for a moment the full-size, two-sample picture replaces it and is kept until something changes.
+    // With the faster preview on, a moving camera gets a picture at half the size in each direction and one sample a pixel, which the viewport stretches; once the camera has been still for a moment
+    // the full-size, two-sample picture replaces it and is kept until something changes. With it off every picture is full size.
     private ShadedFrame Draw(Scene scene, OrbitCamera orbit, int width, int height)
     {
         width = Math.Max(width, 16);
@@ -160,9 +160,11 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             NearPlane = MathF.Max(orbit.NearPlane, 0.01f),
             FarPlane = orbit.FarPlane,
         };
-        int w = settled ? width : Math.Max(16, width / 2), h = settled ? height : Math.Max(16, height / 2);
-        _frame = new ShadedFrame(w, h, scene.Render(camera, w, h, settled ? 2 : 1));
-        _frameIsFine = settled;
+        // Full quality is the default; the cheaper moving picture is something the user opts into.
+        bool cheap = _settings.FastShadedPreview && !settled;
+        int w = cheap ? Math.Max(16, width / 2) : width, h = cheap ? Math.Max(16, height / 2) : height;
+        _frame = new ShadedFrame(w, h, scene.Render(camera, w, h, cheap ? 1 : 2));
+        _frameIsFine = !cheap;
         if (_diagnostics.Snapshot().Count(d => d.Severity == DiagnosticSeverity.Error) is > 0 and int errors) _status = $"Drawn with {errors} renderer error(s); see the log.";
         else _status = "";
         return _frame;
@@ -201,13 +203,12 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         private readonly ModelResources _model;
         private readonly OotBlockProfile _profile;
         private readonly ModelDrawer _drawer;
-        private readonly SkyProbe _probe;
+        private SkyProbe _probe;
         private readonly GpuDevice _device;
         private SnapshotScene _scene;
         private PostSettings _post;
-        private readonly OotEnvironment _environment = OotEnvironment.Neutral;
-        private float _keyPower, _wetness;
-        private readonly Vector3 _toSun;
+        private OotEnvironment _environment = OotEnvironment.Neutral;
+        private float _keyPower, _wetness, _reflections = -1f;
 
         public Scene(GpuDevice device, CollectingDiagnostics diagnostics, PreparedModel prepared, ShadedSettings look)
         {
@@ -226,19 +227,34 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             Vector3 up = skyForProbe * 0.3f, down = groundForProbe * 0.25f * 0.3f;
             _drawer.SetLightProbes(ShProbe.Entry(ShProbe.Project(d => SkyProbe.Blend(up, down, d))));
 
-            (Vector3 sky, Vector3 ground) = OotLights.SkyColors(environment);
-            (Vector3 probeSky, SkySun sun) = OotLights.ProbeSky(environment, 5f, 0.7f);
-            _probe = new SkyProbe(_services, probeSky, ground * 0.25f, sun, null);
-            _toSun = OotLights.ToSun(environment);
+            _probe = BuildProbe(environment, look.Reflections);
             _post = OotPost.From(environment.Palette);
-            _scene = new SnapshotScene(null, null, _toSun, 20f, _probe.Textures, 1f, 0.15f, ["Mt_Skin", "Mt_Face"], new SubsurfacePass.Settings(Strength: 0.5f), OotAtmosphere.Fog(environment.Palette, 1f), OotAtmosphere.Focus(2));
-            _ = sky;
+            _scene = new SnapshotScene(null, null, OotLights.ToSun(environment), 20f, _probe.Textures, 1f, 0.15f, ["Mt_Skin", "Mt_Face"], new SubsurfacePass.Settings(Strength: 0.5f), OotAtmosphere.Fog(environment.Palette, 1f), OotAtmosphere.Focus(2));
+            _reflections = look.Reflections;
             Apply(look);
         }
 
         // The controls that need no rebuild: the profile's sun, the wetness written into the materials, the light power, and the scene's occlusion, scatter and fog and the post chain's exposure.
+        // The sky the reflections see, scaled by the reflection strength: skin reflecting a full-strength sky glints in patches where its occlusion map is bright.
+        private SkyProbe BuildProbe(OotEnvironment environment, float reflections)
+        {
+            (_, Vector3 ground) = OotLights.SkyColors(environment);
+            (Vector3 probeSky, SkySun sun) = OotLights.ProbeSky(environment, 5f * reflections, 0.7f);
+            return new SkyProbe(_services, probeSky * reflections, ground * 0.25f * reflections, sun, null);
+        }
+
         public void Apply(ShadedSettings look)
         {
+            if (look.SunAzimuth != _environment.SunAzimuth || look.SunElevation != _environment.SunElevation || look.Reflections != _reflections)
+            {
+                _environment = _environment with { SunAzimuth = look.SunAzimuth, SunElevation = look.SunElevation };
+                _profile.Environment = _environment;
+                _probe.Dispose();
+                _probe = BuildProbe(_environment, look.Reflections);
+                _reflections = look.Reflections;
+                _scene = _scene with { ToSun = OotLights.ToSun(_environment), Textures = _probe.Textures };
+            }
+
             _profile.SunScale = look.SunStrength;
             if (look.Wetness != _wetness)
             {

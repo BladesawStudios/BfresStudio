@@ -6,7 +6,7 @@ public sealed class StudioSettings
 {
     private NavigationStyle _navigation;
     private float _orbitSensitivity = 1f, _zoomSpeed = 1f, _flySpeed = 1f;
-    private bool _invertZoom;
+    private bool _fastShadedPreview, _invertZoom;
     private readonly List<string> _romfsPaths = [];
 
     public event Action? Changed;
@@ -39,6 +39,13 @@ public sealed class StudioSettings
     {
         get => _invertZoom;
         set => Set(ref _invertZoom, value);
+    }
+
+    /// <summary>Whether the Shaded view drops to a smaller, cheaper picture while the camera moves. Off by default: the picture keeps its full quality and the camera may feel heavier on a slow GPU.</summary>
+    public bool FastShadedPreview
+    {
+        get => _fastShadedPreview;
+        set => Set(ref _fastShadedPreview, value);
     }
 
     /// <summary>The user's game romfs folders. Their Pack/ZsDic.pack.zs dictionaries are tried, in order, on a compressed file; a snapshot, so it is safe to hand to a background task.</summary>
