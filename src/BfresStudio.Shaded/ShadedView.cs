@@ -126,11 +126,11 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             return false;
         }
 
-        // The GPU compiles the shaders the first time they are drawn, which pauses the window for a few seconds. One frame is spent saying so before it starts.
+        // The GPU compiles the shaders the first time they are drawn. One frame is spent showing the progress card before the scene is built, so the card is already up when the first compile begins.
         if (_scene is null && !_announced)
         {
             _announced = true;
-            _status = "The window pauses for a few seconds while the GPU compiles them.";
+            _status = "";
             return false;
         }
 

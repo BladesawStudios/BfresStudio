@@ -38,7 +38,7 @@ public static class Area
         float width = ImGui.GetWindowWidth();
         draw.AddRectFilled(origin, origin + new Vector2(width, Theme.HeaderHeight), ImGui.GetColorU32(Theme.Header), Theme.AreaRounding, ImDrawFlags.RoundCornersTop);
         draw.AddLine(origin + new Vector2(0, Theme.HeaderHeight), origin + new Vector2(width, Theme.HeaderHeight), ImGui.GetColorU32(Theme.Separator));
-        ImGui.SetCursorPos(new Vector2(6, 3));
+        ImGui.SetCursorPos(new Vector2(6, 5));
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(8, 3));
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(4, 0));
     }
