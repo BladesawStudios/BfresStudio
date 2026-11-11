@@ -143,12 +143,11 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _imgui.Render();
     }
 
+    // The window goes at once and the process ends without releasing the GPU objects one by one: the game renderer holds thousands of them, tearing them down and letting the collector finalize them
+    // took seconds, and the operating system and the driver reclaim all of it when the process exits. Preferences are saved as they change, so nothing is lost.
     private void Close()
     {
-        _shaded.Dispose();
-        _renderer.Dispose();
-        _imgui.Dispose();
-        _input.Dispose();
-        _gl.Dispose();
+        _window.IsVisible = false;
+        Environment.Exit(0);
     }
 }
