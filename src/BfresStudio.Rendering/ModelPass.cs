@@ -3,7 +3,7 @@ using Silk.NET.OpenGL;
 
 namespace BfresStudio.Rendering;
 
-/// <summary>Draws the opened model's shapes in the chosen <see cref="RenderMode"/>, with the selected shape tinted.</summary>
+/// <summary>Draws the opened model's shapes in the chosen <see cref="RenderMode"/>, with the selected shape in the wireframe colour (the other modes mark it with the outline pass).</summary>
 /// <remarks>
 /// <see cref="Load"/> uploads every shape of every model of a document as one interleaved vertex buffer (position, normal, uv) and one index buffer, uploads the document's decoded textures, and
 /// drops what was uploaded before. Clay and textured shading use a headlight with a sky-and-ground ambient term, so the form reads from any side without a light rig; faces are drawn from both
@@ -44,6 +44,12 @@ public sealed unsafe class ModelPass : IDisposable
         out vec4 color;
         void main()
         {
+            if (mode == 3)
+            {
+                color = vec4(1.0);
+                return;
+            }
+
             if (mode == 2)
             {
                 color = vec4(mix(vec3(0.80), tint, tintAmount), 1.0);
@@ -139,7 +145,7 @@ public sealed unsafe class ModelPass : IDisposable
         foreach (Piece piece in _pieces)
         {
             bool isSelected = selected is { } s && s.Model == piece.Model && s.Shape == piece.Shape;
-            _program.Set("tintAmount", isSelected ? (mode == RenderMode.Wireframe ? 1f : 0.55f) : 0f);
+            _program.Set("tintAmount", isSelected && mode == RenderMode.Wireframe ? 1f : 0f);
             _program.Set("hasTexture", mode == RenderMode.Textured && piece.Texture != 0 ? 1f : 0f);
             if (piece.Texture != 0) _gl.BindTexture(TextureTarget.Texture2D, piece.Texture);
             _gl.DrawElements(PrimitiveType.Triangles, (uint)piece.IndexCount, DrawElementsType.UnsignedInt, (void*)(piece.FirstIndex * sizeof(uint)));
@@ -147,6 +153,23 @@ public sealed unsafe class ModelPass : IDisposable
 
         _gl.BindVertexArray(0);
         _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
+    }
+
+    /// <summary>Draws just the selected shape as solid white, for the outline's mask; no lighting, no depth.</summary>
+    public void DrawMask(in Matrix4x4 viewProjection, ShapeSelection selected)
+    {
+        if (_pieces.Count == 0) return;
+        _program.Use();
+        _program.Set("viewProjection", viewProjection);
+        _program.Set("mode", 3);
+        _gl.Disable(EnableCap.DepthTest);
+        _gl.Disable(EnableCap.CullFace);
+        _gl.BindVertexArray(_vao);
+        foreach (Piece piece in _pieces)
+            if (piece.Model == selected.Model && piece.Shape == selected.Shape)
+                _gl.DrawElements(PrimitiveType.Triangles, (uint)piece.IndexCount, DrawElementsType.UnsignedInt, (void*)(piece.FirstIndex * sizeof(uint)));
+        _gl.BindVertexArray(0);
+        _gl.Enable(EnableCap.DepthTest);
     }
 
     public void Dispose()

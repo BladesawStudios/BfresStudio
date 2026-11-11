@@ -17,7 +17,8 @@ public sealed class ViewportRenderer : IDisposable
     private readonly ModelPass _model;
     private readonly ShadedImagePass _shadedImage;
     private readonly SkeletonPass _skeleton;
-    private static readonly Vector3 SelectionColor = new(0.28f, 0.45f, 0.70f);
+    private readonly OutlinePass _outline;
+    private static readonly Vector3 SelectionColor = new(0.28f, 0.45f, 0.70f), Orange = new(1f, 0.62f, 0.12f);
 
     public ViewportRenderer(GL gl)
     {
@@ -28,6 +29,7 @@ public sealed class ViewportRenderer : IDisposable
         _model = new ModelPass(gl);
         _shadedImage = new ShadedImagePass(gl);
         _skeleton = new SkeletonPass(gl);
+        _outline = new OutlinePass(gl);
         Images = new FrameImage(gl);
     }
 
@@ -44,15 +46,22 @@ public sealed class ViewportRenderer : IDisposable
     {
         // The game renderer draws first, in targets of its own, and resets the GL state it changed before the studio's passes run.
         ShadedFrame? frame = settings.Mode == RenderMode.Shaded ? shaded?.Render(camera, Math.Max(width, 1), Math.Max(height, 1)) : null;
+        Matrix4x4 viewProjection = camera.View * camera.Projection(Math.Max(width, 1) / (float)Math.Max(height, 1));
+        if (selected is { } picked && settings.Mode != RenderMode.Wireframe)
+        {
+            _outline.BeginMask(Math.Max(width, 1), Math.Max(height, 1));
+            _model.DrawMask(viewProjection, picked);
+        }
+
         _target.Begin(width, height);
         _gl.ClearDepth(1.0);
         _gl.Clear(ClearBufferMask.DepthBufferBit | ClearBufferMask.ColorBufferBit);
-        Matrix4x4 viewProjection = camera.View * camera.Projection(Math.Max(width, 1) / (float)Math.Max(height, 1));
         _background.Draw();
         // Until the shaded picture exists the model shows as clay, so the view is never empty.
         if (frame is null) _model.Draw(viewProjection, camera.Eye, settings.Mode == RenderMode.Shaded ? RenderMode.Clay : settings.Mode, selected, SelectionColor);
         _grid.Draw(camera, viewProjection, settings);
         if (frame is not null) _shadedImage.Draw(frame);
+        if (selected is not null && settings.Mode != RenderMode.Wireframe) _outline.Draw(Orange);
         _skeleton.Draw(viewProjection, settings, selectedBone);
         _target.Resolve();
         return _target.Texture;
@@ -61,6 +70,7 @@ public sealed class ViewportRenderer : IDisposable
     public void Dispose()
     {
         Images.Dispose();
+        _outline.Dispose();
         _skeleton.Dispose();
         _shadedImage.Dispose();
         _model.Dispose();

@@ -30,7 +30,7 @@ public sealed class StudioState
     public int SelectedTexture { get; set; } = -1;
 
     /// <summary>What the Materials tab's preview draws the material on.</summary>
-    public PreviewShape PreviewShape { get; set; } = PreviewShape.Sphere;
+    public PreviewShape PreviewShape { get; set; } = PreviewShape.Mesh;
 
     public InspectorTab Tab { get; set; }
 

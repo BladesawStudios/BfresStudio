@@ -97,12 +97,12 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
     public void Dispose() => DisposeScene();
 
-    private const int PreviewSize = 384;
+    private const int PreviewSize = 192;
     private const long PreviewSettleMilliseconds = 350;
     private readonly Dictionary<(int Material, PreviewShape Shape), (int Look, ShadedFrame Frame)> _previews = [];
     private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
     private int _lookSeen = -1;
-    private long _lookChangedAt;
+    private long _lookChangedAt, _lastPreviewAt;
 
     // One picture per material, kept. While the lighting sliders move the old picture stays up; once they have been still for a moment it is redrawn once. Warming the shaders is shared with the
     // viewport: whichever asks first spends the frame on the next material.
@@ -117,7 +117,8 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
         _previews.TryGetValue((material, shape), out var cached);
         if (cached.Frame is not null && (cached.Look == _look.Version || _clock.ElapsedMilliseconds - _lookChangedAt < PreviewSettleMilliseconds)) return cached.Frame;
-        if (!Ready()) return cached.Frame;
+        // The thumbnails of a whole grid ask in one frame; each frame draws at most one so the interface never stalls.
+        if (!Ready() || _clock.ElapsedMilliseconds - _lastPreviewAt < 12) return cached.Frame;
         if (PreviewCamera(_document.Models[model], material) is not { } camera)
         {
             _status = "No shape uses this material.";
@@ -143,6 +144,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
             ShadedFrame frame = new(PreviewSize, PreviewSize, _scene.RenderMaterial(camera, PreviewSize, material, shape));
             _previews[(material, shape)] = (_look.Version, frame);
+            _lastPreviewAt = _clock.ElapsedMilliseconds;
             return frame;
         }
         catch (Exception e) when (e is not OutOfMemoryException)
