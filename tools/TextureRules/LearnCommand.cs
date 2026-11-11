@@ -31,7 +31,7 @@ internal static class LearnCommand
         code.AppendLine();
         code.AppendLine("public static partial class TextureRules");
         code.AppendLine("{");
-        code.AppendLine("    private static TextureTarget Learned(TextureGame game, string role, string prefix, int width, int height)");
+        code.AppendLine("    private static StoredFormat Learned(TextureGame game, string role, string prefix, int width, int height)");
         code.AppendLine("    {");
         code.AppendLine("        int side = Math.Max(width, height);");
         code.AppendLine("        switch (game)");
@@ -39,7 +39,7 @@ internal static class LearnCommand
         code.Append(body);
         code.AppendLine("        }");
         code.AppendLine();
-        code.AppendLine("        return new TextureTarget(\"BC1\", true);");
+        code.AppendLine("        return new StoredFormat(\"BC1\", true);");
         code.AppendLine("    }");
         code.AppendLine();
         code.AppendLine("    private static string LearnedSwizzle(TextureGame game, string role, string family)");
@@ -71,7 +71,7 @@ internal static class LearnCommand
     }
 
     // "BC3 sRGB", "ASTC_8x5_SRGB", "R16_G16_B16_A16_FLOAT" and the rest as a family and a colour space.
-    internal static TextureTarget? Normalize(string format)
+    internal static StoredFormat? Normalize(string format)
     {
         string f = format.Trim().ToUpperInvariant().Replace(' ', '_');
         bool srgb = f.EndsWith("_SRGB", StringComparison.Ordinal);
@@ -93,6 +93,6 @@ internal static class LearnCommand
         if (family is null) return null;
         if (family.StartsWith("ASTC", StringComparison.Ordinal)) family = family.Replace('X', 'x');
         if (format.Contains("SNORM", StringComparison.OrdinalIgnoreCase) && family.StartsWith("BC", StringComparison.Ordinal)) family += "S";
-        return new TextureTarget(family, srgb);
+        return new StoredFormat(family, srgb);
     }
 }

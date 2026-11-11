@@ -5,6 +5,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="StbImageSharp" Version="2.30.15" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\BfresStudio.Core\BfresStudio.Core.csproj" />
     <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\lib\vendor\ZsDicSharp\src\ZsDicSharp\ZsDicSharp.csproj" />
     <ProjectReference Include="..\..\vendor\OwlRenderingSharp\src\OwlRenderingSharp.Content\OwlRenderingSharp.Content.csproj" />

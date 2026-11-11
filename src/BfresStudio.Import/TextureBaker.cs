@@ -1,0 +1,100 @@
+using BntxSharp;
+using StbImageSharp;
+using TexSharp;
+
+namespace BfresStudio.Import;
+
+/// <summary>A picture read from an image file: PNG, JPEG, TGA, BMP and the like, as RGBA8.</summary>
+public sealed record LoadedPicture(int Width, int Height, byte[] Rgba);
+
+/// <summary>Makes a BNTX texture from a picture as a <see cref="TexturePlan"/> says: packs the channels, scales to the planned size, builds the mip chain and encodes every level.</summary>
+public static class TextureBaker
+{
+    /// <summary>Reads an image file; a file that is not an image throws <see cref="InvalidDataException"/>.</summary>
+    public static LoadedPicture Read(string path)
+    {
+        try
+        {
+            ImageResult image = ImageResult.FromMemory(File.ReadAllBytes(path), ColorComponents.RedGreenBlueAlpha);
+            return new LoadedPicture(image.Width, image.Height, image.Data);
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IndexOutOfRangeException)
+        {
+            throw new InvalidDataException($"{Path.GetFileName(path)} could not be read as an image: {e.Message}", e);
+        }
+    }
+
+    /// <summary>The TexSharp format a plan's family names, or null for one this can't make (BC6H holds HDR, which an 8-bit picture cannot fill).</summary>
+    public static TextureFormat? FormatOf(string family) => family switch
+    {
+        "BC1" => TextureFormat.Bc1,
+        "BC3" => TextureFormat.Bc3,
+        "BC4" => TextureFormat.Bc4,
+        "BC5" => TextureFormat.Bc5,
+        "BC7" => TextureFormat.Bc7,
+        "R8" => TextureFormat.R8,
+        "RG8" => TextureFormat.RG8,
+        "RGBA8" => TextureFormat.Rgba8,
+        _ when family.StartsWith("ASTC_", StringComparison.Ordinal) && family[5..].Split('x') is [var w, var h] && int.TryParse(w, out int bw) && int.TryParse(h, out int bh) => TextureFormats.AstcFromFootprint(bw, bh),
+        _ => null,
+    };
+
+    public static BntxTexture Bake(string name, TexturePlan plan, byte[] rgba, int width, int height)
+    {
+        TextureFormat format = FormatOf(plan.Target.Family) ?? throw new NotSupportedException($"{plan.Target.Family} textures cannot be made from a picture.");
+        byte[] packed = Pack(rgba, plan.Packing, plan.Swizzle);
+        DdsImage source = new(width, height, TextureFormat.Rgba8, [packed]);
+        // Only colour is resampled in linear light; data in the channels (normals, masks) is averaged as stored.
+        List<byte[]> levels = TextureConverter.Convert(source, format, plan.Width, plan.Height, plan.Mips, plan.Target.Srgb && plan.Packing == TexturePacking.Colour);
+        DdsImage dds = new(plan.Width, plan.Height, format, levels, plan.Target.Srgb);
+
+        BntxTexture texture = new()
+        {
+            Name = name,
+            Format = (SurfaceFormat)BntxFormats.ToBntx(format, plan.Target.Srgb),
+            ChannelTypes = [.. plan.Swizzle.Select(Channel)],
+        };
+        texture.ReplaceFromDds(dds);
+        return texture;
+    }
+
+    // The picture's pixels laid out for what the encoder reads of each format: its red for a one-channel format, red and green for two, all four otherwise.
+    private static byte[] Pack(byte[] rgba, TexturePacking packing, string swizzle)
+    {
+        byte[] result = new byte[rgba.Length];
+        bool keepAlpha = swizzle.Contains('A');
+        for (int i = 0; i < rgba.Length; i += 4)
+        {
+            byte r = rgba[i], g = rgba[i + 1], b = rgba[i + 2], a = rgba[i + 3];
+            switch (packing)
+            {
+                case TexturePacking.Luminance:
+                    byte light = (byte)Math.Clamp((int)Math.Round(0.299 * r + 0.587 * g + 0.114 * b), 0, 255);
+                    (result[i], result[i + 1], result[i + 2], result[i + 3]) = (light, light, light, 255);
+                    break;
+                case TexturePacking.NormalXY:
+                    (result[i], result[i + 1], result[i + 2], result[i + 3]) = (r, g, 0, 255);
+                    break;
+                case TexturePacking.NormalXA:
+                    // X in red and Y in alpha, with the other two repeating X, which the ASTC two-channel endpoint modes code cheaply.
+                    (result[i], result[i + 1], result[i + 2], result[i + 3]) = (r, r, r, g);
+                    break;
+                default:
+                    (result[i], result[i + 1], result[i + 2], result[i + 3]) = (r, g, b, keepAlpha ? a : (byte)255);
+                    break;
+            }
+        }
+
+        return result;
+    }
+
+    private static ChannelType Channel(char letter) => letter switch
+    {
+        'R' => ChannelType.Red,
+        'G' => ChannelType.Green,
+        'B' => ChannelType.Blue,
+        'A' => ChannelType.Alpha,
+        '1' => ChannelType.One,
+        _ => ChannelType.Zero,
+    };
+}

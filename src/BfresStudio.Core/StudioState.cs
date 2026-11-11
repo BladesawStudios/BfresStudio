@@ -84,7 +84,7 @@ public sealed class StudioState
 
         RefreshHidden();
         Message = null;
-        DocumentEdited?.Invoke(shapesChanged || !next.Models.Select(m => m.Materials.Count).SequenceEqual(previous.Models.Select(m => m.Materials.Count)));
+        DocumentEdited?.Invoke(shapesChanged || next.Textures.Count != previous.Textures.Count || !next.Models.Select(m => m.Materials.Count).SequenceEqual(previous.Models.Select(m => m.Materials.Count)));
     }
 
     private void RefreshHidden()
@@ -191,6 +191,14 @@ public sealed class StudioState
     public event Action? DocumentChanged;
 
     public event Action? OpenRequested;
+
+    /// <summary>Raised when the user asks to add a texture from a picture file; the app asks which file and makes the edit.</summary>
+    public event Action? AddTextureRequested;
+
+    /// <summary>Whether a new texture is made at higher quality than the game would have (BC7 for a colour the game kept in BC1, a smaller ASTC block).</summary>
+    public bool HighQualityTextures { get; set; }
+
+    public void RequestAddTexture() => AddTextureRequested?.Invoke();
 
     public event Action? BrowseRomfsRequested;
 

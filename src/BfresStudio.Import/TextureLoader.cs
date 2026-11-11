@@ -52,7 +52,7 @@ public static class TextureLoader
         return (infos, images);
     }
 
-    private static TextureImage? Decode(BntxTexture texture)
+    internal static TextureImage? Decode(BntxTexture texture)
     {
         try
         {

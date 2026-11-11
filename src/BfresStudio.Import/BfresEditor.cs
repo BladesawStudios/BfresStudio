@@ -74,6 +74,7 @@ public sealed class BfresEditor(ResFile file) : IModelEditor
         DeleteShape e => Delete(doc, e),
         DeleteMaterial e => DeleteMaterialAt(doc, e),
         DeleteBone e => DeleteBoneAt(doc, e),
+        AddTexture e => AddTextureTo(doc, e),
         Batch e => Several(doc, e),
         _ => throw new InvalidOperationException("That edit is not supported."),
     };
@@ -196,6 +197,30 @@ public sealed class BfresEditor(ResFile file) : IModelEditor
             order.Insert(e.Shape, original);
             removed.Remove(original);
         }, reapply);
+    }
+
+    // The texture goes into the first BNTX the file carries. A file that carries none keeps its textures in the game's Tex folder, which an edit of this file cannot add to.
+    private (ModelDocument, Action, Action) AddTextureTo(ModelDocument doc, AddTexture e)
+    {
+        string name = e.Name.Trim();
+        if (name.Length == 0) throw new InvalidOperationException("A texture needs a name.");
+        if (doc.Textures.Any(t => t.Name == name)) throw new InvalidOperationException($"\"{name}\" is already a texture of this file.");
+        string? key = file.ExternalFiles.Keys.FirstOrDefault(k => BntxSharp.BntxFile.IsBntx(file.ExternalFiles[k].Data.Span));
+        if (key is null) throw new InvalidOperationException("This file does not carry its textures; they are in the game's Tex folder, so one cannot be added to it here.");
+        BfresSharp.Model.ExternalFile external = file.ExternalFiles[key];
+        ReadOnlyMemory<byte> before = external.Data;
+        BntxSharp.BntxFile bntx = BntxSharp.BntxFile.Load(before.Span);
+        BntxSharp.BntxTexture texture = TextureBaker.Bake(name, e.Plan, e.Rgba, e.Width, e.Height);
+        bntx.Textures.Add(texture);
+        ReadOnlyMemory<byte> after = bntx.Save();
+        external.Data = after;
+        TextureImage? image = TextureLoader.Decode(texture);
+        ModelDocument next = doc with
+        {
+            Textures = [.. doc.Textures, new TextureInfo(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount)],
+            Images = image is null ? doc.Images : [.. doc.Images ?? [], image],
+        };
+        return (next, () => external.Data = before, () => external.Data = after);
     }
 
     private (ModelDocument, Action, Action) DeleteMaterialAt(ModelDocument doc, DeleteMaterial e)

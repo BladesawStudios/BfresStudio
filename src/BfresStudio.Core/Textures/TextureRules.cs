@@ -16,7 +16,7 @@ public enum TextureQuality
 /// <summary>How a picture is to be stored as a game texture: the format, the channel selectors the shader reads it through, the size and the number of mip levels.</summary>
 /// <param name="Swizzle">What each of the texture's four channels reads from, as letters: <c>R</c>, <c>G</c>, <c>B</c>, <c>A</c>, <c>0</c>, <c>1</c> (<c>RRR1</c> is a grey map, <c>RG11</c> a two-channel normal map).</param>
 /// <param name="Packing">What the encoder puts in the stored channels, so the picture ends up where the swizzle reads it.</param>
-public sealed record TexturePlan(TextureTarget Target, string Swizzle, int Width, int Height, int Mips, TexturePacking Packing, string Why);
+public sealed record TexturePlan(StoredFormat Target, string Swizzle, int Width, int Height, int Mips, TexturePacking Packing, string Why);
 
 /// <summary>How the pixels of a picture fill the channels of a stored texture.</summary>
 public enum TexturePacking
@@ -53,14 +53,14 @@ public static partial class TextureRules
     private static readonly string[] AstcLadder = ["12x12", "10x10", "10x8", "8x8", "8x6", "8x5", "6x6", "6x5", "5x5", "5x4", "4x4"];
 
     /// <summary>The format the game would have made a texture of this name and size in, ignoring its picture.</summary>
-    public static TextureTarget Choose(TextureGame game, string name, int width, int height) =>
+    public static StoredFormat Choose(TextureGame game, string name, int width, int height) =>
         Learned(game, TextureName.Role(name), TextureName.Prefix(name), width, height);
 
     /// <summary>The channel selectors the game gave a texture of this name in this format.</summary>
     public static string Swizzle(TextureGame game, string name, string family) => LearnedSwizzle(game, TextureName.Role(name), family);
 
     /// <summary>The number of mip levels the game gives a texture of this size: every level down to one pixel, except the 16-bit maps and lightmaps it keeps whole.</summary>
-    public static int MipCount(TextureTarget target, int width, int height) =>
+    public static int MipCount(StoredFormat target, int width, int height) =>
         target.Family is "R16" or "RGBA16F" or "R11G11B10" ? 1 : 1 + (int)Math.Floor(Math.Log2(Math.Max(1, Math.Max(width, height))));
 
     public static TexturePlan Plan(TextureGame game, string name, int width, int height, PictureTraits picture, TextureQuality quality = TextureQuality.Game)
@@ -68,7 +68,7 @@ public static partial class TextureRules
         double scale = Math.Min(1.0, (double)MaxSide / Math.Max(width, height));
         int w = Math.Max(1, (int)Math.Round(width * scale)), h = Math.Max(1, (int)Math.Round(height * scale));
         string role = TextureName.Role(name);
-        TextureTarget target = role == TextureName.Unknown ? Guess(game, picture) : Choose(game, name, w, h);
+        StoredFormat target = role == TextureName.Unknown ? Guess(game, picture) : Choose(game, name, w, h);
         string why = role == TextureName.Unknown ? "the name says nothing, so by the picture" : $"the game's own choice for {role} textures";
         string swizzle = Swizzle(game, name, target.Family);
         if (role == TextureName.Unknown) swizzle = DefaultSwizzle(target.Family, picture);
@@ -77,14 +77,14 @@ public static partial class TextureRules
         if (picture.HasAlpha && target.Family == "BC1")
         {
             // Every alpha colour the Switch 1 game ships is BC3 in sRGB; the Switch 2 game's colour is BC7 in sRGB as well.
-            target = new TextureTarget(game == TextureGame.Oot ? "BC7" : "BC3", true);
+            target = new StoredFormat(game == TextureGame.Oot ? "BC7" : "BC3", true);
             swizzle = "RGBA";
             why += "; BC1 has no alpha, so " + target.Family;
         }
 
         if (quality == TextureQuality.High)
         {
-            TextureTarget up = Raise(target);
+            StoredFormat up = Raise(target);
             if (up != target)
             {
                 why += $"; raised from {target.Family} to {up.Family}";
@@ -108,12 +108,12 @@ public static partial class TextureRules
     }
 
     // With no role to go by, the picture decides.
-    private static TextureTarget Guess(TextureGame game, PictureTraits picture)
+    private static StoredFormat Guess(TextureGame game, PictureTraits picture)
     {
-        if (picture.IsGrey && !picture.HasAlpha) return new TextureTarget("BC4", false);
-        if (picture.LooksLikeNormalMap) return game == TextureGame.Oot ? new TextureTarget("ASTC_5x5", false) : new TextureTarget("BC5", false);
-        if (picture.HasAlpha) return game == TextureGame.Oot ? new TextureTarget("BC7", true) : new TextureTarget("BC3", true);
-        return game == TextureGame.Oot ? new TextureTarget("BC1", true) : new TextureTarget("BC1", false);
+        if (picture.IsGrey && !picture.HasAlpha) return new StoredFormat("BC4", false);
+        if (picture.LooksLikeNormalMap) return game == TextureGame.Oot ? new StoredFormat("ASTC_5x5", false) : new StoredFormat("BC5", false);
+        if (picture.HasAlpha) return game == TextureGame.Oot ? new StoredFormat("BC7", true) : new StoredFormat("BC3", true);
+        return game == TextureGame.Oot ? new StoredFormat("BC1", true) : new StoredFormat("BC1", false);
     }
 
     private static string DefaultSwizzle(string family, PictureTraits picture) => family switch
@@ -125,10 +125,10 @@ public static partial class TextureRules
     };
 
     // The next format up in quality: BC1 colour becomes BC7, and an ASTC block becomes the next smaller. Formats that are already exact (one or two channels, BC7) stay.
-    private static TextureTarget Raise(TextureTarget target)
+    private static StoredFormat Raise(StoredFormat target)
     {
-        if (target.Family == "BC1") return new TextureTarget("BC7", target.Srgb);
-        if (target.Family == "BC3") return new TextureTarget("BC7", target.Srgb);
+        if (target.Family == "BC1") return new StoredFormat("BC7", target.Srgb);
+        if (target.Family == "BC3") return new StoredFormat("BC7", target.Srgb);
         if (target.Family.StartsWith("ASTC_", StringComparison.Ordinal))
         {
             int at = Array.IndexOf(AstcLadder, target.Family[5..]);

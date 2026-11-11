@@ -18,8 +18,8 @@ public sealed class TextureRulesTests
     [Fact]
     public void TheGamesOwnChoicesAreFollowed()
     {
-        Assert.Equal(new TextureTarget("BC4", false), TextureRules.Choose(TextureGame.Totk, "Foo_Bar_Mtl", 512, 512));
-        Assert.Equal(new TextureTarget("BC4", false), TextureRules.Choose(TextureGame.Oot, "Mt_Foo_Rgh", 512, 512));
+        Assert.Equal(new StoredFormat("BC4", false), TextureRules.Choose(TextureGame.Totk, "Foo_Bar_Mtl", 512, 512));
+        Assert.Equal(new StoredFormat("BC4", false), TextureRules.Choose(TextureGame.Oot, "Mt_Foo_Rgh", 512, 512));
         Assert.Equal("ASTC_5x5", TextureRules.Choose(TextureGame.Oot, "Mt_Foo_Nrm", 768, 768).Family);
         Assert.Equal("RA01", TextureRules.Swizzle(TextureGame.Oot, "Mt_Foo_Nrm", "ASTC_5x5"));
         Assert.Equal("BC5", TextureRules.Choose(TextureGame.Totk, "Npc_Hero_Nrm", 256, 256).Family);
@@ -57,7 +57,7 @@ public sealed class TextureRulesTests
         TexturePlan big = TextureRules.Plan(TextureGame.Totk, "Rock_A_Alb", 4096, 2048, Plain);
         Assert.Equal((2048, 1024), (big.Width, big.Height));
         Assert.Equal(12, big.Mips);
-        Assert.Equal(1, TextureRules.MipCount(new TextureTarget("R16", false), 640, 640));
+        Assert.Equal(1, TextureRules.MipCount(new StoredFormat("R16", false), 640, 640));
     }
 
     [Fact]

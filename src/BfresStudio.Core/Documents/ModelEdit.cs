@@ -25,6 +25,9 @@ public sealed record DeleteShape(int Model, int Shape) : ModelEdit("Delete Objec
 /// <summary>Removes a material that no shape uses; the shapes after it keep pointing at the materials they had.</summary>
 public sealed record DeleteMaterial(int Model, int Material) : ModelEdit("Delete Material");
 
+/// <summary>Adds a texture to the BNTX the file carries, made from a picture as <paramref name="Plan"/> says (format, selectors, size, mips).</summary>
+public sealed record AddTexture(string Name, int Width, int Height, byte[] Rgba, TexturePlan Plan) : ModelEdit("Add Texture");
+
 /// <summary>Removes a bone that has no child bones, is not skinned to and carries no shape.</summary>
 public sealed record DeleteBone(int Model, int Bone) : ModelEdit("Delete Bone");
 

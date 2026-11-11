@@ -84,6 +84,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.DocumentChanged += () => _renderer.SetDocument(_state.Document);
         _state.DocumentEdited += geometry => _renderer.Edited(_state.Document, geometry);
         _state.OpenRequested += PickFile;
+        _state.AddTextureRequested += AddTexture;
         if (startupMode is { } mode) _state.Viewport.Mode = mode;
         if (startupFile is not null) OpenFile(startupFile);
     }
@@ -93,6 +94,27 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     {
         DialogResult result = Dialog.FileOpen("bfres,zs", _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path));
         if (result.IsOk) OpenFile(result.Path);
+    }
+
+    // Asks for a picture, decides how the game would store it from its name, size and pixels, and adds it to the file as one edit.
+    private void AddTexture()
+    {
+        if (_state.Document is not { Editor: not null } document) return;
+        DialogResult result = Dialog.FileOpen("png,jpg,jpeg,tga,bmp", Path.GetDirectoryName(document.Path));
+        if (!result.IsOk) return;
+        try
+        {
+            LoadedPicture picture = TextureBaker.Read(result.Path);
+            string name = Path.GetFileNameWithoutExtension(result.Path);
+            TextureGame game = document.Platform == "Switch2" ? TextureGame.Oot : TextureGame.Totk;
+            TexturePlan plan = TextureRules.Plan(game, name, picture.Width, picture.Height, PictureTraitsReader.Measure(picture.Rgba, picture.Width, picture.Height), _state.HighQualityTextures ? TextureQuality.High : TextureQuality.Game);
+            _state.Edit(new AddTexture(name, picture.Width, picture.Height, picture.Rgba, plan));
+            if (_state.Message is null) _state.Message = $"Added {name} as {plan.Target} {plan.Width}x{plan.Height} ({plan.Why}).";
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
+        {
+            _state.Message = e.Message;
+        }
     }
 
     private void PickRomfs()

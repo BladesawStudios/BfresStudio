@@ -3,7 +3,7 @@ namespace BfresStudio;
 
 public static partial class TextureRules
 {
-    private static TextureTarget Learned(TextureGame game, string role, string prefix, int width, int height)
+    private static StoredFormat Learned(TextureGame game, string role, string prefix, int width, int height)
     {
         int side = Math.Max(width, height);
         switch (game)
@@ -12,223 +12,223 @@ public static partial class TextureRules
             switch (role)
             {
                 case "00":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "001":
-                    return new TextureTarget("BC5", false);
+                    return new StoredFormat("BC5", false);
                 case "01":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "02":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "?":
                     if (side <= 1)
                     {
-                        return new TextureTarget("BC4", false);
+                        return new StoredFormat("BC4", false);
                     }
 
-                    return new TextureTarget("BC1", false);
+                    return new StoredFormat("BC1", false);
                 case "AO":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Alb":
                     if (prefix == "Lash")
                     {
-                        return new TextureTarget("BC3", true);
+                        return new StoredFormat("BC3", true);
                     }
 
-                    return new TextureTarget("BC1", false);
+                    return new StoredFormat("BC1", false);
                 case "Emc":
-                    return new TextureTarget("BC1", false);
+                    return new StoredFormat("BC1", false);
                 case "Emm":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "EmmMsk":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Fca":
-                    return new TextureTarget("ASTC_4x4", true);
+                    return new StoredFormat("ASTC_4x4", true);
                 case "Fi":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Fia":
-                    return new TextureTarget("BC5", false);
+                    return new StoredFormat("BC5", false);
                 case "Fx":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Gn0":
-                    return new TextureTarget("BC1", false);
+                    return new StoredFormat("BC1", false);
                 case "Gn3":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Gn4":
-                    return new TextureTarget("BC5", false);
+                    return new StoredFormat("BC5", false);
                 case "Him":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Ind":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Msk":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Mtl":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Nrm":
                     if (prefix == "Npc")
                     {
-                        return new TextureTarget("BC5", false);
+                        return new StoredFormat("BC5", false);
                     }
 
                     if (prefix == "UMii")
                     {
-                        return new TextureTarget("BC5", false);
+                        return new StoredFormat("BC5", false);
                     }
 
                     if (prefix == "Armor")
                     {
-                        return new TextureTarget("BC5", false);
+                        return new StoredFormat("BC5", false);
                     }
 
-                    return new TextureTarget("BC1", false);
+                    return new StoredFormat("BC1", false);
                 case "Spm":
                     if (prefix == "Weapon")
                     {
-                        return new TextureTarget("BC5", false);
+                        return new StoredFormat("BC5", false);
                     }
 
                     if (prefix == "Armor")
                     {
                         if (side <= 128)
                         {
-                            return new TextureTarget("BC4", false);
+                            return new StoredFormat("BC4", false);
                         }
 
-                        return new TextureTarget("BC5", false);
+                        return new StoredFormat("BC5", false);
                     }
 
                     if (prefix == "Item")
                     {
-                        return new TextureTarget("BC5", false);
+                        return new StoredFormat("BC5", false);
                     }
 
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Trs":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "t0":
-                    return new TextureTarget("BC4", false);
-                default: return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
+                default: return new StoredFormat("BC4", false);
             }
 
         case TextureGame.Oot:
             switch (role)
             {
                 case "?":
-                    return new TextureTarget("R16", false);
+                    return new StoredFormat("R16", false);
                 case "AO":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Adult":
-                    return new TextureTarget("R16", false);
+                    return new StoredFormat("R16", false);
                 case "Alb":
                     if (prefix == "Mt")
                     {
                         if (side <= 128)
                         {
-                            return new TextureTarget("ASTC_12x12", true);
+                            return new StoredFormat("ASTC_12x12", true);
                         }
 
-                        return new TextureTarget("ASTC_8x6", true);
+                        return new StoredFormat("ASTC_8x6", true);
                     }
 
                     if (prefix == "Wood")
                     {
-                        return new TextureTarget("ASTC_8x6", true);
+                        return new StoredFormat("ASTC_8x6", true);
                     }
 
                     if (prefix == "Module")
                     {
-                        return new TextureTarget("ASTC_8x6", true);
+                        return new StoredFormat("ASTC_8x6", true);
                     }
 
-                    return new TextureTarget("ASTC_8x5", true);
+                    return new StoredFormat("ASTC_8x5", true);
                 case "Cav":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Child":
-                    return new TextureTarget("R16", false);
+                    return new StoredFormat("R16", false);
                 case "Dst":
-                    return new TextureTarget("BC5_SNORMS", false);
+                    return new StoredFormat("BC5_SNORMS", false);
                 case "Emc":
-                    return new TextureTarget("ASTC_12x12", true);
+                    return new StoredFormat("ASTC_12x12", true);
                 case "Emm":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Fc":
-                    return new TextureTarget("BC1", true);
+                    return new StoredFormat("BC1", true);
                 case "Fca":
-                    return new TextureTarget("BC7", true);
+                    return new StoredFormat("BC7", true);
                 case "Fi":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Fi4L":
-                    return new TextureTarget("BC7", false);
+                    return new StoredFormat("BC7", false);
                 case "FiL":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Fia":
-                    return new TextureTarget("BC5", false);
+                    return new StoredFormat("BC5", false);
                 case "Fx":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Fzm":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Fzn":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Gn0":
-                    return new TextureTarget("ASTC_12x12", true);
+                    return new StoredFormat("ASTC_12x12", true);
                 case "Gn2":
-                    return new TextureTarget("BC1", false);
+                    return new StoredFormat("BC1", false);
                 case "Gn3":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Hdr":
-                    return new TextureTarget("BC6H", false);
+                    return new StoredFormat("BC6H", false);
                 case "Hgt":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Ind":
-                    return new TextureTarget("BC5", false);
+                    return new StoredFormat("BC5", false);
                 case "Mtl":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Nrm":
                     if (prefix == "Liquid")
                     {
-                        return new TextureTarget("BC5", false);
+                        return new StoredFormat("BC5", false);
                     }
 
                     if (prefix == "Shape")
                     {
-                        return new TextureTarget("BC5", false);
+                        return new StoredFormat("BC5", false);
                     }
 
                     if (prefix == "Noise")
                     {
-                        return new TextureTarget("BC5", false);
+                        return new StoredFormat("BC5", false);
                     }
 
-                    return new TextureTarget("ASTC_5x5", false);
+                    return new StoredFormat("ASTC_5x5", false);
                 case "RAH":
-                    return new TextureTarget("ASTC_8x6", false);
+                    return new StoredFormat("ASTC_8x6", false);
                 case "RMH":
-                    return new TextureTarget("ASTC_8x5", false);
+                    return new StoredFormat("ASTC_8x5", false);
                 case "Rgh":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Thc":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Trs":
-                    return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC4", false);
                 case "Vfc":
-                    return new TextureTarget("RGBA16F", false);
+                    return new StoredFormat("RGBA16F", false);
                 case "Vpp":
-                    return new TextureTarget("RGBA16F", false);
+                    return new StoredFormat("RGBA16F", false);
                 case "Vrp":
-                    return new TextureTarget("RGBA16F", false);
+                    return new StoredFormat("RGBA16F", false);
                 case "Vsp":
-                    return new TextureTarget("RGBA16F", false);
+                    return new StoredFormat("RGBA16F", false);
                 case "t0":
-                    return new TextureTarget("BC5", false);
+                    return new StoredFormat("BC5", false);
                 case "uf3":
-                    return new TextureTarget("BC6H", false);
+                    return new StoredFormat("BC6H", false);
                 case "un3":
-                    return new TextureTarget("BC7", false);
-                default: return new TextureTarget("BC4", false);
+                    return new StoredFormat("BC7", false);
+                default: return new StoredFormat("BC4", false);
             }
 
         }
 
-        return new TextureTarget("BC1", true);
+        return new StoredFormat("BC1", true);
     }
 
     private static string LearnedSwizzle(TextureGame game, string role, string family)

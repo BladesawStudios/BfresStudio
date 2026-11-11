@@ -4,7 +4,7 @@ using BfresStudio;
 namespace TextureRules;
 
 /// <summary>One texture of a dump, with what the rules may look at: its name and its size.</summary>
-internal sealed record Sample(string Name, int Width, int Height, TextureTarget Target, string Swizzle)
+internal sealed record Sample(string Name, int Width, int Height, StoredFormat Target, string Swizzle)
 {
     public string Role { get; } = TextureName.Role(Name);
 
@@ -24,17 +24,17 @@ internal static class Learner
 
     internal abstract record Node;
 
-    internal sealed record Leaf(TextureTarget Target) : Node;
+    internal sealed record Leaf(StoredFormat Target) : Node;
 
     internal sealed record Split(string Test, string Value, Node Yes, Node No) : Node;
 
     public static Dictionary<string, Node> Learn(IReadOnlyList<Sample> samples) =>
         samples.GroupBy(s => s.Role).Where(g => g.Count() >= MinLeaf).ToDictionary(g => g.Key, g => Grow([.. g], 0));
 
-    public static TextureTarget Majority(IReadOnlyList<Sample> samples) =>
+    public static StoredFormat Majority(IReadOnlyList<Sample> samples) =>
         samples.GroupBy(s => s.Target).OrderByDescending(g => g.Count()).ThenBy(g => g.Key.ToString(), StringComparer.Ordinal).First().Key;
 
-    public static TextureTarget Predict(Node node, Sample s) => node switch
+    public static StoredFormat Predict(Node node, Sample s) => node switch
     {
         Leaf l => l.Target,
         Split p => Predict(Holds(p.Test, p.Value, s) ? p.Yes : p.No, s),
@@ -81,15 +81,15 @@ internal static class Learner
     public static double Accuracy(IReadOnlyList<Sample> train, IReadOnlyList<Sample> test)
     {
         Dictionary<string, Node> trees = Learn(train);
-        TextureTarget fallback = Majority(train);
+        StoredFormat fallback = Majority(train);
         return test.Count(s => (trees.TryGetValue(s.Role, out Node? t) ? Predict(t, s) : fallback) == s.Target) / (double)test.Count;
     }
 
     /// <summary>The fraction right with the role alone, to show what the splits add.</summary>
     public static double RoleOnlyAccuracy(IReadOnlyList<Sample> train, IReadOnlyList<Sample> test)
     {
-        Dictionary<string, TextureTarget> byRole = train.GroupBy(s => s.Role).ToDictionary(g => g.Key, g => Majority([.. g]));
-        TextureTarget fallback = Majority(train);
+        Dictionary<string, StoredFormat> byRole = train.GroupBy(s => s.Role).ToDictionary(g => g.Key, g => Majority([.. g]));
+        StoredFormat fallback = Majority(train);
         return test.Count(s => byRole.GetValueOrDefault(s.Role, fallback) == s.Target) / (double)test.Count;
     }
 
@@ -133,7 +133,7 @@ internal static class Learner
     public static string Emit(string game, IReadOnlyList<Sample> samples)
     {
         Dictionary<string, Node> trees = Learn(samples);
-        TextureTarget fallback = Majority(samples);
+        StoredFormat fallback = Majority(samples);
         StringBuilder code = new();
         code.AppendLine($"        case TextureGame.{game}:");
         code.AppendLine("            switch (role)");
@@ -144,7 +144,7 @@ internal static class Learner
             Write(code, tree, 5);
         }
 
-        code.AppendLine($"                default: return new TextureTarget(\"{fallback.Family}\", {(fallback.Srgb ? "true" : "false")});");
+        code.AppendLine($"                default: return new StoredFormat(\"{fallback.Family}\", {(fallback.Srgb ? "true" : "false")});");
         code.AppendLine("            }");
         code.AppendLine();
         return code.ToString();
@@ -155,7 +155,7 @@ internal static class Learner
         string pad = new(' ', indent * 4);
         if (node is Leaf leaf)
         {
-            code.AppendLine($"{pad}return new TextureTarget(\"{leaf.Target.Family}\", {(leaf.Target.Srgb ? "true" : "false")});");
+            code.AppendLine($"{pad}return new StoredFormat(\"{leaf.Target.Family}\", {(leaf.Target.Srgb ? "true" : "false")});");
             return;
         }
 

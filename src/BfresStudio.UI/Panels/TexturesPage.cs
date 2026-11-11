@@ -28,10 +28,24 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         Detail(texture);
     }
 
+    // A button that asks for a picture file, and whether to make it better than the game would have.
+    private void AddRow(ModelDocument document)
+    {
+        ImGui.BeginDisabled(document.Editor is null);
+        if (ImGui.Button("Add Texture...")) state.RequestAddTexture();
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        bool high = state.HighQualityTextures;
+        if (ImGui.Checkbox("High quality", ref high)) state.HighQualityTextures = high;
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Make the texture in a better format than the game used for that kind of texture.");
+        ImGui.Dummy(new Vector2(0, 2));
+    }
+
     private void Grid(ModelDocument document)
     {
         using Section section = Section.Begin($"Textures ({document.Textures.Count})");
         if (!section.Open) return;
+        AddRow(document);
         if (document.Textures.Count == 0)
         {
             GeneralPage.Dim("This file carries no textures.");
