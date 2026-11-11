@@ -137,7 +137,8 @@ public sealed class SettingsWindow(StudioState state)
         IShadedProvider? shaded = state.Shaded;
         using Section section = Section.Begin("Game Files");
         if (!section.Open) return;
-        GeneralPage.Dim("The Shaded view draws with the game's own shaders, prepared from your own copy of the game.");
+        GeneralPage.Dim("The Shaded view draws with the game's own shaders, prepared automatically from your own copy of the game.");
+        GeneralPage.Dim("A model opened from inside the romfs finds it without this setting.");
         GeneralPage.Dim("Nothing from the game is stored in this tool's folder or shared.");
         ImGui.Dummy(new Vector2(0, 4));
         string romfs = settings.RomfsPath;
@@ -156,11 +157,7 @@ public sealed class SettingsWindow(StudioState state)
             return;
         }
 
-        Props.Value("Shaders", shaded.PreparingShaders ? "preparing" : shaded.ShadersReady ? "prepared" : "not prepared");
-        ImGui.BeginDisabled(!folder || shaded.PreparingShaders);
-        ImGui.SetCursorPosX(Theme.LabelWidth + ImGui.GetCursorStartPos().X);
-        if (ImGui.Button(shaded.ShadersReady ? "Prepare Again" : "Prepare Shaders", new Vector2(160, 0))) shaded.PrepareShaders();
-        ImGui.EndDisabled();
+        Props.Value("Shaders", shaded.ShadersReady ? "prepared" : "prepared when Shaded is first used");
         ImGui.Dummy(new Vector2(0, 4));
         if (shaded.Status.Length > 0) GeneralPage.Dim(shaded.Status);
     }

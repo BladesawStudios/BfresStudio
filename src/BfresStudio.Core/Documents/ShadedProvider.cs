@@ -10,17 +10,11 @@ public sealed record ShadedFrame(int Width, int Height, byte[] Rgba);
 /// </remarks>
 public interface IShadedProvider
 {
-    /// <summary>A short line for the user: what is missing, what is being prepared, what failed, or that it is ready.</summary>
+    /// <summary>A short line for the user: what is missing, what is being prepared (the shaders and each model are prepared on their own), or what failed.</summary>
     string Status { get; }
 
     /// <summary>True when the prepared shaders exist, so a model can be drawn.</summary>
     bool ShadersReady { get; }
-
-    /// <summary>True while the shaders are being prepared, which takes a while the first time.</summary>
-    bool PreparingShaders { get; }
-
-    /// <summary>Starts preparing the game's shaders in the background from the romfs in the settings.</summary>
-    void PrepareShaders();
 
     /// <summary>Tells the provider a different file was opened, or none.</summary>
     void DocumentChanged(ModelDocument? document);

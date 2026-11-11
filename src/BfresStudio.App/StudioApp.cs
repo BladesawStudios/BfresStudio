@@ -80,7 +80,7 @@ internal sealed unsafe class StudioApp(string? startupFile)
     // The dialog blocks until it closes; the frame loop resumes afterwards.
     private void PickFile()
     {
-        DialogResult result = Dialog.FileOpen("bfres", _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path));
+        DialogResult result = Dialog.FileOpen("bfres,zs", _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path));
         if (result.IsOk) OpenFile(result.Path);
     }
 
@@ -95,7 +95,7 @@ internal sealed unsafe class StudioApp(string? startupFile)
         if (path is null) return;
         try
         {
-            _state.Open(BfresImporter.Load(path));
+            _state.Open(BfresImporter.Load(path, _state.Settings.RomfsPath));
             _state.Message = $"Opened {Path.GetFileName(path)}";
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)

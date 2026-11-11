@@ -20,7 +20,7 @@ namespace BfresStudio.Import;
 /// </remarks>
 public static class BfresImporter
 {
-    public static ModelDocument Load(string path) => Read(File.ReadAllBytes(path), path);
+    public static ModelDocument Load(string path, string? romfs = null) => Read(ModelFiles.ReadBytes(path, romfs), path);
 
     public static ModelDocument Read(byte[] bytes, string path)
     {

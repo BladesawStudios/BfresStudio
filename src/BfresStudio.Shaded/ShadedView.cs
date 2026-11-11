@@ -25,6 +25,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
     private readonly CollectingDiagnostics _diagnostics = new();
     private volatile string _status = "";
     private volatile bool _preparingShaders;
+    private volatile string? _failedRomfs;
     private ModelDocument? _document;
     private Task<(string Pack, string Name)>? _pack;
     private Scene? _scene;
@@ -43,27 +44,28 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
     public bool ShadersReady => File.Exists(ShaderCache.ModelShaders);
 
-    public bool PreparingShaders => _preparingShaders;
-
-    public void PrepareShaders()
+    // Starts preparing the game's shaders from the given romfs; it happens on its own the first time Shaded is drawn. A failure is remembered for that folder so it is not retried every frame.
+    private void PrepareShaders(string romfs)
     {
-        if (_preparingShaders) return;
-        if (!Directory.Exists(_settings.RomfsPath))
-        {
-            _status = "Set the game's romfs folder first.";
-            return;
-        }
-
         _preparingShaders = true;
-        string romfs = _settings.RomfsPath;
-        _status = "Preparing the game's shaders: this takes about a minute the first time.";
-        Progress<string> progress = new(model => _status = $"Preparing the game's shaders: {model}");
+        _failedRomfs = null;
+        _status = "Preparing the game's shaders, once: this takes about a minute.";
+        Progress<string> progress = new(model => _status = $"Preparing the game's shaders, once: {model}");
         Task.Run(() => ShaderCache.PrepareShaders(romfs, progress)).ContinueWith(task =>
         {
-            _status = task.IsFaulted ? $"Could not prepare the shaders: {task.Exception!.GetBaseException().Message}" : "The game's shaders are ready.";
+            if (task.IsFaulted)
+            {
+                _failedRomfs = romfs;
+                _status = $"Could not prepare the shaders: {task.Exception!.GetBaseException().Message}";
+            }
+            else _status = "";
+
             _preparingShaders = false;
         });
     }
+
+    // The folder set in Preferences when it exists, else the romfs the opened file sits in.
+    private string? Romfs() => Directory.Exists(_settings.RomfsPath) ? _settings.RomfsPath : _document is null ? null : Import.ModelFiles.FindRomfs(_document.Path, null);
 
     public void DocumentChanged(ModelDocument? document)
     {
@@ -100,7 +102,13 @@ public sealed class ShadedView : IShadedProvider, IDisposable
     private bool Ready()
     {
         if (_preparingShaders) return false;
-        if (!Directory.Exists(_settings.RomfsPath))
+        if (_document is null)
+        {
+            _status = "Open a model to see it shaded.";
+            return false;
+        }
+
+        if (Romfs() is not { } romfs)
         {
             _status = "Set the game's romfs folder in Preferences > Game to use Shaded.";
             return false;
@@ -108,19 +116,13 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
         if (!ShadersReady)
         {
-            _status = "The game's shaders are not prepared yet: Preferences > Game > Prepare Shaders.";
-            return false;
-        }
-
-        if (_document is null)
-        {
-            _status = "Open a model to see it shaded.";
+            if (_failedRomfs != romfs) PrepareShaders(romfs);
             return false;
         }
 
         if (_pack is null)
         {
-            string romfs = _settings.RomfsPath, path = _document.Path;
+            string path = _document.Path;
             _status = "Preparing the model for the game's renderer...";
             _pack = Task.Run(() => ShaderCache.PrepareModel(romfs, path));
         }
