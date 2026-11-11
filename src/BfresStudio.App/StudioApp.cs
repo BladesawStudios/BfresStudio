@@ -107,7 +107,12 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         {
             LoadedPicture picture = TextureBaker.Read(result.Path);
             string name = Path.GetFileNameWithoutExtension(result.Path);
-            TextureGame game = document.Platform == "Switch2" ? TextureGame.Oot : TextureGame.Totk;
+            if (_state.Game is not { } game)
+            {
+                _state.Message = "The game of this file is not known; pick one under General > File > Game Profile.";
+                return;
+            }
+
             TexturePlan plan = TextureRules.Plan(game, name, picture.Width, picture.Height, PictureTraitsReader.Measure(picture.Rgba, picture.Width, picture.Height), _state.HighQualityTextures ? TextureQuality.High : TextureQuality.Game);
             _state.Edit(new AddTexture(name, picture.Width, picture.Height, picture.Rgba, plan));
             if (_state.Message is null) _state.Message = $"Added {name} as {plan.Target} {plan.Width}x{plan.Height} ({plan.Why}).";

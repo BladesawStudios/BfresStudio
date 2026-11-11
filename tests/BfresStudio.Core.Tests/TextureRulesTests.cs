@@ -69,3 +69,27 @@ public sealed class TextureRulesTests
         Assert.Equal(TexturePacking.Colour, TextureRules.Plan(TextureGame.Totk, "Rock_A_Alb", 64, 64, Plain).Packing);
     }
 }
+
+public sealed class GameProfileTests
+{
+    private static ModelDocument Doc(string platform, string path) => new(path, platform, "1", [], []);
+
+    [Fact]
+    public void TheGameIsDetectedFromThePlatformAndPath()
+    {
+        Assert.Equal(TextureGame.Oot, GameProfiles.Detect(Doc("Switch2", "C:/x/Model/a.bfres.zs")));
+        Assert.Equal(TextureGame.Totk, GameProfiles.Detect(Doc("Switch", "C:/x/Model/a.bfres.mc")));
+        Assert.Equal(TextureGame.Totk, GameProfiles.Detect(Doc("Switch", "C:/x/a.bfres")));
+        Assert.Null(GameProfiles.Detect(Doc("WiiU", "C:/x/a.bfres")));
+    }
+
+    [Fact]
+    public void ThePreferenceOverridesDetection()
+    {
+        StudioState state = new();
+        state.Open(Doc("Switch2", "a.bfres"));
+        Assert.Equal(TextureGame.Oot, state.Game);
+        state.Settings.GameOverride = TextureGame.Totk;
+        Assert.Equal(TextureGame.Totk, state.Game);
+    }
+}

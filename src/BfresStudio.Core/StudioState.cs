@@ -192,6 +192,9 @@ public sealed class StudioState
 
     public event Action? OpenRequested;
 
+    /// <summary>The game whose habits new textures and materials follow: the preference when one is set, otherwise what the open file says it is from; null when neither knows.</summary>
+    public TextureGame? Game => Settings.GameOverride ?? (Document is null ? null : GameProfiles.Detect(Document));
+
     /// <summary>Every kind of material the game has, once its models have been read; null until then.</summary>
     public MaterialCatalogue? Catalogue { get; set; }
 

@@ -41,6 +41,20 @@ public sealed class StudioSettings
         set => Set(ref _invertZoom, value);
     }
 
+    private TextureGame? _gameOverride;
+
+    /// <summary>The game to follow when the file does not say, or when the detection is wrong; null lets the open file decide (see <see cref="GameProfiles"/>).</summary>
+    public TextureGame? GameOverride
+    {
+        get => _gameOverride;
+        set
+        {
+            if (_gameOverride == value) return;
+            _gameOverride = value;
+            Changed?.Invoke();
+        }
+    }
+
     /// <summary>Whether the Shaded view drops to a smaller, cheaper picture while the camera moves. Off by default: the picture keeps its full quality and the camera may feel heavier on a slow GPU.</summary>
     public bool FastShadedPreview
     {
