@@ -44,8 +44,8 @@ public sealed class GeneralPage(StudioState state)
     {
         using Section section = Section.Begin("Viewport Display");
         if (!section.Open) return;
-        int mode = (int)state.Viewport.Mode;
-        if (Props.Segmented("Render Mode", ref mode, ["Wire", "Clay", "Textured", "Shaded"])) state.Viewport.Mode = (RenderMode)mode;
+        RenderMode mode = state.Viewport.Mode;
+        if (Props.RenderModeRow("Render Mode", ref mode)) state.Viewport.Mode = mode;
         bool grid = state.Viewport.ShowGrid, axes = state.Viewport.ShowAxes;
         if (Props.Check("Grid", ref grid)) state.Viewport.ShowGrid = grid;
         if (Props.Check("Axes", ref axes)) state.Viewport.ShowAxes = axes;
@@ -87,7 +87,7 @@ public sealed class GeneralPage(StudioState state)
         using Section section = Section.Begin("Camera");
         if (!section.Open) return;
         int lens = camera.Orthographic ? 1 : 0;
-        if (Props.Segmented("Lens", ref lens, ["Perspective", "Orthographic"])) camera.Orthographic = lens == 1;
+        if (Props.Segmented("Lens", ref lens, ["Persp", "Ortho"])) camera.Orthographic = lens == 1;
         float fov = camera.FovDegrees, near = camera.NearPlane, far = camera.FarPlane, distance = camera.Distance;
         if (Props.Slider("Field of View", ref fov, 10f, 120f, "%.0f°")) camera.FovDegrees = fov;
         if (Props.Drag("Distance", ref distance, 0.05f, OrbitCamera.MinDistance, 100000f)) camera.Distance = distance;

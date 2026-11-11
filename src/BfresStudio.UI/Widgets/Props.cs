@@ -102,6 +102,47 @@ public static class Props
         return total;
     }
 
+    /// <summary>A labelled row holding the render mode icons.</summary>
+    public static bool RenderModeRow(string label, ref RenderMode mode)
+    {
+        Row(label);
+        ImGui.PushID(label);
+        bool changed = ShadingStrip(ref mode);
+        ImGui.PopID();
+        return changed;
+    }
+
+    /// <summary>The four render modes as a row of joined sphere icons, one lit; the caller owns the ID scope. Each icon says its name in a tooltip.</summary>
+    public static bool ShadingStrip(ref RenderMode mode, float segment = 32f)
+    {
+        Vector2 origin = ImGui.GetCursorScreenPos();
+        float height = ImGui.GetFrameHeight();
+        ImDrawListPtr draw = ImGui.GetWindowDrawList();
+        RenderMode[] modes = Enum.GetValues<RenderMode>();
+        bool changed = false;
+        for (int i = 0; i < modes.Length; i++)
+        {
+            Vector2 min = origin + new Vector2(segment * i, 0), max = min + new Vector2(segment, height);
+            ImGui.SetCursorScreenPos(min);
+            if (ImGui.InvisibleButton("mode" + i, new Vector2(segment, height)) && mode != modes[i])
+            {
+                mode = modes[i];
+                changed = true;
+            }
+
+            bool on = mode == modes[i], hot = ImGui.IsItemHovered();
+            if (hot) ImGui.SetTooltip(ViewportHeader.Label(modes[i]));
+            ImDrawFlags corners = i == 0 ? ImDrawFlags.RoundCornersLeft : i == modes.Length - 1 ? ImDrawFlags.RoundCornersRight : ImDrawFlags.RoundCornersNone;
+            draw.AddRectFilled(min, max, ImGui.GetColorU32(on ? Theme.Accent : hot ? Theme.ButtonHover : Theme.Button), Theme.WidgetRounding, corners);
+            if (i > 0) draw.AddLine(min, new Vector2(min.X, max.Y), ImGui.GetColorU32(Theme.Outline));
+            Icons.Shading(draw, (min + max) / 2f, modes[i], ImGui.GetColorU32(on ? Theme.TextBright : Theme.Text));
+        }
+
+        ImGui.SetCursorScreenPos(new Vector2(origin.X + segment * modes.Length, origin.Y));
+        ImGui.Dummy(new Vector2(0, height));
+        return changed;
+    }
+
     /// <summary>A row of joined buttons, one selected, drawn at the cursor and filling <paramref name="width"/>; the caller owns the ID scope.</summary>
     public static bool Strip(float width, ref int selected, ReadOnlySpan<string> options, string[]? tips = null)
     {

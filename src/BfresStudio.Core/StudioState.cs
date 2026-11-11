@@ -35,6 +35,18 @@ public sealed class StudioState
     /// <summary>True while a drag is moving the camera, so the app hides the pointer and lets it travel without reaching the edge of the screen.</summary>
     public bool CameraDragging { get; set; }
 
+    /// <summary>True when the app draws the window's title bar itself, so the top bar carries the window buttons and a drag region.</summary>
+    public bool CustomTitleBar { get; set; }
+
+    public bool WindowMaximized { get; set; }
+
+    /// <summary>The horizontal span of the top bar, in interface pixels, where pressing and dragging moves the window; the app reads it when Windows asks what lies under the pointer.</summary>
+    public (float From, float To, float Height) TitleDragRegion { get; set; }
+
+    public event Action<WindowCommand>? WindowCommandRequested;
+
+    public void RequestWindow(WindowCommand command) => WindowCommandRequested?.Invoke(command);
+
     public event Action? DocumentChanged;
 
     public event Action? OpenRequested;

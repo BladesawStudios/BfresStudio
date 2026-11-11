@@ -50,7 +50,16 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
 
     private void Load()
     {
-        DarkTitleBar.Apply(_window);
+        _state.CustomTitleBar = CustomTitleBar.Install(_window, _state);
+        _state.WindowCommandRequested += command =>
+        {
+            switch (command)
+            {
+                case WindowCommand.Minimize: _window.WindowState = WindowState.Minimized; break;
+                case WindowCommand.ToggleMaximize: _window.WindowState = _window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; break;
+                default: _window.Close(); break;
+            }
+        };
         _gl = _window.CreateOpenGL();
         _input = _window.CreateInput();
         float scale = _window.FramebufferSize.X / (float)Math.Max(_window.Size.X, 1);
@@ -122,6 +131,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     private void Render(double delta)
     {
         _imgui.Update((float)delta);
+        _state.WindowMaximized = _window.WindowState == WindowState.Maximized;
         if (_shell.Draw(ImGui.GetIO().DisplaySize)) _window.Close();
         HidePointerWhileDragging();
 

@@ -3,13 +3,11 @@ using ImGuiNET;
 
 namespace BfresStudio.UI;
 
-/// <summary>The header strip of the viewport: the View menu and the lens switch on the left, the shading style buttons and the overlays menu on the right.</summary>
-/// <remarks>It edits the camera and the viewport settings in the state. The overlays menu is right-aligned, as in Blender, and the view entries show the numpad key that does the same.</remarks>
+/// <summary>The header strip of the viewport: the View menu on the left; on the right the overlays popover and the shading styles as a row of sphere icons.</summary>
+/// <remarks>It edits the camera and the viewport settings in the state, and the view entries show the numpad key that does the same. The lens is a checked entry of the View menu, as in Blender.</remarks>
 public sealed class ViewportHeader(StudioState state)
 {
-    private static readonly string[] Lenses = ["Persp", "Ortho"];
-    private static readonly string[] Shadings = ["Wire", "Clay", "Textured", "Shaded"];
-    private static readonly string[] Tips = ["Wireframe", "Clay: grey and lit", "Textured (approximate): albedo textures", "Shaded: the game's own shaders"];
+    private const float OverlaysWidth = 46f, ShadingWidth = 32f * 4f, Gap = 8f;
 
     public void Draw(float areaWidth)
     {
@@ -23,44 +21,60 @@ public sealed class ViewportHeader(StudioState state)
             View("Top", "Numpad 7", ViewPreset.Top);
             View("Bottom", "Ctrl Numpad 7", ViewPreset.Bottom);
             ImGui.Separator();
+            bool ortho = state.Camera.Orthographic;
+            if (ImGui.MenuItem("Orthographic", "Numpad 5", ortho)) state.Camera.Orthographic = !ortho;
+            ImGui.Separator();
             if (ImGui.MenuItem("Reset View", "Home")) state.Camera.Reset();
             HeaderMenu.End();
         }
 
-        // The lens is a joined pair of buttons, as the shading styles are: the one in use is lit.
-        ImGui.SameLine();
-        int lens = state.Camera.Orthographic ? 1 : 0;
-        ImGui.PushID("lens");
-        if (Props.Strip(Props.StripWidth(Lenses), ref lens, Lenses, ["Perspective view", "Orthographic view"])) state.Camera.Orthographic = lens == 1;
-        ImGui.PopID();
-
-        // On the right, as in Blender: the shading style as one row of buttons, then the overlays menu.
-        float overlays = ImGui.CalcTextSize("Overlays").X + 16f + 22f, strip = Props.StripWidth(Shadings);
-        float left = ImGui.GetCursorPosX() + 12f;
-        ImGui.SameLine(Math.Max(left, areaWidth - overlays - strip - 16f));
-        int mode = (int)state.Viewport.Mode;
+        // The right-hand group, as in Blender: the overlays popover, then the shading styles as one row of icons.
+        ImGui.SameLine(Math.Max(ImGui.GetCursorPosX() + 12f, areaWidth - OverlaysWidth - ShadingWidth - Gap - 12f));
+        OverlaysButton();
+        ImGui.SameLine(0, Gap);
+        RenderMode mode = state.Viewport.Mode;
         ImGui.PushID("shading");
-        if (Props.Strip(strip, ref mode, Shadings, Tips)) state.Viewport.Mode = (RenderMode)mode;
+        if (Props.ShadingStrip(ref mode)) state.Viewport.Mode = mode;
         ImGui.PopID();
-
-        ImGui.SameLine();
-        if (HeaderMenu.Begin("Overlays"))
-        {
-            bool grid = state.Viewport.ShowGrid, axes = state.Viewport.ShowAxes;
-            if (ImGui.Checkbox("Grid", ref grid)) state.Viewport.ShowGrid = grid;
-            if (ImGui.Checkbox("Axes", ref axes)) state.Viewport.ShowAxes = axes;
-            HeaderMenu.End();
-        }
 
         Area.EndHeader();
     }
 
     internal static string Label(RenderMode mode) => mode switch
     {
-        RenderMode.Textured => "Textured (approximate)",
-        RenderMode.Shaded => "Shaded (game shaders)",
-        _ => mode.ToString(),
+        RenderMode.Wireframe => "Wireframe",
+        RenderMode.Clay => "Clay: grey and lit",
+        RenderMode.Textured => "Textured (approximate): albedo textures",
+        _ => "Shaded: the game's own shaders",
     };
+
+    // An icon button with a chevron that opens the overlay toggles under it.
+    private void OverlaysButton()
+    {
+        Vector2 min = ImGui.GetCursorScreenPos(), size = new(OverlaysWidth, ImGui.GetFrameHeight());
+        bool open = ImGui.IsPopupOpen("overlays");
+        if (ImGui.InvisibleButton("##overlays", size)) ImGui.OpenPopup("overlays");
+        bool hot = ImGui.IsItemHovered();
+        if (hot && !open) ImGui.SetTooltip("Overlays");
+        ImDrawListPtr draw = ImGui.GetWindowDrawList();
+        draw.AddRectFilled(min, min + size, ImGui.GetColorU32(open ? Theme.ButtonActive : hot ? Theme.ButtonHover : Theme.Button), Theme.WidgetRounding);
+        Icons.Overlays(draw, min + new Vector2(17f, size.Y / 2f), ImGui.GetColorU32(Theme.Text));
+        Icons.Chevron(draw, min + new Vector2(OverlaysWidth - 11f, size.Y / 2f), ImGui.GetColorU32(Theme.TextDim));
+        ImGui.SetNextWindowPos(new Vector2(min.X + OverlaysWidth - 150f, min.Y + size.Y + 3f));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10, 8));
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(8, 6));
+        if (ImGui.BeginPopup("overlays"))
+        {
+            ImGui.TextDisabled("Viewport Overlays");
+            ImGui.Separator();
+            bool grid = state.Viewport.ShowGrid, axes = state.Viewport.ShowAxes;
+            if (ImGui.Checkbox("Grid", ref grid)) state.Viewport.ShowGrid = grid;
+            if (ImGui.Checkbox("Axes", ref axes)) state.Viewport.ShowAxes = axes;
+            ImGui.EndPopup();
+        }
+
+        ImGui.PopStyleVar(2);
+    }
 
     private void View(string name, string shortcut, ViewPreset preset)
     {
