@@ -22,7 +22,7 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
 
         Vector2 origin = ImGui.GetWindowPos() + new Vector2(0, Theme.HeaderHeight + 1f);
         Vector2 size = new(rect.Width, rect.Height - Theme.HeaderHeight - 1f);
-        uint texture = renderer.Render(state.Camera, state.Viewport, state.Selected, state.Shaded, (int)size.X, (int)size.Y);
+        uint texture = renderer.Render(state.Camera, state.Viewport, state.Selected, state.SelectedBone, state.Shaded, (int)size.X, (int)size.Y);
 
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         draw.AddImageRounded((IntPtr)texture, origin, origin + size, new Vector2(0, 1), new Vector2(1, 0), 0xFFFFFFFF, Theme.AreaRounding, ImDrawFlags.RoundCornersBottom);
@@ -35,6 +35,7 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
         bool hovered = ImGui.IsItemHovered(), dragging = ImGui.IsItemActive();
         bool overGizmo = _gizmo.Draw(draw, new Rect(origin.X, origin.Y, size.X, size.Y), state.Camera);
         _navigation.Update(hovered && !overGizmo, dragging, size.Y);
+        ClickToPick(origin, size, hovered && !overGizmo);
         if (dragging && ImGui.IsMouseDown(ImGuiMouseButton.Right) && state.Settings.Navigation == NavigationStyle.Unity && !ImGui.GetIO().KeyAlt)
         {
             string speed = $"Fly speed {state.Settings.FlySpeed:0.00}   (scroll to change)";
@@ -45,4 +46,26 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
 
         Area.End();
     }
+
+    // A left click that did not turn into a drag, and had no Alt (which orbits), picks what is under it; a click on nothing deselects.
+    private void ClickToPick(Vector2 origin, Vector2 size, bool over)
+    {
+        ImGuiIOPtr io = ImGui.GetIO();
+        if (over && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) _pressed = !io.KeyAlt;
+        if (!ImGui.IsMouseReleased(ImGuiMouseButton.Left)) return;
+        bool wanted = _pressed && over && !io.KeyAlt && ImGui.GetMouseDragDelta(ImGuiMouseButton.Left, 0f).Length() < 4f;
+        _pressed = false;
+        if (!wanted || state.Document is not { } document) return;
+        Matrix4x4 viewProjection = state.Camera.View * state.Camera.Projection(Math.Max(size.X, 1f) / Math.Max(size.Y, 1f));
+        Pick pick = ScenePicker.Pick(document, viewProjection, size, io.MousePos - origin, state.Viewport.ShowSkeleton);
+        if (pick.Bone is { } bone) state.SelectBone(bone);
+        else if (pick.Shape is { } shape) state.SelectShape(shape);
+        else
+        {
+            state.SelectShape(null);
+            state.SelectBone(null);
+        }
+    }
+
+    private bool _pressed;
 }

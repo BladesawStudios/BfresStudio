@@ -56,10 +56,15 @@ public sealed class MaterialsPage(StudioState state, FrameImage images)
         Vector2 min = ImGui.GetCursorScreenPos() + new Vector2(Math.Max(0f, (room - side) / 2f), 0f), max = min + new Vector2(side);
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Field), Theme.WidgetRounding);
-        ShadedFrame? frame = state.Shaded?.MaterialPreview(selected.Model, selected.Material);
+        ShadedFrame? frame = state.Shaded?.MaterialPreview(selected.Model, selected.Material, state.PreviewShape);
         if (frame is not null) draw.AddImageRounded((IntPtr)images.Get(frame), min, max, Vector2.Zero, Vector2.One, 0xFFFFFFFF, Theme.WidgetRounding);
         else Placeholder(draw, min, max, selected.Model);
         ImGui.Dummy(new Vector2(room, side));
+        // Sphere or the file's own shapes; each is drawn once and kept, so flipping back and forth costs nothing after the first time.
+        int shape = (int)state.PreviewShape;
+        ImGui.PushID("preview shape");
+        if (Props.Strip(room, ref shape, ["Sphere", "Mesh"])) state.PreviewShape = (PreviewShape)shape;
+        ImGui.PopID();
         GeneralPage.Dim("Snapshot with the game's shaders");
     }
 

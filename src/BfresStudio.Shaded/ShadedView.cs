@@ -1,6 +1,8 @@
 using System.Numerics;
 using OwlRenderingSharp;
+using BfShaderSharp.Pack.Records;
 using OwlRenderingSharp.Content;
+using OwlRenderingSharp.Content.Geometry;
 using OwlRenderingSharp.Games.Oot;
 using OwlRenderingSharp.Gpu;
 using OwlRenderingSharp.Graph;
@@ -97,14 +99,14 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
     private const int PreviewSize = 384;
     private const long PreviewSettleMilliseconds = 350;
-    private readonly Dictionary<int, (int Look, ShadedFrame Frame)> _previews = [];
+    private readonly Dictionary<(int Material, PreviewShape Shape), (int Look, ShadedFrame Frame)> _previews = [];
     private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
     private int _lookSeen = -1;
     private long _lookChangedAt;
 
     // One picture per material, kept. While the lighting sliders move the old picture stays up; once they have been still for a moment it is redrawn once. Warming the shaders is shared with the
     // viewport: whichever asks first spends the frame on the next material.
-    public ShadedFrame? MaterialPreview(int model, int material)
+    public ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape)
     {
         if (_document is null || model != 0 || model >= _document.Models.Count) return null;
         if (_look.Version != _lookSeen)
@@ -113,7 +115,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             _lookChangedAt = _clock.ElapsedMilliseconds;
         }
 
-        _previews.TryGetValue(material, out var cached);
+        _previews.TryGetValue((material, shape), out var cached);
         if (cached.Frame is not null && (cached.Look == _look.Version || _clock.ElapsedMilliseconds - _lookChangedAt < PreviewSettleMilliseconds)) return cached.Frame;
         if (!Ready()) return cached.Frame;
         if (PreviewCamera(_document.Models[model], material) is not { } camera)
@@ -139,8 +141,8 @@ public sealed class ShadedView : IShadedProvider, IDisposable
                 _key = default;
             }
 
-            ShadedFrame frame = new(PreviewSize, PreviewSize, _scene.RenderMaterial(camera, PreviewSize, material));
-            _previews[material] = (_look.Version, frame);
+            ShadedFrame frame = new(PreviewSize, PreviewSize, _scene.RenderMaterial(camera, PreviewSize, material, shape));
+            _previews[(material, shape)] = (_look.Version, frame);
             return frame;
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -385,11 +387,46 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             Render(camera, 32, 32, 1, part);
         }
 
-        /// <summary>The shapes of one material drawn alone, square.</summary>
-        public byte[] RenderMaterial(Camera camera, int size, int material)
+        private readonly Dictionary<int, (ModelResources Part, Camera Camera)?> _spheres = [];
+        private readonly List<GpuGeometry> _sphereGeometry = [];
+
+        /// <summary>One material drawn alone, square: on a sphere in its own shader program, or as the shapes that use it, from <paramref name="meshCamera"/>.</summary>
+        public byte[] RenderMaterial(Camera meshCamera, int size, int material, PreviewShape shape)
         {
+            if (shape == PreviewShape.Sphere && Sphere(material) is { } sphere) return Render(sphere.Camera, size, size, 2, sphere.Part);
             ModelResources part = new(_model.Name, _model.Skeleton, [.. _model.Shapes.Where(s => s.MaterialIndex == material)], _model.Materials);
-            return Render(camera, size, size, 2, part);
+            return Render(meshCamera, size, size, 2, part);
+        }
+
+        // The sphere is built once for a material, from the geometry layout of the first shape that uses it, and drawn through the same material resources, so the programs are the ones already compiled.
+        private (ModelResources Part, Camera Camera)? Sphere(int material)
+        {
+            if (_spheres.TryGetValue(material, out var built)) return built;
+            ShapeResources? source = _model.Shapes.FirstOrDefault(s => s.MaterialIndex == material);
+            if (source is null) return _spheres[material] = null;
+            ProgramEntry program = _model.Materials[material].Program;
+            ShapeGeometry template = ShapeGeometryBuilder.Build(source.Record, program.Attributes, key => _content.Bytes(key));
+            const float radius = 0.5f;
+            GpuGeometry geometry = new(_device, "preview sphere", PreviewSphere.Build(template, program.Attributes, radius));
+            _sphereGeometry.Add(geometry);
+            ShapeResources shape = new("preview sphere", source.Record, geometry, material, source.BoneIndex);
+            int firstMatrix = 0;
+            if (program.Attributes.TryGetValue("_i0", out int location) && template.Locations.ToList().IndexOf(location) is var slot and >= 0 && template.VertexCount > 0)
+                firstMatrix = (int)BitConverter.ToUInt32(template.Vertices, slot * 16);
+            SkeletonRecord skeleton = _model.Skeleton;
+            Matrix4x4 placement = PreviewSphere.Placement(source.Record.SkinCount, source.BoneIndex, firstMatrix, BindPose.Worlds(skeleton), skeleton.InverseMatrices.Count, skeleton.MatrixToBone);
+            Vector3 center = Vector3.Transform(Vector3.Zero, placement);
+            float scale = MathF.Max(new Vector3(placement.M11, placement.M12, placement.M13).Length(), 1e-4f), size = radius * scale, fov = float.DegreesToRadians(30f), distance = size / MathF.Sin(fov / 2f) * 1.05f;
+            Camera camera = new()
+            {
+                Eye = center + Vector3.Normalize(new Vector3(0.3f, 0.25f, 1f)) * distance,
+                Target = center,
+                Up = Vector3.UnitY,
+                FovRadians = fov,
+                NearPlane = MathF.Max(distance * 0.1f, 0.01f),
+                FarPlane = distance + size * 3f,
+            };
+            return _spheres[material] = (new ModelResources("preview sphere", skeleton, [shape], _model.Materials), camera);
         }
 
         public byte[] Render(Camera camera, int width, int height, int supersample, ModelResources? only = null)
@@ -405,6 +442,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
         public void Dispose()
         {
+            foreach (GpuGeometry geometry in _sphereGeometry) geometry.Dispose();
             _probe.Dispose();
             _drawer.Dispose();
             _model.Dispose();

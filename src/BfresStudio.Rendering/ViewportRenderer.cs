@@ -40,7 +40,7 @@ public sealed class ViewportRenderer : IDisposable
         _skeleton.Load(document);
     }
 
-    public uint Render(OrbitCamera camera, ViewportSettings settings, ShapeSelection? selected, IShadedProvider? shaded, int width, int height)
+    public uint Render(OrbitCamera camera, ViewportSettings settings, ShapeSelection? selected, BoneSelection? selectedBone, IShadedProvider? shaded, int width, int height)
     {
         // The game renderer draws first, in targets of its own, and resets the GL state it changed before the studio's passes run.
         ShadedFrame? frame = settings.Mode == RenderMode.Shaded ? shaded?.Render(camera, Math.Max(width, 1), Math.Max(height, 1)) : null;
@@ -53,7 +53,7 @@ public sealed class ViewportRenderer : IDisposable
         if (frame is null) _model.Draw(viewProjection, camera.Eye, settings.Mode == RenderMode.Shaded ? RenderMode.Clay : settings.Mode, selected, SelectionColor);
         _grid.Draw(camera, viewProjection, settings);
         if (frame is not null) _shadedImage.Draw(frame);
-        _skeleton.Draw(viewProjection, settings);
+        _skeleton.Draw(viewProjection, settings, selectedBone);
         _target.Resolve();
         return _target.Texture;
     }

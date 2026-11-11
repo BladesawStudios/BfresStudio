@@ -22,9 +22,15 @@ public sealed class StudioState
 
     public ShapeSelection? Selected { get; private set; }
 
+    /// <summary>The selected bone; a shape and a bone are never selected at once.</summary>
+    public BoneSelection? SelectedBone { get; private set; }
+
     public MaterialSelection? SelectedMaterial { get; set; }
 
     public int SelectedTexture { get; set; } = -1;
+
+    /// <summary>What the Materials tab's preview draws the material on.</summary>
+    public PreviewShape PreviewShape { get; set; } = PreviewShape.Sphere;
 
     public InspectorTab Tab { get; set; }
 
@@ -83,6 +89,7 @@ public sealed class StudioState
     {
         Document = document;
         Selected = null;
+        SelectedBone = null;
         SelectedMaterial = null;
         SelectedTexture = -1;
         Message = null;
@@ -96,10 +103,18 @@ public sealed class StudioState
     public void SelectShape(ShapeSelection? selection)
     {
         Selected = selection;
+        if (selection is not null) SelectedBone = null;
         if (selection is not { } s || Document is null) return;
         ModelData model = Document.Models[s.Model];
         int material = model.Shapes[s.Shape].MaterialIndex;
         if (material >= 0 && material < model.Materials.Count) SelectedMaterial = new MaterialSelection(s.Model, material);
+    }
+
+    /// <summary>Selects a bone (or nothing), which deselects the shape.</summary>
+    public void SelectBone(BoneSelection? selection)
+    {
+        SelectedBone = selection;
+        if (selection is not null) Selected = null;
     }
 
     /// <summary>Selects the texture with this name and shows it in the textures tab, if the file has one by that name.</summary>

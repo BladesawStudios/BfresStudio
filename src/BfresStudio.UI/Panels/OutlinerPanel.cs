@@ -131,7 +131,7 @@ public sealed class OutlinerPanel(StudioState state)
                 string id = key + "/skeleton";
                 Row(depth, id, Glyph.Bone, "Skeleton", Filtering ? $"{bones.Count(b => Matches(b.Name))} of {bones.Count}" : bones.Count.ToString(), Expandable(id, true), false, null, out bool toggled);
                 if (toggled) Toggle(id);
-                if (IsOpen(id, true)) matched += Bones(bones, show, id, depth + 1);
+                if (IsOpen(id, true)) matched += Bones(m, bones, show, id, depth + 1);
             }
         }
 
@@ -139,7 +139,7 @@ public sealed class OutlinerPanel(StudioState state)
     }
 
     // The bones in their hierarchy: each bone's children follow it one level deeper.
-    private int Bones(IReadOnlyList<BoneData> bones, bool[] show, string key, int depth)
+    private int Bones(int modelIndex, IReadOnlyList<BoneData> bones, bool[] show, string key, int depth)
     {
         List<int>[] children = new List<int>[bones.Count];
         List<int> roots = [];
@@ -158,6 +158,7 @@ public sealed class OutlinerPanel(StudioState state)
         bool[] visited = new bool[bones.Count];
         void Walk(int i, int level)
         {
+            int model = modelIndex;
             if (visited[i]) return;
             visited[i] = true;
             if (!show[i]) return;
@@ -165,8 +166,10 @@ public sealed class OutlinerPanel(StudioState state)
             List<int> kids = [.. children[i].Where(c => show[c])];
             string id = key + "/" + i;
             bool parent = kids.Count > 0;
-            Row(level, id, Glyph.Bone, bone.Name, parent ? kids.Count.ToString() : null, parent ? Expandable(id, level - depth < OpenDepth) : null, false, BoneTip(bone), out bool toggled);
+            bool picked = state.SelectedBone is { } sel && sel.Model == model && sel.Bone == i;
+            bool clicked = Row(level, id, Glyph.Bone, bone.Name, parent ? kids.Count.ToString() : null, parent ? Expandable(id, level - depth < OpenDepth) : null, picked, BoneTip(bone), out bool toggled, selectable: true);
             if (toggled) Toggle(id);
+            else if (clicked) state.SelectBone(picked ? null : new BoneSelection(model, i));
             if (Matches(bone.Name)) matched++;
             if (parent && IsOpen(id, level - depth < OpenDepth)) foreach (int c in kids) Walk(c, level + 1);
         }
@@ -217,13 +220,14 @@ public sealed class OutlinerPanel(StudioState state)
 
     // One row of the tree, the full width of the area: the disclosure triangle (for a row that can open), a glyph, the name cut to fit, and a dim detail at the right. Returns whether it was clicked
     // (and, for a row that can open, <paramref name="toggled"/> says the click was on it); the tooltip is the full text.
-    private static bool Row(int depth, string id, Glyph glyph, string label, string? detail, bool? open, bool selected, string? tip, out bool toggled, bool dim = false)
+    private static bool Row(int depth, string id, Glyph glyph, string label, string? detail, bool? open, bool selected, string? tip, out bool toggled, bool dim = false, bool selectable = false)
     {
         float height = Theme.RowHeight, width = ImGui.GetContentRegionAvail().X;
         Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(width, height);
         bool clicked = ImGui.InvisibleButton(id, new Vector2(width, height));
         bool hot = ImGui.IsItemHovered();
-        toggled = clicked && open is not null;
+        float arrowEdge = min.X + 4f + depth * Indent + 16f;
+        toggled = clicked && open is not null && (!selectable || ImGui.GetMousePos().X < arrowEdge);
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         if (selected) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Accent with { W = 0.75f }), Theme.WidgetRounding);
         else if (hot) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Hex(0x333333)), Theme.WidgetRounding);

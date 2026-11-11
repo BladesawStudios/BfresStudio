@@ -10,6 +10,7 @@ public sealed class GeneralPage(StudioState state)
     public void Draw()
     {
         File();
+        Selection();
         Display();
         if (state.Viewport.Mode == RenderMode.Shaded) Lighting();
         Performance();
@@ -39,6 +40,39 @@ public sealed class GeneralPage(StudioState state)
         Vector3 size = max - min;
         Props.Value("Size", $"{size.X:0.##}  {size.Y:0.##}  {size.Z:0.##}");
     }
+
+    // Details of the selected bone or shape; nothing is drawn when nothing is selected.
+    private void Selection()
+    {
+        if (state.Document is not { } document) return;
+        if (state.SelectedBone is { } picked)
+        {
+            ModelData model = document.Models[picked.Model];
+            BoneData bone = model.Skeleton[picked.Bone];
+            using Section section = Section.Begin("Bone");
+            if (!section.Open) return;
+            Props.Clipped("Name", bone.Name);
+            Props.Clipped("Parent", bone.Parent >= 0 && bone.Parent < model.Skeleton.Count ? model.Skeleton[bone.Parent].Name : "none");
+            Props.Value("Position", Triple(bone.Position, "0.###"));
+            Props.Value("Rotation", Triple(bone.RotationDegrees, "0.#"));
+            Props.Value("Scale", Triple(bone.Scale, "0.###"));
+            Props.Value("Head", Triple(bone.Head, "0.###"));
+        }
+        else if (state.Selected is { } s)
+        {
+            ModelData model = document.Models[s.Model];
+            ShapeData shape = model.Shapes[s.Shape];
+            using Section section = Section.Begin("Object");
+            if (!section.Open) return;
+            Props.Clipped("Name", shape.Name);
+            Props.Clipped("Material", shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count ? model.Materials[shape.MaterialIndex].Name : "none");
+            Props.Value("Triangles", (shape.Indices.Length / 3).ToString("N0"));
+            Props.Value("Vertices", shape.VertexCount.ToString("N0"));
+            Props.Value("Size", Triple(shape.Max - shape.Min, "0.##"));
+        }
+    }
+
+    private static string Triple(Vector3 v, string format) => $"{v.X.ToString(format)}  {v.Y.ToString(format)}  {v.Z.ToString(format)}";
 
     private void Display()
     {
