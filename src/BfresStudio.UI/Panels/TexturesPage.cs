@@ -1,11 +1,18 @@
+using System.Numerics;
+using BfresStudio.Rendering;
 using ImGuiNET;
 
 namespace BfresStudio.UI;
 
-/// <summary>The Textures tab: the textures the file carries as a list, and the picked one's format, size and mip count.</summary>
-/// <remarks>Only the stored description is shown; the pixels are not decoded.</remarks>
-public sealed class TexturesPage(StudioState state)
+/// <summary>The Textures tab: every texture the file carries as a grid of thumbnails to click, and the picked one at a larger size with its format, size and mip count.</summary>
+/// <remarks>
+/// The thumbnails are the images the viewport already uploaded, drawn with the channel sources the texture was stored with, so a map reads the way the game reads it. A texture that could not be
+/// decoded (an array, a cube, a format without a decoder) shows its format in place of a picture. Selecting a texture from a material's texture link lands here too.
+/// </remarks>
+public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
 {
+    private const float Thumb = 72f;
+
     public void Draw()
     {
         if (state.Document is not { } document)
@@ -14,17 +21,76 @@ public sealed class TexturesPage(StudioState state)
             return;
         }
 
-        List(document);
-        if (state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count) Detail(document.Textures[state.SelectedTexture]);
+        Grid(document);
+        if (state.SelectedTexture < 0 || state.SelectedTexture >= document.Textures.Count) return;
+        TextureInfo texture = document.Textures[state.SelectedTexture];
+        Preview(texture);
+        Detail(texture);
     }
 
-    private void List(ModelDocument document)
+    private void Grid(ModelDocument document)
     {
         using Section section = Section.Begin($"Textures ({document.Textures.Count})");
         if (!section.Open) return;
+        if (document.Textures.Count == 0)
+        {
+            GeneralPage.Dim("This file carries no textures.");
+            return;
+        }
+
+        float width = ImGui.GetContentRegionAvail().X - 4f, gap = 6f;
+        int columns = Math.Max(1, (int)((width + gap) / (Thumb + gap)));
+        float side = MathF.Floor((width - gap * (columns - 1)) / columns);
+        ImDrawListPtr draw = ImGui.GetWindowDrawList();
         for (int i = 0; i < document.Textures.Count; i++)
-            if (ImGui.Selectable(document.Textures[i].Name + "##texture" + i, i == state.SelectedTexture)) state.SelectedTexture = i;
-        if (document.Textures.Count == 0) GeneralPage.Dim("This file carries no textures.");
+        {
+            if (i % columns != 0) ImGui.SameLine(0f, gap);
+            Tile(draw, document.Textures[i], i, side);
+        }
+    }
+
+    private void Tile(ImDrawListPtr draw, TextureInfo texture, int index, float side)
+    {
+        Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(side);
+        bool clicked = ImGui.InvisibleButton($"##texture{index}", new Vector2(side));
+        bool hot = ImGui.IsItemHovered(), picked = index == state.SelectedTexture;
+        draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Field), Theme.WidgetRounding);
+        Image(draw, texture, min, max, 4f);
+        if (picked) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Accent), Theme.WidgetRounding, ImDrawFlags.None, 2f);
+        else if (hot) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Hex(0x6a6a6a)), Theme.WidgetRounding, ImDrawFlags.None, 1f);
+        if (hot) ImGui.SetTooltip($"{texture.Name}\n{texture.Width} x {texture.Height}  {texture.Format}");
+        if (clicked) state.SelectedTexture = picked ? -1 : index;
+    }
+
+    // The picture fitted into the box with its aspect kept; a texture with no decoded image shows its format instead.
+    private void Image(ImDrawListPtr draw, TextureInfo texture, Vector2 min, Vector2 max, float inset)
+    {
+        uint handle = renderer.TextureHandle(texture.Name);
+        Vector2 box = max - min - new Vector2(inset * 2f);
+        if (handle == 0)
+        {
+            string text = Props.Elide(texture.Format, box.X);
+            draw.AddText((min + max) / 2f - ImGui.CalcTextSize(text) / 2f, ImGui.GetColorU32(Theme.TextDim), text);
+            return;
+        }
+
+        float aspect = texture.Height == 0 ? 1f : texture.Width / (float)texture.Height;
+        Vector2 size = aspect >= 1f ? new Vector2(box.X, box.X / aspect) : new Vector2(box.Y * aspect, box.Y);
+        Vector2 at = (min + max) / 2f - size / 2f;
+        draw.AddImage((IntPtr)handle, at, at + size);
+    }
+
+    private void Preview(TextureInfo texture)
+    {
+        using Section section = Section.Begin("Preview");
+        if (!section.Open) return;
+        float room = ImGui.GetContentRegionAvail().X - 8f;
+        float aspect = texture.Height == 0 ? 1f : texture.Width / (float)texture.Height, height = Math.Clamp(room / Math.Max(aspect, 0.1f), 60f, 360f);
+        Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(room, height);
+        ImDrawListPtr draw = ImGui.GetWindowDrawList();
+        draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Field), Theme.WidgetRounding);
+        Image(draw, texture, min, max, 0f);
+        ImGui.Dummy(new Vector2(room, height));
     }
 
     private static void Detail(TextureInfo texture)

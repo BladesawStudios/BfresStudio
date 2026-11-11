@@ -43,7 +43,12 @@ public static class BfresImporter
         catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"{Path.GetFileName(path)} is not a BFRES model file: {e.Message}", e); }
         if (file.Platform == BfresPlatform.WiiU) throw new InvalidDataException("Wii U BFRES files are not supported yet; only the Switch layout is read.");
         List<ModelData> models = [.. file.Models.Select(m => Model(m.Value, names))];
+        // Every texture the file carries is decoded so the Textures tab can show it; the albedo of a material that lives in the game's Tex folder is fetched too.
         var wanted = models.SelectMany(m => m.Materials).Select(AlbedoPicker.Pick).OfType<string>().ToHashSet();
+        foreach (var embedded in file.ExternalFiles)
+            if (BntxFile.IsBntx(embedded.Value.Data.Span))
+                try { foreach (BntxTexture texture in BntxFile.Load(embedded.Value.Data.Span).Textures) wanted.Add(texture.Name); }
+                catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
         var (infos, images) = TextureLoader.Load(file, wanted, external);
         return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images);
     }

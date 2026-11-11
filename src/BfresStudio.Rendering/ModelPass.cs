@@ -73,6 +73,7 @@ public sealed unsafe class ModelPass : IDisposable
     private readonly ShaderProgram _program;
     private readonly List<Piece> _pieces = [];
     private readonly List<uint> _textures = [];
+    private readonly Dictionary<string, uint> _byName = [];
     private uint _vao, _vbo, _ebo;
 
     public ModelPass(GL gl)
@@ -89,6 +90,7 @@ public sealed unsafe class ModelPass : IDisposable
         _pieces.Clear();
         if (document is null) return;
         Dictionary<string, uint> textures = UploadTextures(document);
+        foreach (var (name, handle) in textures) _byName[name] = handle;
         var vertices = new List<float>();
         var indices = new List<uint>();
         for (int m = 0; m < document.Models.Count; m++)
@@ -173,6 +175,9 @@ public sealed unsafe class ModelPass : IDisposable
         _gl.Enable(EnableCap.DepthTest);
     }
 
+    /// <summary>The GL texture of the decoded image with this name, with its channel sources applied, or 0 when the file's texture could not be decoded.</summary>
+    public uint TextureHandle(string name) => _byName.GetValueOrDefault(name);
+
     public void Dispose()
     {
         Release();
@@ -249,6 +254,7 @@ public sealed unsafe class ModelPass : IDisposable
     {
         foreach (uint texture in _textures) _gl.DeleteTexture(texture);
         _textures.Clear();
+        _byName.Clear();
         if (_vao == 0) return;
         _gl.DeleteVertexArray(_vao);
         _gl.DeleteBuffer(_vbo);

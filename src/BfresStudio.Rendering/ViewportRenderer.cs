@@ -36,6 +36,9 @@ public sealed class ViewportRenderer : IDisposable
     /// <summary>The texture of the material preview shown in the inspector.</summary>
     public FrameImage Images { get; }
 
+    /// <summary>The GL texture of a decoded texture of the opened file, for the Textures tab, or 0 when it has none.</summary>
+    public uint TextureHandle(string name) => _model.TextureHandle(name);
+
     public void SetDocument(ModelDocument? document)
     {
         _model.Load(document);
