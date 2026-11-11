@@ -35,7 +35,7 @@ public sealed partial class BfresEditor
             if (source.MaterialIndex < 0 || source.MaterialIndex >= model.Materials.Count) throw new InvalidOperationException($"{source.Name} names a material the model does not have.");
             string stem = source.Name.Trim().Length == 0 ? "Object" : source.Name.Trim(), key = stem;
             for (int n = 1; !taken.Add(key); n++) key = $"{stem}_{n}";
-            made.Add(Build(source, key, skeleton, world, boneOf, matrixOfBone, rigid, template, bufferTemplate, model.VertexBuffers.Count + made.Count, file.Version.Major));
+            made.Add(Build(source, key, skeleton, world, boneOf, matrixOfBone, source.RigidBoneName is { } rn && boneOf.TryGetValue(rn, out int rb) ? rb : rigid, template, bufferTemplate, model.VertexBuffers.Count + made.Count, file.Version.Major));
         }
 
         int firstShape = model.Shapes.Count, firstBuffer = model.VertexBuffers.Count;

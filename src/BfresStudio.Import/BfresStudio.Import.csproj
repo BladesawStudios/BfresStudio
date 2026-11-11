@@ -5,6 +5,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="BfresStudio.Import.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="StbImageSharp" Version="2.30.15" />
   </ItemGroup>
 

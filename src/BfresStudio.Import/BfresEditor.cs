@@ -73,6 +73,7 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
         RenameBone e => Rename(doc, e.Model, e.Bone, e.Name, m => m.Skeleton.Bones, (s, n) => s.Name = n, (d, i, n) => ReplaceBone(d, e.Model, i, x => x with { Name = n })),
         DeleteShape e => Delete(doc, e),
         AddShapes e => AddShapesTo(doc, e),
+        ReplaceSkeleton e => ReplaceSkeletonOf(doc, e),
         DeleteMaterial e => DeleteMaterialAt(doc, e),
         DeleteBone e => DeleteBoneAt(doc, e),
         AddTexture e => AddTextureTo(doc, e),

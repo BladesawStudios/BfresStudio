@@ -50,10 +50,22 @@ public static class FbxImport
             float[] positions = Flatten(mesh.Positions), normals = Flatten(mesh.Normals);
             float[] uvs = mesh.Uvs.Length > 0 && mesh.Uvs[0].Length == mesh.Positions.Length ? [.. mesh.Uvs[0].SelectMany(u => new[] { u.X, u.Y })] : [];
             NewSkin? skin = useSkeleton && mesh.Influences > 0 ? new NewSkin([.. imported.Bones.Select(b => b.Name)], mesh.Influences, mesh.BoneIndices, mesh.Weights) : null;
-            shapes.Add(new NewShape(mesh.Name, materials[i], positions, normals, uvs, mesh.Indices, skin));
+            string? rides = mesh.RigidBone >= 0 && mesh.RigidBone < imported.Bones.Count ? imported.Bones[mesh.RigidBone].Name : null;
+            shapes.Add(new NewShape(mesh.Name, materials[i], positions, normals, uvs, mesh.Indices, skin, rides));
         }
 
         return new AddShapes(modelIndex, shapes, rigidBone);
+    }
+
+    /// <summary>Makes the FBX the model: every object of the model is deleted, the skeleton is replaced by the file's bones and the chosen meshes are added, skinned to them. One edit, so one undo restores the old model.</summary>
+    /// <remarks>Animations and attachments that name the old bones no longer match the new ones.</remarks>
+    public static ModelEdit ToReplaceEdit(ModelData model, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials)
+    {
+        if (imported.Bones.Count == 0) throw new InvalidOperationException("The file has no bones to make the skeleton from.");
+        List<ModelEdit> edits = [.. Enumerable.Range(0, model.Shapes.Count).Reverse().Select(i => (ModelEdit)new DeleteShape(modelIndex, i))];
+        edits.Add(new ReplaceSkeleton(modelIndex, [.. imported.Bones.Select(b => new NewBone(b.Name, b.ParentIndex, b.Scale, b.Rotation, b.Position, b.BindWorld))]));
+        edits.Add(ToEdit(modelIndex, imported, meshes, materials, true, 0));
+        return new Batch("Replace Skeleton and Objects", edits);
     }
 
     private static float[] Flatten(Vector3[] values)

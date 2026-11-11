@@ -70,8 +70,10 @@ public static class BfresImporter
         Matrix4x4[] world = WorldMatrices(model.Skeleton);
         var shapes = model.Shapes.Select(s => Shape(model, s.Value, world)).ToList();
         var materials = model.Materials.Select(m => Material(m.Value, names)).ToList();
-        return new ModelData(model.Name, shapes, materials, [.. model.Skeleton.Bones.Values.Select((b, i) => ReadBone(b, world[i].Translation))]);
+        return new ModelData(model.Name, shapes, materials, Bones(model.Skeleton, world));
     }
+
+    internal static List<BoneData> Bones(Skeleton skeleton, Matrix4x4[] world) => [.. skeleton.Bones.Values.Select((b, i) => ReadBone(b, world[i].Translation))];
 
     private static BoneData ReadBone(BfresSharp.Model.Skeleton.Bone bone, Vector3 head)
     {

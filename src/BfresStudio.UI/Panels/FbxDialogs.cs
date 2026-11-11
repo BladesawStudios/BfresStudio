@@ -19,7 +19,7 @@ public sealed class FbxDialogs(StudioState state)
     private string? _error;
     private int _turn;
     private float _scale = 1f;
-    private bool _flipV = true, _useSkeleton = true, _opened, _exportSkeleton = true, _exportTextures = true, _exportOpened;
+    private bool _flipV = true, _useSkeleton = true, _replace, _opened, _exportSkeleton = true, _exportTextures = true, _exportOpened;
     private int _rigidBone;
     private (int Turn, float Scale, bool Flip) _readWith;
     private bool[] _include = [];
@@ -93,6 +93,7 @@ public sealed class FbxDialogs(StudioState state)
             _flipV = true;
             _rigidBone = 0;
             _useSkeleton = true;
+            _replace = false;
         }
 
         if (!_opened)
@@ -168,13 +169,19 @@ public sealed class FbxDialogs(StudioState state)
     private void Body(ModelData model)
     {
         ImportedModel imported = _imported!;
-        bool hasBones = imported.Bones.Count > 0 && model.Skeleton.Count > 0;
+        if (imported.Bones.Count == 0) _replace = false;
+        ImGui.BeginDisabled(imported.Bones.Count == 0);
+        ImGui.Checkbox("Replace the skeleton and objects with the file's", ref _replace);
+        ImGui.EndDisabled();
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(imported.Bones.Count == 0 ? "The file has no bones." : "Deletes every object of the model, makes the file's bones the model's skeleton and skins the chosen meshes to them. Animations and attachments that name the old bones will not match. One undo brings the old model back.");
+        bool hasBones = imported.Bones.Count > 0 && model.Skeleton.Count > 0 && !_replace;
         ImGui.BeginDisabled(!hasBones);
         ImGui.Checkbox("Bind to this model's skeleton", ref _useSkeleton);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Skinned meshes get the weights of the bones of this model that have the same names. Off, every mesh rides one bone, as it was exported.");
-        bool skin = _useSkeleton && hasBones;
-        if (!skin)
+        bool skin = _replace || (_useSkeleton && hasBones);
+        if (_replace) ImGui.TextColored(new Vector4(1f, 0.8f, 0.4f, 1f), $"The model's {model.Shapes.Count} object(s) and {model.Skeleton.Count} bone(s) will be replaced by the file's {imported.Bones.Count} bone(s).");
+        else if (!skin)
         {
             ImGui.SameLine();
             ImGui.SetNextItemWidth(260);
@@ -216,12 +223,13 @@ public sealed class FbxDialogs(StudioState state)
     private void Footer(ModelData model)
     {
         int picked = _imported is null ? 0 : _include.Count(x => x);
-        bool ready = _imported is not null && picked > 0 && model.Materials.Count > 0 && model.Skeleton.Count > 0;
+        bool ready = _imported is not null && picked > 0 && model.Materials.Count > 0 && (model.Skeleton.Count > 0 || _replace);
         ImGui.BeginDisabled(!ready);
         if (ImGui.Button($"Import {picked} Object{(picked == 1 ? "" : "s")}", new Vector2(150, 0)))
         {
             int[] meshes = [.. Enumerable.Range(0, _imported!.Meshes.Count).Where(i => _include[i])];
-            state.Edit(FbxImport.ToEdit(0, _imported, meshes, [.. meshes.Select(i => _material[i])], _useSkeleton && _imported.Bones.Count > 0, _rigidBone));
+            int[] chosen = [.. meshes.Select(i => _material[i])];
+            state.Edit(_replace ? FbxImport.ToReplaceEdit(model, 0, _imported, meshes, chosen) : FbxImport.ToEdit(0, _imported, meshes, chosen, _useSkeleton && _imported.Bones.Count > 0, _rigidBone));
             state.FbxToImport = null;
             ImGui.CloseCurrentPopup();
         }
@@ -234,7 +242,7 @@ public sealed class FbxDialogs(StudioState state)
             ImGui.CloseCurrentPopup();
         }
 
-        if (model.Materials.Count == 0 || model.Skeleton.Count == 0)
+        if (model.Materials.Count == 0 || (model.Skeleton.Count == 0 && !_replace))
         {
             ImGui.SameLine();
             GeneralPage.Dim(model.Materials.Count == 0 ? "The model needs a material first (Materials > Add Material)." : "The model has no bones for the objects to ride.");
