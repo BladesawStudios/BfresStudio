@@ -1,0 +1,176 @@
+namespace BfresStudio.Import.Tests;
+
+public sealed class EditingTests
+{
+    private static ModelDocument Quad() => BfresImporter.Read(BfresImporterTests.TexturedQuad(), "q.bfres");
+
+    [Fact]
+    public void HidingAMaterialAndABoneShowsInTheDocumentAndUndoesAndRedoes()
+    {
+        ModelDocument document = Quad();
+        Assert.True(document.Models[0].Materials[0].Visible);
+        IModelEditor editor = document.Editor!;
+        ModelDocument hidden = editor.Apply(document, new SetBoneVisible(0, 0, false));
+        hidden = editor.Apply(hidden, new SetMaterialVisible(0, 0, false));
+        Assert.False(hidden.Models[0].Materials[0].Visible);
+        Assert.False(hidden.Models[0].Skeleton[0].Visible);
+        Assert.Equal("Hide Material", editor.UndoLabel);
+        ModelDocument undone = editor.Undo();
+        Assert.True(undone.Models[0].Materials[0].Visible);
+        Assert.Equal("Show Material", ((ModelEdit)new SetMaterialVisible(0, 0, true)).Label);
+        Assert.False(editor.Redo().Models[0].Materials[0].Visible);
+    }
+
+    [Fact]
+    public void ARenameChangesTheNameAndAnEmptyOrTakenNameIsRefused()
+    {
+        ModelDocument document = Quad();
+        IModelEditor editor = document.Editor!;
+        ModelDocument renamed = editor.Apply(document, new RenameMaterial(0, 0, "Mt_Better"));
+        Assert.Equal("Mt_Better", renamed.Models[0].Materials[0].Name);
+        Assert.Throws<InvalidOperationException>(() => editor.Apply(renamed, new RenameMaterial(0, 0, "  ")));
+        Assert.Throws<InvalidOperationException>(() => editor.Apply(renamed, new RenameBone(0, 0, "root")));
+        Assert.Equal("Rename Material", editor.UndoLabel);
+        Assert.Equal("mat", editor.Undo().Models[0].Materials[0].Name);
+    }
+
+    [Fact]
+    public void ADeletedShapeIsGoneUntilUndoAndIsRecordedAsRemoved()
+    {
+        ModelDocument document = Quad();
+        IModelEditor editor = document.Editor!;
+        ModelDocument deleted = editor.Apply(document, new DeleteShape(0, 0));
+        Assert.Empty(deleted.Models[0].Shapes);
+        Assert.Contains(0, editor.RemovedShapes(0));
+        Assert.Single(editor.Undo().Models[0].Shapes);
+        Assert.Empty(editor.RemovedShapes(0));
+    }
+
+    [Fact]
+    public void ABatchUndoesAsOneAndARefusedPartTakesBackTheRest()
+    {
+        ModelDocument document = Quad();
+        IModelEditor editor = document.Editor!;
+        ModelDocument both = editor.Apply(document, new Batch("Both", [new SetMaterialVisible(0, 0, false), new RenameBone(0, 0, "hips")]));
+        Assert.Equal("hips", both.Models[0].Skeleton[0].Name);
+        Assert.Equal("Both", editor.UndoLabel);
+        ModelDocument back = editor.Undo();
+        Assert.True(back.Models[0].Materials[0].Visible);
+        Assert.Equal("root", back.Models[0].Skeleton[0].Name);
+
+        Assert.Throws<InvalidOperationException>(() => editor.Apply(back, new Batch("Bad", [new SetMaterialVisible(0, 0, false), new RenameBone(0, 0, "")])));
+        ModelDocument check = editor.Apply(back, new SetMaterialVisible(0, 0, false));
+        Assert.False(check.Models[0].Materials[0].Visible);
+        editor.Undo();
+        Assert.Equal("Hide Material", editor.RedoLabel);
+    }
+
+    [Fact]
+    public void DirtyFollowsTheUndoStackAndSavingMakesItClean()
+    {
+        ModelDocument document = Quad();
+        IModelEditor editor = document.Editor!;
+        Assert.False(editor.Dirty);
+        ModelDocument edited = editor.Apply(document, new SetMaterialVisible(0, 0, false));
+        Assert.True(editor.Dirty);
+        editor.MarkSaved();
+        Assert.False(editor.Dirty);
+        editor.Undo();
+        Assert.True(editor.Dirty);
+        editor.Redo();
+        Assert.False(editor.Dirty);
+        editor.Undo();
+        editor.Apply(document, new SetMaterialVisible(0, 0, false));
+        Assert.True(editor.Dirty);
+        Assert.NotNull(edited);
+    }
+
+    [Fact]
+    public void ASavedFileReadsBackAsEditedAndTheFirstOverwriteKeepsABackup()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "bfres-edit-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string path = Path.Combine(folder, "q.bfres");
+            byte[] original = BfresImporterTests.TexturedQuad();
+            File.WriteAllBytes(path, original);
+            ModelDocument document = BfresImporter.Load(path, []);
+            IModelEditor editor = document.Editor!;
+            document = editor.Apply(document, new SetMaterialVisible(0, 0, false));
+            document = editor.Apply(document, new RenameMaterial(0, 0, "Mt_Edited"));
+            ModelSaver.Save(document, path, []);
+
+            ModelDocument read = BfresImporter.Read(File.ReadAllBytes(path), path);
+            Assert.False(read.Models[0].Materials[0].Visible);
+            Assert.Equal("Mt_Edited", read.Models[0].Materials[0].Name);
+            Assert.Equal(original, File.ReadAllBytes(path + ".bak"));
+
+            document = editor.Apply(document, new SetBoneVisible(0, 0, false));
+            ModelSaver.Save(document, path, []);
+            Assert.Equal(original, File.ReadAllBytes(path + ".bak"));
+            Assert.False(BfresImporter.Read(File.ReadAllBytes(path), path).Models[0].Skeleton[0].Visible);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void TheStateReadsHiddenMaterialsFromTheFileAndGuardsUnsavedChanges()
+    {
+        StudioState state = new();
+        state.Open(Quad());
+        Assert.Empty(state.HiddenMaterials);
+        state.SetMaterialHidden(0, 0, true);
+        Assert.True(state.IsHidden(0, 0));
+        Assert.True(state.Dirty);
+        bool ran = false;
+        state.GuardUnsaved(() => ran = true);
+        Assert.False(ran);
+        state.AnswerUnsaved(UnsavedAnswer.Cancel);
+        Assert.False(ran);
+        state.GuardUnsaved(() => ran = true);
+        state.AnswerUnsaved(UnsavedAnswer.Discard);
+        Assert.True(ran);
+        Assert.False(state.Dirty);
+        state.Undo();
+        Assert.False(state.IsHidden(0, 0));
+    }
+
+    [Fact]
+    public void DeletingTheSelectedShapeClearsTheSelection()
+    {
+        StudioState state = new();
+        state.Open(Quad());
+        state.SelectShape(new ShapeSelection(0, 0));
+        bool shapes = false;
+        state.DocumentEdited += changed => shapes = changed;
+        state.Edit(new DeleteShape(0, 0));
+        Assert.True(shapes);
+        Assert.Empty(state.SelectedShapes);
+        Assert.Null(state.Selected);
+    }
+
+    [Fact]
+    public void SavingAnswerRunsTheWaitingActionOnlyAfterTheWrite()
+    {
+        StudioState state = new();
+        state.Open(Quad());
+        state.SetMaterialHidden(0, 0, true);
+        bool ran = false, asked = false;
+        state.SaveRequested += () => asked = true;
+        state.GuardUnsaved(() => ran = true);
+        state.AnswerUnsaved(UnsavedAnswer.Save);
+        Assert.True(asked);
+        Assert.False(ran);
+        state.Saved(false);
+        Assert.False(ran);
+        state.GuardUnsaved(() => ran = true);
+        state.AnswerUnsaved(UnsavedAnswer.Save);
+        state.Saved(true);
+        Assert.True(ran);
+        Assert.False(state.Dirty);
+    }
+}

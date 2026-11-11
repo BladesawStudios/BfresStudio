@@ -50,7 +50,7 @@ public static class BfresImporter
                 try { foreach (BntxTexture texture in BntxFile.Load(embedded.Value.Data.Span).Textures) wanted.Add(texture.Name); }
                 catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
         var (infos, images) = TextureLoader.Load(file, wanted, external);
-        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images);
+        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images, new BfresEditor(file));
     }
 
     private static ModelData Model(ResModel model, IReadOnlyDictionary<ulong, string>? names)
@@ -77,7 +77,7 @@ public static class BfresImporter
                 MathF.Atan2(2f * (q.W * q.Z + q.X * q.Y), 1f - 2f * (q.Y * q.Y + q.Z * q.Z))) * (180f / MathF.PI);
         }
 
-        return new BoneData(bone.Name, bone.ParentIndex, bone.Position, degrees, bone.Scale, head);
+        return new BoneData(bone.Name, bone.ParentIndex, bone.Position, degrees, bone.Scale, head, bone.Visible);
     }
 
     private static Matrix4x4[] WorldMatrices(Skeleton skeleton)
@@ -224,7 +224,7 @@ public static class BfresImporter
         var textures = new List<MaterialTexture>();
         for (int i = 0; i < material.TextureRefs.Count; i++)
             textures.Add(new MaterialTexture(i < material.Samplers.Count ? Named(material.Samplers.Keys[i], names) : $"#{i}", material.TextureRefs[i]));
-        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count);
+        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count, material.Visible);
     }
 
     /// <summary>A name the file stores as a hash (0x and sixteen hex digits) shown by its name from the game's ExternalBinaryString table; any other name, or a hash the table lacks, is returned as it is.</summary>

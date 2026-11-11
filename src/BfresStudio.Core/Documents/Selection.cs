@@ -11,6 +11,14 @@ public enum InspectorTab
 /// <summary>What is selected in the outliner: a shape (and with it that shape's material) of one model, or nothing.</summary>
 public readonly record struct ShapeSelection(int Model, int Shape);
 
+/// <summary>What the user chose when asked about unsaved changes.</summary>
+public enum UnsavedAnswer
+{
+    Save,
+    Discard,
+    Cancel,
+}
+
 /// <summary>A bone of one model's skeleton, picked in the outliner or the viewport.</summary>
 public readonly record struct BoneSelection(int Model, int Bone);
 

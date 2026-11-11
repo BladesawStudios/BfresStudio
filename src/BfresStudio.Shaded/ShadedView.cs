@@ -68,10 +68,19 @@ public sealed class ShadedView : IShadedProvider, IDisposable
     private IReadOnlyCollection<int> _hidden = [];
     private int _hiddenVersion, _hiddenApplied = -1;
 
+    private IReadOnlyCollection<int> _removed = [];
+
     public void SetHiddenMaterials(IReadOnlyCollection<int> materials)
     {
         if (materials.Count == _hidden.Count && materials.All(_hidden.Contains)) return;
         _hidden = materials;
+        _hiddenVersion++;
+    }
+
+    public void SetRemovedShapes(IReadOnlyCollection<int> shapes)
+    {
+        if (shapes.Count == _removed.Count && shapes.All(_removed.Contains)) return;
+        _removed = shapes;
         _hiddenVersion++;
     }
 
@@ -246,7 +255,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
         if (_hiddenApplied != _hiddenVersion)
         {
-            scene.Hide(_hidden);
+            scene.Hide(_hidden, _removed);
             _hiddenApplied = _hiddenVersion;
             _key = default;
         }
@@ -414,8 +423,8 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         private ModelResources? _visible;
 
         /// <summary>Leaves the shapes of these materials out of the pictures <see cref="Render"/> draws by default.</summary>
-        public void Hide(IReadOnlyCollection<int> materials) =>
-            _visible = materials.Count == 0 ? null : new ModelResources(_model.Name, _model.Skeleton, [.. _model.Shapes.Where(s => !materials.Contains(s.MaterialIndex))], _model.Materials);
+        public void Hide(IReadOnlyCollection<int> materials, IReadOnlyCollection<int> removed) =>
+            _visible = materials.Count == 0 && removed.Count == 0 ? null : new ModelResources(_model.Name, _model.Skeleton, [.. _model.Shapes.Where((s, i) => !materials.Contains(s.MaterialIndex) && !removed.Contains(i))], _model.Materials);
 
         public byte[] RenderMaterial(Camera meshCamera, int size, int material, PreviewShape shape)
         {

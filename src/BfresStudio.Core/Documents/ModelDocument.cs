@@ -5,9 +5,9 @@ namespace BfresStudio;
 /// <summary>What one opened model file holds, in the form the panels and the renderer read: the file's identity, its models, and its textures.</summary>
 /// <remarks>
 /// <see cref="Images"/> holds the decoded pixels of the textures the textured view needs, which is the picked albedo of each material and not every texture in the file.
-/// It is plain data built by the importer and never changed afterwards. Geometry is already posed in the skeleton's bind pose, in model space, so the renderer needs no bones.
+/// It is plain data built by the importer; an edit makes a new document through <see cref="Editor"/>, which holds the file the document was read from. Geometry is already posed in the skeleton's bind pose, in model space, so the renderer needs no bones.
 /// </remarks>
-public sealed record ModelDocument(string Path, string Platform, string Version, IReadOnlyList<ModelData> Models, IReadOnlyList<TextureInfo> Textures, IReadOnlyList<TextureImage>? Images = null)
+public sealed record ModelDocument(string Path, string Platform, string Version, IReadOnlyList<ModelData> Models, IReadOnlyList<TextureInfo> Textures, IReadOnlyList<TextureImage>? Images = null, IModelEditor? Editor = null)
 {
     public string Name => System.IO.Path.GetFileName(Path);
 
@@ -35,7 +35,7 @@ public sealed record ModelData(string Name, IReadOnlyList<ShapeData> Shapes, IRe
 }
 
 /// <summary>One bone of a model's skeleton: its place in the hierarchy (the index of its parent, or -1 for a root), its local transform (the rotation as degrees about X, Y and Z) and where its joint sits in model space in the bind pose.</summary>
-public sealed record BoneData(string Name, int Parent, Vector3 Position, Vector3 RotationDegrees, Vector3 Scale, Vector3 Head);
+public sealed record BoneData(string Name, int Parent, Vector3 Position, Vector3 RotationDegrees, Vector3 Scale, Vector3 Head, bool Visible = true);
 
 /// <summary>One drawable piece: interleaved-free vertex arrays (three floats a position and a normal, two a uv) and triangle indices.</summary>
 public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, Vector3 Min, Vector3 Max)
@@ -43,7 +43,7 @@ public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions
     public int VertexCount => Positions.Length / 3;
 }
 
-public sealed record MaterialData(string Name, string ShaderArchive, string ShadingModel, IReadOnlyList<KeyValuePair<string, string>> Options, IReadOnlyList<MaterialTexture> Textures, int ParameterCount, int RenderInfoCount);
+public sealed record MaterialData(string Name, string ShaderArchive, string ShadingModel, IReadOnlyList<KeyValuePair<string, string>> Options, IReadOnlyList<MaterialTexture> Textures, int ParameterCount, int RenderInfoCount, bool Visible = true);
 
 /// <summary>One texture a material uses: the shader's sampler name and the texture it is bound to.</summary>
 public sealed record MaterialTexture(string Sampler, string Texture);

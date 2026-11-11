@@ -27,19 +27,130 @@ public sealed class StudioState
     public IReadOnlySet<ShapeSelection> SelectedShapes => _selectedShapes;
 
     private readonly HashSet<ShapeSelection> _selectedShapes = [];
-    private readonly HashSet<MaterialSelection> _hidden = [];
+    private HashSet<MaterialSelection> _hidden = [];
 
-    /// <summary>The materials whose shapes are not drawn.</summary>
+    /// <summary>The materials whose visible bit is clear in the file, which are not drawn.</summary>
     public IReadOnlySet<MaterialSelection> HiddenMaterials => _hidden;
 
     public bool IsHidden(int model, int material) => _hidden.Contains(new MaterialSelection(model, material));
 
-    /// <summary>Shows or hides every shape that uses the material, in the viewport and in the game renderer's picture.</summary>
-    public void SetMaterialHidden(int model, int material, bool hidden)
+    /// <summary>Shows or hides every shape that uses the material by setting its visible bit, as an edit that undoes.</summary>
+    public void SetMaterialHidden(int model, int material, bool hidden) => Edit(new SetMaterialVisible(model, material, !hidden));
+
+    /// <summary>True when the open file has changes that are not written.</summary>
+    public bool Dirty => Document?.Editor?.Dirty == true;
+
+    /// <summary>A line for the user when an edit could not be made.</summary>
+    public string? UndoLabel => Document?.Editor?.UndoLabel;
+
+    public string? RedoLabel => Document?.Editor?.RedoLabel;
+
+    /// <summary>Makes an edit to the open file; a refused one (a taken name) leaves the file as it was and says why in <see cref="Message"/>.</summary>
+    public void Edit(ModelEdit edit)
     {
-        MaterialSelection key = new(model, material);
-        if (!(hidden ? _hidden.Add(key) : _hidden.Remove(key))) return;
+        if (Document is not { Editor: { } editor } document)
+        {
+            Message = "This file cannot be edited.";
+            return;
+        }
+
+        try { Replace(editor.Apply(document, edit), document); }
+        catch (InvalidOperationException e) { Message = e.Message; }
+    }
+
+    public void Undo()
+    {
+        if (Document is { Editor: { UndoLabel: not null } editor } document) Replace(editor.Undo(), document);
+    }
+
+    public void Redo()
+    {
+        if (Document is { Editor: { RedoLabel: not null } editor } document) Replace(editor.Redo(), document);
+    }
+
+    // Swaps in the edited document: what changed in the geometry is uploaded again, a selection that named a shape that moved is dropped, and the hidden materials are read from the new document.
+    private void Replace(ModelDocument next, ModelDocument previous)
+    {
+        Document = next;
+        bool shapesChanged = !next.Models.Select(m => m.Shapes.Count).SequenceEqual(previous.Models.Select(m => m.Shapes.Count));
+        if (shapesChanged)
+        {
+            Selected = null;
+            _selectedShapes.Clear();
+        }
+
+        RefreshHidden();
+        Message = null;
+        DocumentEdited?.Invoke(shapesChanged);
+    }
+
+    private void RefreshHidden()
+    {
+        _hidden = [];
+        if (Document is { } document)
+            for (int m = 0; m < document.Models.Count; m++)
+                for (int i = 0; i < document.Models[m].Materials.Count; i++)
+                    if (!document.Models[m].Materials[i].Visible) _hidden.Add(new MaterialSelection(m, i));
         Shaded?.SetHiddenMaterials([.. _hidden.Where(h => h.Model == 0).Select(h => h.Material)]);
+        Shaded?.SetRemovedShapes(Document?.Editor?.RemovedShapes(0) ?? new HashSet<int>());
+    }
+
+    /// <summary>Raised after an edit, with whether the shapes changed (so the geometry has to be uploaded again).</summary>
+    public event Action<bool>? DocumentEdited;
+
+    /// <summary>Asks the app to write the open file back to where it was read from.</summary>
+    public event Action? SaveRequested;
+
+    /// <summary>Asks the app to let the user pick where to write the open file.</summary>
+    public event Action? SaveAsRequested;
+
+    public void RequestSave() => SaveRequested?.Invoke();
+
+    public void RequestSaveAs() => SaveAsRequested?.Invoke();
+
+    /// <summary>What a question about unsaved changes will do once answered, or null when none is being asked.</summary>
+    public Action? PendingAfterUnsaved { get; private set; }
+
+    /// <summary>Runs the action now, or, when the open file has unsaved changes, asks first and runs it on the answer that does not cancel.</summary>
+    public void GuardUnsaved(Action proceed)
+    {
+        if (!Dirty) proceed();
+        else PendingAfterUnsaved = proceed;
+    }
+
+    /// <summary>The answer to the unsaved changes question: save first, throw the changes away, or cancel. Saving runs the action after the write, which the app reports through <see cref="Saved"/>.</summary>
+    public void AnswerUnsaved(UnsavedAnswer answer)
+    {
+        Action? proceed = PendingAfterUnsaved;
+        PendingAfterUnsaved = null;
+        if (proceed is null || answer == UnsavedAnswer.Cancel) return;
+        if (answer == UnsavedAnswer.Discard)
+        {
+            Document?.Editor?.MarkSaved();
+            proceed();
+            return;
+        }
+
+        _afterSave = proceed;
+        RequestSave();
+    }
+
+    private Action? _afterSave;
+
+    /// <summary>Points the open document at the file it was just written to, so the title and later saves use it.</summary>
+    public void SetPath(string path)
+    {
+        if (Document is { } document) Document = document with { Path = path };
+    }
+
+    /// <summary>Called by the app when the file was written (<paramref name="ok"/>) or could not be; it marks the file clean and carries on with what was waiting for the write.</summary>
+    public void Saved(bool ok)
+    {
+        Action? next = _afterSave;
+        _afterSave = null;
+        if (!ok) return;
+        Document?.Editor?.MarkSaved();
+        next?.Invoke();
     }
 
     /// <summary>The selected bone; a shape and a bone are never selected at once.</summary>
@@ -110,7 +221,6 @@ public sealed class StudioState
         Document = document;
         Selected = null;
         _selectedShapes.Clear();
-        _hidden.Clear();
         SelectedBone = null;
         SelectedMaterial = null;
         SelectedTexture = -1;
@@ -119,7 +229,7 @@ public sealed class StudioState
         Camera.Frame((min + max) / 2f, MathF.Max((max - min).Length() / 2f, 0.01f));
         DocumentChanged?.Invoke();
         Shaded?.DocumentChanged(document);
-        Shaded?.SetHiddenMaterials([]);
+        RefreshHidden();
     }
 
     /// <summary>Selects a shape (or nothing) and, with it, the material the shape uses.</summary>

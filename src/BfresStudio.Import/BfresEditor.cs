@@ -1,0 +1,186 @@
+using BfresSharp;
+using BfresSharp.Model;
+
+namespace BfresStudio.Import;
+
+/// <summary>Applies edits to the <see cref="ResFile"/> a document was read from, with undo and redo, and writes it back.</summary>
+/// <remarks>
+/// <para>
+/// The file is edited in place, so everything the studio does not read (animations, user data, render states, parameters) is written back as it was. Each edit changes the file, and keeps the document
+/// before and after it plus the two steps that take the file back and forward, so undo and redo never look at the document to work out what to do. A name that is renamed loses the hash the file stored it
+/// as and is written as text; undo puts the entry back with its hash.
+/// </para>
+/// <para>
+/// Dirty compares the top of the undo stack with the one that was there when the file was last written, so undoing back to the saved state is clean again and a new edit after an undo never looks clean.
+/// </para>
+/// </remarks>
+public sealed class BfresEditor(ResFile file) : IModelEditor
+{
+    private sealed record Step(ModelEdit Edit, ModelDocument Before, ModelDocument After, Action Revert, Action Reapply);
+
+    private readonly List<Step> _undo = [], _redo = [];
+    private readonly Dictionary<int, List<int>> _order = [];
+    private readonly Dictionary<int, HashSet<int>> _removed = [];
+    private Step? _saved;
+
+    public string? UndoLabel => _undo.Count == 0 ? null : _undo[^1].Edit.Label;
+
+    public string? RedoLabel => _redo.Count == 0 ? null : _redo[^1].Edit.Label;
+
+    public bool Dirty => !ReferenceEquals(_undo.Count == 0 ? null : _undo[^1], _saved);
+
+    public IReadOnlySet<int> RemovedShapes(int model) => _removed.TryGetValue(model, out HashSet<int>? set) ? set : new HashSet<int>();
+
+    public byte[] Write() => BfresFile.Write(file);
+
+    public void MarkSaved() => _saved = _undo.Count == 0 ? null : _undo[^1];
+
+    public ModelDocument Apply(ModelDocument current, ModelEdit edit)
+    {
+        (ModelDocument after, Action revert, Action reapply) = Make(current, edit);
+        _undo.Add(new Step(edit, current, after, revert, reapply));
+        _redo.Clear();
+        return after;
+    }
+
+    public ModelDocument Undo()
+    {
+        Step step = _undo[^1];
+        _undo.RemoveAt(_undo.Count - 1);
+        step.Revert();
+        _redo.Add(step);
+        return step.Before;
+    }
+
+    public ModelDocument Redo()
+    {
+        Step step = _redo[^1];
+        _redo.RemoveAt(_redo.Count - 1);
+        step.Reapply();
+        _undo.Add(step);
+        return step.After;
+    }
+
+    private (ModelDocument After, Action Revert, Action Reapply) Make(ModelDocument doc, ModelEdit edit) => edit switch
+    {
+        SetMaterialVisible e => MaterialVisible(doc, e),
+        SetBoneVisible e => BoneVisible(doc, e),
+        RenameShape e => Rename(doc, e.Model, e.Shape, e.Name, m => m.Shapes, (s, n) => s.Name = n, (d, i, n) => ReplaceShape(d, e.Model, i, n)),
+        RenameMaterial e => Rename(doc, e.Model, e.Material, e.Name, m => m.Materials, (s, n) => s.Name = n, (d, i, n) => ReplaceMaterial(d, e.Model, i, x => x with { Name = n })),
+        RenameBone e => Rename(doc, e.Model, e.Bone, e.Name, m => m.Skeleton.Bones, (s, n) => s.Name = n, (d, i, n) => ReplaceBone(d, e.Model, i, x => x with { Name = n })),
+        DeleteShape e => Delete(doc, e),
+        Batch e => Several(doc, e),
+        _ => throw new InvalidOperationException("That edit is not supported."),
+    };
+
+    // The edits one after the other, each on the document the one before made; if one is refused the ones already made are taken back before the refusal goes on.
+    private (ModelDocument, Action, Action) Several(ModelDocument doc, Batch batch)
+    {
+        List<Action> reverts = [], reapplies = [];
+        ModelDocument now = doc;
+        try
+        {
+            foreach (ModelEdit one in batch.Edits)
+            {
+                (now, Action revert, Action reapply) = Make(now, one);
+                reverts.Add(revert);
+                reapplies.Add(reapply);
+            }
+        }
+        catch
+        {
+            for (int i = reverts.Count - 1; i >= 0; i--) reverts[i]();
+            throw;
+        }
+
+        return (now, () => { for (int i = reverts.Count - 1; i >= 0; i--) reverts[i](); }, () => { foreach (Action again in reapplies) again(); });
+    }
+
+    private ResModel ModelAt(int index) => (uint)index < (uint)file.Models.Count ? file.Models.Values[index] : throw new InvalidOperationException("That model is not in the file.");
+
+    private (ModelDocument, Action, Action) MaterialVisible(ModelDocument doc, SetMaterialVisible e)
+    {
+        ResModel model = ModelAt(e.Model);
+        if ((uint)e.Material >= (uint)model.Materials.Count) throw new InvalidOperationException("That material is not in the file.");
+        BfresSharp.Model.Material.Material material = model.Materials.Values[e.Material];
+        bool was = material.Visible;
+        material.Visible = e.Visible;
+        return (ReplaceMaterial(doc, e.Model, e.Material, m => m with { Visible = e.Visible }), () => material.Visible = was, () => material.Visible = e.Visible);
+    }
+
+    private (ModelDocument, Action, Action) BoneVisible(ModelDocument doc, SetBoneVisible e)
+    {
+        ResModel model = ModelAt(e.Model);
+        if ((uint)e.Bone >= (uint)model.Skeleton.Bones.Count) throw new InvalidOperationException("That bone is not in the file.");
+        BfresSharp.Model.Skeleton.Bone bone = model.Skeleton.Bones.Values[e.Bone];
+        bool was = bone.Visible;
+        bone.Visible = e.Visible;
+        return (ReplaceBone(doc, e.Model, e.Bone, b => b with { Visible = e.Visible }), () => bone.Visible = was, () => bone.Visible = e.Visible);
+    }
+
+    // A rename changes the dictionary's key and the value's own name. The key's hash is dropped (a name that is written out is text), and undo puts the entry back with the hash it had.
+    private (ModelDocument, Action, Action) Rename<T>(ModelDocument doc, int modelIndex, int index, string name, Func<ResModel, ResDict<T>> dictionary, Action<T, string> setName, Func<ModelDocument, int, string, ModelDocument> show)
+    {
+        string trimmed = name.Trim();
+        if (trimmed.Length == 0) throw new InvalidOperationException("A name cannot be empty.");
+        ResDict<T> dict = dictionary(ModelAt(modelIndex));
+        if ((uint)index >= (uint)dict.Count) throw new InvalidOperationException("That entry is not in the file.");
+        string old = dict.Keys[index];
+        if (old == trimmed) throw new InvalidOperationException("That is already its name.");
+        if (dict.ContainsKey(trimmed)) throw new InvalidOperationException($"\"{trimmed}\" is already used.");
+        T value = dict.Values[index];
+        ulong? hash = dict.HashOf(index);
+        Action reapply = () =>
+        {
+            dict.RemoveAt(index);
+            dict.Insert(index, trimmed, value);
+            setName(value, trimmed);
+        };
+        reapply();
+        return (show(doc, index, trimmed), () =>
+        {
+            dict.RemoveAt(index);
+            dict.Insert(index, old, value, hash);
+            setName(value, old);
+        }, reapply);
+    }
+
+    private (ModelDocument, Action, Action) Delete(ModelDocument doc, DeleteShape e)
+    {
+        ResModel model = ModelAt(e.Model);
+        if ((uint)e.Shape >= (uint)model.Shapes.Count) throw new InvalidOperationException("That object is not in the file.");
+        if (!_order.TryGetValue(e.Model, out List<int>? order)) _order[e.Model] = order = [.. Enumerable.Range(0, model.Shapes.Count)];
+        if (!_removed.TryGetValue(e.Model, out HashSet<int>? removed)) _removed[e.Model] = removed = [];
+        string key = model.Shapes.Keys[e.Shape];
+        BfresSharp.Model.Geometry.Shape shape = model.Shapes.Values[e.Shape];
+        ulong? hash = model.Shapes.HashOf(e.Shape);
+        int original = order[e.Shape];
+        Action reapply = () =>
+        {
+            model.Shapes.RemoveAt(e.Shape);
+            order.RemoveAt(e.Shape);
+            removed.Add(original);
+        };
+        reapply();
+        ModelData data = doc.Models[e.Model];
+        ModelData changed = data with { Shapes = [.. data.Shapes.Where((_, i) => i != e.Shape)] };
+        return (doc with { Models = [.. doc.Models.Select((m, i) => i == e.Model ? changed : m)] }, () =>
+        {
+            model.Shapes.Insert(e.Shape, key, shape, hash);
+            order.Insert(e.Shape, original);
+            removed.Remove(original);
+        }, reapply);
+    }
+
+    private static ModelDocument ReplaceShape(ModelDocument doc, int model, int index, string name) =>
+        With(doc, model, m => m with { Shapes = [.. m.Shapes.Select((s, i) => i == index ? s with { Name = name } : s)] });
+
+    private static ModelDocument ReplaceMaterial(ModelDocument doc, int model, int index, Func<MaterialData, MaterialData> change) =>
+        With(doc, model, m => m with { Materials = [.. m.Materials.Select((x, i) => i == index ? change(x) : x)] });
+
+    private static ModelDocument ReplaceBone(ModelDocument doc, int model, int index, Func<BoneData, BoneData> change) =>
+        With(doc, model, m => m with { Bones = [.. m.Skeleton.Select((x, i) => i == index ? change(x) : x)] });
+
+    private static ModelDocument With(ModelDocument doc, int model, Func<ModelData, ModelData> change) =>
+        doc with { Models = [.. doc.Models.Select((m, i) => i == model ? change(m) : m)] };
+}

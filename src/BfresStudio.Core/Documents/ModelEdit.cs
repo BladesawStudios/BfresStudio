@@ -1,0 +1,54 @@
+namespace BfresStudio;
+
+/// <summary>One change to the opened file, as data: what the editor applies, undoes and redoes.</summary>
+/// <remarks>The label is what the Edit menu shows after Undo and Redo. Indices count in the order the panels list things, which is the file's own order.</remarks>
+public abstract record ModelEdit(string Label);
+
+/// <summary>Sets the visible bit of a material, which hides every shape drawn with it.</summary>
+public sealed record SetMaterialVisible(int Model, int Material, bool Visible) : ModelEdit(Visible ? "Show Material" : "Hide Material");
+
+/// <summary>Sets the visible bit of a bone.</summary>
+public sealed record SetBoneVisible(int Model, int Bone, bool Visible) : ModelEdit(Visible ? "Show Bone" : "Hide Bone");
+
+public sealed record RenameShape(int Model, int Shape, string Name) : ModelEdit("Rename Object");
+
+public sealed record RenameMaterial(int Model, int Material, string Name) : ModelEdit("Rename Material");
+
+public sealed record RenameBone(int Model, int Bone, string Name) : ModelEdit("Rename Bone");
+
+/// <summary>Several edits that undo and redo as one, applied in order.</summary>
+public sealed record Batch(string Name, IReadOnlyList<ModelEdit> Edits) : ModelEdit(Name);
+
+/// <summary>Removes a shape from its model; its vertex buffer and material stay.</summary>
+public sealed record DeleteShape(int Model, int Shape) : ModelEdit("Delete Object");
+
+/// <summary>Applies <see cref="ModelEdit"/>s to the file behind a <see cref="ModelDocument"/> and writes it back.</summary>
+/// <remarks>
+/// A document is immutable, so each edit returns the document that shows it, and undo and redo return the ones before and after. An edit that cannot be made (an empty or taken name, an index that is not
+/// there) throws <see cref="InvalidOperationException"/> with a message the UI shows, and changes nothing.
+/// </remarks>
+public interface IModelEditor
+{
+    ModelDocument Apply(ModelDocument current, ModelEdit edit);
+
+    /// <summary>The label of the edit Undo would take back, or null when there is none.</summary>
+    string? UndoLabel { get; }
+
+    string? RedoLabel { get; }
+
+    ModelDocument Undo();
+
+    ModelDocument Redo();
+
+    /// <summary>True when the file differs from what was last written or opened.</summary>
+    bool Dirty { get; }
+
+    /// <summary>The positions, in the file as it was opened, of the shapes of a model that have been deleted, so a picture made from the opened file can leave them out.</summary>
+    IReadOnlySet<int> RemovedShapes(int model);
+
+    /// <summary>The file as it would be written now, not compressed.</summary>
+    byte[] Write();
+
+    /// <summary>Says the current state is the one on disk.</summary>
+    void MarkSaved();
+}
