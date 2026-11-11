@@ -1,0 +1,65 @@
+using System.Numerics;
+using BfresStudio.Fbx;
+
+namespace BfresStudio;
+
+/// <summary>Turns an imported FBX into the objects of a model: which of its meshes to take, the material each gets, and whether they are bound to the model's skeleton.</summary>
+/// <remarks>
+/// The FBX's own bones are never added to the model: skin weights are put on the model's bones of the same name (a bone the model skins to nothing of passes its weight to the nearest bone above it that it does), and weight on a bone the model
+/// lacks is dropped (<see cref="UnmatchedBones"/> lists them). Without the skeleton every mesh rides one bone of the model, at the pose it was exported in.
+/// </remarks>
+public static class FbxImport
+{
+    public static ImportedModel Read(byte[] file, string name, ModelImportOptions? options = null) => FbxImporter.Read(file, name, options);
+
+    /// <summary>For each mesh, the index of the model's material that has the mesh's material's name (ignoring case), or 0 when none does.</summary>
+    public static int[] GuessMaterials(ModelData model, ImportedModel imported) =>
+        [.. imported.Meshes.Select(mesh =>
+        {
+            string name = mesh.MaterialIndex >= 0 && mesh.MaterialIndex < imported.Materials.Count ? imported.Materials[mesh.MaterialIndex].Name : "";
+            int at = model.Materials.ToList().FindIndex(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase));
+            return Math.Max(at, 0);
+        })];
+
+    /// <summary>The names of the FBX's bones that pull on some vertex and that the model's skeleton does not have.</summary>
+    public static IReadOnlyList<string> UnmatchedBones(ModelData model, ImportedModel imported)
+    {
+        HashSet<string> known = [.. model.Skeleton.Select(b => b.Name)], used = [];
+        foreach (ImportedMesh mesh in imported.Meshes)
+            for (int i = 0; i < mesh.BoneIndices.Length; i++)
+                if (mesh.Weights[i] > 0 && mesh.BoneIndices[i] >= 0 && mesh.BoneIndices[i] < imported.Bones.Count) used.Add(imported.Bones[mesh.BoneIndices[i]].Name);
+        return [.. used.Where(n => !known.Contains(n)).Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>Something about a mesh the user should know before it is added, or null.</summary>
+    public static string? Problem(ImportedMesh mesh, bool useSkeleton, ModelData model)
+    {
+        if (mesh.Indices.Length < 3) return "no triangles";
+        if (mesh.Normals.Length == 0) return "no normals";
+        if (mesh.Uvs.Length == 0 || mesh.Uvs[0].Length == 0) return "no texture coordinates";
+        if (useSkeleton && mesh.Influences == 0 && model.Skeleton.Count > 0) return "not skinned, so it rides one bone";
+        return null;
+    }
+
+    public static AddShapes ToEdit(int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool useSkeleton, int rigidBone)
+    {
+        List<NewShape> shapes = [];
+        for (int i = 0; i < meshes.Count; i++)
+        {
+            ImportedMesh mesh = imported.Meshes[meshes[i]];
+            float[] positions = Flatten(mesh.Positions), normals = Flatten(mesh.Normals);
+            float[] uvs = mesh.Uvs.Length > 0 && mesh.Uvs[0].Length == mesh.Positions.Length ? [.. mesh.Uvs[0].SelectMany(u => new[] { u.X, u.Y })] : [];
+            NewSkin? skin = useSkeleton && mesh.Influences > 0 ? new NewSkin([.. imported.Bones.Select(b => b.Name)], mesh.Influences, mesh.BoneIndices, mesh.Weights) : null;
+            shapes.Add(new NewShape(mesh.Name, materials[i], positions, normals, uvs, mesh.Indices, skin));
+        }
+
+        return new AddShapes(modelIndex, shapes, rigidBone);
+    }
+
+    private static float[] Flatten(Vector3[] values)
+    {
+        float[] flat = new float[values.Length * 3];
+        for (int i = 0; i < values.Length; i++) (flat[i * 3], flat[i * 3 + 1], flat[i * 3 + 2]) = (values[i].X, values[i].Y, values[i].Z);
+        return flat;
+    }
+}

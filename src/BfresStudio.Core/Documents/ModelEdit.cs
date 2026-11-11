@@ -28,6 +28,16 @@ public sealed record DeleteMaterial(int Model, int Material) : ModelEdit("Delete
 /// <summary>Adds a texture to the BNTX the file carries, made from a picture as <paramref name="Plan"/> says (format, selectors, size, mips).</summary>
 public sealed record AddTexture(string Name, int Width, int Height, byte[] Rgba, TexturePlan Plan) : ModelEdit("Add Texture");
 
+/// <summary>An object to put into a model: triangles in the model's space with their normals and texture coordinates, the material it uses (an index into the model's materials), and the skin weights when it is bound to bones.</summary>
+/// <remarks>Normals and Uvs may be empty (then zeros are written). Positions are as the object stands in the bind pose; for an object that is not skinned they are turned into its bone's space when it is added.</remarks>
+public sealed record NewShape(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, NewSkin? Skin = null);
+
+/// <summary>Skin weights by bone name: <see cref="Influences"/> slots a vertex, each an index into <see cref="BoneNames"/> and a weight. A name the model's skeleton lacks is dropped, and a vertex left with no weight is bound to the object's rigid bone.</summary>
+public sealed record NewSkin(IReadOnlyList<string> BoneNames, int Influences, int[] Bones, float[] Weights);
+
+/// <summary>Adds objects (for instance those of an imported FBX) to a model. Objects without skin ride <paramref name="RigidBone"/>; skinned ones are bound to the model's own skeleton by bone name.</summary>
+public sealed record AddShapes(int Model, IReadOnlyList<NewShape> Shapes, int RigidBone) : ModelEdit("Import Objects");
+
 /// <summary>Removes a bone that has no child bones, is not skinned to and carries no shape.</summary>
 public sealed record DeleteBone(int Model, int Bone) : ModelEdit("Delete Bone");
 

@@ -87,6 +87,8 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.AddTextureRequested += AddTextures;
         _state.ExportTexturesRequested += ExportTextures;
         _state.ExportImagesRequested += ExportImages;
+        _state.ImportFbxRequested += PickFbx;
+        _state.ExportFbxRequested += ExportFbx;
         _state.DocumentChanged += StartCatalogue;
         if (startupMode is { } mode) _state.Viewport.Mode = mode;
         if (startupFile is not null) OpenFile(startupFile);
@@ -137,6 +139,42 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             if (_state.Message is null) _state.Message = $"Added {edits.Count} texture{(edits.Count == 1 ? "" : "s")} as {GameProfiles.Name(game)} would store them. Plug them into materials on the Materials tab.";
         }
         catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
+        {
+            _state.Message = e.Message;
+        }
+    }
+
+    // Asks for an FBX file and hands its bytes to the import window, which reads them with the options the user sets.
+    private void PickFbx()
+    {
+        if (_state.Document is not { Editor: not null } document) return;
+        DialogResult result = Dialog.FileOpen("fbx", Path.GetDirectoryName(document.Path));
+        if (!result.IsOk) return;
+        try { _state.FbxToImport = new FbxSource(result.Path, File.ReadAllBytes(result.Path)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _state.Message = e.Message; }
+    }
+
+    // The first model of the open file as an FBX, with the pictures of its materials' colour textures next to it when asked.
+    private void ExportFbx(bool skeleton, bool textures)
+    {
+        if (_state.Document is not { Editor: { } editor } document || document.Models.Count == 0) return;
+        DialogResult result = Dialog.FileSave("fbx", Path.GetDirectoryName(document.Path));
+        if (!result.IsOk) return;
+        string path = Path.ChangeExtension(result.Path, ".fbx"), folder = Path.GetFileNameWithoutExtension(path) + "_textures";
+        try
+        {
+            string? pictures = null;
+            if (textures)
+            {
+                HashSet<string> wanted = [.. document.Models[0].Materials.Select(AlbedoPicker.Pick).OfType<string>()];
+                List<string> skipped = [];
+                if (wanted.Count > 0 && TextureImages.Write(editor.Write(), wanted, ImageFileKind.Png, Path.Combine(Path.GetDirectoryName(path)!, folder), skipped).Count > 0) pictures = folder;
+            }
+
+            File.WriteAllBytes(path, FbxExporter.Write(document, 0, new FbxExportOptions(skeleton, pictures)));
+            _state.Message = $"Wrote {Path.GetFileName(path)}" + (pictures is null ? "." : $" and its textures in {pictures}.");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
             _state.Message = e.Message;
         }

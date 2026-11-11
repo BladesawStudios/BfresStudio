@@ -4,4 +4,9 @@
     <RootNamespace>BfresStudio</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- The FBX reader is game-neutral and has no dependencies; the editor's import dialog reads files through it. -->
+    <ProjectReference Include="..\BfresStudio.Fbx\BfresStudio.Fbx.csproj" />
+  </ItemGroup>
+
 </Project>

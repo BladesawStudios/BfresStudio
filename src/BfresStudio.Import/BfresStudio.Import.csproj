@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BfresStudio.Core\BfresStudio.Core.csproj" />
+    <ProjectReference Include="..\BfresStudio.Fbx\BfresStudio.Fbx.csproj" />
     <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\lib\vendor\ZsDicSharp\src\ZsDicSharp\ZsDicSharp.csproj" />
     <ProjectReference Include="..\..\vendor\OwlRenderingSharp\src\OwlRenderingSharp.Content\OwlRenderingSharp.Content.csproj" />
     <!-- BfresSharp comes from the copy inside Owl's own vendor tree, so the studio and the content library share one assembly. -->

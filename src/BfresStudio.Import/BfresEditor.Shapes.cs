@@ -1,0 +1,226 @@
+using System.Buffers.Binary;
+using System.Numerics;
+using BfresSharp.Gx2;
+using BfresSharp.Model;
+using BfresSharp.Model.Geometry;
+using BfresSharp.Model.Skeleton;
+
+namespace BfresStudio.Import;
+
+// Adding objects (shapes with their vertex buffers) to a model.
+public sealed partial class BfresEditor
+{
+    // New shapes go at the end of the model, each with a vertex buffer of its own and one stream an attribute, laid out the way the game's shaders read the standard attributes: float positions, normals
+    // and texture coordinates and, for a skinned shape, four byte indices into the shape's own bone list and four byte weights.
+    private (ModelDocument, Action, Action) AddShapesTo(ModelDocument doc, AddShapes e)
+    {
+        ResModel model = ModelAt(e.Model);
+        if (e.Shapes.Count == 0) throw new InvalidOperationException("There is nothing to add.");
+        Skeleton skeleton = model.Skeleton;
+        if (skeleton.Bones.Count == 0) throw new InvalidOperationException("The model has no bones, and every object needs one to ride.");
+        if (!_order.TryGetValue(e.Model, out List<int>? order)) _order[e.Model] = order = [.. Enumerable.Range(0, model.Shapes.Count)];
+        Matrix4x4[] world = BfresImporter.WorldMatrices(skeleton);
+        Shape? template = model.Shapes.Values.FirstOrDefault();
+        VertexBuffer? bufferTemplate = template is not null && template.VertexBufferIndex < model.VertexBuffers.Count ? model.VertexBuffers[template.VertexBufferIndex] : null;
+        Dictionary<string, int> boneOf = [];
+        for (int i = 0; i < skeleton.Bones.Count; i++) boneOf.TryAdd(skeleton.Bones.Keys[i], i);
+        Dictionary<int, int> matrixOfBone = [];
+        for (int m = 0; m < skeleton.NumSmoothMatrices && m < skeleton.MatrixToBoneList.Count; m++) matrixOfBone.TryAdd(skeleton.MatrixToBoneList[m], m);
+        int rigid = Math.Clamp(e.RigidBone, 0, skeleton.Bones.Count - 1);
+
+        List<(string Key, Shape Shape, VertexBuffer Buffer)> made = [];
+        HashSet<string> taken = [.. model.Shapes.Keys];
+        foreach (NewShape source in e.Shapes)
+        {
+            if (source.MaterialIndex < 0 || source.MaterialIndex >= model.Materials.Count) throw new InvalidOperationException($"{source.Name} names a material the model does not have.");
+            string stem = source.Name.Trim().Length == 0 ? "Object" : source.Name.Trim(), key = stem;
+            for (int n = 1; !taken.Add(key); n++) key = $"{stem}_{n}";
+            made.Add(Build(source, key, skeleton, world, boneOf, matrixOfBone, rigid, template, bufferTemplate, model.VertexBuffers.Count + made.Count, file.Version.Major));
+        }
+
+        int firstShape = model.Shapes.Count, firstBuffer = model.VertexBuffers.Count;
+        uint total = model.TotalVertexCount;
+        uint added = (uint)made.Sum(m => m.Buffer.VertexCount);
+        Action reapply = () =>
+        {
+            foreach ((string key, Shape shape, VertexBuffer buffer) in made)
+            {
+                model.VertexBuffers.Add(buffer);
+                model.Shapes.Add(key, shape);
+                order.Add(-1);
+            }
+
+            model.TotalVertexCount = total + added;
+        };
+        reapply();
+        Matrix4x4[] posed = BfresImporter.WorldMatrices(skeleton);
+        ModelData data = doc.Models[e.Model];
+        ModelData changed = data with { Shapes = [.. data.Shapes, .. made.Select(m => BfresImporter.Shape(model, m.Shape, posed))] };
+        return (doc with { Models = [.. doc.Models.Select((m, i) => i == e.Model ? changed : m)] }, () =>
+        {
+            for (int i = made.Count - 1; i >= 0; i--)
+            {
+                model.Shapes.RemoveAt(firstShape + i);
+                model.VertexBuffers.RemoveAt(firstBuffer + i);
+                order.RemoveAt(order.Count - 1);
+            }
+
+            model.TotalVertexCount = total;
+        }, reapply);
+    }
+
+    private static (string, Shape, VertexBuffer) Build(NewShape source, string key, Skeleton skeleton, Matrix4x4[] world, Dictionary<string, int> boneOf, Dictionary<int, int> matrixOfBone,
+        int rigidBone, Shape? template, VertexBuffer? bufferTemplate, int bufferIndex, int version)
+    {
+        int count = source.Positions.Length / 3;
+        if (count == 0 || source.Indices.Length < 3) throw new InvalidOperationException($"{source.Name} has no triangles.");
+        if (source.Indices.Any(i => i >= count)) throw new InvalidOperationException($"{source.Name} has a triangle that names a vertex it does not have.");
+        float[] positions = source.Positions, normals = source.Normals.Length == count * 3 ? source.Normals : new float[count * 3];
+        float[] uvs = source.Uvs.Length == count * 2 ? source.Uvs : new float[count * 2];
+
+        // Skin: each vertex's weights are put on the bones of the model that are skinned to (those with a smooth matrix), merged, cut to the four strongest and made to add up to one.
+        List<ushort> slots = [];
+        byte[]? indexBytes = null, weightBytes = null;
+        int influences = 0;
+        bool skinned = source.Skin is { } && matrixOfBone.Count > 0;
+        if (skinned)
+        {
+            NewSkin skin = source.Skin!;
+            int[] boneMatrix = [.. skin.BoneNames.Select(name => MatrixFor(name, skeleton, boneOf, matrixOfBone))];
+            int fallback = MatrixFor(skeleton.Bones.Keys[rigidBone], skeleton, boneOf, matrixOfBone);
+            if (fallback < 0) fallback = matrixOfBone.Values.Min();
+            indexBytes = new byte[count * 4];
+            weightBytes = new byte[count * 4];
+            for (int v = 0; v < count; v++)
+            {
+                Dictionary<int, float> mine = [];
+                for (int k = 0; k < skin.Influences; k++)
+                {
+                    float w = skin.Weights[v * skin.Influences + k];
+                    int bone = skin.Bones[v * skin.Influences + k];
+                    if (w <= 0f || (uint)bone >= (uint)boneMatrix.Length || boneMatrix[bone] < 0) continue;
+                    mine[boneMatrix[bone]] = mine.GetValueOrDefault(boneMatrix[bone]) + w;
+                }
+
+                if (mine.Count == 0) mine[fallback] = 1f;
+                var top = mine.OrderByDescending(p => p.Value).ThenBy(p => p.Key).Take(4).ToArray();
+                float sum = top.Sum(p => p.Value);
+                int left = 255;
+                for (int k = 0; k < top.Length; k++)
+                {
+                    int slot = slots.IndexOf((ushort)top[k].Key);
+                    if (slot < 0) { slots.Add((ushort)top[k].Key); slot = slots.Count - 1; }
+                    if (slot > 255) throw new InvalidOperationException($"{source.Name} uses more than 256 bones.");
+                    int weight = k == top.Length - 1 ? left : (int)MathF.Round(top[k].Value / sum * 255f);
+                    weight = Math.Clamp(weight, 0, left);
+                    left -= weight;
+                    indexBytes[v * 4 + k] = (byte)slot;
+                    weightBytes[v * 4 + k] = (byte)weight;
+                }
+
+                influences = Math.Max(influences, top.Length);
+            }
+
+            influences = Math.Max(influences, 2);
+        }
+        else
+        {
+            // An object that is not skinned rides one bone, so its vertices are kept in that bone's space.
+            if (!Matrix4x4.Invert(world[rigidBone], out Matrix4x4 inverse)) inverse = Matrix4x4.Identity;
+            positions = new float[count * 3];
+            normals = [.. normals];
+            for (int v = 0; v < count; v++)
+            {
+                Vector3 p = Vector3.Transform(new Vector3(source.Positions[v * 3], source.Positions[v * 3 + 1], source.Positions[v * 3 + 2]), inverse);
+                Vector3 n = Vector3.TransformNormal(new Vector3(normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]), inverse);
+                if (n != Vector3.Zero) n = Vector3.Normalize(n);
+                (positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]) = (p.X, p.Y, p.Z);
+                (normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]) = (n.X, n.Y, n.Z);
+            }
+        }
+
+        VertexBuffer buffer = new()
+        {
+            VertexCount = (uint)count,
+            VertexSkinCount = (byte)(skinned ? influences : 0),
+            GpuBufferAlignment = bufferTemplate?.GpuBufferAlignment ?? 8,
+            Flags = bufferTemplate?.Flags ?? 0,
+        };
+        uint access = bufferTemplate is { Streams.Count: > 0 } ? bufferTemplate.Streams[0].GpuAccessFlags : 0;
+        void Add(string name, GX2AttribFormat format, int stride, byte[] data)
+        {
+            buffer.Attributes.Add(name, new VertexAttrib { Name = name, Format = format, Offset = 0, BufferIndex = (ushort)buffer.Streams.Count });
+            buffer.Streams.Add(new VertexStream { Stride = (ushort)stride, GpuAccessFlags = access, Data = data });
+        }
+
+        Add("_p0", GX2AttribFormat.Format_32_32_32_Single, 12, Floats(positions));
+        Add("_n0", GX2AttribFormat.Format_32_32_32_Single, 12, Floats(normals));
+        Add("_u0", GX2AttribFormat.Format_32_32_Single, 8, Floats(uvs));
+        if (skinned)
+        {
+            Add("_i0", GX2AttribFormat.Format_8_8_8_8_UInt, 4, indexBytes!);
+            Add("_w0", GX2AttribFormat.Format_8_8_8_8_UNorm, 4, weightBytes!);
+        }
+
+        (Vector3 min, Vector3 max) = Bounds(positions, source.Indices);
+        Vector3 center = (min + max) / 2f, extent = (max - min) / 2f;
+        bool wide = count > ushort.MaxValue;
+        byte[] indices = new byte[source.Indices.Length * (wide ? 4 : 2)];
+        for (int i = 0; i < source.Indices.Length; i++)
+        {
+            if (wide) BinaryPrimitives.WriteUInt32LittleEndian(indices.AsSpan(i * 4), source.Indices[i]);
+            else BinaryPrimitives.WriteUInt16LittleEndian(indices.AsSpan(i * 2), (ushort)source.Indices[i]);
+        }
+
+        float radius = extent.Length();
+        Shape shape = new()
+        {
+            Name = key,
+            Flags = template?.Flags ?? 0,
+            MaterialIndex = (ushort)source.MaterialIndex,
+            BoneIndex = (ushort)rigidBone,
+            VertexBufferIndex = (ushort)bufferIndex,
+            VertexSkinCount = (byte)(skinned ? influences : 0),
+            Reserved = template?.Reserved ?? 0,
+            SkinBoneIndices = slots,
+            Meshes = [new Mesh { PrimitiveType = BfresSharp.Gx2.GX2PrimitiveType.Triangles, IndexFormat = wide ? IndexFormat.UInt32 : IndexFormat.UInt16, FirstVertex = 0, IndexData = indices, SubMeshes = [new SubMesh(0, (uint)source.Indices.Length)] }],
+            SubMeshBoundings = [new Bounding(center, extent), new Bounding(center, extent)],
+        };
+        if (version >= 10) shape.BoundingRadii = [.. Enumerable.Repeat(new Vector4(center, radius), Math.Max(slots.Count, 1))];
+        else shape.Radii = [radius];
+        return (key, shape, buffer);
+    }
+
+    // The smooth matrix of the named bone, or of the nearest bone above it that has one; -1 when the skeleton has no bone of that name.
+    private static int MatrixFor(string name, Skeleton skeleton, Dictionary<string, int> boneOf, Dictionary<int, int> matrixOfBone)
+    {
+        if (!boneOf.TryGetValue(name, out int bone)) return -1;
+        for (int guard = 0; bone >= 0 && guard <= skeleton.Bones.Count; guard++)
+        {
+            if (matrixOfBone.TryGetValue(bone, out int matrix)) return matrix;
+            bone = skeleton.Bones.Values[bone].ParentIndex;
+        }
+
+        return -1;
+    }
+
+    private static byte[] Floats(float[] values)
+    {
+        byte[] bytes = new byte[values.Length * 4];
+        for (int i = 0; i < values.Length; i++) BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * 4), values[i]);
+        return bytes;
+    }
+
+    private static (Vector3, Vector3) Bounds(float[] positions, uint[] indices)
+    {
+        Vector3 min = new(float.MaxValue), max = new(float.MinValue);
+        foreach (uint i in indices)
+        {
+            Vector3 p = new(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
+            min = Vector3.Min(min, p);
+            max = Vector3.Max(max, p);
+        }
+
+        return (min, max);
+    }
+}

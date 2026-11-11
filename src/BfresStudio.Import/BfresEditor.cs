@@ -14,7 +14,7 @@ namespace BfresStudio.Import;
 /// Dirty compares the top of the undo stack with the one that was there when the file was last written, so undoing back to the saved state is clean again and a new edit after an undo never looks clean.
 /// </para>
 /// </remarks>
-public sealed class BfresEditor(ResFile file, Func<string, byte[]?>? readModel = null) : IModelEditor
+public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? readModel = null) : IModelEditor
 {
     private sealed record Step(ModelEdit Edit, ModelDocument Before, ModelDocument After, Action Revert, Action Reapply);
 
@@ -72,6 +72,7 @@ public sealed class BfresEditor(ResFile file, Func<string, byte[]?>? readModel =
         RenameMaterial e => Rename(doc, e.Model, e.Material, e.Name, m => m.Materials, (s, n) => s.Name = n, (d, i, n) => ReplaceMaterial(d, e.Model, i, x => x with { Name = n })),
         RenameBone e => Rename(doc, e.Model, e.Bone, e.Name, m => m.Skeleton.Bones, (s, n) => s.Name = n, (d, i, n) => ReplaceBone(d, e.Model, i, x => x with { Name = n })),
         DeleteShape e => Delete(doc, e),
+        AddShapes e => AddShapesTo(doc, e),
         DeleteMaterial e => DeleteMaterialAt(doc, e),
         DeleteBone e => DeleteBoneAt(doc, e),
         AddTexture e => AddTextureTo(doc, e),
@@ -170,7 +171,7 @@ public sealed class BfresEditor(ResFile file, Func<string, byte[]?>? readModel =
         {
             model.Shapes.RemoveAt(e.Shape);
             order.RemoveAt(e.Shape);
-            removed.Add(original);
+            if (original >= 0) removed.Add(original);
             // The vertex buffer goes with its last shape; the shapes after it in the buffer list move up one.
             if ((uint)buffer < (uint)model.VertexBuffers.Count && !model.Shapes.Values.Any(s => s.VertexBufferIndex == buffer))
             {
@@ -197,7 +198,7 @@ public sealed class BfresEditor(ResFile file, Func<string, byte[]?>? readModel =
 
             model.Shapes.Insert(e.Shape, key, shape, hash);
             order.Insert(e.Shape, original);
-            removed.Remove(original);
+            if (original >= 0) removed.Remove(original);
         }, reapply);
     }
 

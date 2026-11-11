@@ -92,7 +92,7 @@ public static class BfresImporter
         return new BoneData(bone.Name, bone.ParentIndex, bone.Position, degrees, bone.Scale, head, bone.Visible);
     }
 
-    private static Matrix4x4[] WorldMatrices(Skeleton skeleton)
+    internal static Matrix4x4[] WorldMatrices(Skeleton skeleton)
     {
         int count = skeleton.Bones.Count;
         var world = new Matrix4x4[count];
@@ -119,7 +119,7 @@ public static class BfresImporter
         return result;
     }
 
-    private static ShapeData Shape(ResModel model, Shape shape, Matrix4x4[] world)
+    internal static ShapeData Shape(ResModel model, Shape shape, Matrix4x4[] world)
     {
         if (shape.VertexBufferIndex >= model.VertexBuffers.Count) throw new InvalidDataException($"Shape {shape.Name} uses vertex buffer {shape.VertexBufferIndex} of {model.VertexBuffers.Count}.");
         VertexBuffer buffer = model.VertexBuffers[shape.VertexBufferIndex];
@@ -152,7 +152,53 @@ public static class BfresImporter
 
         uint[] indices = Indices(shape, count);
         (Vector3 min, Vector3 max) = Bounds(positions, indices);
-        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys]);
+        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")));
+    }
+
+    // Smooth skin names up to four slots of the shape's bone list per vertex with weights; rigid skin one slot; an unskinned shape rides its own bone.
+    private static SkinData? Skin(ResModel model, Shape shape, VertexBuffer buffer, int count, Attribute? index, Attribute? weight)
+    {
+        int bones = model.Skeleton.Bones.Count;
+        if (bones == 0) return null;
+        int Bone(int slot)
+        {
+            if (slot < 0 || slot >= shape.SkinBoneIndices.Count) return -1;
+            int matrix = shape.SkinBoneIndices[slot];
+            int bone = matrix < model.Skeleton.MatrixToBoneList.Count ? model.Skeleton.MatrixToBoneList[matrix] : matrix;
+            return bone < bones ? bone : -1;
+        }
+
+        int influences = Math.Clamp((int)shape.VertexSkinCount, 1, 4);
+        int[] indices = new int[count * influences];
+        float[] weights = new float[count * influences];
+        Span<uint> words = stackalloc uint[4];
+        for (int v = 0; v < count; v++)
+        {
+            if (shape.VertexSkinCount == 0 || index is not { } i)
+            {
+                indices[v * influences] = Math.Clamp(shape.BoneIndex, 0, bones - 1);
+                weights[v * influences] = 1f;
+                continue;
+            }
+
+            i.Read(v, words);
+            uint[] slots = [words[0], words[1], words[2], words[3]];
+            float[] w = [1f, 0f, 0f, 0f];
+            if (shape.VertexSkinCount > 1 && weight is { } wa)
+            {
+                wa.Read(v, words);
+                for (int k = 0; k < 4; k++) { float f = BitConverter.UInt32BitsToSingle(words[k]); w[k] = float.IsFinite(f) ? f : 0f; }
+            }
+
+            for (int k = 0; k < influences; k++)
+            {
+                int bone = Bone((int)slots[k]);
+                indices[v * influences + k] = Math.Max(bone, 0);
+                weights[v * influences + k] = bone < 0 ? 0f : w[k];
+            }
+        }
+
+        return new SkinData(influences, indices, weights);
     }
 
     // A rigid vertex names a slot of the shape's bone list; the slot maps to a matrix of the skeleton and that to a bone. A file that stores bone indices directly is read as that.

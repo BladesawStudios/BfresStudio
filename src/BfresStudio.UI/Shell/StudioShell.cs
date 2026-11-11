@@ -20,6 +20,7 @@ public sealed class StudioShell
     private readonly SettingsWindow _settings;
     private readonly RomfsOfferDialog _offer;
     private readonly UnsavedDialog _unsaved;
+    private readonly FbxDialogs _fbx;
 
     public StudioShell(StudioState state, ViewportRenderer renderer, string rendererName)
     {
@@ -32,6 +33,7 @@ public sealed class StudioShell
         _settings = new SettingsWindow(state);
         _offer = new RomfsOfferDialog(state);
         _unsaved = new UnsavedDialog(state);
+        _fbx = new FbxDialogs(state);
     }
 
     public bool Draw(System.Numerics.Vector2 window)
@@ -46,6 +48,7 @@ public sealed class StudioShell
         _settings.Draw(window);
         _offer.Draw(window);
         _unsaved.Draw(window);
+        _fbx.Draw(window);
         return quit;
     }
 

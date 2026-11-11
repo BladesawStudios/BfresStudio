@@ -38,6 +38,9 @@ public sealed class TopBar(StudioState state)
             if (ImGui.MenuItem("Save", "Ctrl+S", false, state.Document?.Editor is not null && state.Dirty)) state.RequestSave();
             if (ImGui.MenuItem("Save As...", "Ctrl+Shift+S", false, state.Document?.Editor is not null)) state.RequestSaveAs();
             ImGui.Separator();
+            if (ImGui.MenuItem("Import FBX...", null, false, state.Document?.Editor is not null)) state.RequestImportFbx();
+            if (ImGui.MenuItem("Export FBX...", null, false, state.Document is { Models.Count: > 0 })) state.FbxExportOpen = true;
+            ImGui.Separator();
             if (ImGui.MenuItem("Preferences...", "Ctrl+,")) state.SettingsOpen = true;
             ImGui.Separator();
             if (ImGui.MenuItem("Quit", "Alt+F4")) quit = true;
