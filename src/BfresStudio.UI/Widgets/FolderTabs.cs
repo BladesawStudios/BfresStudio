@@ -6,7 +6,7 @@ namespace BfresStudio.UI;
 /// <summary>A row of folder-style tabs: the active tab is the same colour as the page under it and joins it, the others are darker and sit behind.</summary>
 /// <remarks>
 /// <see cref="Begin"/> draws the strip at the cursor and returns the index chosen; <see cref="BeginPage"/> then starts the page as a child filling the rest of the area, drawn in the
-/// tab body colour with a one-pixel seam above it that the active tab covers. Tabs share the width equally.
+/// tab body colour with a one-pixel seam above it that the active tab covers. Tabs share the width equally. The page always reserves its scrollbar: a page whose layout follows its width (a grid, a picture) would otherwise change size when the scrollbar appears, which changes its height, which makes the scrollbar disappear again, every frame.
 /// </remarks>
 public static class FolderTabs
 {
@@ -53,7 +53,7 @@ public static class FolderTabs
         ImGui.GetWindowDrawList().AddRectFilled(new Vector2(min.X + Inset, min.Y), min + size - new Vector2(Inset, Inset), ImGui.GetColorU32(Theme.TabBody), Rounding, ImDrawFlags.RoundCornersBottom | ImDrawFlags.RoundCornersTopRight);
         ImGui.SetCursorScreenPos(new Vector2(min.X + Inset, min.Y));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(8, 8));
-        ImGui.BeginChild(id, size - new Vector2(Inset * 2f, Inset), ImGuiChildFlags.AlwaysUseWindowPadding);
+        ImGui.BeginChild(id, size - new Vector2(Inset * 2f, Inset), ImGuiChildFlags.AlwaysUseWindowPadding, ImGuiWindowFlags.AlwaysVerticalScrollbar);
     }
 
     public static void EndPage()
