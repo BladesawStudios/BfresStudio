@@ -43,7 +43,7 @@ public sealed class GeneralPage(StudioState state)
         using Section section = Section.Begin("Viewport Display");
         if (!section.Open) return;
         int mode = (int)state.Viewport.Mode;
-        if (Props.Segmented("Render Mode", ref mode, ["Wire", "Clay", "Textured"])) state.Viewport.Mode = (RenderMode)mode;
+        if (Props.Segmented("Render Mode", ref mode, ["Wire", "Clay", "Textured", "Shaded"])) state.Viewport.Mode = (RenderMode)mode;
         bool grid = state.Viewport.ShowGrid, axes = state.Viewport.ShowAxes;
         if (Props.Check("Grid", ref grid)) state.Viewport.ShowGrid = grid;
         if (Props.Check("Axes", ref axes)) state.Viewport.ShowAxes = axes;

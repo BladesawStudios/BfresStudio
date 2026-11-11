@@ -13,11 +13,14 @@ public sealed class StatusBar(StudioState state, string renderer)
         Area.Begin("Status Bar", rect, Theme.Gap, 0f);
         ImGui.SetCursorPos(new Vector2(10, 4));
         ImGui.PushStyleColor(ImGuiCol.Text, state.Message is null ? Theme.TextDim : Theme.Text);
-        ImGui.TextUnformatted(state.Message ?? NavigationBindings.Hint(state.Settings.Navigation));
+        ImGui.TextUnformatted(ShadedNote() ?? state.Message ?? NavigationBindings.Hint(state.Settings.Navigation));
         string right = $"{renderer}    {ImGui.GetIO().Framerate:0} fps";
         ImGui.SameLine(rect.Width - ImGui.CalcTextSize(right).X - 10);
         ImGui.TextUnformatted(right);
         ImGui.PopStyleColor();
         Area.End();
     }
+
+    // While the Shaded mode is chosen, what the game renderer is doing or why it cannot draw yet takes the place of the controls hint.
+    private string? ShadedNote() => state.Viewport.Mode == RenderMode.Shaded && state.Shaded is { Status.Length: > 0 } shaded ? shaded.Status : null;
 }

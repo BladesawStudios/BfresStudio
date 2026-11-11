@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BfresStudio.Import\BfresStudio.Import.csproj" />
+    <ProjectReference Include="..\BfresStudio.Shaded\BfresStudio.Shaded.csproj" />
     <ProjectReference Include="..\BfresStudio.UI\BfresStudio.UI.csproj" />
   </ItemGroup>
 

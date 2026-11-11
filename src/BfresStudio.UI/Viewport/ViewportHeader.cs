@@ -51,6 +51,7 @@ public sealed class ViewportHeader(StudioState state)
     internal static string Label(RenderMode mode) => mode switch
     {
         RenderMode.Textured => "Textured (approximate)",
+        RenderMode.Shaded => "Shaded (game shaders)",
         _ => mode.ToString(),
     };
 

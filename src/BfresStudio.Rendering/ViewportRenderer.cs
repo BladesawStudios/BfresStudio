@@ -5,7 +5,7 @@ namespace BfresStudio.Rendering;
 
 /// <summary>Draws the viewport's scene into an image of the requested size and returns the texture the UI shows.</summary>
 /// <remarks>
-/// A frame is the background gradient, the model, then the floor grid, so the floor is hidden by the model where it should be. It owns its target and passes and is used from the GL thread only. After <see cref="Render"/> the default
+/// A frame is the background gradient, the model, then the floor grid, so the floor is hidden by the model where it should be. In the Shaded mode the model is the game renderer's picture, drawn last over the grid. It owns its target and passes and is used from the GL thread only. After <see cref="Render"/> the default
 /// framebuffer is bound again, so the UI's own drawing continues unaffected.
 /// </remarks>
 public sealed class ViewportRenderer : IDisposable
@@ -15,6 +15,7 @@ public sealed class ViewportRenderer : IDisposable
     private readonly BackgroundPass _background;
     private readonly GridPass _grid;
     private readonly ModelPass _model;
+    private readonly ShadedImagePass _shadedImage;
     private static readonly Vector3 SelectionColor = new(0.28f, 0.45f, 0.70f);
 
     public ViewportRenderer(GL gl)
@@ -24,25 +25,31 @@ public sealed class ViewportRenderer : IDisposable
         _background = new BackgroundPass(gl);
         _grid = new GridPass(gl);
         _model = new ModelPass(gl);
+        _shadedImage = new ShadedImagePass(gl);
     }
 
     public void SetDocument(ModelDocument? document) => _model.Load(document);
 
-    public uint Render(OrbitCamera camera, ViewportSettings settings, ShapeSelection? selected, int width, int height)
+    public uint Render(OrbitCamera camera, ViewportSettings settings, ShapeSelection? selected, IShadedProvider? shaded, int width, int height)
     {
+        // The game renderer draws first, in targets of its own, and resets the GL state it changed before the studio's passes run.
+        ShadedFrame? frame = settings.Mode == RenderMode.Shaded ? shaded?.Render(camera, Math.Max(width, 1), Math.Max(height, 1)) : null;
         _target.Begin(width, height);
         _gl.ClearDepth(1.0);
         _gl.Clear(ClearBufferMask.DepthBufferBit | ClearBufferMask.ColorBufferBit);
         Matrix4x4 viewProjection = camera.View * camera.Projection(Math.Max(width, 1) / (float)Math.Max(height, 1));
         _background.Draw();
-        _model.Draw(viewProjection, camera.Eye, settings.Mode, selected, SelectionColor);
+        // Until the shaded picture exists the model shows as clay, so the view is never empty.
+        if (frame is null) _model.Draw(viewProjection, camera.Eye, settings.Mode == RenderMode.Shaded ? RenderMode.Clay : settings.Mode, selected, SelectionColor);
         _grid.Draw(camera, viewProjection, settings);
+        if (frame is not null) _shadedImage.Draw(frame);
         _target.Resolve();
         return _target.Texture;
     }
 
     public void Dispose()
     {
+        _shadedImage.Dispose();
         _model.Dispose();
         _grid.Dispose();
         _background.Dispose();

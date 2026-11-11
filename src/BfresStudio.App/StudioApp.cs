@@ -1,6 +1,7 @@
 using System.Numerics;
 using BfresStudio.Import;
 using BfresStudio.Rendering;
+using BfresStudio.Shaded;
 using BfresStudio.UI;
 using ImGuiNET;
 using NativeFileDialogSharp;
@@ -15,7 +16,7 @@ namespace BfresStudio;
 /// <summary>The application: creates the window and the OpenGL context, starts ImGui and runs the frame loop.</summary>
 /// <remarks>
 /// Each frame updates ImGui, lets the shell lay out and draw the interface (which renders the viewport into its own image), then clears the window and has ImGui draw. The window is
-/// created on an OpenGL 4.3 core context with vertical sync. Everything is released when the window closes.
+/// created on an OpenGL 4.5 core context with vertical sync. Everything is released when the window closes.
 /// </remarks>
 internal sealed unsafe class StudioApp(string? startupFile)
 {
@@ -26,6 +27,7 @@ internal sealed unsafe class StudioApp(string? startupFile)
     private ImGuiController _imgui = null!;
     private ViewportRenderer _renderer = null!;
     private StudioShell _shell = null!;
+    private ShadedView _shaded = null!;
 
     public void Run()
     {
@@ -34,7 +36,7 @@ internal sealed unsafe class StudioApp(string? startupFile)
             Size = new Vector2D<int>(1600, 900),
             Title = "BfresStudio",
             VSync = true,
-            API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, ContextFlags.ForwardCompatible, new APIVersion(4, 3)),
+            API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, ContextFlags.ForwardCompatible, new APIVersion(4, 5)),
             PreferredDepthBufferBits = 24,
         };
         _window = Window.Create(options);
@@ -63,6 +65,9 @@ internal sealed unsafe class StudioApp(string? startupFile)
         _shell = new StudioShell(_state, _renderer, _gl.GetStringS(StringName.Renderer));
 
         SettingsStore.Load(_state.Settings, SettingsStore.DefaultPath);
+        _shaded = new ShadedView(_gl, _state.Settings);
+        _state.Shaded = _shaded;
+        _state.BrowseRomfsRequested += PickRomfs;
         _state.Settings.Changed += () =>
         {
             if (!SettingsStore.Save(_state.Settings, SettingsStore.DefaultPath)) _state.Message = "Could not save the preferences.";
@@ -77,6 +82,12 @@ internal sealed unsafe class StudioApp(string? startupFile)
     {
         DialogResult result = Dialog.FileOpen("bfres", _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path));
         if (result.IsOk) OpenFile(result.Path);
+    }
+
+    private void PickRomfs()
+    {
+        DialogResult result = Dialog.FolderPicker(Directory.Exists(_state.Settings.RomfsPath) ? _state.Settings.RomfsPath : null);
+        if (result.IsOk) _state.Settings.RomfsPath = result.Path;
     }
 
     private void OpenFile(string? path)
@@ -108,6 +119,7 @@ internal sealed unsafe class StudioApp(string? startupFile)
 
     private void Close()
     {
+        _shaded.Dispose();
         _renderer.Dispose();
         _imgui.Dispose();
         _input.Dispose();

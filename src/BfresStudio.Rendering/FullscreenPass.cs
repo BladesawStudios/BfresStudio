@@ -58,7 +58,7 @@ public abstract class FullscreenPass : IDisposable
         _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
     }
 
-    public void Dispose()
+    public virtual void Dispose()
     {
         _program.Dispose();
         _gl.DeleteVertexArray(_vertexArray);

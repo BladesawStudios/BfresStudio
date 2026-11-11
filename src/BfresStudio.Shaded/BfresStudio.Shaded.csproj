@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>BfresStudio.Shaded</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+  </PropertyGroup>
+
+  <!-- The bridge to Owl, the game renderer. BfShaderSharp's asset and archive preparers come through Owl's own vendor tree. -->
+  <ItemGroup>
+    <ProjectReference Include="..\BfresStudio.Core\BfresStudio.Core.csproj" />
+    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\src\OwlRenderingSharp.Games.Oot\OwlRenderingSharp.Games.Oot.csproj" />
+    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\src\BfShaderSharp.Assets\BfShaderSharp.Assets.csproj" />
+    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\src\BfShaderSharp.Preparation\BfShaderSharp.Preparation.csproj" />
+  </ItemGroup>
+
+</Project>

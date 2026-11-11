@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/BfresStudio.Core/BfresStudio.Core.csproj" />
     <Project Path="src/BfresStudio.Import/BfresStudio.Import.csproj" />
+    <Project Path="src/BfresStudio.Shaded/BfresStudio.Shaded.csproj" />
     <Project Path="src/BfresStudio.Rendering/BfresStudio.Rendering.csproj" />
     <Project Path="src/BfresStudio.UI/BfresStudio.UI.csproj" />
     <Project Path="src/BfresStudio.App/BfresStudio.App.csproj" />

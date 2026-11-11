@@ -15,6 +15,9 @@ public sealed class StudioState
 
     public ModelDocument? Document { get; private set; }
 
+    /// <summary>The bridge that draws the Shaded mode, or null when the app has none.</summary>
+    public IShadedProvider? Shaded { get; set; }
+
     public ShapeSelection? Selected { get; private set; }
 
     public MaterialSelection? SelectedMaterial { get; set; }
@@ -31,6 +34,11 @@ public sealed class StudioState
 
     public event Action? OpenRequested;
 
+    public event Action? BrowseRomfsRequested;
+
+    /// <summary>Asks the app to let the user pick the game's romfs folder; the app writes the answer to <see cref="StudioSettings.RomfsPath"/>.</summary>
+    public void RequestBrowseRomfs() => BrowseRomfsRequested?.Invoke();
+
     /// <summary>Asks the app to let the user pick a file; the app answers with <see cref="Open"/> or a <see cref="Message"/>.</summary>
     public void RequestOpen() => OpenRequested?.Invoke();
 
@@ -44,6 +52,7 @@ public sealed class StudioState
         var (min, max) = document.Bounds;
         Camera.Frame((min + max) / 2f, MathF.Max((max - min).Length() / 2f, 0.01f));
         DocumentChanged?.Invoke();
+        Shaded?.DocumentChanged(document);
     }
 
     /// <summary>Selects a shape (or nothing) and, with it, the material the shape uses.</summary>

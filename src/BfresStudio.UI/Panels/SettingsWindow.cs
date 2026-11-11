@@ -6,14 +6,14 @@ namespace BfresStudio.UI;
 /// <summary>The preferences window: a dimmed backdrop and a centred rounded panel with a category list at the left and the category's settings at the right.</summary>
 /// <remarks>
 /// It is modal: the backdrop covers the whole window and takes the mouse, so nothing underneath reacts. Escape, the Done button or a click on the backdrop closes it. Changes apply at once
-/// to <see cref="StudioSettings"/>, which the app saves when it changes, so there is no apply or cancel. Navigation is the only category so far; the list is where more go.
+/// to <see cref="StudioSettings"/>, which the app saves when it changes, so there is no apply or cancel. Navigation holds the viewport controls and Game holds where the user's game files are.
 /// </remarks>
 public sealed class SettingsWindow(StudioState state)
 {
     private const ImGuiWindowFlags Flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoScrollWithMouse;
     private const float SidebarWidth = 150f, FooterHeight = 44f;
 
-    private static readonly string[] Categories = ["Navigation"];
+    private static readonly string[] Categories = ["Navigation", "Game"];
     private int _category;
     private bool _wasOpen;
 
@@ -94,6 +94,7 @@ public sealed class SettingsWindow(StudioState state)
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.TabBody);
         ImGui.BeginChild("page", new Vector2(width - SidebarWidth - 8f, height - Theme.HeaderHeight - FooterHeight - 8f), ImGuiChildFlags.AlwaysUseWindowPadding);
         if (_category == 0) Navigation();
+        else Game();
         ImGui.EndChild();
         ImGui.PopStyleColor();
         ImGui.PopStyleVar();
@@ -128,6 +129,40 @@ public sealed class SettingsWindow(StudioState state)
             ImGui.SameLine(Theme.LabelWidth + 70f);
             ImGui.TextUnformatted(binding.Input);
         }
+    }
+
+    private void Game()
+    {
+        StudioSettings settings = state.Settings;
+        IShadedProvider? shaded = state.Shaded;
+        using Section section = Section.Begin("Game Files");
+        if (!section.Open) return;
+        GeneralPage.Dim("The Shaded view draws with the game's own shaders, prepared from your own copy of the game.");
+        GeneralPage.Dim("Nothing from the game is stored in this tool's folder or shared.");
+        ImGui.Dummy(new Vector2(0, 4));
+        string romfs = settings.RomfsPath;
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted("Romfs Folder");
+        ImGui.SameLine(Theme.LabelWidth);
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - 90f - 14f);
+        if (ImGui.InputText("##romfs", ref romfs, 512)) settings.RomfsPath = romfs;
+        ImGui.SameLine();
+        if (ImGui.Button("Browse...", new Vector2(90, 0))) state.RequestBrowseRomfs();
+        bool folder = Directory.Exists(settings.RomfsPath);
+        Props.Value("Folder", settings.RomfsPath.Length == 0 ? "not set" : folder ? "found" : "not found");
+        if (shaded is null)
+        {
+            GeneralPage.Dim("The game renderer is not available in this build.");
+            return;
+        }
+
+        Props.Value("Shaders", shaded.PreparingShaders ? "preparing" : shaded.ShadersReady ? "prepared" : "not prepared");
+        ImGui.BeginDisabled(!folder || shaded.PreparingShaders);
+        ImGui.SetCursorPosX(Theme.LabelWidth + ImGui.GetCursorStartPos().X);
+        if (ImGui.Button(shaded.ShadersReady ? "Prepare Again" : "Prepare Shaders", new Vector2(160, 0))) shaded.PrepareShaders();
+        ImGui.EndDisabled();
+        ImGui.Dummy(new Vector2(0, 4));
+        if (shaded.Status.Length > 0) GeneralPage.Dim(shaded.Status);
     }
 
     private void Footer(Rect panel)

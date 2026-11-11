@@ -14,7 +14,7 @@ public sealed class SettingsTests : IDisposable
     [Fact]
     public void SettingsSurviveASaveAndALoad()
     {
-        StudioSettings saved = new() { Navigation = NavigationStyle.Unity, OrbitSensitivity = 1.5f, ZoomSpeed = 0.7f, FlySpeed = 2.5f, InvertZoom = true };
+        StudioSettings saved = new() { Navigation = NavigationStyle.Unity, OrbitSensitivity = 1.5f, ZoomSpeed = 0.7f, FlySpeed = 2.5f, InvertZoom = true, RomfsPath = "D:/game/romfs" };
         Assert.True(SettingsStore.Save(saved, File));
         StudioSettings loaded = new();
         SettingsStore.Load(loaded, File);
@@ -23,6 +23,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(0.7f, loaded.ZoomSpeed);
         Assert.Equal(2.5f, loaded.FlySpeed);
         Assert.True(loaded.InvertZoom);
+        Assert.Equal("D:/game/romfs", loaded.RomfsPath);
     }
 
     [Fact]

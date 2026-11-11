@@ -9,7 +9,7 @@ namespace BfresStudio;
 /// </remarks>
 public static class SettingsStore
 {
-    private sealed record Stored(string? Navigation, float? OrbitSensitivity, float? ZoomSpeed, float? FlySpeed, bool? InvertZoom);
+    private sealed record Stored(string? Navigation, float? OrbitSensitivity, float? ZoomSpeed, float? FlySpeed, bool? InvertZoom, string? RomfsPath);
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
 
@@ -27,6 +27,7 @@ public static class SettingsStore
             if (stored.ZoomSpeed is { } zoom) settings.ZoomSpeed = zoom;
             if (stored.FlySpeed is { } fly) settings.FlySpeed = fly;
             if (stored.InvertZoom is { } invert) settings.InvertZoom = invert;
+            if (stored.RomfsPath is { } romfs) settings.RomfsPath = romfs;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -39,7 +40,7 @@ public static class SettingsStore
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            Stored stored = new(settings.Navigation.ToString(), settings.OrbitSensitivity, settings.ZoomSpeed, settings.FlySpeed, settings.InvertZoom);
+            Stored stored = new(settings.Navigation.ToString(), settings.OrbitSensitivity, settings.ZoomSpeed, settings.FlySpeed, settings.InvertZoom, settings.RomfsPath);
             File.WriteAllText(path, JsonSerializer.Serialize(stored, Options));
             return true;
         }
