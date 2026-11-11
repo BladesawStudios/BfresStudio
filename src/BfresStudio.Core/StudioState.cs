@@ -20,7 +20,27 @@ public sealed class StudioState
     /// <summary>The bridge that draws the Shaded mode, or null when the app has none.</summary>
     public IShadedProvider? Shaded { get; set; }
 
+    /// <summary>The shape the details show: the one picked, or the first of those a material selected.</summary>
     public ShapeSelection? Selected { get; private set; }
+
+    /// <summary>Every selected shape; picking a material selects all the shapes that use it.</summary>
+    public IReadOnlySet<ShapeSelection> SelectedShapes => _selectedShapes;
+
+    private readonly HashSet<ShapeSelection> _selectedShapes = [];
+    private readonly HashSet<MaterialSelection> _hidden = [];
+
+    /// <summary>The materials whose shapes are not drawn.</summary>
+    public IReadOnlySet<MaterialSelection> HiddenMaterials => _hidden;
+
+    public bool IsHidden(int model, int material) => _hidden.Contains(new MaterialSelection(model, material));
+
+    /// <summary>Shows or hides every shape that uses the material, in the viewport and in the game renderer's picture.</summary>
+    public void SetMaterialHidden(int model, int material, bool hidden)
+    {
+        MaterialSelection key = new(model, material);
+        if (!(hidden ? _hidden.Add(key) : _hidden.Remove(key))) return;
+        Shaded?.SetHiddenMaterials([.. _hidden.Where(h => h.Model == 0).Select(h => h.Material)]);
+    }
 
     /// <summary>The selected bone; a shape and a bone are never selected at once.</summary>
     public BoneSelection? SelectedBone { get; private set; }
@@ -89,6 +109,8 @@ public sealed class StudioState
     {
         Document = document;
         Selected = null;
+        _selectedShapes.Clear();
+        _hidden.Clear();
         SelectedBone = null;
         SelectedMaterial = null;
         SelectedTexture = -1;
@@ -97,12 +119,15 @@ public sealed class StudioState
         Camera.Frame((min + max) / 2f, MathF.Max((max - min).Length() / 2f, 0.01f));
         DocumentChanged?.Invoke();
         Shaded?.DocumentChanged(document);
+        Shaded?.SetHiddenMaterials([]);
     }
 
     /// <summary>Selects a shape (or nothing) and, with it, the material the shape uses.</summary>
     public void SelectShape(ShapeSelection? selection)
     {
         Selected = selection;
+        _selectedShapes.Clear();
+        if (selection is { } one) _selectedShapes.Add(one);
         if (selection is not null) SelectedBone = null;
         if (selection is not { } s || Document is null) return;
         ModelData model = Document.Models[s.Model];
@@ -110,11 +135,33 @@ public sealed class StudioState
         if (material >= 0 && material < model.Materials.Count) SelectedMaterial = new MaterialSelection(s.Model, material);
     }
 
+    /// <summary>Picks a material and selects every shape of the model that uses it.</summary>
+    public void SelectMaterial(MaterialSelection selection)
+    {
+        SelectedMaterial = selection;
+        SelectedBone = null;
+        _selectedShapes.Clear();
+        Selected = null;
+        if (Document is not { } document) return;
+        ModelData model = document.Models[selection.Model];
+        for (int s = 0; s < model.Shapes.Count; s++)
+            if (model.Shapes[s].MaterialIndex == selection.Material)
+            {
+                ShapeSelection shape = new(selection.Model, s);
+                _selectedShapes.Add(shape);
+                Selected ??= shape;
+            }
+    }
+
     /// <summary>Selects a bone (or nothing), which deselects the shape.</summary>
     public void SelectBone(BoneSelection? selection)
     {
         SelectedBone = selection;
-        if (selection is not null) Selected = null;
+        if (selection is not null)
+        {
+            Selected = null;
+            _selectedShapes.Clear();
+        }
     }
 
     /// <summary>Selects the texture with this name and shows it in the textures tab, if the file has one by that name.</summary>

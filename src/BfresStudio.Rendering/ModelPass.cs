@@ -81,7 +81,7 @@ public sealed unsafe class ModelPass : IDisposable
         _program = new ShaderProgram(gl, "model", Vertex, Fragment);
     }
 
-    private readonly record struct Piece(int Model, int Shape, int FirstIndex, int IndexCount, uint Texture);
+    private readonly record struct Piece(int Model, int Shape, int Material, int FirstIndex, int IndexCount, uint Texture);
 
     public void Load(ModelDocument? document)
     {
@@ -104,7 +104,7 @@ public sealed unsafe class ModelPass : IDisposable
                     vertices.AddRange([shape.Uvs[v * 2], shape.Uvs[v * 2 + 1]]);
                 }
 
-                _pieces.Add(new Piece(m, s, indices.Count, shape.Indices.Length, AlbedoOf(document.Models[m], shape, textures)));
+                _pieces.Add(new Piece(m, s, shape.MaterialIndex, indices.Count, shape.Indices.Length, AlbedoOf(document.Models[m], shape, textures)));
                 indices.AddRange(shape.Indices.Select(i => i + baseVertex));
             }
 
@@ -126,7 +126,7 @@ public sealed unsafe class ModelPass : IDisposable
         _gl.BindVertexArray(0);
     }
 
-    public void Draw(in Matrix4x4 viewProjection, Vector3 eye, RenderMode mode, ShapeSelection? selected, Vector3 selectionColor)
+    public void Draw(in Matrix4x4 viewProjection, Vector3 eye, RenderMode mode, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden, Vector3 selectionColor)
     {
         if (_pieces.Count == 0) return;
         _program.Use();
@@ -144,7 +144,8 @@ public sealed unsafe class ModelPass : IDisposable
         _gl.BindVertexArray(_vao);
         foreach (Piece piece in _pieces)
         {
-            bool isSelected = selected is { } s && s.Model == piece.Model && s.Shape == piece.Shape;
+            if (hidden.Contains(new MaterialSelection(piece.Model, piece.Material))) continue;
+            bool isSelected = selected.Contains(new ShapeSelection(piece.Model, piece.Shape));
             _program.Set("tintAmount", isSelected && mode == RenderMode.Wireframe ? 1f : 0f);
             _program.Set("hasTexture", mode == RenderMode.Textured && piece.Texture != 0 ? 1f : 0f);
             if (piece.Texture != 0) _gl.BindTexture(TextureTarget.Texture2D, piece.Texture);
@@ -156,7 +157,7 @@ public sealed unsafe class ModelPass : IDisposable
     }
 
     /// <summary>Draws just the selected shape as solid white, for the outline's mask; no lighting, no depth.</summary>
-    public void DrawMask(in Matrix4x4 viewProjection, ShapeSelection selected)
+    public void DrawMask(in Matrix4x4 viewProjection, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden)
     {
         if (_pieces.Count == 0) return;
         _program.Use();
@@ -166,7 +167,7 @@ public sealed unsafe class ModelPass : IDisposable
         _gl.Disable(EnableCap.CullFace);
         _gl.BindVertexArray(_vao);
         foreach (Piece piece in _pieces)
-            if (piece.Model == selected.Model && piece.Shape == selected.Shape)
+            if (selected.Contains(new ShapeSelection(piece.Model, piece.Shape)) && !hidden.Contains(new MaterialSelection(piece.Model, piece.Material)))
                 _gl.DrawElements(PrimitiveType.Triangles, (uint)piece.IndexCount, DrawElementsType.UnsignedInt, (void*)(piece.FirstIndex * sizeof(uint)));
         _gl.BindVertexArray(0);
         _gl.Enable(EnableCap.DepthTest);

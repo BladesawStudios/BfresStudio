@@ -52,6 +52,22 @@ public static class Icons
         draw.AddLine(c + new Vector2(0, 2f), c + new Vector2(3.5f, -1.5f), color, 1.3f);
     }
 
+    /// <summary>An eye: open when shown, struck through when hidden.</summary>
+    public static void Eye(ImDrawListPtr draw, Vector2 c, bool shown, uint color)
+    {
+        const int Steps = 12;
+        for (int i = 0; i < Steps; i++)
+        {
+            float a = -1f + 2f * i / Steps, b = -1f + 2f * (i + 1) / Steps;
+            float ya = 4f * (1f - a * a) * 0.5f, yb = 4f * (1f - b * b) * 0.5f;
+            draw.AddLine(c + new Vector2(a * 6.5f, -ya), c + new Vector2(b * 6.5f, -yb), color, 1.3f);
+            draw.AddLine(c + new Vector2(a * 6.5f, ya), c + new Vector2(b * 6.5f, yb), color, 1.3f);
+        }
+
+        if (shown) draw.AddCircleFilled(c, 2f, color, 10);
+        else draw.AddLine(c + new Vector2(-6f, 5f), c + new Vector2(6f, -5f), color, 1.6f);
+    }
+
     /// <summary>The disclosure triangle of a tree row: pointing down when open, right when closed.</summary>
     public static void Arrow(ImDrawListPtr draw, Vector2 c, bool open, uint color)
     {

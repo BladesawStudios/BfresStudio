@@ -65,6 +65,16 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         _frame = null;
     }
 
+    private IReadOnlyCollection<int> _hidden = [];
+    private int _hiddenVersion, _hiddenApplied = -1;
+
+    public void SetHiddenMaterials(IReadOnlyCollection<int> materials)
+    {
+        if (materials.Count == _hidden.Count && materials.All(_hidden.Contains)) return;
+        _hidden = materials;
+        _hiddenVersion++;
+    }
+
     public ShadedFrame? Render(OrbitCamera camera, int width, int height)
     {
         if (!Ready()) return null;
@@ -234,6 +244,13 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             _key = default;
         }
 
+        if (_hiddenApplied != _hiddenVersion)
+        {
+            scene.Hide(_hidden);
+            _hiddenApplied = _hiddenVersion;
+            _key = default;
+        }
+
         var key = (orbit.View, orbit.FovDegrees, width, height);
         bool changed = key != _key || _frame is null;
         if (changed)
@@ -286,6 +303,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
     private void DisposeScene()
     {
         _appliedLook = -1;
+        _hiddenApplied = -1;
         _previews.Clear();
         _scene?.Dispose();
         _scene = null;
@@ -393,6 +411,12 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         private readonly List<GpuGeometry> _sphereGeometry = [];
 
         /// <summary>One material drawn alone, square: on a sphere in its own shader program, or as the shapes that use it, from <paramref name="meshCamera"/>.</summary>
+        private ModelResources? _visible;
+
+        /// <summary>Leaves the shapes of these materials out of the pictures <see cref="Render"/> draws by default.</summary>
+        public void Hide(IReadOnlyCollection<int> materials) =>
+            _visible = materials.Count == 0 ? null : new ModelResources(_model.Name, _model.Skeleton, [.. _model.Shapes.Where(s => !materials.Contains(s.MaterialIndex))], _model.Materials);
+
         public byte[] RenderMaterial(Camera meshCamera, int size, int material, PreviewShape shape)
         {
             if (shape == PreviewShape.Sphere && Sphere(material) is { } sphere) return Render(sphere.Camera, size, size, 2, sphere.Part);
@@ -439,7 +463,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             _drawer.SetClusterLights([
                 new ClusterLight(camera.Target - forward * d * 0.8f - right * d * 0.4f + up * d * 0.4f, white, 20f),
                 new ClusterLight(camera.Target - forward * d * 0.8f + right * d * 0.5f - up * d * 0.1f, white * 0.3f, 20f)]);
-            return ModelSnapshot.RenderSmooth(_device, _drawer, only ?? _model, camera, width, height, new Vector4(0f, 0f, 0f, 1f), _scene, _post, supersample, true, null, true);
+            return ModelSnapshot.RenderSmooth(_device, _drawer, only ?? _visible ?? _model, camera, width, height, new Vector4(0f, 0f, 0f, 1f), _scene, _post, supersample, true, null, true);
         }
 
         public void Dispose()

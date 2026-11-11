@@ -22,7 +22,7 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
 
         Vector2 origin = ImGui.GetWindowPos() + new Vector2(0, Theme.HeaderHeight + 1f);
         Vector2 size = new(rect.Width, rect.Height - Theme.HeaderHeight - 1f);
-        uint texture = renderer.Render(state.Camera, state.Viewport, state.Selected, state.SelectedBone, state.Shaded, (int)size.X, (int)size.Y);
+        uint texture = renderer.Render(state.Camera, state.Viewport, state.SelectedShapes, state.HiddenMaterials, state.SelectedBone, state.Shaded, (int)size.X, (int)size.Y);
 
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         draw.AddImageRounded((IntPtr)texture, origin, origin + size, new Vector2(0, 1), new Vector2(1, 0), 0xFFFFFFFF, Theme.AreaRounding, ImDrawFlags.RoundCornersBottom);
@@ -57,7 +57,7 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
         _pressed = false;
         if (!wanted || state.Document is not { } document) return;
         Matrix4x4 viewProjection = state.Camera.View * state.Camera.Projection(Math.Max(size.X, 1f) / Math.Max(size.Y, 1f));
-        Pick pick = ScenePicker.Pick(document, viewProjection, size, io.MousePos - origin, state.Viewport.ShowSkeleton);
+        Pick pick = ScenePicker.Pick(document, viewProjection, size, io.MousePos - origin, state.Viewport.ShowSkeleton, state.HiddenMaterials);
         if (pick.Bone is { } bone) state.SelectBone(bone);
         else if (pick.Shape is { } shape) state.SelectShape(shape);
         else

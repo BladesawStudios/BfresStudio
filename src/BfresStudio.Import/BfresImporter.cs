@@ -33,26 +33,26 @@ public static class BfresImporter
         {
             string? file = files.TextureFile(name) ?? (unify.TargetOf(name) is { } target ? files.TextureFile(target) : null);
             return file is null ? null : files.Read(file);
-        });
+        }, files.ExternalNames());
     }
 
-    public static ModelDocument Read(byte[] bytes, string path, Func<string, byte[]?>? external = null)
+    public static ModelDocument Read(byte[] bytes, string path, Func<string, byte[]?>? external = null, IReadOnlyDictionary<ulong, string>? names = null)
     {
         ResFile file;
         try { file = BfresFile.Read(bytes); }
         catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"{Path.GetFileName(path)} is not a BFRES model file: {e.Message}", e); }
         if (file.Platform == BfresPlatform.WiiU) throw new InvalidDataException("Wii U BFRES files are not supported yet; only the Switch layout is read.");
-        List<ModelData> models = [.. file.Models.Select(m => Model(m.Value))];
+        List<ModelData> models = [.. file.Models.Select(m => Model(m.Value, names))];
         var wanted = models.SelectMany(m => m.Materials).Select(AlbedoPicker.Pick).OfType<string>().ToHashSet();
         var (infos, images) = TextureLoader.Load(file, wanted, external);
         return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images);
     }
 
-    private static ModelData Model(ResModel model)
+    private static ModelData Model(ResModel model, IReadOnlyDictionary<ulong, string>? names)
     {
         Matrix4x4[] world = WorldMatrices(model.Skeleton);
         var shapes = model.Shapes.Select(s => Shape(model, s.Value, world)).ToList();
-        var materials = model.Materials.Select(m => Material(m.Value)).ToList();
+        var materials = model.Materials.Select(m => Material(m.Value, names)).ToList();
         return new ModelData(model.Name, shapes, materials, [.. model.Skeleton.Bones.Values.Select((b, i) => ReadBone(b, world[i].Translation))]);
     }
 
@@ -212,13 +212,19 @@ public static class BfresImporter
         }
     }
 
-    private static MaterialData Material(BfresSharp.Model.Material.Material material)
+    private static MaterialData Material(BfresSharp.Model.Material.Material material, IReadOnlyDictionary<ulong, string>? names)
     {
         BfresSharp.Model.Material.ShaderAssign assign = material.ShaderAssign;
-        var options = assign.ShaderOptions.Select(o => new KeyValuePair<string, string>(o.Key, o.Value)).ToList();
+        var options = assign.ShaderOptions.Select(o => new KeyValuePair<string, string>(Named(o.Key, names), o.Value)).ToList();
         var textures = new List<MaterialTexture>();
         for (int i = 0; i < material.TextureRefs.Count; i++)
-            textures.Add(new MaterialTexture(i < material.Samplers.Count ? material.Samplers.Keys[i] : $"#{i}", material.TextureRefs[i]));
-        return new MaterialData(material.Name, assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count);
+            textures.Add(new MaterialTexture(i < material.Samplers.Count ? Named(material.Samplers.Keys[i], names) : $"#{i}", material.TextureRefs[i]));
+        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count);
     }
+
+    /// <summary>A name the file stores as a hash (0x and sixteen hex digits) shown by its name from the game's ExternalBinaryString table; any other name, or a hash the table lacks, is returned as it is.</summary>
+    public static string Named(string name, IReadOnlyDictionary<ulong, string>? names) =>
+        names is not null && name is { Length: 18 } && name.StartsWith("0x", StringComparison.Ordinal)
+        && ulong.TryParse(name.AsSpan(2), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out ulong hash)
+        && names.TryGetValue(hash, out string? known) ? known : name;
 }

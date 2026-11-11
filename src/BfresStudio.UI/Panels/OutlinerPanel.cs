@@ -112,11 +112,11 @@ public sealed class OutlinerPanel(StudioState state)
                 foreach (int s in shapes)
                 {
                     ShapeData shape = model.Shapes[s];
-                    bool picked = state.Selected is { } sel && sel.Model == m && sel.Shape == s;
+                    bool picked = state.SelectedShapes.Contains(new ShapeSelection(m, s));
                     bool empty = shape.Indices.Length == 0;
                     string tip = $"{shape.Name}\nMaterial: {(shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count ? model.Materials[shape.MaterialIndex].Name : "none")}\n{shape.Indices.Length / 3:N0} triangles, {shape.VertexCount:N0} vertices" + (empty ? "\nDraws nothing" : "");
                     if (Row(depth + 1, id + "/" + s, Glyph.Mesh, shape.Name, empty ? "empty" : null, null, picked, tip, out _, dim: empty))
-                        state.SelectShape(picked ? null : new ShapeSelection(m, s));
+                        state.SelectShape(picked && state.SelectedShapes.Count == 1 ? null : new ShapeSelection(m, s));
                     matched++;
                 }
         }

@@ -42,15 +42,16 @@ public sealed class ViewportRenderer : IDisposable
         _skeleton.Load(document);
     }
 
-    public uint Render(OrbitCamera camera, ViewportSettings settings, ShapeSelection? selected, BoneSelection? selectedBone, IShadedProvider? shaded, int width, int height)
+    public uint Render(OrbitCamera camera, ViewportSettings settings, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden, BoneSelection? selectedBone, IShadedProvider? shaded, int width, int height)
     {
         // The game renderer draws first, in targets of its own, and resets the GL state it changed before the studio's passes run.
         ShadedFrame? frame = settings.Mode == RenderMode.Shaded ? shaded?.Render(camera, Math.Max(width, 1), Math.Max(height, 1)) : null;
         Matrix4x4 viewProjection = camera.View * camera.Projection(Math.Max(width, 1) / (float)Math.Max(height, 1));
-        if (selected is { } picked && settings.Mode != RenderMode.Wireframe)
+        bool outlined = selected.Count > 0 && settings.Mode != RenderMode.Wireframe;
+        if (outlined)
         {
             _outline.BeginMask(Math.Max(width, 1), Math.Max(height, 1));
-            _model.DrawMask(viewProjection, picked);
+            _model.DrawMask(viewProjection, selected, hidden);
         }
 
         _target.Begin(width, height);
@@ -58,10 +59,10 @@ public sealed class ViewportRenderer : IDisposable
         _gl.Clear(ClearBufferMask.DepthBufferBit | ClearBufferMask.ColorBufferBit);
         _background.Draw();
         // Until the shaded picture exists the model shows as clay, so the view is never empty.
-        if (frame is null) _model.Draw(viewProjection, camera.Eye, settings.Mode == RenderMode.Shaded ? RenderMode.Clay : settings.Mode, selected, SelectionColor);
+        if (frame is null) _model.Draw(viewProjection, camera.Eye, settings.Mode == RenderMode.Shaded ? RenderMode.Clay : settings.Mode, selected, hidden, SelectionColor);
         _grid.Draw(camera, viewProjection, settings);
         if (frame is not null) _shadedImage.Draw(frame);
-        if (selected is not null && settings.Mode != RenderMode.Wireframe) _outline.Draw(Orange);
+        if (outlined) _outline.Draw(Orange);
         _skeleton.Draw(viewProjection, settings, selectedBone);
         _target.Resolve();
         return _target.Texture;

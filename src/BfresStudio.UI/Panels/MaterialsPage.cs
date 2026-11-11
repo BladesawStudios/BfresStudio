@@ -68,11 +68,19 @@ public sealed class MaterialsPage(StudioState state, FrameImage images)
         bool hot = ImGui.IsItemHovered(), picked = state.SelectedMaterial is { } s && s.Model == model && s.Material == material;
         draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Field), Theme.WidgetRounding);
         ShadedFrame? frame = state.Shaded?.MaterialPreview(model, material, state.PreviewShape);
-        if (frame is not null) draw.AddImageRounded((IntPtr)images.Get(frame), min, max, Vector2.Zero, Vector2.One, 0xFFFFFFFF, Theme.WidgetRounding);
+        bool hidden = state.IsHidden(model, material);
+        if (frame is not null) draw.AddImageRounded((IntPtr)images.Get(frame), min, max, Vector2.Zero, Vector2.One, hidden ? 0x55FFFFFF : 0xFFFFFFFF, Theme.WidgetRounding);
         if (picked) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Accent), Theme.WidgetRounding, ImDrawFlags.None, 2f);
         else if (hot) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Hex(0x6a6a6a)), Theme.WidgetRounding, ImDrawFlags.None, 1f);
-        if (hot) ImGui.SetTooltip(name);
-        if (clicked) state.SelectedMaterial = new MaterialSelection(model, material);
+
+        // The eye in the corner shows or hides every shape that uses the material; a click on it does not select.
+        Vector2 eye = new(max.X - 12f, min.Y + 12f);
+        bool onEye = hot && Vector2.Distance(ImGui.GetMousePos(), eye) < 11f;
+        if (hot || hidden) Icons.Eye(draw, eye, !hidden, ImGui.GetColorU32(onEye ? Theme.TextBright : hidden ? Theme.TextDim : Theme.Text with { W = 0.8f }));
+        if (hot) ImGui.SetTooltip(onEye ? (hidden ? "Show" : "Hide") : name);
+        if (!clicked) return;
+        if (onEye) state.SetMaterialHidden(model, material, !hidden);
+        else state.SelectMaterial(new MaterialSelection(model, material));
     }
 
     private static void Shader(MaterialData material)
