@@ -42,9 +42,7 @@ public readonly struct Section : IDisposable
         uint fill = ImGui.GetColorU32(hovered ? Theme.Hex(0x383838) : Theme.Section);
         draw.AddRectFilled(min, max, fill, Theme.WidgetRounding, open ? ImDrawFlags.RoundCornersTop : ImDrawFlags.RoundCornersAll);
         DrawArrow(draw, min + new Vector2(12, TitleHeight / 2f), open);
-        ImGui.PushFont(Fonts.Strong);
         draw.AddText(min + new Vector2(24, (TitleHeight - ImGui.GetFontSize()) / 2f), ImGui.GetColorU32(Theme.TextBright), title);
-        ImGui.PopFont();
 
         ImGui.SetCursorScreenPos(new Vector2(min.X, max.Y));
         if (!open) return new Section(false, draw, max, width);

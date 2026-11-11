@@ -68,10 +68,8 @@ public sealed class SettingsWindow(StudioState state)
         draw.AddRectFilled(origin, origin + new Vector2(width, Theme.HeaderHeight), ImGui.GetColorU32(Theme.Header), Theme.AreaRounding + 2f, ImDrawFlags.RoundCornersTop);
         draw.AddLine(origin + new Vector2(0, Theme.HeaderHeight), origin + new Vector2(width, Theme.HeaderHeight), ImGui.GetColorU32(Theme.Separator));
         ImGui.SetCursorPos(new Vector2(12, 3));
-        ImGui.PushFont(Fonts.Strong);
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Preferences");
-        ImGui.PopFont();
     }
 
     private void Sidebar(float height)
@@ -134,15 +132,15 @@ public sealed class SettingsWindow(StudioState state)
     private void Game()
     {
         StudioSettings settings = state.Settings;
-        using Section section = Section.Begin("ZSTD Dictionary Sources");
+        using Section section = Section.Begin("Romfs Paths");
         if (!section.Open) return;
-        GeneralPage.Dim("Compressed files (.zs) are opened with the dictionaries in a game's Pack/ZsDic.pack.zs.");
-        GeneralPage.Dim("Each source is tried in turn. Add a game's romfs folder; one found above an opened file is offered to you.");
-        GeneralPage.Dim("Nothing from the game is copied or shared. Shaded also reads shaders and textures from these folders.");
+        GeneralPage.Dim("Your game dumps: the romfs folder of each game you work with.");
+        GeneralPage.Dim("Compressed files (.zs) are opened with their ZSTD dictionaries, tried path by path. A romfs found above an opened file is offered to you.");
+        GeneralPage.Dim("Shaded reads the game's shaders and textures from these folders. Nothing from the game is copied or shared.");
         ImGui.Dummy(new Vector2(0, 4));
         string? remove = null;
-        IReadOnlyList<string> sources = settings.DictionarySources;
-        if (sources.Count == 0) GeneralPage.Dim("No sources yet.");
+        IReadOnlyList<string> sources = settings.RomfsPaths;
+        if (sources.Count == 0) GeneralPage.Dim("No romfs paths yet.");
         for (int i = 0; i < sources.Count; i++)
         {
             ImGui.AlignTextToFramePadding();
@@ -154,9 +152,9 @@ public sealed class SettingsWindow(StudioState state)
             if (ImGui.Button("Remove##source" + i, new Vector2(76, 0))) remove = sources[i];
         }
 
-        if (remove is not null) settings.RemoveDictionarySource(remove);
+        if (remove is not null) settings.RemoveRomfsPath(remove);
         ImGui.Dummy(new Vector2(0, 4));
-        if (ImGui.Button("Add Folder...", new Vector2(120, 0))) state.RequestBrowseDictionarySource();
+        if (ImGui.Button("Add Folder...", new Vector2(120, 0))) state.RequestBrowseRomfs();
         if (state.Shaded is { Status.Length: > 0 } shaded)
         {
             ImGui.Dummy(new Vector2(0, 6));

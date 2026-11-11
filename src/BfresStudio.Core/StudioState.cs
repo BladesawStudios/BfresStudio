@@ -34,28 +34,28 @@ public sealed class StudioState
 
     public event Action? OpenRequested;
 
-    public event Action? BrowseDictionarySourceRequested;
+    public event Action? BrowseRomfsRequested;
 
-    /// <summary>Asks the app to let the user pick a folder to add to <see cref="StudioSettings.DictionarySources"/>.</summary>
-    public void RequestBrowseDictionarySource() => BrowseDictionarySourceRequested?.Invoke();
+    /// <summary>Asks the app to let the user pick a folder to add to <see cref="StudioSettings.RomfsPaths"/>.</summary>
+    public void RequestBrowseRomfs() => BrowseRomfsRequested?.Invoke();
 
-    /// <summary>A romfs folder found above the opened file that is not yet a dictionary source, waiting for the user to say whether to add it.</summary>
-    public string? DictionaryOffer { get; private set; }
+    /// <summary>A romfs folder found above the opened file that is not yet a romfs path, waiting for the user to say whether to add it.</summary>
+    public string? RomfsOffer { get; private set; }
 
     private readonly HashSet<string> _declined = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Offers a folder as a dictionary source unless it already is one or the user said no to it this session.</summary>
-    public void OfferDictionarySource(string folder)
+    /// <summary>Offers a folder as a romfs path unless it already is one or the user said no to it this session.</summary>
+    public void OfferRomfsPath(string folder)
     {
-        if (Settings.HasDictionarySource(folder) || _declined.Contains(folder.TrimEnd('/', '\\'))) return;
-        DictionaryOffer = folder;
+        if (Settings.HasRomfsPath(folder) || _declined.Contains(folder.TrimEnd('/', '\\'))) return;
+        RomfsOffer = folder;
     }
 
-    public void AnswerDictionaryOffer(bool add)
+    public void AnswerRomfsOffer(bool add)
     {
-        if (DictionaryOffer is not { } folder) return;
-        DictionaryOffer = null;
-        if (add) Settings.AddDictionarySource(folder);
+        if (RomfsOffer is not { } folder) return;
+        RomfsOffer = null;
+        if (add) Settings.AddRomfsPath(folder);
         else _declined.Add(folder.TrimEnd('/', '\\'));
     }
 

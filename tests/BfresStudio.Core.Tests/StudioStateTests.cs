@@ -87,12 +87,10 @@ public sealed class StudioStateTests
     }
 
     [Fact]
-    public void LookingAroundKeepsTheEyeAndFlyingMovesIt()
+    public void FlyingMovesTheEye()
     {
         OrbitCamera camera = new();
         Vector3 eye = camera.Eye;
-        camera.Look(0.4f, -0.2f);
-        Assert.True(Vector3.Distance(eye, camera.Eye) < 1e-4f);
         camera.Fly(new Vector3(0, 0, 2));
         Assert.True(Vector3.Distance(eye, camera.Eye) > 1.9f);
     }

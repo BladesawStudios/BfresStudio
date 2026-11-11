@@ -10,27 +10,28 @@ namespace BfresStudio.Shaded;
 
 /// <summary>Draws the opened model with the game's own shaders through Owl, the game renderer, and hands the picture to the studio's viewport.</summary>
 /// <remarks>
-/// Preparing is slow, so it runs in the background and <see cref="Status"/> says what is happening: first the game's shaders, once, from the romfs in the settings; then the opened model, which
-/// is prepared into a small pack of its own (it keeps its own textures and takes the rest from the romfs). Drawing is the Owl snapshot path: a neutral environment, a sky and sphere-harmonic
+/// Preparing runs in the background and <see cref="Status"/> says what is happening: the opened model is prepared on its own from the game's romfs, into a small pack and a prepared
+/// archive of just the shader programs its materials use (it keeps its own textures and takes the rest from the romfs). Drawing is the Owl snapshot path: a neutral environment, a sky and sphere-harmonic
 /// probe, two key lights placed relative to the camera, ambient occlusion, subsurface, fog and depth of field, then the game's tone map and FXAA. It is used from the GL thread only. While the
-/// camera moves the picture is rendered at one sample a pixel so dragging stays responsive, and the next still frame renders it at two. Owl changes global GL state, so it is put back afterwards.
+/// camera moves the picture is rendered at half size and one sample a pixel so dragging stays responsive, and once it is still it is rendered at full size and two samples. Owl changes global GL state, so it is put back afterwards.
 /// </remarks>
 public sealed class ShadedView : IShadedProvider, IDisposable
 {
     private const float KeyPower = 6f;
+    private const long SettleMilliseconds = 160;
 
     private readonly GL _gl;
     private readonly StudioSettings _settings;
     private readonly GpuDevice _device;
     private readonly CollectingDiagnostics _diagnostics = new();
     private volatile string _status = "";
-    private volatile bool _preparingShaders;
-    private volatile string? _failedRomfs;
     private ModelDocument? _document;
-    private Task<(string Pack, string Name)>? _pack;
+    private Task<PreparedModel>? _pack;
     private Scene? _scene;
     private ShadedFrame? _frame;
     private bool _frameIsFine;
+    private bool _announced;
+    private readonly System.Diagnostics.Stopwatch _still = System.Diagnostics.Stopwatch.StartNew();
     private (Matrix4x4 View, float Fov, int Width, int Height) _key;
 
     public ShadedView(GL gl, StudioSettings settings)
@@ -42,35 +43,20 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
     public string Status => _status;
 
-    public bool ShadersReady => File.Exists(ShaderCache.ModelShaders);
+    public bool Busy => _pack is { IsCompleted: false } || (_announced && _scene is null && _pack is { IsFaulted: false });
 
-    // Starts preparing the game's shaders from the given romfs; it happens on its own the first time Shaded is drawn. A failure is remembered for that folder so it is not retried every frame.
-    private void PrepareShaders(string romfs)
-    {
-        _preparingShaders = true;
-        _failedRomfs = null;
-        _status = "Preparing the game's shaders, once: this takes about a minute.";
-        Progress<string> progress = new(model => _status = $"Preparing the game's shaders, once: {model}");
-        Task.Run(() => ShaderCache.PrepareShaders(romfs, progress)).ContinueWith(task =>
-        {
-            if (task.IsFaulted)
-            {
-                _failedRomfs = romfs;
-                _status = $"Could not prepare the shaders: {task.Exception!.GetBaseException().Message}";
-            }
-            else _status = "";
+    public float Progress => -1f;
 
-            _preparingShaders = false;
-        });
-    }
+    public string Activity => _pack is { IsCompleted: false } ? "Preparing the model for the game's renderer" : "Compiling the game's shaders for your GPU";
 
-    // The romfs the opened file sits in, else the first dictionary source in Preferences that is a game folder.
-    private string? Romfs() => (_document is null ? null : Import.ModelFiles.FindRomfs(_document.Path)) ?? _settings.DictionarySources.FirstOrDefault(Import.ModelFiles.HasDictionaries);
+    // The romfs the opened file sits in, else the first romfs path in Preferences that is a game folder.
+    private string? Romfs() => (_document is null ? null : Import.ModelFiles.FindRomfs(_document.Path)) ?? _settings.RomfsPaths.FirstOrDefault(Import.ModelFiles.HasDictionaries);
 
     public void DocumentChanged(ModelDocument? document)
     {
         _document = document;
         _pack = null;
+        _announced = false;
         DisposeScene();
         _frame = null;
     }
@@ -80,13 +66,13 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         if (!Ready()) return null;
         try
         {
-            _scene ??= new Scene(_device, _diagnostics, _pack!.Result.Pack, _pack.Result.Name);
+            _scene ??= new Scene(_device, _diagnostics, _pack!.Result);
             return Draw(_scene, camera, width, height);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             DisposeScene();
-            _pack = Task.FromException<(string, string)>(e);
+            _pack = Task.FromException<PreparedModel>(e);
             _status = $"Could not draw the model: {e.Message}";
             return null;
         }
@@ -101,7 +87,6 @@ public sealed class ShadedView : IShadedProvider, IDisposable
     // True when everything needed to draw exists; otherwise the status says what is missing or being made.
     private bool Ready()
     {
-        if (_preparingShaders) return false;
         if (_document is null)
         {
             _status = "Open a model to see it shaded.";
@@ -114,18 +99,13 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             return false;
         }
 
-        if (!ShadersReady)
-        {
-            if (_failedRomfs != romfs) PrepareShaders(romfs);
-            return false;
-        }
-
         if (_pack is null)
         {
             string path = _document.Path;
-            IReadOnlyList<string> sources = _settings.DictionarySources;
-            _status = "Preparing the model for the game's renderer...";
-            _pack = Task.Run(() => ShaderCache.PrepareModel(romfs, path, sources));
+            IReadOnlyList<string> sources = _settings.RomfsPaths;
+            _status = "Preparing the model for the game's renderer";
+            Progress<string> stage = new(step => _status = step);
+            _pack = Task.Run(() => ShaderCache.PrepareModel(romfs, path, sources, stage));
         }
 
         if (!_pack.IsCompleted) return false;
@@ -135,18 +115,33 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             return false;
         }
 
-        if (_scene is null && _status.StartsWith("Preparing")) _status = "";
+        // The GPU compiles the shaders the first time they are drawn, which pauses the window for a few seconds. One frame is spent saying so before it starts.
+        if (_scene is null && !_announced)
+        {
+            _announced = true;
+            _status = "The window pauses for a few seconds while the GPU compiles them.";
+            return false;
+        }
+
         return true;
     }
 
+    // While the camera moves the picture is drawn at half the size in each direction and one sample a pixel, and the viewport stretches it, which keeps a drag responsive; once the camera has
+    // been still for a moment the full-size, two-sample picture replaces it and is kept until something changes.
     private ShadedFrame Draw(Scene scene, OrbitCamera orbit, int width, int height)
     {
         width = Math.Max(width, 16);
         height = Math.Max(height, 16);
         var key = (orbit.View, orbit.FovDegrees, width, height);
-        bool moving = key != _key || _frame is null;
-        if (!moving && _frameIsFine) return _frame!;
-        _key = key;
+        bool changed = key != _key || _frame is null;
+        if (changed)
+        {
+            _key = key;
+            _still.Restart();
+        }
+
+        bool settled = !changed && _still.ElapsedMilliseconds >= SettleMilliseconds;
+        if (!changed && (_frameIsFine || !settled)) return _frame!;
         Camera camera = new()
         {
             Eye = orbit.Eye,
@@ -156,8 +151,9 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             NearPlane = MathF.Max(orbit.NearPlane, 0.01f),
             FarPlane = orbit.FarPlane,
         };
-        _frame = new ShadedFrame(width, height, scene.Render(camera, width, height, moving ? 1 : 2));
-        _frameIsFine = !moving;
+        int w = settled ? width : Math.Max(16, width / 2), h = settled ? height : Math.Max(16, height / 2);
+        _frame = new ShadedFrame(w, h, scene.Render(camera, w, h, settled ? 2 : 1));
+        _frameIsFine = settled;
         if (_diagnostics.Snapshot().Count(d => d.Severity == DiagnosticSeverity.Error) is > 0 and int errors) _status = $"Drawn with {errors} renderer error(s); see the log.";
         else _status = "";
         return _frame;
@@ -201,14 +197,14 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         private readonly PostSettings _post;
         private readonly Vector3 _toSun;
 
-        public Scene(GpuDevice device, CollectingDiagnostics diagnostics, string pack, string name)
+        public Scene(GpuDevice device, CollectingDiagnostics diagnostics, PreparedModel prepared)
         {
             _device = device;
             _content = new ContentSet(diagnostics);
-            _content.AddPack(pack);
-            _content.AddShaders("Model", ShaderCache.ModelShaders);
+            _content.AddPack(prepared.Pack);
+            _content.AddShaders("Model", prepared.Shaders);
             _services = new RenderServices(device, _content);
-            _model = new ModelResourcesBuilder(_services).Build(name);
+            _model = new ModelResourcesBuilder(_services).Build(prepared.Name);
             OotEnvironment environment = OotEnvironment.Neutral;
             _profile = new OotBlockProfile(new OotBlockLayouts(), environment);
             _drawer = new ModelDrawer(_services, _profile);

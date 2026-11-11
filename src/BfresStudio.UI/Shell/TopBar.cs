@@ -15,10 +15,8 @@ public sealed class TopBar(StudioState state)
         Area.Begin("Top Bar", rect, Theme.Gap, 0f);
         ImGui.SetCursorPos(new Vector2(10, 5));
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(8, 2));
-        ImGui.PushFont(Fonts.Strong);
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("BfresStudio");
-        ImGui.PopFont();
         ImGui.SameLine(0, 18);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 0);
         ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);

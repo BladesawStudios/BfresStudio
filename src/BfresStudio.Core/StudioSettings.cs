@@ -1,13 +1,13 @@
 namespace BfresStudio;
 
-/// <summary>The user's preferences: how the viewport is navigated and how sensitive it is, and which folders hold the game dictionaries their compressed files need.</summary>
+/// <summary>The user's preferences: how the viewport is navigated and how sensitive it is, and which game romfs folders to use.</summary>
 /// <remarks>Every setter raises <see cref="Changed"/> when the value actually changes, which the app uses to save them. Values are clamped to the ranges the preferences window offers.</remarks>
 public sealed class StudioSettings
 {
     private NavigationStyle _navigation;
     private float _orbitSensitivity = 1f, _zoomSpeed = 1f, _flySpeed = 1f;
     private bool _invertZoom;
-    private readonly List<string> _dictionarySources = [];
+    private readonly List<string> _romfsPaths = [];
 
     public event Action? Changed;
 
@@ -41,30 +41,30 @@ public sealed class StudioSettings
         set => Set(ref _invertZoom, value);
     }
 
-    /// <summary>The romfs folders whose Pack/ZsDic.pack.zs dictionaries are tried, in order, on a compressed file; a snapshot, so it is safe to hand to a background task.</summary>
+    /// <summary>The user's game romfs folders. Their Pack/ZsDic.pack.zs dictionaries are tried, in order, on a compressed file; a snapshot, so it is safe to hand to a background task.</summary>
     /// <remarks>The Shaded render mode also reads shaders and textures from the first one that exists.</remarks>
-    public IReadOnlyList<string> DictionarySources => _dictionarySources.ToArray();
+    public IReadOnlyList<string> RomfsPaths => _romfsPaths.ToArray();
 
-    /// <summary>Adds a folder to the dictionary sources; false when it is empty or already there (compared without case and ignoring a trailing separator).</summary>
-    public bool AddDictionarySource(string path)
+    /// <summary>Adds a romfs folder; false when it is empty or already there (compared without case and ignoring a trailing separator).</summary>
+    public bool AddRomfsPath(string path)
     {
         string clean = Clean(path);
-        if (clean.Length == 0 || HasDictionarySource(clean)) return false;
-        _dictionarySources.Add(clean);
+        if (clean.Length == 0 || HasRomfsPath(clean)) return false;
+        _romfsPaths.Add(clean);
         Changed?.Invoke();
         return true;
     }
 
-    public bool RemoveDictionarySource(string path)
+    public bool RemoveRomfsPath(string path)
     {
-        int index = _dictionarySources.FindIndex(p => Same(p, path));
+        int index = _romfsPaths.FindIndex(p => Same(p, path));
         if (index < 0) return false;
-        _dictionarySources.RemoveAt(index);
+        _romfsPaths.RemoveAt(index);
         Changed?.Invoke();
         return true;
     }
 
-    public bool HasDictionarySource(string path) => _dictionarySources.Any(p => Same(p, path));
+    public bool HasRomfsPath(string path) => _romfsPaths.Any(p => Same(p, path));
 
     private static string Clean(string? path) => (path ?? "").Trim().TrimEnd('/', '\\');
 

@@ -2,18 +2,18 @@ using System.Numerics;
 
 namespace BfresStudio;
 
-/// <summary>Unity's scene view controls: Alt with the left button orbits, Alt with the right button zooms, middle mouse pans, the wheel zooms, and holding the right button looks around and flies with the movement keys.</summary>
+/// <summary>Unity's scene view controls: Alt with the left button orbits, Alt with the right button zooms, middle mouse pans, the wheel zooms, and holding the right button orbits the model and flies with the movement keys.</summary>
 /// <remarks>Flying moves the camera at a speed proportional to its distance from the target, so a large model and a small one both feel the same; Shift doubles it.</remarks>
 public sealed class UnityNavigation : INavigationStyle
 {
-    private const float OrbitPerPixel = 0.0085f, LookPerPixel = 0.0035f, ZoomPerPixel = 0.045f, FlyUnitsPerSecond = 0.9f;
+    private const float OrbitPerPixel = 0.0065f, ZoomPerPixel = 0.045f, FlyUnitsPerSecond = 0.9f;
 
     public bool WantsFlyKeys(NavigationInput input) => input.Dragging && input.Has(MouseButtons.Right) && !input.Has(KeyModifiers.Alt);
 
     public void Apply(OrbitCamera camera, NavigationInput input, StudioSettings settings)
     {
         float direction = settings.InvertZoom ? -1f : 1f;
-        if (input.Hovered && input.Wheel != 0f) camera.Zoom(input.Wheel * settings.ZoomSpeed * direction);
+        if (input.Hovered && input.Wheel != 0f) camera.ZoomSmooth(input.Wheel * settings.ZoomSpeed * direction);
         if (!input.Dragging) return;
         bool alt = input.Has(KeyModifiers.Alt);
         if (input.Has(MouseButtons.Middle)) camera.Pan(input.Delta.X, input.Delta.Y, input.ViewportHeight);
@@ -24,7 +24,7 @@ public sealed class UnityNavigation : INavigationStyle
 
     private static void Fly(OrbitCamera camera, NavigationInput input, StudioSettings settings)
     {
-        camera.Look(-input.Delta.X * LookPerPixel * settings.OrbitSensitivity, input.Delta.Y * LookPerPixel * settings.OrbitSensitivity);
+        camera.Orbit(-input.Delta.X * OrbitPerPixel * settings.OrbitSensitivity, input.Delta.Y * OrbitPerPixel * settings.OrbitSensitivity);
         if (input.Fly == Vector3.Zero) return;
         float speed = FlyUnitsPerSecond * settings.FlySpeed * camera.Distance * (input.Has(KeyModifiers.Shift) ? 2f : 1f) * input.DeltaTime;
         camera.Fly(input.Fly * speed);

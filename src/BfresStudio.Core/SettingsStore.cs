@@ -9,7 +9,7 @@ namespace BfresStudio;
 /// </remarks>
 public static class SettingsStore
 {
-    private sealed record Stored(string? Navigation, float? OrbitSensitivity, float? ZoomSpeed, float? FlySpeed, bool? InvertZoom, string[]? DictionarySources, string? RomfsPath = null);
+    private sealed record Stored(string? Navigation, float? OrbitSensitivity, float? ZoomSpeed, float? FlySpeed, bool? InvertZoom, string[]? RomfsPaths, string[]? DictionarySources = null, string? RomfsPath = null);
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
 
@@ -27,8 +27,8 @@ public static class SettingsStore
             if (stored.ZoomSpeed is { } zoom) settings.ZoomSpeed = zoom;
             if (stored.FlySpeed is { } fly) settings.FlySpeed = fly;
             if (stored.InvertZoom is { } invert) settings.InvertZoom = invert;
-            foreach (string source in stored.DictionarySources ?? []) settings.AddDictionarySource(source);
-            if (stored.RomfsPath is { } romfs) settings.AddDictionarySource(romfs); // written by an earlier version, which kept one game folder
+            foreach (string source in (stored.RomfsPaths ?? []).Concat(stored.DictionarySources ?? [])) settings.AddRomfsPath(source); // DictionarySources: the name an earlier version used
+            if (stored.RomfsPath is { } romfs) settings.AddRomfsPath(romfs); // written by an earlier version, which kept one game folder
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -41,7 +41,7 @@ public static class SettingsStore
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            Stored stored = new(settings.Navigation.ToString(), settings.OrbitSensitivity, settings.ZoomSpeed, settings.FlySpeed, settings.InvertZoom, [.. settings.DictionarySources]);
+            Stored stored = new(settings.Navigation.ToString(), settings.OrbitSensitivity, settings.ZoomSpeed, settings.FlySpeed, settings.InvertZoom, [.. settings.RomfsPaths]);
             File.WriteAllText(path, JsonSerializer.Serialize(stored, Options));
             return true;
         }

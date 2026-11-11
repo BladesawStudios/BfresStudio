@@ -1,14 +1,17 @@
 namespace BfresStudio;
 
 /// <summary>The entry point: runs the application and writes any unhandled exception to a log beside the executable before it exits.</summary>
-/// <remarks>The program is a windowed one with no console, so the log is the only place a startup failure shows up. A first argument is a file to open at start.</remarks>
+/// <remarks>The program is a windowed one with no console, so the log is the only place a startup failure shows up. The first argument that is not an option is a file to open at start, and `--render wireframe|clay|textured|shaded` starts in that render mode.</remarks>
 internal static class Program
 {
     private static int Main(string[] args)
     {
         try
         {
-            new StudioApp(args.FirstOrDefault()).Run();
+            string? file = args.FirstOrDefault(a => !a.StartsWith("--"));
+            int render = Array.IndexOf(args, "--render");
+            RenderMode? mode = render >= 0 && render + 1 < args.Length && Enum.TryParse(args[render + 1], true, out RenderMode parsed) ? parsed : null;
+            new StudioApp(file, mode).Run();
             return 0;
         }
         catch (Exception ex)

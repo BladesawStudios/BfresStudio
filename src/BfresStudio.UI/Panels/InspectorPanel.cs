@@ -16,10 +16,8 @@ public sealed class InspectorPanel(StudioState state)
     {
         Area.Begin("Inspector", rect, Theme.Area);
         Area.BeginHeader();
-        ImGui.PushFont(Fonts.Strong);
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Properties");
-        ImGui.PopFont();
         Area.EndHeader();
 
         int tab = (int)state.Tab;

@@ -18,7 +18,7 @@ namespace BfresStudio;
 /// Each frame updates ImGui, lets the shell lay out and draw the interface (which renders the viewport into its own image), then clears the window and has ImGui draw. The window is
 /// created on an OpenGL 4.5 core context with vertical sync. Everything is released when the window closes.
 /// </remarks>
-internal sealed unsafe class StudioApp(string? startupFile)
+internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupMode)
 {
     private readonly StudioState _state = new();
     private IWindow _window = null!;
@@ -67,13 +67,14 @@ internal sealed unsafe class StudioApp(string? startupFile)
         SettingsStore.Load(_state.Settings, SettingsStore.DefaultPath);
         _shaded = new ShadedView(_gl, _state.Settings);
         _state.Shaded = _shaded;
-        _state.BrowseDictionarySourceRequested += PickDictionarySource;
+        _state.BrowseRomfsRequested += PickRomfs;
         _state.Settings.Changed += () =>
         {
             if (!SettingsStore.Save(_state.Settings, SettingsStore.DefaultPath)) _state.Message = "Could not save the preferences.";
         };
         _state.DocumentChanged += () => _renderer.SetDocument(_state.Document);
         _state.OpenRequested += PickFile;
+        if (startupMode is { } mode) _state.Viewport.Mode = mode;
         if (startupFile is not null) OpenFile(startupFile);
     }
 
@@ -84,11 +85,11 @@ internal sealed unsafe class StudioApp(string? startupFile)
         if (result.IsOk) OpenFile(result.Path);
     }
 
-    private void PickDictionarySource()
+    private void PickRomfs()
     {
-        DialogResult result = Dialog.FolderPicker(_state.Settings.DictionarySources.FirstOrDefault(Directory.Exists));
+        DialogResult result = Dialog.FolderPicker(_state.Settings.RomfsPaths.FirstOrDefault(Directory.Exists));
         if (!result.IsOk) return;
-        if (ModelFiles.HasDictionaries(result.Path)) _state.Settings.AddDictionarySource(result.Path);
+        if (ModelFiles.HasDictionaries(result.Path)) _state.Settings.AddRomfsPath(result.Path);
         else _state.Message = "That folder has no Pack/ZsDic.pack.zs: pick the game's romfs folder.";
     }
 
@@ -97,7 +98,7 @@ internal sealed unsafe class StudioApp(string? startupFile)
         if (path is null) return;
         try
         {
-            _state.Open(BfresImporter.Load(path, _state.Settings.DictionarySources));
+            _state.Open(BfresImporter.Load(path, _state.Settings.RomfsPaths));
             _state.Message = $"Opened {Path.GetFileName(path)}";
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
@@ -105,8 +106,8 @@ internal sealed unsafe class StudioApp(string? startupFile)
             _state.Message = e.Message;
         }
 
-        // Whether or not the file opened, a game folder above it is offered as a dictionary source the user may not have added yet.
-        if (ModelFiles.FindRomfs(path) is { } romfs) _state.OfferDictionarySource(romfs);
+        // Whether or not the file opened, a game folder above it is offered as a romfs path the user may not have added yet.
+        if (ModelFiles.FindRomfs(path) is { } romfs) _state.OfferRomfsPath(romfs);
     }
 
     private void Render(double delta)

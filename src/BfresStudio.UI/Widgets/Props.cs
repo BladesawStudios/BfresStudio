@@ -68,7 +68,7 @@ public static class Props
         Vector2 origin = ImGui.GetCursorScreenPos();
         float width = ImGui.GetContentRegionAvail().X - RightInset, height = ImGui.GetFrameHeight();
         // Each segment is as wide as its label plus padding, scaled so the row fills the field.
-        float[] weights = [.. options.ToArray().Select(o => ImGui.CalcTextSize(o).X + 16f)];
+        float[] weights = [.. options.ToArray().Select(o => ImGui.CalcTextSize(o).X + 26f)];
         float scale = width / weights.Sum(), at = 0f;
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         bool changed = false;

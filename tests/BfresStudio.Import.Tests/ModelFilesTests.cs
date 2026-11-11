@@ -29,7 +29,7 @@ public sealed class ModelFilesTests : IDisposable
         Directory.CreateDirectory(Path.Combine(broken, "Pack"));
         File.WriteAllBytes(Path.Combine(broken, "Pack", "ZsDic.pack.zs"), [0]);
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => ModelFiles.ReadBytes(path, [Path.Combine(_folder, "missing"), broken]));
-        Assert.Contains("dictionary sources", error.Message);
+        Assert.Contains("romfs paths", error.Message);
     }
 
     [Fact]

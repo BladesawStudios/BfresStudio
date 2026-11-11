@@ -9,10 +9,10 @@ public static class NavigationBindings
 {
     private static readonly NavigationBinding[] Blender =
     [
-        new("Orbit", "Middle Mouse"),
-        new("Pan", "Shift + Middle Mouse"),
-        new("Zoom", "Wheel, or Ctrl + Middle Mouse"),
-        new("Orbit without a middle button", "Alt + Left Mouse"),
+        new("Orbit", "Middle or Right Mouse"),
+        new("Pan", "Shift + Middle or Right Mouse"),
+        new("Zoom", "Wheel, or Ctrl + Middle or Right Mouse"),
+        new("Orbit with the left button", "Alt + Left Mouse"),
         new("Front / Right / Top", "Numpad 1 / 3 / 7"),
         new("Opposite side", "Ctrl + Numpad"),
         new("Perspective / Orthographic", "Numpad 5"),
@@ -22,10 +22,9 @@ public static class NavigationBindings
 
     private static readonly NavigationBinding[] Unity =
     [
-        new("Orbit", "Alt + Left Mouse"),
+        new("Orbit", "Right Mouse, or Alt + Left Mouse"),
         new("Pan", "Middle Mouse"),
         new("Zoom", "Wheel, or Alt + Right Mouse"),
-        new("Look around", "Right Mouse"),
         new("Fly", "Right Mouse + W A S D Q E, Shift for speed"),
         new("Front / Right / Top", "Numpad 1 / 3 / 7"),
         new("Perspective / Orthographic", "Numpad 5"),
@@ -36,5 +35,5 @@ public static class NavigationBindings
     public static IReadOnlyList<NavigationBinding> For(NavigationStyle style) => style == NavigationStyle.Unity ? Unity : Blender;
 
     /// <summary>The few controls the status bar shows: the first lines of the list that matter most.</summary>
-    public static string Hint(NavigationStyle style) => string.Join("      ", For(style).Take(style == NavigationStyle.Unity ? 5 : 3).Select(b => $"{b.Input}  {b.Action}"));
+    public static string Hint(NavigationStyle style) => string.Join("      ", For(style).Take(3).Select(b => $"{b.Input}  {b.Action}"));
 }

@@ -25,6 +25,13 @@ public sealed class NavigationTests
     }
 
     [Fact]
+    public void BlenderOrbitsWithTheRightButtonToo()
+    {
+        var (camera, before) = Run(new BlenderNavigation(), Input(MouseButtons.Right, delta: new Vector2(20, 0)));
+        Assert.NotEqual(before.Yaw, camera.Yaw);
+    }
+
+    [Fact]
     public void BlenderPansWithShiftAndTheMiddleButton()
     {
         var (camera, before) = Run(new BlenderNavigation(), Input(MouseButtons.Middle, KeyModifiers.Shift, new Vector2(20, 0)));
@@ -33,9 +40,9 @@ public sealed class NavigationTests
     }
 
     [Fact]
-    public void BlenderIgnoresTheRightButton()
+    public void BlenderDoesNotMoveTheCameraWithoutAButtonHeld()
     {
-        var (camera, before) = Run(new BlenderNavigation(), Input(MouseButtons.Right, delta: new Vector2(40, 40)));
+        var (camera, before) = Run(new BlenderNavigation(), Input(MouseButtons.None, delta: new Vector2(40, 40)));
         Assert.Equal(before.Yaw, camera.Yaw);
         Assert.Equal(before.Target, camera.Target);
         Assert.Equal(before.Distance, camera.Distance);
@@ -60,12 +67,12 @@ public sealed class NavigationTests
     }
 
     [Fact]
-    public void UnityRightButtonLooksAroundTheEyeWithoutMovingIt()
+    public void UnityRightButtonOrbitsTheModelKeepingTheTarget()
     {
         OrbitCamera camera = new();
-        Vector3 eye = camera.Eye;
+        Vector3 target = camera.Target;
         new UnityNavigation().Apply(camera, Input(MouseButtons.Right, delta: new Vector2(60, 25)), Defaults);
-        Assert.True(Vector3.Distance(eye, camera.Eye) < 1e-4f);
+        Assert.Equal(target, camera.Target);
         Assert.NotEqual(new OrbitCamera().Yaw, camera.Yaw);
     }
 
@@ -79,7 +86,7 @@ public sealed class NavigationTests
     }
 
     [Fact]
-    public void UnityAsksForTheFlyKeysOnlyWhileLookingAround()
+    public void UnityAsksForTheFlyKeysOnlyWhileTheRightButtonIsHeld()
     {
         UnityNavigation style = new();
         Assert.True(style.WantsFlyKeys(Input(MouseButtons.Right)));
@@ -97,6 +104,8 @@ public sealed class NavigationTests
         OrbitCamera plain = new(), inverted = new();
         style.Apply(plain, Input(wheel: 1f, dragging: false), new StudioSettings());
         style.Apply(inverted, Input(wheel: 1f, dragging: false), new StudioSettings { InvertZoom = true });
+        plain.Tick(1f);
+        inverted.Tick(1f);
         Assert.True(plain.Distance < new OrbitCamera().Distance);
         Assert.True(inverted.Distance > new OrbitCamera().Distance);
     }

@@ -10,6 +10,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Fonts\Inter-Regular.ttf" LogicalName="Inter-Regular.ttf" />
+    <EmbeddedResource Include="Fonts\Inter-LICENSE.txt" LogicalName="Inter-LICENSE.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\BfresStudio.Core\BfresStudio.Core.csproj" />
     <ProjectReference Include="..\BfresStudio.Rendering\BfresStudio.Rendering.csproj" />
   </ItemGroup>

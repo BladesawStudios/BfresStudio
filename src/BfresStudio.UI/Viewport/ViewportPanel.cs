@@ -27,6 +27,9 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         draw.AddImageRounded((IntPtr)texture, origin, origin + size, new Vector2(0, 1), new Vector2(1, 0), 0xFFFFFFFF, Theme.AreaRounding, ImDrawFlags.RoundCornersBottom);
 
+        if (state.Viewport.Mode == RenderMode.Shaded && state.Shaded is { Busy: true } shaded)
+            BusyCard.Draw(draw, new Rect(origin.X, origin.Y, size.X, size.Y), shaded.Activity, shaded.Status, shaded.Progress);
+
         ImGui.SetCursorScreenPos(origin);
         ImGui.InvisibleButton("##scene", size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonMiddle | ImGuiButtonFlags.MouseButtonRight);
         bool hovered = ImGui.IsItemHovered(), dragging = ImGui.IsItemActive();

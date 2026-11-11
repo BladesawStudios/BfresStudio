@@ -3,16 +3,16 @@ using ImGuiNET;
 
 namespace BfresStudio.UI;
 
-/// <summary>The question shown when a game folder with ZSTD dictionaries is found above an opened file: add it to the dictionary sources or not.</summary>
+/// <summary>The question shown when a game folder with ZSTD dictionaries is found above an opened file: add it to the romfs paths or not.</summary>
 /// <remarks>It is a modal popup, so nothing underneath reacts until it is answered. Escape means not now; a no is remembered for the session by the state so the same folder is not asked again.</remarks>
-public sealed class DictionaryOfferDialog(StudioState state)
+public sealed class RomfsOfferDialog(StudioState state)
 {
-    private const string Title = "Add Dictionary Source";
+    private const string Title = "Add Romfs Path";
     private bool _opened;
 
     public void Draw(Vector2 window)
     {
-        if (state.DictionaryOffer is not { } folder)
+        if (state.RomfsOffer is not { } folder)
         {
             _opened = false;
             return;
@@ -29,12 +29,12 @@ public sealed class DictionaryOfferDialog(StudioState state)
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 14));
         if (ImGui.BeginPopupModal(Title, ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings))
         {
-            ImGui.TextWrapped("The game's ZSTD dictionaries were found above this file:");
+            ImGui.TextWrapped("A game romfs folder was found above this file:");
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextBright);
             ImGui.TextWrapped(folder);
             ImGui.PopStyleColor();
             ImGui.Dummy(new Vector2(0, 4));
-            ImGui.TextWrapped("Would you like to add them to your dictionary sources? Compressed files are opened with these.");
+            ImGui.TextWrapped("Would you like to add it to your romfs paths? Its ZSTD dictionaries open compressed files, and Shaded reads the game's shaders and textures from it.");
             ImGui.Dummy(new Vector2(0, 8));
             bool add = ImGui.Button("Add", new Vector2(110, 0));
             ImGui.SameLine();
@@ -42,7 +42,7 @@ public sealed class DictionaryOfferDialog(StudioState state)
             if (add || no)
             {
                 ImGui.CloseCurrentPopup();
-                state.AnswerDictionaryOffer(add);
+                state.AnswerRomfsOffer(add);
             }
 
             ImGui.EndPopup();

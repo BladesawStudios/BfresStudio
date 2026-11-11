@@ -11,10 +11,8 @@ public sealed class OutlinerPanel(StudioState state)
     {
         Area.Begin("Outliner", rect, Theme.Area);
         Area.BeginHeader();
-        ImGui.PushFont(Fonts.Strong);
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Outliner");
-        ImGui.PopFont();
         Area.EndHeader();
 
         Area.BeginBody("outliner body");
@@ -35,9 +33,7 @@ public sealed class OutlinerPanel(StudioState state)
 
     private void Tree(ModelDocument document)
     {
-        ImGui.PushFont(Fonts.Strong);
         ImGui.TextUnformatted(document.Name);
-        ImGui.PopFont();
         ImGui.Dummy(new Vector2(0, 2));
         for (int m = 0; m < document.Models.Count; m++)
         {

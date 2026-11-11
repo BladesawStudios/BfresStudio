@@ -15,8 +15,8 @@ public sealed class SettingsTests : IDisposable
     public void SettingsSurviveASaveAndALoad()
     {
         StudioSettings saved = new() { Navigation = NavigationStyle.Unity, OrbitSensitivity = 1.5f, ZoomSpeed = 0.7f, FlySpeed = 2.5f, InvertZoom = true };
-        saved.AddDictionarySource("D:/a");
-        saved.AddDictionarySource("D:/b/");
+        saved.AddRomfsPath("D:/a");
+        saved.AddRomfsPath("D:/b/");
         Assert.True(SettingsStore.Save(saved, File));
         StudioSettings loaded = new();
         SettingsStore.Load(loaded, File);
@@ -25,7 +25,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(0.7f, loaded.ZoomSpeed);
         Assert.Equal(2.5f, loaded.FlySpeed);
         Assert.True(loaded.InvertZoom);
-        Assert.Equal(["D:/a", "D:/b"], loaded.DictionarySources);
+        Assert.Equal(["D:/a", "D:/b"], loaded.RomfsPaths);
     }
 
     [Fact]
@@ -79,12 +79,12 @@ public sealed class SettingsTests : IDisposable
         StudioSettings settings = new();
         int changes = 0;
         settings.Changed += () => changes++;
-        Assert.True(settings.AddDictionarySource("D:/Game/romfs"));
-        Assert.False(settings.AddDictionarySource("d:/game/romfs/"));
-        Assert.False(settings.AddDictionarySource("  "));
+        Assert.True(settings.AddRomfsPath("D:/Game/romfs"));
+        Assert.False(settings.AddRomfsPath("d:/game/romfs/"));
+        Assert.False(settings.AddRomfsPath("  "));
         Assert.Equal(1, changes);
-        Assert.True(settings.RemoveDictionarySource("D:\\Game\\romfs"));
-        Assert.Empty(settings.DictionarySources);
+        Assert.True(settings.RemoveRomfsPath("D:\\Game\\romfs"));
+        Assert.Empty(settings.RomfsPaths);
     }
 
     [Fact]
@@ -94,22 +94,22 @@ public sealed class SettingsTests : IDisposable
         System.IO.File.WriteAllText(File, "{\"RomfsPath\":\"D:/old\"}");
         StudioSettings loaded = new();
         SettingsStore.Load(loaded, File);
-        Assert.Equal(["D:/old"], loaded.DictionarySources);
+        Assert.Equal(["D:/old"], loaded.RomfsPaths);
     }
 
     [Fact]
     public void AnOfferedFolderIsAskedOnceAndNotAgainAfterANoOrAnAdd()
     {
         StudioState state = new();
-        state.OfferDictionarySource("D:/g");
-        Assert.Equal("D:/g", state.DictionaryOffer);
-        state.AnswerDictionaryOffer(false);
-        state.OfferDictionarySource("D:/g");
-        Assert.Null(state.DictionaryOffer);
-        state.OfferDictionarySource("D:/h");
-        state.AnswerDictionaryOffer(true);
-        state.OfferDictionarySource("D:/h");
-        Assert.Null(state.DictionaryOffer);
-        Assert.Equal(["D:/h"], state.Settings.DictionarySources);
+        state.OfferRomfsPath("D:/g");
+        Assert.Equal("D:/g", state.RomfsOffer);
+        state.AnswerRomfsOffer(false);
+        state.OfferRomfsPath("D:/g");
+        Assert.Null(state.RomfsOffer);
+        state.OfferRomfsPath("D:/h");
+        state.AnswerRomfsOffer(true);
+        state.OfferRomfsPath("D:/h");
+        Assert.Null(state.RomfsOffer);
+        Assert.Equal(["D:/h"], state.Settings.RomfsPaths);
     }
 }

@@ -65,18 +65,30 @@ public sealed class OrbitCamera
         Target += (-Right * pixelsX + Up * pixelsY) * perPixel;
     }
 
-    // Turns the view around the eye instead of the target: the eye stays put and the target swings to keep the same distance in front of it.
-    public void Look(float deltaYaw, float deltaPitch)
-    {
-        Vector3 eye = Eye;
-        Orbit(deltaYaw, deltaPitch);
-        Target = eye - Backward * Distance;
-    }
-
     // Moves the camera by x along its right axis, y along its up axis and z forward; the target travels with it.
     public void Fly(Vector3 movement) => Target += Right * movement.X + Up * movement.Y - Backward * movement.Z;
 
     // Each step of the wheel scales the distance, so zooming feels the same at every range.
+    private float _zoomPending;
+
+    /// <summary>Zooms by wheel steps over the next few frames instead of at once, which reads as a glide; <see cref="Tick"/> spends them.</summary>
+    public void ZoomSmooth(float steps) => _zoomPending += steps;
+
+    /// <summary>Advances the glide by a frame's time; true while there is still some left, so the caller knows the view is changing.</summary>
+    public bool Tick(float seconds)
+    {
+        if (MathF.Abs(_zoomPending) < 0.002f)
+        {
+            _zoomPending = 0f;
+            return false;
+        }
+
+        float take = _zoomPending * (1f - MathF.Exp(-seconds * 18f));
+        _zoomPending -= take;
+        Zoom(take);
+        return true;
+    }
+
     public void Zoom(float steps) => Distance = MathF.Max(MinDistance, Distance * MathF.Pow(0.85f, steps));
 
     public void Snap(ViewPreset view)

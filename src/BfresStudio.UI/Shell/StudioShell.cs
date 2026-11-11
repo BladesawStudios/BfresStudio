@@ -18,7 +18,7 @@ public sealed class StudioShell
     private readonly InspectorPanel _inspector;
     private readonly ViewportPanel _viewport;
     private readonly SettingsWindow _settings;
-    private readonly DictionaryOfferDialog _offer;
+    private readonly RomfsOfferDialog _offer;
 
     public StudioShell(StudioState state, ViewportRenderer renderer, string rendererName)
     {
@@ -29,7 +29,7 @@ public sealed class StudioShell
         _inspector = new InspectorPanel(state);
         _viewport = new ViewportPanel(state, renderer);
         _settings = new SettingsWindow(state);
-        _offer = new DictionaryOfferDialog(state);
+        _offer = new RomfsOfferDialog(state);
     }
 
     public bool Draw(System.Numerics.Vector2 window)
@@ -50,7 +50,7 @@ public sealed class StudioShell
     private void Shortcuts()
     {
         var io = ImGui.GetIO();
-        if (!io.KeyCtrl || io.WantTextInput || _state.SettingsOpen || _state.DictionaryOffer is not null) return;
+        if (!io.KeyCtrl || io.WantTextInput || _state.SettingsOpen || _state.RomfsOffer is not null) return;
         if (ImGui.IsKeyPressed(ImGuiKey.O, false)) _state.RequestOpen();
         if (ImGui.IsKeyPressed(ImGuiKey.Comma, false)) _state.SettingsOpen = true;
     }

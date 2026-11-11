@@ -13,8 +13,14 @@ public interface IShadedProvider
     /// <summary>A short line for the user: what is missing, what is being prepared (the shaders and each model are prepared on their own), or what failed.</summary>
     string Status { get; }
 
-    /// <summary>True when the prepared shaders exist, so a model can be drawn.</summary>
-    bool ShadersReady { get; }
+    /// <summary>True while the opened model is being prepared in the background.</summary>
+    bool Busy { get; }
+
+    /// <summary>What <see cref="Busy"/> is doing, as a short title.</summary>
+    string Activity { get; }
+
+    /// <summary>How far along the preparation is, from 0 to 1, or a negative number when it cannot say (the bar then just shows activity).</summary>
+    float Progress { get; }
 
     /// <summary>Tells the provider a different file was opened, or none.</summary>
     void DocumentChanged(ModelDocument? document);
