@@ -42,10 +42,9 @@ public static class BfresImporter
         ZsDicSharp.ZsDic? dictionaries = null;
         return relative =>
         {
-            string path = Path.Combine(romfs, relative);
-            if (!File.Exists(path)) return null;
+            if (!File.Exists(Path.Combine(romfs, relative))) return null;
             dictionaries ??= ZsDicSharp.ZsDic.FromRomfs(romfs);
-            return dictionaries.DecompressFile(path);
+            return ModelFiles.ReadModel(romfs, relative, dictionaries);
         };
     }
 

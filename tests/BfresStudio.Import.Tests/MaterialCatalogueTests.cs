@@ -10,10 +10,11 @@ public sealed class MaterialCatalogueTests
         if (romfs is null || !Directory.Exists(Path.Combine(romfs, "Model"))) return;
         MaterialCatalogue catalogue = MaterialCatalogueBuilder.Build(romfs, null);
         Assert.NotEmpty(catalogue.Kinds);
+        Assert.InRange(MaterialCatalogueBuilder.Skipped, 0, 5);
         MaterialKind kind = catalogue.Kinds.OrderByDescending(k => k.Uses).First();
         Assert.True(File.Exists(Path.Combine(romfs, kind.ExampleFile)));
 
-        string model = Directory.GetFiles(Path.Combine(romfs, "Model"), "*.bfres.zs").First(f => !f.Contains(".anim."));
+        string model = Directory.GetFiles(Path.Combine(romfs, "Model"), "*.bfres.*").First(f => !f.Contains(".anim.") && (f.EndsWith(".zs") || f.EndsWith(".mc")));
         ModelDocument document = BfresImporter.Load(model, [romfs]);
         IModelEditor editor = document.Editor!;
         byte[] before = editor.Write();
@@ -24,5 +25,31 @@ public sealed class MaterialCatalogueTests
         Assert.Equal("Mt_Added_Test", reread.Models[0].Materials[^1].Name);
         editor.Undo();
         Assert.Equal(before, editor.Write());
+    }
+
+    // A Tears of the Kingdom model in the mesh codec opens and, edited, is written back as a mesh-codec file that opens again (when its mesh section allows it).
+    [Fact]
+    public void AMeshCodecModelOpensAndIsSavedBackAsOne()
+    {
+        string? romfs = Environment.GetEnvironmentVariable("BFRESSTUDIO_ROMFS");
+        if (romfs is null || !Directory.Exists(Path.Combine(romfs, "Model"))) return;
+        string? model = Directory.GetFiles(Path.Combine(romfs, "Model"), "*.bfres.mc").FirstOrDefault(f => !f.Contains(".anim."));
+        if (model is null) return;
+        ModelDocument document = BfresImporter.Load(model, [romfs]);
+        Assert.Equal("Switch", document.Platform);
+        Assert.Equal(TextureGame.Totk, GameProfiles.Detect(document));
+        ModelDocument renamed = document.Editor!.Apply(document, new RenameMaterial(0, 0, "Mt_Renamed_Test"));
+        string target = Path.Combine(Path.GetTempPath(), "bfresstudio_test_" + Guid.NewGuid().ToString("N") + ".bfres.mc");
+        try
+        {
+            try { ModelSaver.Save(renamed, target, [romfs]); }
+            catch (InvalidDataException) { return; }
+            Assert.Equal("Mt_Renamed_Test", BfresImporter.Load(target, [romfs]).Models[0].Materials[0].Name);
+        }
+        finally
+        {
+            File.Delete(target);
+            File.Delete(target + ".bak");
+        }
     }
 }

@@ -94,7 +94,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     // The dialog blocks until it closes; the frame loop resumes afterwards.
     private void PickFile()
     {
-        DialogResult result = Dialog.FileOpen("bfres,zs", _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path));
+        DialogResult result = Dialog.FileOpen("bfres,zs,mc", _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path));
         if (result.IsOk) OpenFile(result.Path);
     }
 

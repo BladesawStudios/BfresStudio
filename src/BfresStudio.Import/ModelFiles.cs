@@ -13,11 +13,27 @@ public static class ModelFiles
     public static byte[] ReadBytes(string path, IEnumerable<string> sources)
     {
         byte[] data = File.ReadAllBytes(path);
+        if (IsMeshCodec(path)) return UnpackMc(data, path);
         if (!ZsDic.IsCompressed(data)) return data;
         HashSet<string> tried = new(StringComparer.OrdinalIgnoreCase);
         foreach (string source in sources.Concat(RomfsFoldersAbove(path)))
             if (tried.Add(Path.TrimEndingDirectorySeparator(source)) && TryDecompress(data, path, source) is { } result) return result;
         throw new InvalidDataException($"{Path.GetFileName(path)} is compressed and none of your romfs paths can open it. Add the game's romfs folder in Preferences > Game.");
+    }
+
+    /// <summary>True for a Tears of the Kingdom model in the game's mesh codec (<c>.bfres.mc</c>), which needs no dictionary.</summary>
+    public static bool IsMeshCodec(string path) => path.EndsWith(".mc", StringComparison.OrdinalIgnoreCase);
+
+    public static byte[] UnpackMc(byte[] data, string path) =>
+        McSharp.MeshCodec.DecompressMc(data, out McSharp.McStatus status) ?? throw new InvalidDataException($"{Path.GetFileName(path)} could not be unpacked from the mesh codec ({status}).");
+
+    /// <summary>A model file of a game's romfs, by its path inside the romfs, as plain BFRES bytes: mesh-codec files are unpacked and zstd files decompressed with the game's dictionaries.</summary>
+    public static byte[] ReadModel(string romfs, string relative, ZsDic? dictionaries)
+    {
+        string path = Path.Combine(romfs, relative);
+        byte[] data = File.ReadAllBytes(path);
+        if (IsMeshCodec(path)) return UnpackMc(data, path);
+        return ZsDic.IsCompressed(data) ? (dictionaries ?? throw new InvalidDataException("Decompressing needs the game's dictionaries.")).Decompress(data, path) : data;
     }
 
     /// <summary>The nearest folder at or above the file that holds Pack/ZsDic.pack.zs, or null.</summary>

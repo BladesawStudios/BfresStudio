@@ -16,6 +16,9 @@ public static class MaterialCatalogueBuilder
     /// <summary>The folder the game keeps its model files in, relative to the romfs.</summary>
     public const string ModelFolder = "Model";
 
+    /// <summary>How many model files the last build could not read (a file the codec or the BFRES reader refused).</summary>
+    public static int Skipped;
+
     public static string CachePath(string romfs)
     {
         string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BfresStudio");
@@ -59,7 +62,8 @@ public static class MaterialCatalogueBuilder
     {
         string folder = Path.Combine(romfs, ModelFolder);
         if (!Directory.Exists(folder)) return MaterialCatalogue.Empty;
-        string[] files = [.. Directory.GetFiles(folder, "*.bfres.zs").Where(f => !f.Contains(".anim.", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal)];
+        // Switch 2 models are zstd files and Tears of the Kingdom's are in the mesh codec; animation files carry no materials.
+        string[] files = [.. Directory.GetFiles(folder, "*.bfres.*").Where(f => (f.EndsWith(".zs", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".mc", StringComparison.OrdinalIgnoreCase)) && !f.Contains(".anim.", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal)];
         ZsDic dictionaries = ZsDic.FromRomfs(romfs);
         ConcurrentDictionary<string, Tally> tallies = [];
         int done = 0;
@@ -67,12 +71,12 @@ public static class MaterialCatalogueBuilder
         {
             try
             {
-                ResFile file = BfresFile.Read(dictionaries.DecompressFile(path));
                 string relative = Path.GetRelativePath(romfs, path).Replace('\\', '/');
+                ResFile file = BfresFile.Read(ModelFiles.ReadModel(romfs, relative, dictionaries));
                 foreach (ResModel model in file.Models.Values)
                     for (int i = 0; i < model.Materials.Count; i++) Collect(model.Materials.Keys[i], model.Materials.Values[i], relative, names, tallies);
             }
-            catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
+            catch (Exception e) when (e is not OutOfMemoryException and not OperationCanceledException) { Interlocked.Increment(ref Skipped); }
             if (Interlocked.Increment(ref done) % 250 == 0) progress?.Report($"Reading materials: {done:N0} of {files.Length:N0} models");
         });
 

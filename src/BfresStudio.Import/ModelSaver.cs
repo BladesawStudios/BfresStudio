@@ -18,11 +18,18 @@ public static class ModelSaver
         try { BfresFile.Read(bytes); }
         catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"The edited file could not be read back, so nothing was written: {e.Message}", e); }
         if (path.EndsWith(".zs", StringComparison.OrdinalIgnoreCase)) bytes = Compress(bytes, path, romfsPaths);
+        else if (ModelFiles.IsMeshCodec(path)) bytes = PackMc(bytes, path);
 
         string backup = path + ".bak", temp = path + ".tmp";
         if (File.Exists(path) && !File.Exists(backup)) File.Copy(path, backup);
         File.WriteAllBytes(temp, bytes);
         File.Move(temp, path, overwrite: true);
+    }
+
+    private static byte[] PackMc(byte[] bytes, string path)
+    {
+        try { return McSharp.McEncoder.CompressMc(bytes); }
+        catch (ArgumentException e) { throw new InvalidDataException($"{Path.GetFileName(path)} has a mesh section the mesh codec keeps outside its payload, which cannot be written back yet: save it as a plain .bfres. ({e.Message})", e); }
     }
 
     private static byte[] Compress(byte[] bytes, string path, IEnumerable<string> romfsPaths)
