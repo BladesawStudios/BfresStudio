@@ -113,15 +113,27 @@ public sealed class MaterialsPage(StudioState state, FrameImage images)
         using Section section = Section.Begin($"Textures ({material.Textures.Count})");
         if (!section.Open) return;
         if (material.Textures.Count == 0) GeneralPage.Dim("No textures.");
-        foreach (MaterialTexture texture in material.Textures)
+        for (int slot = 0; slot < material.Textures.Count; slot++)
         {
+            MaterialTexture texture = material.Textures[slot];
             ImGui.PushID(texture.Sampler);
             ImGui.AlignTextToFramePadding();
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);
             ImGui.TextUnformatted(texture.Sampler);
             ImGui.PopStyleColor();
             ImGui.SameLine(Theme.LabelWidth);
-            if (ImGui.Selectable(texture.Texture + "##link")) state.ShowTexture(texture.Texture);
+            // The slot's texture is chosen from the file's own, which is how a texture just added is plugged in; a name the file does not carry is kept as it is.
+            ImGui.SetNextItemWidth(-1);
+            if (ImGui.BeginCombo("##slot", texture.Texture))
+            {
+                if (ImGui.Selectable("Show in Textures tab")) state.ShowTexture(texture.Texture);
+                ImGui.Separator();
+                if (state.SelectedMaterial is { } picked && state.Document is { } document)
+                    foreach (TextureInfo option in document.Textures)
+                        if (ImGui.Selectable(option.Name, option.Name == texture.Texture) && option.Name != texture.Texture) state.Edit(new SetMaterialTexture(picked.Model, picked.Material, slot, option.Name));
+                ImGui.EndCombo();
+            }
+
             ImGui.PopID();
         }
     }

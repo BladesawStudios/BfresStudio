@@ -209,6 +209,11 @@ public sealed class StudioState
 
     public void RequestAddTexture() => AddTextureRequested?.Invoke();
 
+    /// <summary>Raised when the user asks to turn pictures into texture files (TXTG or BNTX) in a folder, without touching the open file.</summary>
+    public event Action? ExportTexturesRequested;
+
+    public void RequestExportTextures() => ExportTexturesRequested?.Invoke();
+
     public event Action? BrowseRomfsRequested;
 
     /// <summary>Asks the app to let the user pick a folder to add to <see cref="StudioSettings.RomfsPaths"/>.</summary>

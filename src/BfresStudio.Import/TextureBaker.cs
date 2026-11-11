@@ -41,13 +41,7 @@ public static class TextureBaker
 
     public static BntxTexture Bake(string name, TexturePlan plan, byte[] rgba, int width, int height)
     {
-        TextureFormat format = FormatOf(plan.Target.Family) ?? throw new NotSupportedException($"{plan.Target.Family} textures cannot be made from a picture.");
-        byte[] packed = Pack(rgba, plan.Packing, plan.Swizzle);
-        DdsImage source = new(width, height, TextureFormat.Rgba8, [packed]);
-        // Only colour is resampled in linear light; data in the channels (normals, masks) is averaged as stored.
-        List<byte[]> levels = TextureConverter.Convert(source, format, plan.Width, plan.Height, plan.Mips, plan.Target.Srgb && plan.Packing == TexturePacking.Colour);
-        DdsImage dds = new(plan.Width, plan.Height, format, levels, plan.Target.Srgb);
-
+        (TextureFormat format, DdsImage dds) = Encode(plan, rgba, width, height);
         BntxTexture texture = new()
         {
             Name = name,
@@ -56,6 +50,17 @@ public static class TextureBaker
         };
         texture.ReplaceFromDds(dds);
         return texture;
+    }
+
+    /// <summary>The picture packed, scaled and encoded as the plan says: every mip level in the plan's format.</summary>
+    public static (TextureFormat Format, DdsImage Image) Encode(TexturePlan plan, byte[] rgba, int width, int height)
+    {
+        TextureFormat format = FormatOf(plan.Target.Family) ?? throw new NotSupportedException($"{plan.Target.Family} textures cannot be made from a picture.");
+        byte[] packed = Pack(rgba, plan.Packing, plan.Swizzle);
+        DdsImage source = new(width, height, TextureFormat.Rgba8, [packed]);
+        // Only colour is resampled in linear light; data in the channels (normals, masks) is averaged as stored.
+        List<byte[]> levels = TextureConverter.Convert(source, format, plan.Width, plan.Height, plan.Mips, plan.Target.Srgb && plan.Packing == TexturePacking.Colour);
+        return (format, new DdsImage(plan.Width, plan.Height, format, levels, plan.Target.Srgb));
     }
 
     // The picture's pixels laid out for what the encoder reads of each format: its red for a one-channel format, red and green for two, all four otherwise.

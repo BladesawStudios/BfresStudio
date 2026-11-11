@@ -12,7 +12,7 @@ namespace BfresStudio.Import.Tests;
 /// <summary>Builds small model files in code, writes them with BfresSharp and reads them through the importer, so no game files are needed.</summary>
 public sealed class BfresImporterTests
 {
-    private static byte[] Triangle(Vector3 bonePosition, byte skinCount = 0)
+    internal static byte[] Triangle(Vector3 bonePosition, byte skinCount = 0)
     {
         var file = new ResFile
         {

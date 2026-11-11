@@ -74,4 +74,49 @@ public sealed class TextureBakerTests
         Assert.True(PictureTraitsReader.Measure(normal, 16, 16).LooksLikeNormalMap);
         Assert.False(PictureTraitsReader.Measure(alpha, 16, 16).LooksLikeNormalMap);
     }
+
+    [Fact]
+    public void ATxtgMadeFromAPictureReadsBackInTheChosenFormatWithItsSelectors()
+    {
+        byte[] rgba = Ramp(64);
+        TexturePlan plan = TextureRules.Plan(TextureGame.Totk, "Rock_A_Mtl", 64, 64, new PictureTraits(false, false, false));
+        TxtgSharp.TxtgFile txtg = TxtgSharp.TxtgFile.FromBytes(TextureExport.Txtg(plan, rgba, 64, 64));
+        Assert.Equal((64, 64, 7), (txtg.Width, txtg.Height, txtg.MipCount));
+        Assert.Equal(TxtgSharp.TxtgFormat.Bc4Unorm, txtg.Format);
+        Assert.Equal(TextureRules.Swizzle(TextureGame.Totk, "Rock_A_Mtl", "BC4"), SelectorLetters(txtg.ChannelSelectors));
+        Assert.Equal(64 * 64 * 4, TxtgSharp.TxtgFileTexExtensions.ToRgba8(txtg).Length);
+    }
+
+    private static string SelectorLetters((byte R, byte G, byte B, byte A) s) => string.Concat(new[] { s.R, s.G, s.B, s.A }.Select(v => "RGBA01"[v]));
+
+    [Fact]
+    public void ATextureCanBeAddedToAFileWithNoBntxAndAMaterialSlotCanBePointedAtIt()
+    {
+        ModelDocument document = BfresImporter.Read(BfresImporterTests.Triangle(default), "t.bfres");
+        IModelEditor editor = document.Editor!;
+        byte[] rgba = Ramp(16);
+        TexturePlan plan = TextureRules.Plan(TextureGame.Oot, "Mt_New_Alb", 16, 16, new PictureTraits(false, false, false));
+        ModelDocument added = editor.Apply(document, new Batch("Two", [new AddTexture("Mt_New_Alb", 16, 16, rgba, plan), new AddTexture("Mt_New_Rgh", 16, 16, rgba, plan)]));
+        Assert.Equal(2, added.Textures.Count);
+        Assert.Equal(2, BfresImporter.Read(editor.Write(), "t.bfres").Textures.Count);
+        editor.Undo();
+        Assert.Empty(BfresImporter.Read(editor.Write(), "t.bfres").Textures);
+    }
+
+    [Fact]
+    public void AMaterialSlotCanBePointedAtAnAddedTextureAndUndoRestoresTheFile()
+    {
+        ModelDocument document = BfresImporter.Read(BfresImporterTests.TexturedQuad(), "q.bfres");
+        IModelEditor editor = document.Editor!;
+        byte[] before = editor.Write();
+        TexturePlan plan = TextureRules.Plan(TextureGame.Oot, "Mt_New_Alb", 16, 16, new PictureTraits(false, false, false));
+        ModelDocument added = editor.Apply(document, new AddTexture("Mt_New_Alb", 16, 16, Ramp(16), plan));
+        ModelDocument pointed = editor.Apply(added, new SetMaterialTexture(0, 0, 0, "Mt_New_Alb"));
+        Assert.Equal("Mt_New_Alb", pointed.Models[0].Materials[0].Textures[0].Texture);
+        Assert.Equal("Mt_New_Alb", BfresImporter.Read(editor.Write(), "q.bfres").Models[0].Materials[0].Textures[0].Texture);
+        Assert.Throws<InvalidOperationException>(() => editor.Apply(pointed, new SetMaterialTexture(0, 0, 0, "Mt_New_Alb")));
+        editor.Undo();
+        editor.Undo();
+        Assert.Equal(before, editor.Write());
+    }
 }

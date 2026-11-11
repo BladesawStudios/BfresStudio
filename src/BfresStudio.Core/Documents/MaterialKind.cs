@@ -23,5 +23,8 @@ public sealed record MaterialCatalogue(IReadOnlyList<MaterialKind> Kinds)
     public static MaterialCatalogue Empty { get; } = new([]);
 }
 
+/// <summary>Points a texture slot of a material at the texture of that name.</summary>
+public sealed record SetMaterialTexture(int Model, int Material, int Slot, string Texture) : ModelEdit("Set Texture");
+
 /// <summary>Adds a copy of a material of the game to a model: its shader, options, parameters, render state and texture names, under a new name.</summary>
 public sealed record AddMaterial(int Model, MaterialKind Kind, string Name) : ModelEdit("Add Material");

@@ -32,8 +32,12 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
     private void AddRow(ModelDocument document)
     {
         ImGui.BeginDisabled(document.Editor is null);
-        if (ImGui.Button("Add Texture...")) state.RequestAddTexture();
+        if (ImGui.Button("Add Textures...")) state.RequestAddTexture();
         ImGui.EndDisabled();
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Pick pictures to add to this file's textures, in the formats the game uses for their names.");
+        ImGui.SameLine();
+        if (ImGui.Button("Export Files...")) state.RequestExportTextures();
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Turn pictures into the game's own texture files (TXTG or BNTX) in a folder.");
         ImGui.SameLine();
         bool high = state.HighQualityTextures;
         if (ImGui.Checkbox("High quality", ref high)) state.HighQualityTextures = high;
