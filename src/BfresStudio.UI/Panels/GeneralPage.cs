@@ -49,6 +49,8 @@ public sealed class GeneralPage(StudioState state)
         bool grid = state.Viewport.ShowGrid, axes = state.Viewport.ShowAxes;
         if (Props.Check("Grid", ref grid)) state.Viewport.ShowGrid = grid;
         if (Props.Check("Axes", ref axes)) state.Viewport.ShowAxes = axes;
+        bool skeleton = state.Viewport.ShowSkeleton;
+        if (Props.Check("Skeleton", ref skeleton)) state.Viewport.ShowSkeleton = skeleton;
     }
 
     private void Performance()

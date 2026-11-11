@@ -26,4 +26,11 @@ public interface IShadedProvider
     void DocumentChanged(ModelDocument? document);
 
     ShadedFrame? Render(OrbitCamera camera, int width, int height);
+
+    /// <summary>A snapshot of the shapes that use one material, drawn with the game's shaders from a fixed angle and framed to fill the picture, or null while the model or the shaders are not ready.</summary>
+    /// <remarks>
+    /// Each material is drawn once and the picture is kept, so asking every frame costs nothing; it is drawn again only after the lighting settings change and settle. It starts the same
+    /// preparation <see cref="Render"/> does, so it works while the viewport is in another render mode. The same <see cref="ShadedFrame"/> object comes back until the picture is redrawn.
+    /// </remarks>
+    ShadedFrame? MaterialPreview(int model, int material);
 }

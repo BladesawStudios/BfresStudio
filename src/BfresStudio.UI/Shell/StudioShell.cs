@@ -26,7 +26,7 @@ public sealed class StudioShell
         _topBar = new TopBar(state);
         _statusBar = new StatusBar(state, rendererName);
         _outliner = new OutlinerPanel(state);
-        _inspector = new InspectorPanel(state);
+        _inspector = new InspectorPanel(state, renderer.Images);
         _viewport = new ViewportPanel(state, renderer);
         _settings = new SettingsWindow(state);
         _offer = new RomfsOfferDialog(state);

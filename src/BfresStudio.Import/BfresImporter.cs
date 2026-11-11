@@ -53,10 +53,10 @@ public static class BfresImporter
         Matrix4x4[] world = WorldMatrices(model.Skeleton);
         var shapes = model.Shapes.Select(s => Shape(model, s.Value, world)).ToList();
         var materials = model.Materials.Select(m => Material(m.Value)).ToList();
-        return new ModelData(model.Name, shapes, materials, [.. model.Skeleton.Bones.Values.Select(ReadBone)]);
+        return new ModelData(model.Name, shapes, materials, [.. model.Skeleton.Bones.Values.Select((b, i) => ReadBone(b, world[i].Translation))]);
     }
 
-    private static BoneData ReadBone(BfresSharp.Model.Skeleton.Bone bone)
+    private static BoneData ReadBone(BfresSharp.Model.Skeleton.Bone bone, Vector3 head)
     {
         Vector4 r = bone.Rotation;
         Vector3 degrees;
@@ -72,7 +72,7 @@ public static class BfresImporter
                 MathF.Atan2(2f * (q.W * q.Z + q.X * q.Y), 1f - 2f * (q.Y * q.Y + q.Z * q.Z))) * (180f / MathF.PI);
         }
 
-        return new BoneData(bone.Name, bone.ParentIndex, bone.Position, degrees, bone.Scale);
+        return new BoneData(bone.Name, bone.ParentIndex, bone.Position, degrees, bone.Scale, head);
     }
 
     private static Matrix4x4[] WorldMatrices(Skeleton skeleton)
@@ -89,10 +89,11 @@ public static class BfresImporter
         if (done[index]) return world[index];
         Bone bone = skeleton.Bones.Values[index];
         Vector4 r = bone.Rotation;
-        Quaternion rotation = bone.FlagsRotation == BoneFlagsRotation.EulerXYZ
-            ? Quaternion.CreateFromAxisAngle(Vector3.UnitX, r.X) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, r.Y) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, r.Z)
-            : Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W));
-        Matrix4x4 local = Matrix4x4.CreateScale(bone.Scale) * Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(bone.Position);
+        // Euler angles are applied about X, then Y, then Z; composing quaternions in that order would apply them the other way round, so the matrices are composed instead, as the game renderer's rest pose does.
+        Matrix4x4 rotation = bone.FlagsRotation == BoneFlagsRotation.EulerXYZ
+            ? Matrix4x4.CreateRotationX(r.X) * Matrix4x4.CreateRotationY(r.Y) * Matrix4x4.CreateRotationZ(r.Z)
+            : Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W)));
+        Matrix4x4 local = Matrix4x4.CreateScale(bone.Scale) * rotation * Matrix4x4.CreateTranslation(bone.Position);
         int parent = bone.ParentIndex;
         // The depth guard stops a malformed file whose bones name each other as parents.
         Matrix4x4 result = parent >= 0 && parent < skeleton.Bones.Count && parent != index && depth < skeleton.Bones.Count ? local * World(skeleton, parent, world, done, depth + 1) : local;

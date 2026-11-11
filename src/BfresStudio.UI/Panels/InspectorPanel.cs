@@ -1,15 +1,16 @@
+using BfresStudio.Rendering;
 using ImGuiNET;
 
 namespace BfresStudio.UI;
 
 /// <summary>The area at the right: a header, folder tabs for General, Materials and Textures, and the page of the active tab.</summary>
 /// <remarks>The active tab is kept in the state so other panels can switch to it, for example a material's texture link opens the textures tab. Each page is its own class.</remarks>
-public sealed class InspectorPanel(StudioState state)
+public sealed class InspectorPanel(StudioState state, FrameImage images)
 {
     private static readonly string[] Names = ["General", "Materials", "Textures"];
 
     private readonly GeneralPage _general = new(state);
-    private readonly MaterialsPage _materials = new(state);
+    private readonly MaterialsPage _materials = new(state, images);
     private readonly TexturesPage _textures = new(state);
 
     public void Draw(Rect rect)

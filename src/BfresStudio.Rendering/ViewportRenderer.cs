@@ -16,6 +16,7 @@ public sealed class ViewportRenderer : IDisposable
     private readonly GridPass _grid;
     private readonly ModelPass _model;
     private readonly ShadedImagePass _shadedImage;
+    private readonly SkeletonPass _skeleton;
     private static readonly Vector3 SelectionColor = new(0.28f, 0.45f, 0.70f);
 
     public ViewportRenderer(GL gl)
@@ -26,9 +27,18 @@ public sealed class ViewportRenderer : IDisposable
         _grid = new GridPass(gl);
         _model = new ModelPass(gl);
         _shadedImage = new ShadedImagePass(gl);
+        _skeleton = new SkeletonPass(gl);
+        Images = new FrameImage(gl);
     }
 
-    public void SetDocument(ModelDocument? document) => _model.Load(document);
+    /// <summary>The texture of the material preview shown in the inspector.</summary>
+    public FrameImage Images { get; }
+
+    public void SetDocument(ModelDocument? document)
+    {
+        _model.Load(document);
+        _skeleton.Load(document);
+    }
 
     public uint Render(OrbitCamera camera, ViewportSettings settings, ShapeSelection? selected, IShadedProvider? shaded, int width, int height)
     {
@@ -43,12 +53,15 @@ public sealed class ViewportRenderer : IDisposable
         if (frame is null) _model.Draw(viewProjection, camera.Eye, settings.Mode == RenderMode.Shaded ? RenderMode.Clay : settings.Mode, selected, SelectionColor);
         _grid.Draw(camera, viewProjection, settings);
         if (frame is not null) _shadedImage.Draw(frame);
+        _skeleton.Draw(viewProjection, settings);
         _target.Resolve();
         return _target.Texture;
     }
 
     public void Dispose()
     {
+        Images.Dispose();
+        _skeleton.Dispose();
         _shadedImage.Dispose();
         _model.Dispose();
         _grid.Dispose();

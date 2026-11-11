@@ -70,6 +70,8 @@ public sealed class ViewportHeader(StudioState state)
             bool grid = state.Viewport.ShowGrid, axes = state.Viewport.ShowAxes;
             if (ImGui.Checkbox("Grid", ref grid)) state.Viewport.ShowGrid = grid;
             if (ImGui.Checkbox("Axes", ref axes)) state.Viewport.ShowAxes = axes;
+            bool skeleton = state.Viewport.ShowSkeleton;
+            if (ImGui.Checkbox("Skeleton", ref skeleton)) state.Viewport.ShowSkeleton = skeleton;
             ImGui.EndPopup();
         }
 

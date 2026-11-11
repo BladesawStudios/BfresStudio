@@ -9,4 +9,7 @@ public sealed class ViewportSettings
     public bool ShowGrid { get; set; } = true;
 
     public bool ShowAxes { get; set; } = true;
+
+    /// <summary>Draws the skeleton's bones as a wireframe over the model.</summary>
+    public bool ShowSkeleton { get; set; } = true;
 }

@@ -95,6 +95,86 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
     public void Dispose() => DisposeScene();
 
+    private const int PreviewSize = 384;
+    private const long PreviewSettleMilliseconds = 350;
+    private readonly Dictionary<int, (int Look, ShadedFrame Frame)> _previews = [];
+    private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+    private int _lookSeen = -1;
+    private long _lookChangedAt;
+
+    // One picture per material, kept. While the lighting sliders move the old picture stays up; once they have been still for a moment it is redrawn once. Warming the shaders is shared with the
+    // viewport: whichever asks first spends the frame on the next material.
+    public ShadedFrame? MaterialPreview(int model, int material)
+    {
+        if (_document is null || model != 0 || model >= _document.Models.Count) return null;
+        if (_look.Version != _lookSeen)
+        {
+            _lookSeen = _look.Version;
+            _lookChangedAt = _clock.ElapsedMilliseconds;
+        }
+
+        _previews.TryGetValue(material, out var cached);
+        if (cached.Frame is not null && (cached.Look == _look.Version || _clock.ElapsedMilliseconds - _lookChangedAt < PreviewSettleMilliseconds)) return cached.Frame;
+        if (!Ready()) return cached.Frame;
+        if (PreviewCamera(_document.Models[model], material) is not { } camera)
+        {
+            _status = "No shape uses this material.";
+            return null;
+        }
+
+        try
+        {
+            _scene ??= new Scene(_device, _diagnostics, _pack!.Result, _look);
+            if (_scene.Warming)
+            {
+                _scene.WarmStep(camera);
+                _status = "";
+                return cached.Frame;
+            }
+
+            if (_appliedLook != _look.Version)
+            {
+                _scene.Apply(_look);
+                _appliedLook = _look.Version;
+                _key = default;
+            }
+
+            ShadedFrame frame = new(PreviewSize, PreviewSize, _scene.RenderMaterial(camera, PreviewSize, material));
+            _previews[material] = (_look.Version, frame);
+            return frame;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            DisposeScene();
+            _pack = Task.FromException<PreparedModel>(e);
+            _status = $"Could not draw the model: {e.Message}";
+            return null;
+        }
+        finally
+        {
+            ResetState();
+        }
+    }
+
+    // A three-quarter view from the front, right and above, at the distance that fits the shapes' bounding sphere.
+    private static Camera? PreviewCamera(ModelData model, int material)
+    {
+        List<ShapeData> shapes = [.. model.Shapes.Where(s => s.MaterialIndex == material && s.Indices.Length > 0)];
+        if (shapes.Count == 0) return null;
+        Vector3 min = shapes.Select(s => s.Min).Aggregate(Vector3.Min), max = shapes.Select(s => s.Max).Aggregate(Vector3.Max);
+        Vector3 center = (min + max) / 2f;
+        float radius = MathF.Max((max - min).Length() / 2f, 1e-3f), fov = float.DegreesToRadians(30f), distance = radius / MathF.Sin(fov / 2f) * 1.05f;
+        return new Camera
+        {
+            Eye = center + Vector3.Normalize(new Vector3(0.55f, 0.4f, 1f)) * distance,
+            Target = center,
+            Up = Vector3.UnitY,
+            FovRadians = fov,
+            NearPlane = MathF.Max(distance * 0.1f, 0.01f),
+            FarPlane = distance + radius * 3f,
+        };
+    }
+
     // True when everything needed to draw exists; otherwise the status says what is missing or being made.
     private bool Ready()
     {
@@ -202,6 +282,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
     private void DisposeScene()
     {
         _appliedLook = -1;
+        _previews.Clear();
         _scene?.Dispose();
         _scene = null;
     }
@@ -302,6 +383,13 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             int material = _warmMaterials[_warmStep++];
             ModelResources part = new(_model.Name, _model.Skeleton, [.. _model.Shapes.Where(s => s.MaterialIndex == material)], _model.Materials);
             Render(camera, 32, 32, 1, part);
+        }
+
+        /// <summary>The shapes of one material drawn alone, square.</summary>
+        public byte[] RenderMaterial(Camera camera, int size, int material)
+        {
+            ModelResources part = new(_model.Name, _model.Skeleton, [.. _model.Shapes.Where(s => s.MaterialIndex == material)], _model.Materials);
+            return Render(camera, size, size, 2, part);
         }
 
         public byte[] Render(Camera camera, int width, int height, int supersample, ModelResources? only = null)
