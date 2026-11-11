@@ -47,6 +47,39 @@ public sealed class EditingTests
     }
 
     [Fact]
+    public void AUsedMaterialCannotBeDeletedButAnUnusedOneCanAndUndoRestoresTheFileBytes()
+    {
+        ModelDocument document = Quad();
+        IModelEditor editor = document.Editor!;
+        byte[] before = editor.Write();
+        Assert.Throws<InvalidOperationException>(() => editor.Apply(document, new DeleteMaterial(0, 0)));
+        ModelDocument emptied = editor.Apply(document, new DeleteShape(0, 0));
+        emptied = editor.Apply(emptied, new DeleteMaterial(0, 0));
+        Assert.Empty(emptied.Models[0].Materials);
+        ModelDocument reread = BfresImporter.Read(editor.Write(), "q.bfres");
+        Assert.Empty(reread.Models[0].Shapes);
+        Assert.Empty(reread.Models[0].Materials);
+        editor.Undo();
+        editor.Undo();
+        Assert.Equal(before, editor.Write());
+    }
+
+    [Fact]
+    public void ABoneWithAShapeOnItCannotBeDeletedButAFreeOneCanAndUndoRestoresTheFileBytes()
+    {
+        ModelDocument document = Quad();
+        IModelEditor editor = document.Editor!;
+        byte[] before = editor.Write();
+        Assert.Throws<InvalidOperationException>(() => editor.Apply(document, new DeleteBone(0, 0)));
+        ModelDocument emptied = editor.Apply(document, new DeleteShape(0, 0));
+        emptied = editor.Apply(emptied, new DeleteBone(0, 0));
+        Assert.Empty(emptied.Models[0].Skeleton);
+        editor.Undo();
+        editor.Undo();
+        Assert.Equal(before, editor.Write());
+    }
+
+    [Fact]
     public void ABatchUndoesAsOneAndARefusedPartTakesBackTheRest()
     {
         ModelDocument document = Quad();

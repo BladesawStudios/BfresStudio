@@ -73,6 +73,9 @@ public sealed class StudioState
     {
         Document = next;
         bool shapesChanged = !next.Models.Select(m => m.Shapes.Count).SequenceEqual(previous.Models.Select(m => m.Shapes.Count));
+        // A material or bone that went (or came back) moves the ones after it, so a pick of either is dropped rather than left on the wrong one.
+        if (!next.Models.Select(m => m.Materials.Count).SequenceEqual(previous.Models.Select(m => m.Materials.Count))) SelectedMaterial = null;
+        if (!next.Models.Select(m => m.Skeleton.Count).SequenceEqual(previous.Models.Select(m => m.Skeleton.Count))) SelectedBone = null;
         if (shapesChanged)
         {
             Selected = null;
@@ -81,7 +84,7 @@ public sealed class StudioState
 
         RefreshHidden();
         Message = null;
-        DocumentEdited?.Invoke(shapesChanged);
+        DocumentEdited?.Invoke(shapesChanged || !next.Models.Select(m => m.Materials.Count).SequenceEqual(previous.Models.Select(m => m.Materials.Count)));
     }
 
     private void RefreshHidden()
@@ -91,11 +94,12 @@ public sealed class StudioState
             for (int m = 0; m < document.Models.Count; m++)
                 for (int i = 0; i < document.Models[m].Materials.Count; i++)
                     if (!document.Models[m].Materials[i].Visible) _hidden.Add(new MaterialSelection(m, i));
-        Shaded?.SetHiddenMaterials([.. _hidden.Where(h => h.Model == 0).Select(h => h.Material)]);
+        // The shaded picture is made from the file as it was opened, so it is told the opened positions of the materials.
+        Shaded?.SetHiddenMaterials([.. _hidden.Where(h => h.Model == 0).Select(h => Document?.Editor?.OriginalMaterial(0, h.Material) ?? h.Material)]);
         Shaded?.SetRemovedShapes(Document?.Editor?.RemovedShapes(0) ?? new HashSet<int>());
     }
 
-    /// <summary>Raised after an edit, with whether the shapes changed (so the geometry has to be uploaded again).</summary>
+    /// <summary>Raised after an edit, with whether the shapes or materials changed (so the geometry has to be uploaded again).</summary>
     public event Action<bool>? DocumentEdited;
 
     /// <summary>Asks the app to write the open file back to where it was read from.</summary>

@@ -21,6 +21,7 @@ public sealed class BfresEditor(ResFile file) : IModelEditor
     private readonly List<Step> _undo = [], _redo = [];
     private readonly Dictionary<int, List<int>> _order = [];
     private readonly Dictionary<int, HashSet<int>> _removed = [];
+    private readonly Dictionary<int, List<int>> _materialOrder = [];
     private Step? _saved;
 
     public string? UndoLabel => _undo.Count == 0 ? null : _undo[^1].Edit.Label;
@@ -30,6 +31,8 @@ public sealed class BfresEditor(ResFile file) : IModelEditor
     public bool Dirty => !ReferenceEquals(_undo.Count == 0 ? null : _undo[^1], _saved);
 
     public IReadOnlySet<int> RemovedShapes(int model) => _removed.TryGetValue(model, out HashSet<int>? set) ? set : new HashSet<int>();
+
+    public int OriginalMaterial(int model, int index) => _materialOrder.TryGetValue(model, out List<int>? order) && (uint)index < (uint)order.Count ? order[index] : index;
 
     public byte[] Write() => BfresFile.Write(file);
 
@@ -69,6 +72,8 @@ public sealed class BfresEditor(ResFile file) : IModelEditor
         RenameMaterial e => Rename(doc, e.Model, e.Material, e.Name, m => m.Materials, (s, n) => s.Name = n, (d, i, n) => ReplaceMaterial(d, e.Model, i, x => x with { Name = n })),
         RenameBone e => Rename(doc, e.Model, e.Bone, e.Name, m => m.Skeleton.Bones, (s, n) => s.Name = n, (d, i, n) => ReplaceBone(d, e.Model, i, x => x with { Name = n })),
         DeleteShape e => Delete(doc, e),
+        DeleteMaterial e => DeleteMaterialAt(doc, e),
+        DeleteBone e => DeleteBoneAt(doc, e),
         Batch e => Several(doc, e),
         _ => throw new InvalidOperationException("That edit is not supported."),
     };
@@ -155,20 +160,128 @@ public sealed class BfresEditor(ResFile file) : IModelEditor
         BfresSharp.Model.Geometry.Shape shape = model.Shapes.Values[e.Shape];
         ulong? hash = model.Shapes.HashOf(e.Shape);
         int original = order[e.Shape];
+        int buffer = shape.VertexBufferIndex;
+        BfresSharp.Model.Geometry.VertexBuffer? orphan = null;
+        uint total = model.TotalVertexCount;
         Action reapply = () =>
         {
             model.Shapes.RemoveAt(e.Shape);
             order.RemoveAt(e.Shape);
             removed.Add(original);
+            // The vertex buffer goes with its last shape; the shapes after it in the buffer list move up one.
+            if ((uint)buffer < (uint)model.VertexBuffers.Count && !model.Shapes.Values.Any(s => s.VertexBufferIndex == buffer))
+            {
+                orphan = model.VertexBuffers[buffer];
+                model.VertexBuffers.RemoveAt(buffer);
+                foreach (BfresSharp.Model.Geometry.Shape other in model.Shapes.Values)
+                    if (other.VertexBufferIndex > buffer) other.VertexBufferIndex--;
+                model.TotalVertexCount = total >= orphan.VertexCount ? total - orphan.VertexCount : 0;
+            }
         };
         reapply();
         ModelData data = doc.Models[e.Model];
         ModelData changed = data with { Shapes = [.. data.Shapes.Where((_, i) => i != e.Shape)] };
         return (doc with { Models = [.. doc.Models.Select((m, i) => i == e.Model ? changed : m)] }, () =>
         {
+            if (orphan is not null)
+            {
+                foreach (BfresSharp.Model.Geometry.Shape other in model.Shapes.Values)
+                    if (other.VertexBufferIndex >= buffer) other.VertexBufferIndex++;
+                model.VertexBuffers.Insert(buffer, orphan);
+                model.TotalVertexCount = total;
+                orphan = null;
+            }
+
             model.Shapes.Insert(e.Shape, key, shape, hash);
             order.Insert(e.Shape, original);
             removed.Remove(original);
+        }, reapply);
+    }
+
+    private (ModelDocument, Action, Action) DeleteMaterialAt(ModelDocument doc, DeleteMaterial e)
+    {
+        ResModel model = ModelAt(e.Model);
+        if ((uint)e.Material >= (uint)model.Materials.Count) throw new InvalidOperationException("That material is not in the file.");
+        int users = model.Shapes.Values.Count(s => s.MaterialIndex == e.Material);
+        if (users > 0) throw new InvalidOperationException($"{users} object{(users == 1 ? " uses" : "s use")} this material; delete {(users == 1 ? "it" : "them")} first.");
+        if (!_materialOrder.TryGetValue(e.Model, out List<int>? order)) _materialOrder[e.Model] = order = [.. Enumerable.Range(0, model.Materials.Count)];
+        string key = model.Materials.Keys[e.Material];
+        BfresSharp.Model.Material.Material material = model.Materials.Values[e.Material];
+        ulong? hash = model.Materials.HashOf(e.Material);
+        int original = order[e.Material];
+        Action reapply = () =>
+        {
+            model.Materials.RemoveAt(e.Material);
+            order.RemoveAt(e.Material);
+            foreach (BfresSharp.Model.Geometry.Shape shape in model.Shapes.Values)
+                if (shape.MaterialIndex > e.Material) shape.MaterialIndex--;
+        };
+        reapply();
+        return (With(doc, e.Model, m => m with
+        {
+            Materials = [.. m.Materials.Where((_, i) => i != e.Material)],
+            Shapes = [.. m.Shapes.Select(s => s.MaterialIndex > e.Material ? s with { MaterialIndex = s.MaterialIndex - 1 } : s)],
+        }), () =>
+        {
+            foreach (BfresSharp.Model.Geometry.Shape shape in model.Shapes.Values)
+                if (shape.MaterialIndex >= e.Material) shape.MaterialIndex++;
+            model.Materials.Insert(e.Material, key, material, hash);
+            order.Insert(e.Material, original);
+        }, reapply);
+    }
+
+    private (ModelDocument, Action, Action) DeleteBoneAt(ModelDocument doc, DeleteBone e)
+    {
+        ResModel model = ModelAt(e.Model);
+        BfresSharp.Model.Skeleton.Skeleton skeleton = model.Skeleton;
+        if ((uint)e.Bone >= (uint)skeleton.Bones.Count) throw new InvalidOperationException("That bone is not in the file.");
+        BfresSharp.Model.Skeleton.Bone bone = skeleton.Bones.Values[e.Bone];
+        if (skeleton.Bones.Values.Any(b => b.ParentIndex == e.Bone)) throw new InvalidOperationException("This bone has child bones; delete them first.");
+        if (model.Shapes.Values.Any(s => s.BoneIndex == e.Bone)) throw new InvalidOperationException("An object is attached to this bone.");
+        if (bone.SmoothMatrixIndex >= 0 || bone.RigidMatrixIndex >= 0) throw new InvalidOperationException("Objects are skinned to this bone.");
+        string key = skeleton.Bones.Keys[e.Bone];
+        ulong? hash = skeleton.Bones.HashOf(e.Bone);
+        ushort[] mirrored = skeleton.MirroredBoneIndices;
+        List<ushort> matrices = [.. skeleton.MatrixToBoneList];
+        Action reapply = () =>
+        {
+            skeleton.Bones.RemoveAt(e.Bone);
+            foreach (BfresSharp.Model.Skeleton.Bone other in skeleton.Bones.Values)
+            {
+                if (other.ParentIndex > e.Bone) other.ParentIndex--;
+                if (other.BillboardIndex > e.Bone) other.BillboardIndex--;
+            }
+
+            foreach (BfresSharp.Model.Geometry.Shape shape in model.Shapes.Values)
+                if (shape.BoneIndex > e.Bone) shape.BoneIndex--;
+            for (int i = 0; i < skeleton.MatrixToBoneList.Count; i++)
+                if (skeleton.MatrixToBoneList[i] > e.Bone) skeleton.MatrixToBoneList[i]--;
+            if (mirrored.Length > 0)
+            {
+                List<ushort> next = [.. mirrored];
+                next.RemoveAt(Math.Min(e.Bone, next.Count - 1));
+                for (int i = 0; i < next.Count; i++) next[i] = next[i] == e.Bone ? (ushort)i : next[i] > e.Bone ? (ushort)(next[i] - 1) : next[i];
+                skeleton.MirroredBoneIndices = [.. next];
+            }
+        };
+        reapply();
+        return (With(doc, e.Model, m => m with
+        {
+            Bones = [.. m.Skeleton.Where((_, i) => i != e.Bone).Select(b => b.Parent > e.Bone ? b with { Parent = b.Parent - 1 } : b)],
+        }), () =>
+        {
+            foreach (BfresSharp.Model.Skeleton.Bone other in skeleton.Bones.Values)
+            {
+                if (other.ParentIndex >= e.Bone) other.ParentIndex++;
+                if (other.BillboardIndex >= e.Bone) other.BillboardIndex++;
+            }
+
+            foreach (BfresSharp.Model.Geometry.Shape shape in model.Shapes.Values)
+                if (shape.BoneIndex >= e.Bone) shape.BoneIndex++;
+            skeleton.MatrixToBoneList.Clear();
+            skeleton.MatrixToBoneList.AddRange(matrices);
+            skeleton.MirroredBoneIndices = mirrored;
+            skeleton.Bones.Insert(e.Bone, key, bone, hash);
         }, reapply);
     }
 

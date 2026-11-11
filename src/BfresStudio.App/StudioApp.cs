@@ -82,6 +82,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             if (!SettingsStore.Save(_state.Settings, SettingsStore.DefaultPath)) _state.Message = "Could not save the preferences.";
         };
         _state.DocumentChanged += () => _renderer.SetDocument(_state.Document);
+        _state.DocumentEdited += geometry => _renderer.Edited(_state.Document, geometry);
         _state.OpenRequested += PickFile;
         if (startupMode is { } mode) _state.Viewport.Mode = mode;
         if (startupFile is not null) OpenFile(startupFile);

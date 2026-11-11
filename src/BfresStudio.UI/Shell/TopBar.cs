@@ -56,7 +56,8 @@ public sealed class TopBar(StudioState state)
             if (ImGui.MenuItem(state.UndoLabel is { } undo ? $"Undo {undo}" : "Undo", "Ctrl+Z", false, state.UndoLabel is not null)) state.Undo();
             if (ImGui.MenuItem(state.RedoLabel is { } redo ? $"Redo {redo}" : "Redo", "Ctrl+Shift+Z", false, state.RedoLabel is not null)) state.Redo();
             ImGui.Separator();
-            if (ImGui.MenuItem("Delete Selected Objects", "Delete", false, state.SelectedShapes.Count > 0 && state.Document?.Editor is not null)) DeleteSelection.Run(state);
+            string? target = DeleteSelection.Target(state);
+            if (ImGui.MenuItem(target is null ? "Delete" : $"Delete {target}", "Delete", false, target is not null)) DeleteSelection.Run(state);
             ImGui.EndPopup();
         }
 

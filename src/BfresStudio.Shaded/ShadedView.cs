@@ -82,6 +82,8 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         if (shapes.Count == _removed.Count && shapes.All(_removed.Contains)) return;
         _removed = shapes;
         _hiddenVersion++;
+        // The pictures kept for the grid were drawn with the shapes that are now gone (or back).
+        _previews.Clear();
     }
 
     public ShadedFrame? Render(OrbitCamera camera, int width, int height)
@@ -138,7 +140,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         if (cached.Frame is not null && (cached.Look == _look.Version || _clock.ElapsedMilliseconds - _lookChangedAt < PreviewSettleMilliseconds)) return cached.Frame;
         // The thumbnails of a whole grid ask in one frame; each frame draws at most one so the interface never stalls.
         if (!Ready() || _clock.ElapsedMilliseconds - _lastPreviewAt < 12) return cached.Frame;
-        if (PreviewCamera(_document.Models[model], material) is not { } camera)
+        if (PreviewCamera(_document.Models[model], material, _removed) is not { } camera)
         {
             _status = "No shape uses this material.";
             return null;
@@ -161,7 +163,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
                 _key = default;
             }
 
-            ShadedFrame frame = new(PreviewSize, PreviewSize, _scene.RenderMaterial(camera, PreviewSize, material, shape));
+            ShadedFrame frame = new(PreviewSize, PreviewSize, _scene.RenderMaterial(camera, PreviewSize, material, shape, _removed));
             _previews[(material, shape)] = (_look.Version, frame);
             _lastPreviewAt = _clock.ElapsedMilliseconds;
             return frame;
@@ -180,9 +182,9 @@ public sealed class ShadedView : IShadedProvider, IDisposable
     }
 
     // A three-quarter view from the front, right and above, at the distance that fits the shapes' bounding sphere.
-    private static Camera? PreviewCamera(ModelData model, int material)
+    private static Camera? PreviewCamera(ModelData model, int material, IReadOnlyCollection<int> removed)
     {
-        List<ShapeData> shapes = [.. model.Shapes.Where(s => s.MaterialIndex == material && s.Indices.Length > 0)];
+        List<ShapeData> shapes = [.. model.Shapes.Where((s, i) => s.MaterialIndex == material && s.Indices.Length > 0 && !removed.Contains(i))];
         if (shapes.Count == 0) return null;
         Vector3 min = shapes.Select(s => s.Min).Aggregate(Vector3.Min), max = shapes.Select(s => s.Max).Aggregate(Vector3.Max);
         Vector3 center = (min + max) / 2f;
@@ -426,10 +428,10 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         public void Hide(IReadOnlyCollection<int> materials, IReadOnlyCollection<int> removed) =>
             _visible = materials.Count == 0 && removed.Count == 0 ? null : new ModelResources(_model.Name, _model.Skeleton, [.. _model.Shapes.Where((s, i) => !materials.Contains(s.MaterialIndex) && !removed.Contains(i))], _model.Materials);
 
-        public byte[] RenderMaterial(Camera meshCamera, int size, int material, PreviewShape shape)
+        public byte[] RenderMaterial(Camera meshCamera, int size, int material, PreviewShape shape, IReadOnlyCollection<int> removed)
         {
             if (shape == PreviewShape.Sphere && Sphere(material) is { } sphere) return Render(sphere.Camera, size, size, 2, sphere.Part);
-            ModelResources part = new(_model.Name, _model.Skeleton, [.. _model.Shapes.Where(s => s.MaterialIndex == material)], _model.Materials);
+            ModelResources part = new(_model.Name, _model.Skeleton, [.. _model.Shapes.Where((s, i) => s.MaterialIndex == material && !removed.Contains(i))], _model.Materials);
             return Render(meshCamera, size, size, 2, part);
         }
 

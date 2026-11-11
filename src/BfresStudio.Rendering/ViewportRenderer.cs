@@ -45,6 +45,13 @@ public sealed class ViewportRenderer : IDisposable
         _skeleton.Load(document);
     }
 
+    /// <summary>Takes in an edited document: the skeleton is always drawn again, the geometry only when shapes or materials changed.</summary>
+    public void Edited(ModelDocument? document, bool geometryChanged)
+    {
+        if (geometryChanged) _model.Load(document);
+        _skeleton.Load(document);
+    }
+
     public uint Render(OrbitCamera camera, ViewportSettings settings, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden, BoneSelection? selectedBone, IShadedProvider? shaded, int width, int height)
     {
         // The game renderer draws first, in targets of its own, and resets the GL state it changed before the studio's passes run.

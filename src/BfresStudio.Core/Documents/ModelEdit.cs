@@ -19,8 +19,14 @@ public sealed record RenameBone(int Model, int Bone, string Name) : ModelEdit("R
 /// <summary>Several edits that undo and redo as one, applied in order.</summary>
 public sealed record Batch(string Name, IReadOnlyList<ModelEdit> Edits) : ModelEdit(Name);
 
-/// <summary>Removes a shape from its model; its vertex buffer and material stay.</summary>
+/// <summary>Removes a shape from its model, and its vertex buffer too when no other shape draws from it. The material stays.</summary>
 public sealed record DeleteShape(int Model, int Shape) : ModelEdit("Delete Object");
+
+/// <summary>Removes a material that no shape uses; the shapes after it keep pointing at the materials they had.</summary>
+public sealed record DeleteMaterial(int Model, int Material) : ModelEdit("Delete Material");
+
+/// <summary>Removes a bone that has no child bones, is not skinned to and carries no shape.</summary>
+public sealed record DeleteBone(int Model, int Bone) : ModelEdit("Delete Bone");
 
 /// <summary>Applies <see cref="ModelEdit"/>s to the file behind a <see cref="ModelDocument"/> and writes it back.</summary>
 /// <remarks>
@@ -45,6 +51,9 @@ public interface IModelEditor
 
     /// <summary>The positions, in the file as it was opened, of the shapes of a model that have been deleted, so a picture made from the opened file can leave them out.</summary>
     IReadOnlySet<int> RemovedShapes(int model);
+
+    /// <summary>The position in the file as it was opened of the material now at <paramref name="index"/>, so a picture made from the opened file can find it after materials were deleted.</summary>
+    int OriginalMaterial(int model, int index);
 
     /// <summary>The file as it would be written now, not compressed.</summary>
     byte[] Write();
