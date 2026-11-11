@@ -9,7 +9,7 @@ namespace BfresStudio;
 /// </remarks>
 public static class SettingsStore
 {
-    private sealed record Stored(string? Navigation, float? OrbitSensitivity, float? ZoomSpeed, float? FlySpeed, bool? InvertZoom, string? RomfsPath);
+    private sealed record Stored(string? Navigation, float? OrbitSensitivity, float? ZoomSpeed, float? FlySpeed, bool? InvertZoom, string[]? DictionarySources, string? RomfsPath = null);
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
 
@@ -27,7 +27,8 @@ public static class SettingsStore
             if (stored.ZoomSpeed is { } zoom) settings.ZoomSpeed = zoom;
             if (stored.FlySpeed is { } fly) settings.FlySpeed = fly;
             if (stored.InvertZoom is { } invert) settings.InvertZoom = invert;
-            if (stored.RomfsPath is { } romfs) settings.RomfsPath = romfs;
+            foreach (string source in stored.DictionarySources ?? []) settings.AddDictionarySource(source);
+            if (stored.RomfsPath is { } romfs) settings.AddDictionarySource(romfs); // written by an earlier version, which kept one game folder
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -40,7 +41,7 @@ public static class SettingsStore
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            Stored stored = new(settings.Navigation.ToString(), settings.OrbitSensitivity, settings.ZoomSpeed, settings.FlySpeed, settings.InvertZoom, settings.RomfsPath);
+            Stored stored = new(settings.Navigation.ToString(), settings.OrbitSensitivity, settings.ZoomSpeed, settings.FlySpeed, settings.InvertZoom, [.. settings.DictionarySources]);
             File.WriteAllText(path, JsonSerializer.Serialize(stored, Options));
             return true;
         }

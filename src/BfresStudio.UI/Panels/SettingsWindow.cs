@@ -134,32 +134,34 @@ public sealed class SettingsWindow(StudioState state)
     private void Game()
     {
         StudioSettings settings = state.Settings;
-        IShadedProvider? shaded = state.Shaded;
-        using Section section = Section.Begin("Game Files");
+        using Section section = Section.Begin("ZSTD Dictionary Sources");
         if (!section.Open) return;
-        GeneralPage.Dim("The Shaded view draws with the game's own shaders, prepared automatically from your own copy of the game.");
-        GeneralPage.Dim("A model opened from inside the romfs finds it without this setting.");
-        GeneralPage.Dim("Nothing from the game is stored in this tool's folder or shared.");
+        GeneralPage.Dim("Compressed files (.zs) are opened with the dictionaries in a game's Pack/ZsDic.pack.zs.");
+        GeneralPage.Dim("Each source is tried in turn. Add a game's romfs folder; one found above an opened file is offered to you.");
+        GeneralPage.Dim("Nothing from the game is copied or shared. Shaded also reads shaders and textures from these folders.");
         ImGui.Dummy(new Vector2(0, 4));
-        string romfs = settings.RomfsPath;
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted("Romfs Folder");
-        ImGui.SameLine(Theme.LabelWidth);
-        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - 90f - 14f);
-        if (ImGui.InputText("##romfs", ref romfs, 512)) settings.RomfsPath = romfs;
-        ImGui.SameLine();
-        if (ImGui.Button("Browse...", new Vector2(90, 0))) state.RequestBrowseRomfs();
-        bool folder = Directory.Exists(settings.RomfsPath);
-        Props.Value("Folder", settings.RomfsPath.Length == 0 ? "not set" : folder ? "found" : "not found");
-        if (shaded is null)
+        string? remove = null;
+        IReadOnlyList<string> sources = settings.DictionarySources;
+        if (sources.Count == 0) GeneralPage.Dim("No sources yet.");
+        for (int i = 0; i < sources.Count; i++)
         {
-            GeneralPage.Dim("The game renderer is not available in this build.");
-            return;
+            ImGui.AlignTextToFramePadding();
+            bool exists = Directory.Exists(sources[i]);
+            ImGui.PushStyleColor(ImGuiCol.Text, exists ? Theme.TextBright : Theme.TextDim);
+            ImGui.TextUnformatted((i + 1) + "  " + Props.Fit(sources[i] + (exists ? "" : "  (missing)"), ImGui.GetContentRegionAvail().X - 90f));
+            ImGui.PopStyleColor();
+            ImGui.SameLine(ImGui.GetContentRegionMax().X - 76f);
+            if (ImGui.Button("Remove##source" + i, new Vector2(76, 0))) remove = sources[i];
         }
 
-        Props.Value("Shaders", shaded.ShadersReady ? "prepared" : "prepared when Shaded is first used");
+        if (remove is not null) settings.RemoveDictionarySource(remove);
         ImGui.Dummy(new Vector2(0, 4));
-        if (shaded.Status.Length > 0) GeneralPage.Dim(shaded.Status);
+        if (ImGui.Button("Add Folder...", new Vector2(120, 0))) state.RequestBrowseDictionarySource();
+        if (state.Shaded is { Status.Length: > 0 } shaded)
+        {
+            ImGui.Dummy(new Vector2(0, 6));
+            GeneralPage.Dim(shaded.Status);
+        }
     }
 
     private void Footer(Rect panel)

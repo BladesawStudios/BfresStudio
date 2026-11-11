@@ -41,20 +41,24 @@ public static class Props
     public static void Value(string label, string text)
     {
         Row(label);
-        ImGui.PushFont(Fonts.Mono);
         ImGui.TextUnformatted(text);
-        ImGui.PopFont();
     }
 
     // A value that may be wider than the row: it is cut from the left with dots (the end of a path or name is the part that matters) and shows in full as a tooltip.
     public static void Clipped(string label, string text)
     {
         Row(label);
-        float room = ImGui.GetContentRegionAvail().X - RightInset;
+        string shown = Fit(text, ImGui.GetContentRegionAvail().X - RightInset);
+        ImGui.TextUnformatted(shown);
+        if (shown != text && ImGui.IsItemHovered()) ImGui.SetTooltip(text);
+    }
+
+    /// <summary>The text cut from the left with dots until it fits the width; unchanged when it already does.</summary>
+    public static string Fit(string text, float room)
+    {
         int cut = 0;
         while (cut < text.Length - 4 && ImGui.CalcTextSize("..." + text[cut..]).X > room && ImGui.CalcTextSize(text).X > room) cut++;
-        ImGui.TextUnformatted(cut == 0 ? text : "..." + text[cut..]);
-        if (cut > 0 && ImGui.IsItemHovered()) ImGui.SetTooltip(text);
+        return cut == 0 ? text : "..." + text[cut..];
     }
 
     public static bool Segmented(string label, ref int selected, ReadOnlySpan<string> options)
@@ -63,12 +67,16 @@ public static class Props
         ImGui.PushID(label);
         Vector2 origin = ImGui.GetCursorScreenPos();
         float width = ImGui.GetContentRegionAvail().X - RightInset, height = ImGui.GetFrameHeight();
-        float each = width / options.Length;
+        // Each segment is as wide as its label plus padding, scaled so the row fills the field.
+        float[] weights = [.. options.ToArray().Select(o => ImGui.CalcTextSize(o).X + 16f)];
+        float scale = width / weights.Sum(), at = 0f;
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         bool changed = false;
         for (int i = 0; i < options.Length; i++)
         {
-            Vector2 min = origin + new Vector2(each * i, 0), max = min + new Vector2(each, height);
+            float each = weights[i] * scale;
+            Vector2 min = origin + new Vector2(at, 0), max = min + new Vector2(each, height);
+            at += each;
             ImGui.SetCursorScreenPos(min);
             if (ImGui.InvisibleButton(options[i], new Vector2(each, height)) && selected != i)
             {

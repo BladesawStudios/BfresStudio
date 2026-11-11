@@ -24,7 +24,7 @@ public sealed class GeneralPage(StudioState state)
             return;
         }
 
-        Props.Value("Name", document.Name);
+        Props.Clipped("Name", document.Name);
         Props.Clipped("Path", document.Path);
         Props.Value("Platform", document.Platform);
         Props.Value("Version", document.Version);

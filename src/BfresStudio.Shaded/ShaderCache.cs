@@ -32,9 +32,9 @@ public static class ShaderCache
     }
 
     /// <summary>Prepares one model file into a pack of its own, against the romfs for shader programs and for the textures the file does not carry; returns the pack and the model's name in it.</summary>
-    public static (string Pack, string Name) PrepareModel(string romfs, string modelPath)
+    public static (string Pack, string Name) PrepareModel(string romfs, string modelPath, IReadOnlyList<string> dictionarySources)
     {
-        byte[] bytes = Import.ModelFiles.ReadBytes(modelPath, romfs);
+        byte[] bytes = Import.ModelFiles.ReadBytes(modelPath, dictionarySources);
         string name = RomfsFiles.StemOf(modelPath);
         string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..12];
         Directory.CreateDirectory(Models);

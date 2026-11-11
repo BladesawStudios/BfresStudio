@@ -34,10 +34,30 @@ public sealed class StudioState
 
     public event Action? OpenRequested;
 
-    public event Action? BrowseRomfsRequested;
+    public event Action? BrowseDictionarySourceRequested;
 
-    /// <summary>Asks the app to let the user pick the game's romfs folder; the app writes the answer to <see cref="StudioSettings.RomfsPath"/>.</summary>
-    public void RequestBrowseRomfs() => BrowseRomfsRequested?.Invoke();
+    /// <summary>Asks the app to let the user pick a folder to add to <see cref="StudioSettings.DictionarySources"/>.</summary>
+    public void RequestBrowseDictionarySource() => BrowseDictionarySourceRequested?.Invoke();
+
+    /// <summary>A romfs folder found above the opened file that is not yet a dictionary source, waiting for the user to say whether to add it.</summary>
+    public string? DictionaryOffer { get; private set; }
+
+    private readonly HashSet<string> _declined = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Offers a folder as a dictionary source unless it already is one or the user said no to it this session.</summary>
+    public void OfferDictionarySource(string folder)
+    {
+        if (Settings.HasDictionarySource(folder) || _declined.Contains(folder.TrimEnd('/', '\\'))) return;
+        DictionaryOffer = folder;
+    }
+
+    public void AnswerDictionaryOffer(bool add)
+    {
+        if (DictionaryOffer is not { } folder) return;
+        DictionaryOffer = null;
+        if (add) Settings.AddDictionarySource(folder);
+        else _declined.Add(folder.TrimEnd('/', '\\'));
+    }
 
     /// <summary>Asks the app to let the user pick a file; the app answers with <see cref="Open"/> or a <see cref="Message"/>.</summary>
     public void RequestOpen() => OpenRequested?.Invoke();

@@ -14,7 +14,9 @@ public sealed class SettingsTests : IDisposable
     [Fact]
     public void SettingsSurviveASaveAndALoad()
     {
-        StudioSettings saved = new() { Navigation = NavigationStyle.Unity, OrbitSensitivity = 1.5f, ZoomSpeed = 0.7f, FlySpeed = 2.5f, InvertZoom = true, RomfsPath = "D:/game/romfs" };
+        StudioSettings saved = new() { Navigation = NavigationStyle.Unity, OrbitSensitivity = 1.5f, ZoomSpeed = 0.7f, FlySpeed = 2.5f, InvertZoom = true };
+        saved.AddDictionarySource("D:/a");
+        saved.AddDictionarySource("D:/b/");
         Assert.True(SettingsStore.Save(saved, File));
         StudioSettings loaded = new();
         SettingsStore.Load(loaded, File);
@@ -23,7 +25,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(0.7f, loaded.ZoomSpeed);
         Assert.Equal(2.5f, loaded.FlySpeed);
         Assert.True(loaded.InvertZoom);
-        Assert.Equal("D:/game/romfs", loaded.RomfsPath);
+        Assert.Equal(["D:/a", "D:/b"], loaded.DictionarySources);
     }
 
     [Fact]
@@ -69,5 +71,45 @@ public sealed class SettingsTests : IDisposable
         settings.Navigation = NavigationStyle.Unity;
         settings.ZoomSpeed = 2f;
         Assert.Equal(2, fired);
+    }
+
+    [Fact]
+    public void ADictionarySourceIsAddedOnceWhateverItsCaseOrTrailingSlash()
+    {
+        StudioSettings settings = new();
+        int changes = 0;
+        settings.Changed += () => changes++;
+        Assert.True(settings.AddDictionarySource("D:/Game/romfs"));
+        Assert.False(settings.AddDictionarySource("d:/game/romfs/"));
+        Assert.False(settings.AddDictionarySource("  "));
+        Assert.Equal(1, changes);
+        Assert.True(settings.RemoveDictionarySource("D:\\Game\\romfs"));
+        Assert.Empty(settings.DictionarySources);
+    }
+
+    [Fact]
+    public void ARomfsPathFromAnEarlierVersionBecomesADictionarySource()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(File)!);
+        System.IO.File.WriteAllText(File, "{\"RomfsPath\":\"D:/old\"}");
+        StudioSettings loaded = new();
+        SettingsStore.Load(loaded, File);
+        Assert.Equal(["D:/old"], loaded.DictionarySources);
+    }
+
+    [Fact]
+    public void AnOfferedFolderIsAskedOnceAndNotAgainAfterANoOrAnAdd()
+    {
+        StudioState state = new();
+        state.OfferDictionarySource("D:/g");
+        Assert.Equal("D:/g", state.DictionaryOffer);
+        state.AnswerDictionaryOffer(false);
+        state.OfferDictionarySource("D:/g");
+        Assert.Null(state.DictionaryOffer);
+        state.OfferDictionarySource("D:/h");
+        state.AnswerDictionaryOffer(true);
+        state.OfferDictionarySource("D:/h");
+        Assert.Null(state.DictionaryOffer);
+        Assert.Equal(["D:/h"], state.Settings.DictionarySources);
     }
 }

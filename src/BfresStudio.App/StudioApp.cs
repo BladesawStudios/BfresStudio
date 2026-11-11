@@ -67,7 +67,7 @@ internal sealed unsafe class StudioApp(string? startupFile)
         SettingsStore.Load(_state.Settings, SettingsStore.DefaultPath);
         _shaded = new ShadedView(_gl, _state.Settings);
         _state.Shaded = _shaded;
-        _state.BrowseRomfsRequested += PickRomfs;
+        _state.BrowseDictionarySourceRequested += PickDictionarySource;
         _state.Settings.Changed += () =>
         {
             if (!SettingsStore.Save(_state.Settings, SettingsStore.DefaultPath)) _state.Message = "Could not save the preferences.";
@@ -84,10 +84,12 @@ internal sealed unsafe class StudioApp(string? startupFile)
         if (result.IsOk) OpenFile(result.Path);
     }
 
-    private void PickRomfs()
+    private void PickDictionarySource()
     {
-        DialogResult result = Dialog.FolderPicker(Directory.Exists(_state.Settings.RomfsPath) ? _state.Settings.RomfsPath : null);
-        if (result.IsOk) _state.Settings.RomfsPath = result.Path;
+        DialogResult result = Dialog.FolderPicker(_state.Settings.DictionarySources.FirstOrDefault(Directory.Exists));
+        if (!result.IsOk) return;
+        if (ModelFiles.HasDictionaries(result.Path)) _state.Settings.AddDictionarySource(result.Path);
+        else _state.Message = "That folder has no Pack/ZsDic.pack.zs: pick the game's romfs folder.";
     }
 
     private void OpenFile(string? path)
@@ -95,13 +97,16 @@ internal sealed unsafe class StudioApp(string? startupFile)
         if (path is null) return;
         try
         {
-            _state.Open(BfresImporter.Load(path, _state.Settings.RomfsPath));
+            _state.Open(BfresImporter.Load(path, _state.Settings.DictionarySources));
             _state.Message = $"Opened {Path.GetFileName(path)}";
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
             _state.Message = e.Message;
         }
+
+        // Whether or not the file opened, a game folder above it is offered as a dictionary source the user may not have added yet.
+        if (ModelFiles.FindRomfs(path) is { } romfs) _state.OfferDictionarySource(romfs);
     }
 
     private void Render(double delta)

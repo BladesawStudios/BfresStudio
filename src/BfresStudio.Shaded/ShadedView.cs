@@ -64,8 +64,8 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         });
     }
 
-    // The folder set in Preferences when it exists, else the romfs the opened file sits in.
-    private string? Romfs() => Directory.Exists(_settings.RomfsPath) ? _settings.RomfsPath : _document is null ? null : Import.ModelFiles.FindRomfs(_document.Path, null);
+    // The romfs the opened file sits in, else the first dictionary source in Preferences that is a game folder.
+    private string? Romfs() => (_document is null ? null : Import.ModelFiles.FindRomfs(_document.Path)) ?? _settings.DictionarySources.FirstOrDefault(Import.ModelFiles.HasDictionaries);
 
     public void DocumentChanged(ModelDocument? document)
     {
@@ -110,7 +110,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
         if (Romfs() is not { } romfs)
         {
-            _status = "Set the game's romfs folder in Preferences > Game to use Shaded.";
+            _status = "Add the game's romfs folder in Preferences > Game to use Shaded.";
             return false;
         }
 
@@ -123,8 +123,9 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         if (_pack is null)
         {
             string path = _document.Path;
+            IReadOnlyList<string> sources = _settings.DictionarySources;
             _status = "Preparing the model for the game's renderer...";
-            _pack = Task.Run(() => ShaderCache.PrepareModel(romfs, path));
+            _pack = Task.Run(() => ShaderCache.PrepareModel(romfs, path, sources));
         }
 
         if (!_pack.IsCompleted) return false;
