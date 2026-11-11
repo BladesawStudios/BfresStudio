@@ -44,11 +44,11 @@ public static class ScenePicker
             for (int m = 0; m < document.Models.Count; m++)
             {
                 IReadOnlyList<BoneData> bones = document.Models[m].Skeleton;
+                SkeletonLayout.Segment[] segments = SkeletonLayout.Build(bones, MaxBoneLength(document)).Segments;
                 for (int i = 0; i < bones.Count; i++)
                 {
-                    int parent = bones[i].Parent;
-                    bool hasParent = parent >= 0 && parent < bones.Count && parent != i;
-                    Vector3 a = hasParent ? bones[parent].Head : bones[i].Head, b = bones[i].Head;
+                    if (!bones[i].Visible) continue;
+                    Vector3 a = segments[i].Head, b = segments[i].Tail;
                     if (!Project(viewProjection, a, size, out Vector2 pa) || !Project(viewProjection, b, size, out Vector2 pb)) continue;
                     float along = Closest(pixel, pa, pb, out float distance);
                     if (distance >= best) continue;
@@ -61,6 +61,13 @@ public static class ScenePicker
         }
 
         return bone is not null ? new Pick(null, bone) : new Pick(shape, null);
+    }
+
+    /// <summary>The longest a bone is drawn: a seventh of the model's diagonal.</summary>
+    public static float MaxBoneLength(ModelDocument document)
+    {
+        (Vector3 min, Vector3 max) = document.Bounds;
+        return Math.Max((max - min).Length() * 0.15f, 0.01f);
     }
 
     private static Vector3 Unproject(in Matrix4x4 inverse, Vector3 ndc)

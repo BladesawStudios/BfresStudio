@@ -54,7 +54,8 @@ public sealed unsafe class SkeletonPass : IDisposable
     private readonly ShaderProgram _program;
     private readonly Dictionary<(int Model, int Bone), (int Face, int Edge, int Joint)> _ranges = [];
     private uint _faces, _edges, _joints, _faceBuffer, _edgeBuffer, _jointBuffer;
-    private int _faceCount, _edgeCount, _jointCount;
+    private int _faceCount, _edgeCount, _jointCount, _linkCount;
+    private uint _links, _linkBuffer;
 
     public SkeletonPass(GL gl)
     {
@@ -68,25 +69,40 @@ public sealed unsafe class SkeletonPass : IDisposable
     {
         Release();
         if (document is null) return;
-        List<float> faces = [], edges = [], joints = [];
+        List<float> faces = [], edges = [], joints = [], links = [];
+        float longest = ScenePicker.MaxBoneLength(document);
         for (int m = 0; m < document.Models.Count; m++)
         {
             IReadOnlyList<BoneData> bones = document.Models[m].Skeleton;
+            SkeletonLayout.Result layout = SkeletonLayout.Build(bones, longest);
             for (int i = 0; i < bones.Count; i++)
             {
                 int joint = joints.Count / 4;
+                // A bone marked invisible is left out of the picture; it can still be picked in the outliner.
+                if (!bones[i].Visible)
+                {
+                    _ranges[(m, i)] = (-1, -1, -1);
+                    continue;
+                }
+
                 Vertex4(joints, bones[i].Head, 1f);
-                int parent = bones[i].Parent;
-                if (parent < 0 || parent >= bones.Count || parent == i || (bones[parent].Head - bones[i].Head).LengthSquared() < 1e-10f)
+                SkeletonLayout.Segment s = layout.Segments[i];
+                if (!s.Drawn)
                 {
                     _ranges[(m, i)] = (-1, -1, joint);
                     continue;
                 }
 
                 _ranges[(m, i)] = (faces.Count / 4, edges.Count / 4, joint);
-                Bone(faces, edges, bones[parent].Head, bones[i].Head);
+                Bone(faces, edges, s.Head, s.Tail, longest);
             }
+
+            foreach ((int parent, int child) in layout.Links)
+                if (bones[parent].Visible && bones[child].Visible) Segment(links, bones[parent].Head, bones[child].Head);
         }
+
+        _linkCount = links.Count / 4;
+        (_links, _linkBuffer) = Upload(links);
 
         _faceCount = faces.Count / 4;
         _edgeCount = edges.Count / 4;
@@ -122,7 +138,7 @@ public sealed unsafe class SkeletonPass : IDisposable
                 Draw(_edges, PrimitiveType.Lines, Orange * 1.15f, 1f, range.Edge, EdgeVertices, 0f, false);
             }
 
-            Draw(_joints, PrimitiveType.Points, Orange, 1f, range.Joint, 1, 11f, true);
+            if (range.Joint >= 0) Draw(_joints, PrimitiveType.Points, Orange, 1f, range.Joint, 1, 10f, true);
         }
 
         _gl.DepthMask(true);
@@ -140,9 +156,10 @@ public sealed unsafe class SkeletonPass : IDisposable
 
     private void Everything(Vector3 color, float faceAlpha, float edgeAlpha, float jointAlpha)
     {
+        Draw(_links, PrimitiveType.Lines, color * 0.8f, faceAlpha * 1.6f, 0, _linkCount, 0f, false);
         Draw(_faces, PrimitiveType.Triangles, color, faceAlpha, 0, _faceCount, 0f, false);
         Draw(_edges, PrimitiveType.Lines, color * 1.1f, edgeAlpha, 0, _edgeCount, 0f, false);
-        Draw(_joints, PrimitiveType.Points, color, jointAlpha, 0, _jointCount, 6f, true);
+        Draw(_joints, PrimitiveType.Points, color, jointAlpha, 0, _jointCount, 4f, true);
     }
 
     private void Draw(uint vao, PrimitiveType primitive, Vector3 color, float alpha, int first, int count, float pointSize, bool round)
@@ -158,14 +175,14 @@ public sealed unsafe class SkeletonPass : IDisposable
 
     // An octahedron from the head to the tail: a square of four corners near the head, a face from each side of the square to each end, and the edges of those faces. The faces alternate in
     // lightness so the form reads.
-    private static void Bone(List<float> faces, List<float> edges, Vector3 head, Vector3 tail)
+    private static void Bone(List<float> faces, List<float> edges, Vector3 head, Vector3 tail, float longest)
     {
         Vector3 axis = tail - head;
         float length = axis.Length();
         axis /= length;
         Vector3 reference = MathF.Abs(axis.Y) < 0.95f ? Vector3.UnitY : Vector3.UnitX;
         Vector3 a = Vector3.Normalize(Vector3.Cross(axis, reference)), b = Vector3.Cross(axis, a);
-        float radius = length * 0.09f;
+        float radius = MathF.Min(length * 0.1f, longest * 0.02f);
         Vector3 waist = head + axis * length * 0.14f;
         Vector3[] corners = [waist + a * radius, waist + b * radius, waist - a * radius, waist - b * radius];
         for (int i = 0; i < 4; i++)
@@ -212,10 +229,10 @@ public sealed unsafe class SkeletonPass : IDisposable
 
     private void Release()
     {
-        foreach (uint vao in new[] { _faces, _edges, _joints }) if (vao != 0) _gl.DeleteVertexArray(vao);
-        foreach (uint buffer in new[] { _faceBuffer, _edgeBuffer, _jointBuffer }) if (buffer != 0) _gl.DeleteBuffer(buffer);
-        _faces = _edges = _joints = _faceBuffer = _edgeBuffer = _jointBuffer = 0;
-        _faceCount = _edgeCount = _jointCount = 0;
+        foreach (uint vao in new[] { _faces, _edges, _joints, _links }) if (vao != 0) _gl.DeleteVertexArray(vao);
+        foreach (uint buffer in new[] { _faceBuffer, _edgeBuffer, _jointBuffer, _linkBuffer }) if (buffer != 0) _gl.DeleteBuffer(buffer);
+        _faces = _edges = _joints = _links = _faceBuffer = _edgeBuffer = _jointBuffer = _linkBuffer = 0;
+        _faceCount = _edgeCount = _jointCount = _linkCount = 0;
         _ranges.Clear();
     }
 }

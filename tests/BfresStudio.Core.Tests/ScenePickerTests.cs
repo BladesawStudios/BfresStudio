@@ -36,7 +36,8 @@ public sealed class ScenePickerTests
     {
         BoneData root = new("root", -1, default, default, Vector3.One, new Vector3(-0.5f, 0, 1)), child = new("child", 0, default, default, Vector3.One, new Vector3(0.5f, 0, 1));
         Pick pick = ScenePicker.Pick(Document(root, child), Camera(), Size, new Vector2(100, 100), true);
-        Assert.Equal(new BoneSelection(0, 1), pick.Bone);
+        // The root's bone reaches to its child, so the span between them is the root's.
+        Assert.Equal(new BoneSelection(0, 0), pick.Bone);
         Assert.Null(pick.Shape);
     }
 
