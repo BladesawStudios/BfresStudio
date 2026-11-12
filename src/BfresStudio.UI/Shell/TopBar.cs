@@ -87,14 +87,21 @@ public sealed class TopBar(StudioState state)
         return quit;
     }
 
-    // A small cube: the three visible faces of a model's bounding box, in the accent colour.
+    // A monogram: a bold white B on a rounded accent square, lit a little from the top left.
     private static void Logo(ImDrawListPtr draw, Vector2 c)
     {
-        const float r = 8f;
-        Vector2 top = c + new Vector2(0, -r), upperRight = c + new Vector2(r * 0.87f, -r / 2f), lowerRight = c + new Vector2(r * 0.87f, r / 2f), bottom = c + new Vector2(0, r), lowerLeft = c + new Vector2(-r * 0.87f, r / 2f), upperLeft = c + new Vector2(-r * 0.87f, -r / 2f);
-        draw.AddConvexPolyFilled(ref new[] { top, upperRight, c, upperLeft }[0], 4, ImGui.GetColorU32(Theme.AccentHover));
-        draw.AddConvexPolyFilled(ref new[] { upperLeft, c, bottom, lowerLeft }[0], 4, ImGui.GetColorU32(Theme.Accent));
-        draw.AddConvexPolyFilled(ref new[] { c, upperRight, lowerRight, bottom }[0], 4, ImGui.GetColorU32(Theme.AccentActive));
+        const float half = 10f;
+        Vector2 min = c - new Vector2(half), max = c + new Vector2(half);
+        draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.AccentActive), 5f);
+        draw.AddRectFilled(min, max - new Vector2(1f), ImGui.GetColorU32(Theme.Accent), 5f);
+        draw.AddRectFilledMultiColor(min + new Vector2(1f), max - new Vector2(2f), ImGui.GetColorU32(Theme.AccentHover with { W = 0.55f }), 0u, 0u, 0u);
+        ImFontPtr font = ImGui.GetFont();
+        const float size = 15f;
+        Vector2 text = font.CalcTextSizeA(size, float.MaxValue, 0f, "B"), at = c - text / 2f + new Vector2(0f, 0.5f);
+        uint white = ImGui.GetColorU32(Theme.TextBright);
+        // The face has one weight, so the letter is drawn twice, a little apart, to make it bold.
+        draw.AddText(font, size, at, white, "B");
+        draw.AddText(font, size, at + new Vector2(0.7f, 0f), white, "B");
     }
 
     private void CaptionButtons(ImDrawListPtr draw, Vector2 origin, float width, float height)
