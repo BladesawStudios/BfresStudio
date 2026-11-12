@@ -22,7 +22,7 @@ public sealed class TopBar(StudioState state)
         Vector2 origin = ImGui.GetWindowPos();
         float height = rect.Height;
 
-        Logo(draw, origin + new Vector2(18f, height / 2f + 3f));
+        Logo(draw, origin + new Vector2(18f, height / 2f));
         ImGui.SetCursorPos(new Vector2(34, (height - ImGui.GetFrameHeight()) / 2f + 1f));
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(8, 2));
         ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 0);
@@ -87,17 +87,10 @@ public sealed class TopBar(StudioState state)
         return quit;
     }
 
-    // A small cube, the three visible faces of a model's bounding box in the accent colour, with two wisps of steam rising from it: the cafe in BinaryCafeRESource.
+    // A small cube: the three visible faces of a model's bounding box, in the accent colour.
     private static void Logo(ImDrawListPtr draw, Vector2 c)
     {
-        const float r = 7f;
-        uint steam = ImGui.GetColorU32(Theme.Text with { W = 0.7f });
-        for (int i = 0; i < 2; i++)
-        {
-            // Each wisp is an S: it leans one way, then the other, and the two are out of step.
-            float x = c.X + (i == 0 ? -2.6f : 2.6f), wiggle = i == 0 ? 2.2f : -2.2f, start = c.Y - r - 1.5f;
-            draw.AddBezierCubic(new Vector2(x, start), new Vector2(x + wiggle, start - 2.2f), new Vector2(x - wiggle, start - 4.2f), new Vector2(x, start - 6.5f), steam, 1.2f, 12);
-        }
+        const float r = 8f;
         Vector2 top = c + new Vector2(0, -r), upperRight = c + new Vector2(r * 0.87f, -r / 2f), lowerRight = c + new Vector2(r * 0.87f, r / 2f), bottom = c + new Vector2(0, r), lowerLeft = c + new Vector2(-r * 0.87f, r / 2f), upperLeft = c + new Vector2(-r * 0.87f, -r / 2f);
         draw.AddConvexPolyFilled(ref new[] { top, upperRight, c, upperLeft }[0], 4, ImGui.GetColorU32(Theme.AccentHover));
         draw.AddConvexPolyFilled(ref new[] { upperLeft, c, bottom, lowerLeft }[0], 4, ImGui.GetColorU32(Theme.Accent));
