@@ -56,7 +56,9 @@ public static class BfresImporter
         if (file.Platform == BfresPlatform.WiiU) throw new InvalidDataException("Wii U BFRES files are not supported yet; only the Switch layout is read.");
         List<ModelData> models = [.. file.Models.Select(m => Model(m.Value, names))];
         // Every texture the file carries is decoded so the Textures tab can show it; the albedo of a material that lives in the game's Tex folder is fetched too.
-        var wanted = models.SelectMany(m => m.Materials).Select(AlbedoPicker.Pick).OfType<string>().ToHashSet();
+        // Every texture a material names is wanted: the ones the file does not carry come from the game's Tex folder and are listed as shared.
+        var wanted = models.SelectMany(m => m.Materials).SelectMany(m => m.Textures).Select(t => t.Texture).Where(t => t.Length > 0 && !t.Equals("dummy", StringComparison.OrdinalIgnoreCase)).ToHashSet();
+        foreach (string albedo in models.SelectMany(m => m.Materials).Select(AlbedoPicker.Pick).OfType<string>()) wanted.Add(albedo);
         foreach (var embedded in file.ExternalFiles)
             if (BntxFile.IsBntx(embedded.Value.Data.Span))
                 try { foreach (BntxTexture texture in BntxFile.Load(embedded.Value.Data.Span).Textures) wanted.Add(texture.Name); }

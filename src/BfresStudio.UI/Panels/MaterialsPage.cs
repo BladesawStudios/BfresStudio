@@ -116,7 +116,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         ImDrawListPtr draw = ImGui.GetForegroundDrawList();
         Vector2 screen = ImGui.GetIO().DisplaySize;
         SamplerHint? hint = SamplerHints.Find(sampler);
-        string[] lines = [texture.Name, $"Sampler  {sampler}" + (hint is null ? "" : $"  ({hint.Title})"), $"{texture.Width} x {texture.Height}  {texture.Format}", $"{texture.MipCount} mip level(s)" + (texture.ArrayLength > 1 ? $", {texture.ArrayLength} layers" : "") + (texture.Depth > 1 ? $", depth {texture.Depth}" : "")];
+        string[] lines = [texture.Name, $"Sampler  {sampler}" + (hint is null ? "" : $"  ({hint.Title})"), $"{texture.Width} x {texture.Height}  {texture.Format}", (texture.Shared ? "In the game's Tex folder (other models may use it)" : "In this file") + $"  -  {texture.MipCount} mip level(s)" + (texture.ArrayLength > 1 ? $", {texture.ArrayLength} layers" : "") + (texture.Depth > 1 ? $", depth {texture.Depth}" : "")];
         float lineHeight = ImGui.GetTextLineHeightWithSpacing(), width = Box + 24f, height = Box + 24f + lines.Length * lineHeight + 8f;
         Vector2 min = (screen - new Vector2(width, height)) / 2f, max = min + new Vector2(width, height);
         draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Area with { W = 0.97f }), 8f);
@@ -171,6 +171,11 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
                     {
                         if (ImGui.Selectable(option.Name, option.Name == texture.Texture) && option.Name != texture.Texture) state.Edit(new SetMaterialTexture(picked.Model, picked.Material, slot, option.Name));
                         if (ImGui.IsItemHovered()) hovered = option;
+                        if (option.Shared)
+                        {
+                            Vector2 end = ImGui.GetItemRectMax();
+                            ImGui.GetWindowDrawList().AddText(new Vector2(end.X - ImGui.CalcTextSize("Tex folder").X - 8f, ImGui.GetItemRectMin().Y + 1f), ImGui.GetColorU32(Theme.TextDim), "Tex folder");
+                        }
                     }
 
                 if (hovered is { } look) FloatingTexture(look, texture.Sampler);

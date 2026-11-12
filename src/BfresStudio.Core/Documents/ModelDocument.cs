@@ -54,4 +54,4 @@ public sealed record MaterialData(string Name, string ShaderArchive, string Shad
 /// <summary>One texture a material uses: the shader's sampler name and the texture it is bound to.</summary>
 public sealed record MaterialTexture(string Sampler, string Texture);
 
-public sealed record TextureInfo(string Name, string Format, int Width, int Height, int Depth, int ArrayLength, int MipCount);
+public sealed record TextureInfo(string Name, string Format, int Width, int Height, int Depth, int ArrayLength, int MipCount, bool Shared = false);

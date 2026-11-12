@@ -52,9 +52,11 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
     private void ExportRow(ModelDocument document)
     {
         bool picked = state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count;
-        ImGui.BeginDisabled(document.Editor is null || !picked);
+        bool carried = picked && !document.Textures[state.SelectedTexture].Shared;
+        ImGui.BeginDisabled(document.Editor is null || !carried);
         if (ImGui.Button("Export Selected...")) state.RequestExportImages(false);
         ImGui.EndDisabled();
+        if (picked && !carried && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This texture is in the game's Tex folder, not in this file; export it from there.");
         ImGui.SameLine();
         ImGui.BeginDisabled(document.Editor is null || document.Textures.Count == 0);
         if (ImGui.Button("Export All...")) state.RequestExportImages(true);
@@ -96,7 +98,8 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         Image(draw, texture, min, max, 4f);
         if (picked) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Accent), Theme.WidgetRounding, ImDrawFlags.None, 2f);
         else if (hot) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Hex(0x6a6a6a)), Theme.WidgetRounding, ImDrawFlags.None, 1f);
-        if (hot) ImGui.SetTooltip($"{texture.Name}\n{texture.Width} x {texture.Height}  {texture.Format}");
+        if (texture.Shared) draw.AddText(min + new Vector2(5f, 3f), ImGui.GetColorU32(Theme.TextDim), "Tex folder");
+        if (hot) ImGui.SetTooltip($"{texture.Name}\n{texture.Width} x {texture.Height}  {texture.Format}" + (texture.Shared ? "\nIn the game's Tex folder" : ""));
         if (clicked) state.SelectedTexture = picked ? -1 : index;
     }
 
@@ -136,6 +139,12 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         using Section section = Section.Begin("Details");
         if (!section.Open) return;
         Props.Clipped("Name", texture.Name);
+        if (texture.Shared)
+        {
+            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.8f, 0.4f, 1f));
+            ImGui.TextWrapped("This texture is not stored in this file: it is read from the game's Tex folder by name, and other models may use the same texture (the Cmn textures are shared by many). Making a game file with this name and putting it in the game changes every model that uses it, not just this one.");
+            ImGui.PopStyleColor();
+        }
         Props.Value("Format", texture.Format);
         Props.Value("Size", $"{texture.Width} x {texture.Height}");
         if (texture.Depth > 1) Props.Value("Depth", texture.Depth.ToString());

@@ -42,7 +42,7 @@ public static class TextureLoader
                 {
                     foreach (BntxTexture texture in BntxFile.Load(data).Textures.Where(t => t.Name == name || wanted.Contains(t.Name)))
                     {
-                        infos.Add(new TextureInfo(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount));
+                        infos.Add(new TextureInfo(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount, Shared: true));
                         if (images.All(i => i.Name != texture.Name) && Decode(texture) is { } image) images.Add(image);
                     }
                 }
