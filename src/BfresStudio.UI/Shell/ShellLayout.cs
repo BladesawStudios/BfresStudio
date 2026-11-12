@@ -12,7 +12,8 @@ public sealed class ShellLayout
 {
     private const float MinSide = 180f, MaxSide = 520f, MinViewport = 320f, Hit = 6f;
 
-    private float _left = 270f, _right = 320f;
+    // The widths the user chose (or the defaults). A small window squeezes the sides for as long as it is small, but never changes these, so the sides come back when the window grows.
+    private float _left = 300f, _right = 360f;
 
     public Rect TopBar { get; private set; }
 
@@ -30,25 +31,26 @@ public sealed class ShellLayout
         float height = bottom - top - gap, available = window.X - gap * 4f;
         _left = Math.Clamp(_left, MinSide, MaxSide);
         _right = Math.Clamp(_right, MinSide, MaxSide);
-        float overflow = _left + _right + MinViewport - available;
+        float left = _left, right = _right, overflow = left + right + MinViewport - available;
         if (overflow > 0f)
         {
-            _left = Math.Max(MinSide, _left - overflow / 2f);
-            _right = Math.Max(MinSide, _right - overflow / 2f);
+            left = Math.Max(MinSide, left - overflow / 2f);
+            right = Math.Max(MinSide, right - overflow / 2f);
         }
 
-        float viewport = Math.Max(available - _left - _right, 1f);
+        float viewport = Math.Max(available - left - right, 1f);
         TopBar = new Rect(0, 0, window.X, top);
         StatusBar = new Rect(0, bottom, window.X, Theme.StatusHeight);
-        Left = new Rect(gap, top, _left, height);
-        Viewport = new Rect(gap * 2f + _left, top, viewport, height);
-        Right = new Rect(gap * 3f + _left + viewport, top, _right, height);
-        Drag(Left, ref _left, 1f);
-        Drag(Right, ref _right, -1f);
+        Left = new Rect(gap, top, left, height);
+        Viewport = new Rect(gap * 2f + left, top, viewport, height);
+        Right = new Rect(gap * 3f + left + viewport, top, right, height);
+        // Dragging moves from the width the area has now, so a squeezed side follows the pointer instead of jumping back to its chosen width.
+        if (Drag(Left, ref left, 1f)) _left = left;
+        if (Drag(Right, ref right, -1f)) _right = right;
     }
 
     // The gap just outside an area's inner edge is the handle; direction says which way the mouse must move to widen the area.
-    private static void Drag(Rect area, ref float width, float direction)
+    private static bool Drag(Rect area, ref float width, float direction)
     {
         float edge = direction > 0f ? area.X + area.Width : area.X;
         Rect handle = new(edge - Hit, area.Y, Hit * 2f, area.Height);
@@ -60,9 +62,11 @@ public sealed class ShellLayout
         ImGui.Begin(id, ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoBackground);
         ImGui.InvisibleButton("##drag", handle.Size);
         if (ImGui.IsItemHovered() || ImGui.IsItemActive()) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEW);
-        if (ImGui.IsItemActive()) width += ImGui.GetIO().MouseDelta.X * direction;
+        bool moved = ImGui.IsItemActive();
+        if (moved) width += ImGui.GetIO().MouseDelta.X * direction;
         ImGui.End();
         ImGui.PopStyleColor();
         ImGui.PopStyleVar();
+        return moved;
     }
 }
