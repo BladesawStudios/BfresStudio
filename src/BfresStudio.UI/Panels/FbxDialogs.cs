@@ -16,7 +16,7 @@ namespace BfresStudio.UI;
 public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : IDisposable
 {
     private const string ImportTitle = "Import FBX", ExportTitle = "Export FBX";
-    private static readonly string[] Turns = ["Not turned", "Turn +90 degrees about X", "Turn -90 degrees about X"];
+    private static readonly string[] Turns = ["Not turned", "Turn +90 degrees about X", "Turn -90 degrees about X", "Turn 180 degrees about X"];
     private static readonly string[] Looks = ["Material colours", "Textured", "Clay"];
 
     private FbxSource? _source;
@@ -24,9 +24,9 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
     private string? _error;
     private int _turn;
     private float _scale = 1f;
-    private bool _flipV = true, _useSkeleton = true, _replace, _opened, _exportSkeleton = true, _exportTextures = true, _exportOpened, _showBones = true;
+    private bool _flipV = true, _leaves = true, _useSkeleton = true, _replace, _opened, _exportSkeleton = true, _exportTextures = true, _exportOpened, _showBones = true;
     private int _rigidBone, _look;
-    private (int Turn, float Scale, bool Flip) _readWith;
+    private (int Turn, float Scale, bool Flip, bool Leaves) _readWith;
     private bool[] _include = [];
     private int[] _material = [];
 
@@ -158,12 +158,12 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
 
     private void Read(ModelDocument document)
     {
-        (int, float, bool) now = (_turn, _scale, _flipV);
+        (int, float, bool, bool) now = (_turn, _scale, _flipV, _leaves);
         if (_imported is not null && now == _readWith) return;
         _readWith = now;
         try
         {
-            _imported = FbxImport.Read(_source!.Bytes, _source.Name, new ModelImportOptions(ScaleMultiplier: _scale, RotateXDegrees: _turn switch { 1 => 90f, 2 => -90f, _ => 0f }, FlipV: _flipV));
+            _imported = FbxImport.Read(_source!.Bytes, _source.Name, new ModelImportOptions(ScaleMultiplier: _scale, RotateXDegrees: _turn switch { 1 => 90f, 2 => -90f, 3 => 180f, _ => 0f }, FlipV: _flipV, RemoveLeafBones: _leaves));
             _error = null;
             if (_include.Length != _imported.Meshes.Count)
             {
@@ -193,6 +193,9 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
         ImGui.SameLine();
         ImGui.Checkbox("Flip V", ref _flipV);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("FBX measures the texture's V from the bottom and the game from the top; leave this on unless the pictures come out upside down.");
+        ImGui.SameLine();
+        ImGui.Checkbox("Drop leaf bones", ref _leaves);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Exporters add an end bone to each chain (named ..._end); this leaves them out. The file's own units are converted by itself, so no export setting is needed.");
         ImGui.Separator();
     }
 

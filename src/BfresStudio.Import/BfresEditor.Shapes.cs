@@ -156,6 +156,12 @@ public sealed partial class BfresEditor
         Add("_p0", GX2AttribFormat.Format_32_32_32_Single, 12, Floats(positions));
         Add("_n0", GX2AttribFormat.Format_32_32_32_Single, 12, Floats(normals));
         Add("_u0", GX2AttribFormat.Format_32_32_Single, 8, Floats(uvs));
+        // The game's shaders also read a tangent (for normal maps) and, on most models, a vertex colour that multiplies the light; read as zeros they draw black, so make a tangent from the
+        // texture coordinates and give the colours the template shape has full white.
+        Add("_t0", GX2AttribFormat.Format_32_32_32_32_Single, 16, Floats(Tangents(positions, normals, uvs, source.Indices)));
+        // With no shape left to copy from (a replaced model), both colour sets the game uses are given.
+        foreach (string colour in bufferTemplate is null ? ["_c0", "_c1"] : bufferTemplate.Attributes.Keys.Where(k => k.StartsWith("_c", StringComparison.Ordinal)))
+            Add(colour, GX2AttribFormat.Format_8_8_8_8_UNorm, 4, Enumerable.Repeat((byte)255, count * 4).ToArray());
         if (skinned)
         {
             Add("_i0", GX2AttribFormat.Format_8_8_8_8_UInt, 4, indexBytes!);
@@ -202,6 +208,37 @@ public sealed partial class BfresEditor
         }
 
         return -1;
+    }
+
+    // One tangent (xyz, handedness in w) per vertex: the direction U grows along the surface, made square to the normal.
+    private static float[] Tangents(float[] positions, float[] normals, float[] uvs, uint[] indices)
+    {
+        int count = positions.Length / 3;
+        Vector3[] sum = new Vector3[count];
+        for (int t = 0; t + 2 < indices.Length; t += 3)
+        {
+            int a = (int)indices[t], b = (int)indices[t + 1], c = (int)indices[t + 2];
+            Vector3 p0 = new(positions[a * 3], positions[a * 3 + 1], positions[a * 3 + 2]);
+            Vector3 e1 = new Vector3(positions[b * 3], positions[b * 3 + 1], positions[b * 3 + 2]) - p0, e2 = new Vector3(positions[c * 3], positions[c * 3 + 1], positions[c * 3 + 2]) - p0;
+            float du1 = uvs[b * 2] - uvs[a * 2], dv1 = uvs[b * 2 + 1] - uvs[a * 2 + 1], du2 = uvs[c * 2] - uvs[a * 2], dv2 = uvs[c * 2 + 1] - uvs[a * 2 + 1];
+            float det = du1 * dv2 - du2 * dv1;
+            if (MathF.Abs(det) < 1e-12f) continue;
+            Vector3 tangent = (e1 * dv2 - e2 * dv1) / det;
+            sum[a] += tangent;
+            sum[b] += tangent;
+            sum[c] += tangent;
+        }
+
+        float[] result = new float[count * 4];
+        for (int v = 0; v < count; v++)
+        {
+            Vector3 n = new(normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]), t = sum[v] - n * Vector3.Dot(n, sum[v]);
+            if (t.LengthSquared() < 1e-12f) t = MathF.Abs(n.X) < 0.9f ? Vector3.Cross(n, Vector3.UnitX) : Vector3.Cross(n, Vector3.UnitY);
+            t = t.LengthSquared() < 1e-12f ? Vector3.UnitX : Vector3.Normalize(t);
+            (result[v * 4], result[v * 4 + 1], result[v * 4 + 2], result[v * 4 + 3]) = (t.X, t.Y, t.Z, 1f);
+        }
+
+        return result;
     }
 
     private static byte[] Floats(float[] values)
