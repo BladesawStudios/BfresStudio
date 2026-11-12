@@ -115,7 +115,8 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         const float Box = 360f;
         ImDrawListPtr draw = ImGui.GetForegroundDrawList();
         Vector2 screen = ImGui.GetIO().DisplaySize;
-        string[] lines = [texture.Name, $"Sampler  {sampler}", $"{texture.Width} x {texture.Height}  {texture.Format}", $"{texture.MipCount} mip level(s)" + (texture.ArrayLength > 1 ? $", {texture.ArrayLength} layers" : "") + (texture.Depth > 1 ? $", depth {texture.Depth}" : "")];
+        SamplerHint? hint = SamplerHints.Find(sampler);
+        string[] lines = [texture.Name, $"Sampler  {sampler}" + (hint is null ? "" : $"  ({hint.Title})"), $"{texture.Width} x {texture.Height}  {texture.Format}", $"{texture.MipCount} mip level(s)" + (texture.ArrayLength > 1 ? $", {texture.ArrayLength} layers" : "") + (texture.Depth > 1 ? $", depth {texture.Depth}" : "")];
         float lineHeight = ImGui.GetTextLineHeightWithSpacing(), width = Box + 24f, height = Box + 24f + lines.Length * lineHeight + 8f;
         Vector2 min = (screen - new Vector2(width, height)) / 2f, max = min + new Vector2(width, height);
         draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Area with { W = 0.97f }), 8f);
@@ -156,6 +157,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);
             ImGui.TextUnformatted(texture.Sampler);
             ImGui.PopStyleColor();
+            if (ImGui.IsItemHovered() && SamplerHints.Find(texture.Sampler) is { } hint) ImGui.SetTooltip($"{hint.Title}\n\n{hint.Meaning}\n\n{hint.Basis}");
             ImGui.SameLine(Theme.LabelWidth);
             // The slot's texture is chosen from the file's own, which is how a texture just added is plugged in; a name the file does not carry is kept as it is.
             ImGui.SetNextItemWidth(-1);

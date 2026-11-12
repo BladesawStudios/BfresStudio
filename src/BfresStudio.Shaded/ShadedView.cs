@@ -487,13 +487,20 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         public void Hide(IReadOnlySet<string> hiddenMaterials, IReadOnlySet<string> shapes) =>
             _visible = hiddenMaterials.Count == 0 && _model.Shapes.All(s => shapes.Contains(s.Name))
                 ? null
-                : new ModelResources(_model.Name, _model.Skeleton, [.. _model.Shapes.Where(s => shapes.Contains(s.Name) && !hiddenMaterials.Contains(_model.Materials[s.MaterialIndex].Name))], _model.Materials);
+                : new ModelResources(_model.Name, _model.Skeleton, [.. _model.Shapes.Where(s => shapes.Contains(s.Name) && !hiddenMaterials.Contains(MaterialName(s.MaterialIndex)))], _model.Materials);
+
+        // The prepared model names its materials "<model>/<material>"; the document knows them by the part after the slash.
+        private string MaterialName(int index)
+        {
+            string full = _model.Materials[index].Name, prefix = _model.Name + "/";
+            return full.StartsWith(prefix, StringComparison.Ordinal) ? full[prefix.Length..] : full;
+        }
 
         /// <summary>The position in the prepared model of the material of this name, or -1.</summary>
         public int MaterialIndexOf(string name)
         {
             for (int i = 0; i < _model.Materials.Count; i++)
-                if (_model.Materials[i].Name == name) return i;
+                if (MaterialName(i) == name) return i;
             return -1;
         }
 

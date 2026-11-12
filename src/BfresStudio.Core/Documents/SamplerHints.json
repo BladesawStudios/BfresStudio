@@ -1,0 +1,904 @@
+{
+ "note": "What the games' material samplers hold. A sampler is named <stem><layer>, with an optional leading underscore (_a0 is albedo layer 0). Built from every model of Ocarina of Time (Switch 2) and Tears of the Kingdom by tests/BfresStudio.Import.Tests/SamplerSurveyTests.cs; uses counts materials, textureSuffixes are what the textures put in the sampler end in.",
+ "hints": [
+  {
+   "stem": "a",
+   "examples": [
+    "_a0",
+    "_a1",
+    "_a2",
+    "_a4"
+   ],
+   "title": "Albedo",
+   "meaning": "Base colour (sRGB). The number is the layer: 0 is the main colour, 1 and up are further layers the shader blends in by vertex colour or a mask. Its alpha is opacity or a cutout mask when the material uses alpha.",
+   "basis": "Textures end in _Alb; chosen by ns_albedo_select / ns_texture0_sampler.",
+   "uses": {
+    "OOT": 26262,
+    "TotK": 63971
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Alb",
+     "Alb.",
+     "Gn",
+     "MaterialAlb"
+    ],
+    "TotK": [
+     "Alb",
+     "Alb.",
+     "Tree1Alb",
+     "Tree3Alb"
+    ]
+   }
+  },
+  {
+   "stem": "n",
+   "examples": [
+    "_n0",
+    "_n1",
+    "_n2",
+    "n0"
+   ],
+   "title": "Normal map",
+   "meaning": "Tangent-space normal map for surface bumps. Layer 1 and up are detail normals blended with the first.",
+   "basis": "Textures end in _Nrm; ns_normal_map_select picks it.",
+   "uses": {
+    "OOT": 29333,
+    "TotK": 49756
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Nrm",
+     "Nrm.",
+     "MaterialCmb",
+     "Gn"
+    ],
+    "TotK": [
+     "Nrm",
+     "Tree3NrmTrs",
+     "Tree1NrmTrs",
+     "Tree0NrmTrs"
+    ]
+   }
+  },
+  {
+   "stem": "bake",
+   "examples": [
+    "bake0",
+    "bake1"
+   ],
+   "title": "Baked lighting",
+   "meaning": "Placeholder for lighting baked into the level: bake0 is the occlusion and bake1 the light. The game replaces the default with the level's own; it is not part of the model.",
+   "basis": "Textures are BakeDefault and BakeLightDefault.",
+   "uses": {
+    "OOT": 26746,
+    "TotK": 32683
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "BakeDefault",
+     "BakeLightDefault"
+    ],
+    "TotK": [
+     "BakeDefault"
+    ]
+   }
+  },
+  {
+   "stem": "rgh",
+   "examples": [
+    "_rgh0",
+    "_rgh1",
+    "rgh0"
+   ],
+   "title": "Roughness",
+   "meaning": "Roughness of the surface: white is rough and matte, black is smooth and shiny. One greyscale channel.",
+   "basis": "Textures end in _Rgh; ns_roughness_select=2 selects it (about 14,000 OOT materials).",
+   "uses": {
+    "OOT": 15260,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Rgh",
+     "Rgh.",
+     "RAH",
+     "Spm"
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "rah",
+   "examples": [
+    "_rah1",
+    "_rah0"
+   ],
+   "title": "Roughness, AO, Height (packed)",
+   "meaning": "One texture carrying roughness, ambient occlusion and height in separate channels, in place of three. The channel order follows the name: R, A, H.",
+   "basis": "Textures end in _RAH; ns_roughness_select=1 and ns_normal_map_select=6 select it.",
+   "uses": {
+    "OOT": 9457,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "RAH",
+     "Rgh",
+     "RMH"
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "gn",
+   "examples": [
+    "_gn0",
+    "_gn1",
+    "_gn3",
+    "_gn2"
+   ],
+   "title": "General-purpose map",
+   "meaning": "A free-use texture. Each material decides what its channels are: ambient occlusion, thickness, height, a mask or a second roughness are all seen. Look at the texture name and the material options to tell.",
+   "basis": "Textures are named _Gn, _AO, _Hdr and others.",
+   "uses": {
+    "OOT": 3772,
+    "TotK": 2417
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Gn",
+     "AO",
+     "Alb",
+     "Hdr"
+    ],
+    "TotK": [
+     "Gn",
+     "Lumberjack",
+     "Him",
+     "Alb"
+    ]
+   }
+  },
+  {
+   "stem": "mt",
+   "examples": [
+    "_mt0",
+    "_mt1",
+    "mt0"
+   ],
+   "title": "Metalness",
+   "meaning": "How metallic each texel is: white is bare metal, black is non-metal.",
+   "basis": "Textures end in _Mtl; ns_metalness_select=3 selects it in every material that has it.",
+   "uses": {
+    "OOT": 3264,
+    "TotK": 2072
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Mtl",
+     "Gn",
+     "Mtl."
+    ],
+    "TotK": [
+     "Mtl",
+     "Spm"
+    ]
+   }
+  },
+  {
+   "stem": "tma",
+   "examples": [
+    "tma"
+   ],
+   "title": "Terrain material albedo",
+   "meaning": "Terrain sampler: array of the albedo of the terrain materials.",
+   "basis": "Textures are MaterialAlb.",
+   "uses": {
+    "OOT": 0,
+    "TotK": 5328
+   },
+   "textureSuffixes": {
+    "OOT": [],
+    "TotK": [
+     "MaterialAlb"
+    ]
+   }
+  },
+  {
+   "stem": "tmc",
+   "examples": [
+    "tmc"
+   ],
+   "title": "Terrain material combined",
+   "meaning": "Terrain sampler: array of the combined normal / roughness maps of the terrain materials.",
+   "basis": "Textures are MaterialCmb.",
+   "uses": {
+    "OOT": 0,
+    "TotK": 3580
+   },
+   "textureSuffixes": {
+    "OOT": [],
+    "TotK": [
+     "MaterialCmb"
+    ]
+   }
+  },
+  {
+   "stem": "e",
+   "examples": [
+    "_e0",
+    "_e1",
+    "e0",
+    "_e2"
+   ],
+   "title": "Emission",
+   "meaning": "Glow, older naming: the texture is an emission colour (_Emc) or an emission mask (_Emm) depending on the material.",
+   "basis": "Textures end in _Emc or _Emm.",
+   "uses": {
+    "OOT": 445,
+    "TotK": 2915
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Emc",
+     "Hdr",
+     "Emm",
+     "Emc."
+    ],
+    "TotK": [
+     "Emm",
+     "Emc",
+     "Fx",
+     "Alb"
+    ]
+   }
+  },
+  {
+   "stem": "s",
+   "examples": [
+    "_s0",
+    "_s1",
+    "s0"
+   ],
+   "title": "Specular mask",
+   "meaning": "Mask of the specular highlights.",
+   "basis": "Textures end in _Spm (TotK).",
+   "uses": {
+    "OOT": 0,
+    "TotK": 3297
+   },
+   "textureSuffixes": {
+    "OOT": [],
+    "TotK": [
+     "Spm"
+    ]
+   }
+  },
+  {
+   "stem": "ao",
+   "examples": [
+    "_ao0",
+    "_ao1",
+    "ao0"
+   ],
+   "title": "Ambient occlusion",
+   "meaning": "Baked shadowing of crevices, multiplied into the ambient light.",
+   "basis": "Textures end in _AO; ns_ao_select=7 selects it.",
+   "uses": {
+    "OOT": 2099,
+    "TotK": 624
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "AO",
+     "AO.",
+     "Gn",
+     "Rgh"
+    ],
+    "TotK": [
+     "AO",
+     "Gn"
+    ]
+   }
+  },
+  {
+   "stem": "ec",
+   "examples": [
+    "_ec0",
+    "_ec1",
+    "_ec2"
+   ],
+   "title": "Emission colour",
+   "meaning": "Colour the surface glows with.",
+   "basis": "Textures end in _Emc; ns_emission_select=3 selects it.",
+   "uses": {
+    "OOT": 1204,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Emc",
+     "Gn",
+     "Emc.",
+     "Alb"
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "fx",
+   "examples": [
+    "_fx0",
+    "_fx1",
+    "fx0"
+   ],
+   "title": "Effect map",
+   "meaning": "Effect layer for glow, scrolling or masked overlays on effect-style materials.",
+   "basis": "Textures end in _Fx.",
+   "uses": {
+    "OOT": 818,
+    "TotK": 295
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Fx"
+    ],
+    "TotK": [
+     "Fx"
+    ]
+   }
+  },
+  {
+   "stem": "rmh",
+   "examples": [
+    "_rmh0",
+    "_rmh1"
+   ],
+   "title": "Roughness, Metalness, Height (packed)",
+   "meaning": "Roughness, metalness and height in separate channels of one texture, in the order of the name: R, M, H.",
+   "basis": "Textures end in _RMH.",
+   "uses": {
+    "OOT": 842,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "RMH"
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "em",
+   "examples": [
+    "_em0",
+    "_em1",
+    "em0"
+   ],
+   "title": "Emission mask",
+   "meaning": "Where and how strongly the surface glows, usually a greyscale mask that scales a colour set in the material.",
+   "basis": "Textures end in _Emm / _EmmMsk.",
+   "uses": {
+    "OOT": 390,
+    "TotK": 201
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Emm",
+     "Thc",
+     "Emm.",
+     "Emc"
+    ],
+    "TotK": [
+     "EmmMsk",
+     "Emc",
+     "Emm"
+    ]
+   }
+  },
+  {
+   "stem": "ms",
+   "examples": [
+    "_ms0",
+    "_ms1"
+   ],
+   "title": "Mask",
+   "meaning": "General mask that picks where an effect of the material applies.",
+   "basis": "Textures end in _Msk (TotK).",
+   "uses": {
+    "OOT": 0,
+    "TotK": 553
+   },
+   "textureSuffixes": {
+    "OOT": [],
+    "TotK": [
+     "Msk"
+    ]
+   }
+  },
+  {
+   "stem": "i",
+   "examples": [
+    "_i0",
+    "i0",
+    "_i1"
+   ],
+   "title": "Indirect map",
+   "meaning": "Indirect texture used to distort or offset another lookup (refraction, heat haze).",
+   "basis": "Textures end in _Ind.",
+   "uses": {
+    "OOT": 83,
+    "TotK": 468
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Ind"
+    ],
+    "TotK": [
+     "Ind"
+    ]
+   }
+  },
+  {
+   "stem": "th",
+   "examples": [
+    "_th0"
+   ],
+   "title": "Thickness",
+   "meaning": "How thick the object is for light passing through it (leaves, cloth, wax): drives translucency.",
+   "basis": "Textures end in _Thc; ns_transmission_thickness_select=200 selects it.",
+   "uses": {
+    "OOT": 549,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Thc",
+     "Gn",
+     "Thc."
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "cm",
+   "examples": [
+    "_cm0",
+    "_cm1",
+    "_cm2"
+   ],
+   "title": "Colour mask",
+   "meaning": "Marks regions that are tinted by a colour set in the material or at run time (dyed cloth, paint).",
+   "basis": "Textures end in _ClrMsk / _ClrMak (TotK).",
+   "uses": {
+    "OOT": 0,
+    "TotK": 534
+   },
+   "textureSuffixes": {
+    "OOT": [],
+    "TotK": [
+     "",
+     "ClrMsk",
+     "ClrMak"
+    ]
+   }
+  },
+  {
+   "stem": "ta",
+   "examples": [
+    "ta"
+   ],
+   "title": "Terrain material albedo",
+   "meaning": "Terrain sampler: array of the albedo of the terrain materials.",
+   "basis": "Textures are MaterialAlb.",
+   "uses": {
+    "OOT": 419,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "MaterialAlb"
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "tc",
+   "examples": [
+    "tc"
+   ],
+   "title": "Terrain material combined",
+   "meaning": "Terrain sampler: array of the combined normal / roughness maps of the terrain materials.",
+   "basis": "Textures are MaterialCmb.",
+   "uses": {
+    "OOT": 415,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "MaterialCmb"
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "z",
+   "examples": [
+    "_z0"
+   ],
+   "title": "Z map",
+   "meaning": "Extra mask. Holds a transmission map (_Trs) or a general mask (_Gn) depending on the material.",
+   "basis": "Textures end in _Trs or _Gn.",
+   "uses": {
+    "OOT": 138,
+    "TotK": 171
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Gn",
+     "Trs"
+    ],
+    "TotK": [
+     "Trs"
+    ]
+   }
+  },
+  {
+   "stem": "slt",
+   "examples": [
+    "_slt0"
+   ],
+   "title": "Slt map",
+   "meaning": "Unknown. A mask texture named Slt, used by a few hundred OOT materials.",
+   "basis": "Textures end in _Slt.",
+   "uses": {
+    "OOT": 235,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Slt"
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "sd",
+   "examples": [
+    "_sd0"
+   ],
+   "title": "Second albedo",
+   "meaning": "A second base colour texture, used by the material as a decal or secondary layer.",
+   "basis": "Textures end in _Alb (TotK).",
+   "uses": {
+    "OOT": 0,
+    "TotK": 196
+   },
+   "textureSuffixes": {
+    "OOT": [],
+    "TotK": [
+     "Alb"
+    ]
+   }
+  },
+  {
+   "stem": "sampler",
+   "examples": [
+    "sampler0",
+    "sampler1",
+    "sampler2",
+    "sampler3"
+   ],
+   "title": "System sampler",
+   "meaning": "A sampler of a system shader (noise, lookup tables, scene colour and depth). The number is the slot; the textures are not part of the model.",
+   "basis": "system_shading models.",
+   "uses": {
+    "OOT": 7,
+    "TotK": 178
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "FoliageDitherMask"
+    ],
+    "TotK": [
+     "Gn",
+     "noise",
+     "",
+     "Alb"
+    ]
+   }
+  },
+  {
+   "stem": "hgt",
+   "examples": [
+    "_hgt0",
+    "_hgt1"
+   ],
+   "title": "Height",
+   "meaning": "Height of the surface for parallax or for blending layers.",
+   "basis": "Textures end in _Hgt.",
+   "uses": {
+    "OOT": 174,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Hgt",
+     "Alb",
+     "Rgh",
+     "AO"
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "fzn",
+   "examples": [
+    "_fzn0"
+   ],
+   "title": "Frost normal",
+   "meaning": "Normal map of the frozen / frosted state of the material.",
+   "basis": "Textures end in _Fzn; read together with _fzm.",
+   "uses": {
+    "OOT": 148,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Fzn",
+     "Fzn."
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "tera_height",
+   "examples": [
+    "tera_height",
+    "tera_height2"
+   ],
+   "title": "Terrain height",
+   "meaning": "Terrain system sampler for height.",
+   "basis": "Terrain shading models only.",
+   "uses": {
+    "OOT": 16,
+    "TotK": 45
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "MaterialAlb"
+    ],
+    "TotK": [
+     "MaterialAlb",
+     "WaterAlb",
+     "Alb",
+     "GrassCrossAlb"
+    ]
+   }
+  },
+  {
+   "stem": "trs",
+   "examples": [
+    "_trs0"
+   ],
+   "title": "Transmission",
+   "meaning": "How much light passes through.",
+   "basis": "Textures end in _Trs.",
+   "uses": {
+    "OOT": 37,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Trs"
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "tera_normal",
+   "examples": [
+    "tera_normal"
+   ],
+   "title": "Terrain normal",
+   "meaning": "Terrain system sampler for normals.",
+   "basis": "Terrain shading models only.",
+   "uses": {
+    "OOT": 8,
+    "TotK": 20
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "MaterialAlb"
+    ],
+    "TotK": [
+     "MaterialAlb",
+     "GrassCrossAlb",
+     "GrassBladeAlb",
+     "FlowerNormalAlb"
+    ]
+   }
+  },
+  {
+   "stem": "tgt",
+   "examples": [
+    "_tgt0"
+   ],
+   "title": "Tangent / anisotropy direction",
+   "meaning": "Direction map for anisotropic highlights (brushed metal, hair, satin).",
+   "basis": "Textures end in _Tgt; ns_aniso_specular_* options.",
+   "uses": {
+    "OOT": 23,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Tgt"
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "ind",
+   "examples": [
+    "_ind0"
+   ],
+   "title": "Indirect map",
+   "meaning": "Indirect texture used to distort or offset another lookup (refraction, heat haze).",
+   "basis": "Textures end in _Ind.",
+   "uses": {
+    "OOT": 0,
+    "TotK": 22
+   },
+   "textureSuffixes": {
+    "OOT": [],
+    "TotK": [
+     "Ind"
+    ]
+   }
+  },
+  {
+   "stem": "tera_bake",
+   "examples": [
+    "tera_bake"
+   ],
+   "title": "Terrain bake",
+   "meaning": "Terrain baked lighting.",
+   "basis": "Terrain shading models only.",
+   "uses": {
+    "OOT": 0,
+    "TotK": 20
+   },
+   "textureSuffixes": {
+    "OOT": [],
+    "TotK": [
+     "MaterialAlb",
+     "GrassCrossAlb",
+     "GrassBladeAlb",
+     "FlowerNormalAlb"
+    ]
+   }
+  },
+  {
+   "stem": "tera_material",
+   "examples": [
+    "tera_material"
+   ],
+   "title": "Terrain materials",
+   "meaning": "Terrain system sampler for the material arrays.",
+   "basis": "Terrain shading models only.",
+   "uses": {
+    "OOT": 8,
+    "TotK": 8
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "MaterialAlb"
+    ],
+    "TotK": [
+     "MaterialAlb"
+    ]
+   }
+  },
+  {
+   "stem": "fzm",
+   "examples": [
+    "_fzm0"
+   ],
+   "title": "Frost mask",
+   "meaning": "Mask for where the frozen / frosted state shows.",
+   "basis": "Textures end in _Fzm.",
+   "uses": {
+    "OOT": 14,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Fzm",
+     "Fzm."
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "wind_lut",
+   "examples": [
+    "wind_lut"
+   ],
+   "title": "Wind lookup",
+   "meaning": "Lookup table for the wind sway of grass and trees.",
+   "basis": "Grass shading models.",
+   "uses": {
+    "OOT": 0,
+    "TotK": 8
+   },
+   "textureSuffixes": {
+    "OOT": [],
+    "TotK": [
+     "GrassCrossAlb",
+     "GrassBladeAlb",
+     "FlowerLongAlb",
+     "FlowerNormalAlb"
+    ]
+   }
+  },
+  {
+   "stem": "tera_custom",
+   "examples": [
+    "tera_custom"
+   ],
+   "title": "Terrain custom",
+   "meaning": "Terrain custom data map.",
+   "basis": "Terrain shading models only.",
+   "uses": {
+    "OOT": 8,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "MaterialAlb"
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "c",
+   "examples": [
+    "_c0"
+   ],
+   "title": "Cavity",
+   "meaning": "Fine occlusion of small pits and creases, applied on top of ambient occlusion.",
+   "basis": "Textures end in _Cav; ns_cavity_select.",
+   "uses": {
+    "OOT": 6,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Cav"
+    ],
+    "TotK": []
+   }
+  },
+  {
+   "stem": "trc",
+   "examples": [
+    "_trc0"
+   ],
+   "title": "Transmission colour",
+   "meaning": "Colour of the light that passes through.",
+   "basis": "Textures end in _Trc.",
+   "uses": {
+    "OOT": 2,
+    "TotK": 0
+   },
+   "textureSuffixes": {
+    "OOT": [
+     "Trc"
+    ],
+    "TotK": []
+   }
+  }
+ ]
+}
