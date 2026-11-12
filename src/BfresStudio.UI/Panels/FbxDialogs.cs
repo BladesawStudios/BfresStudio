@@ -110,7 +110,7 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
             _flipV = true;
             _rigidBone = 0;
             _useSkeleton = true;
-            _replace = !state.FbxAddMode;
+            _replace = false;
             _removeObjects = !state.FbxAddMode;
             _loadedKey = "";
             _reframe = true;
@@ -204,19 +204,18 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
     private void Options(ModelData model)
     {
         ImportedModel imported = _imported!;
-        bool wasReplace = _replace;
-        ImGui.BeginDisabled(imported.Bones.Count == 0);
-        ImGui.Checkbox("Replace the skeleton and objects with the file's", ref _replace);
-        ImGui.EndDisabled();
-        if (_replace != wasReplace) { _loadedKey = ""; _reframe = true; }
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(imported.Bones.Count == 0 ? "The file has no bones." : "Deletes every object of the model, makes the file's bones the model's skeleton and skins the chosen meshes to them. Animations and attachments that name the old bones will not match. One undo brings the old model back.");
-        bool wasRemove = _removeObjects;
+        bool wasReplace = _replace, wasRemove = _removeObjects;
         ImGui.BeginDisabled(_replace);
         bool removeShown = _replace || _removeObjects;
-        if (ImGui.Checkbox("Remove the model's current objects", ref removeShown)) _removeObjects = removeShown;
+        if (ImGui.Checkbox("Replace objects", ref removeShown)) _removeObjects = removeShown;
         ImGui.EndDisabled();
-        if (_removeObjects != wasRemove) { _loadedKey = ""; _reframe = true; }
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Deletes the model's objects first, so the file's meshes take their place on the model's own skeleton. Off, the meshes are added to what is there. One undo brings everything back.");
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Deletes the model's objects first, so the file's meshes take their place. Off, the meshes are added to what is there. Replacing the skeleton always replaces the objects too. One undo brings everything back.");
+        ImGui.SameLine();
+        ImGui.BeginDisabled(imported.Bones.Count == 0);
+        ImGui.Checkbox("Replace skeleton", ref _replace);
+        ImGui.EndDisabled();
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(imported.Bones.Count == 0 ? "The file has no bones." : "Makes the file's bones the model's skeleton and skins the chosen meshes to them. Animations and attachments that name the old bones will not match. One undo brings the old skeleton back.");
+        if (_replace != wasReplace || _removeObjects != wasRemove) { _loadedKey = ""; _reframe = true; }
         bool hasBones = imported.Bones.Count > 0 && model.Skeleton.Count > 0 && !_replace;
         ImGui.SameLine();
         ImGui.BeginDisabled(!hasBones);
