@@ -227,7 +227,14 @@ public sealed class StudioState
     /// <summary>Raised when the user asks to import an FBX; the app asks which file and then sets <see cref="FbxToImport"/>.</summary>
     public event Action? ImportFbxRequested;
 
-    public void RequestImportFbx() => ImportFbxRequested?.Invoke();
+    /// <summary>True when the import window was asked to add the objects to the model; otherwise it starts out replacing the model's objects (and skeleton, when the file has one).</summary>
+    public bool FbxAddMode { get; private set; }
+
+    public void RequestImportFbx(bool add = false)
+    {
+        FbxAddMode = add;
+        ImportFbxRequested?.Invoke();
+    }
 
     /// <summary>Set to open the export window, where the user picks what goes into the FBX.</summary>
     public bool FbxExportOpen { get; set; }

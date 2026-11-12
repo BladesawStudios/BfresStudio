@@ -188,7 +188,10 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         if (cached.Frame is not null && (cached.Look == _look.Version || _clock.ElapsedMilliseconds - _lookChangedAt < PreviewSettleMilliseconds)) return cached.Frame;
         // The thumbnails of a whole grid ask in one frame; each frame draws at most one so the interface never stalls.
         if (!Ready() || _clock.ElapsedMilliseconds - _lastPreviewAt < 12) return cached.Frame;
-        if (PreviewCamera(_document.Models[model], material) is not { } camera)
+        // A material no shape uses (after an import that replaced the objects) has nothing to show as a mesh, so it is drawn as a sphere on any shape's vertex layout.
+        bool used = _document.Models[model].Shapes.Any(s => s.MaterialIndex == material && s.Indices.Length > 0);
+        if (!used) shape = PreviewShape.Sphere;
+        if ((PreviewCamera(_document.Models[model], material) ?? (_document.Models[model].Shapes.Count > 0 ? Fallback : null)) is not { } camera)
         {
             _status = "No shape uses this material.";
             return null;
@@ -230,6 +233,8 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             ResetState();
         }
     }
+
+    private static readonly Camera Fallback = new() { Eye = new Vector3(0f, 0f, 3f), Target = Vector3.Zero, Up = Vector3.UnitY, FovRadians = float.DegreesToRadians(30f), NearPlane = 0.1f, FarPlane = 10f };
 
     // A three-quarter view from the front, right and above, at the distance that fits the shapes' bounding sphere.
     private static Camera? PreviewCamera(ModelData model, int material)
@@ -503,7 +508,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         private (ModelResources Part, Camera Camera)? Sphere(int material)
         {
             if (_spheres.TryGetValue(material, out var built)) return built;
-            ShapeResources? source = _model.Shapes.FirstOrDefault(s => s.MaterialIndex == material);
+            ShapeResources? source = _model.Shapes.FirstOrDefault(s => s.MaterialIndex == material) ?? _model.Shapes.FirstOrDefault();
             if (source is null) return _spheres[material] = null;
             ProgramEntry program = _model.Materials[material].Program;
             ShapeGeometry template = ShapeGeometryBuilder.Build(source.Record, program.Attributes, key => _content.Bytes(key));

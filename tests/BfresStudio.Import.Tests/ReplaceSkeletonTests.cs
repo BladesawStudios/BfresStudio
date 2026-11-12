@@ -38,6 +38,24 @@ public sealed class ReplaceSkeletonTests
     }
 
     [Fact]
+    public void ReplacingObjectsKeepsTheSkeletonAndGivesTheNewShapesATangent()
+    {
+        ShapeData quad = new("Quad", 0, [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3], Vector3.Zero, Vector3.One);
+        ModelDocument source = new("x.bfres", "Switch", "1", [new ModelData("M", [quad], [new MaterialData("Mt", "a", "m", [], [], 0, 0)], [new BoneData("Root", -1, Vector3.Zero, Vector3.Zero, Vector3.One, Vector3.Zero)])], [], null, null);
+        ImportedModel fbx = FbxImport.Read(FbxExporter.Write(source, 0), "x");
+        ModelDocument document = BfresImporter.Read(BfresImporterTests.Triangle(Vector3.Zero), "m.bfres");
+        IModelEditor editor = document.Editor!;
+        byte[] before = editor.Write();
+        int bones = document.Models[0].Skeleton.Count;
+        ModelDocument replaced = editor.Apply(document, FbxImport.ToReplaceObjectsEdit(document.Models[0], 0, fbx, [0], [0], false, 0));
+        Assert.Equal(["Quad"], replaced.Models[0].Shapes.Select(s => s.Name));
+        Assert.Equal(bones, replaced.Models[0].Skeleton.Count);
+        Assert.Contains("_t0", BfresImporter.Read(editor.Write(), "m.bfres").Models[0].Shapes[0].Attributes);
+        editor.Undo();
+        Assert.Equal(before, editor.Write());
+    }
+
+    [Fact]
     public void EulerAnglesRebuildTheRotationTheyCameFrom()
     {
         Matrix4x4 m = Matrix4x4.CreateRotationX(0.3f) * Matrix4x4.CreateRotationY(-0.7f) * Matrix4x4.CreateRotationZ(1.1f);

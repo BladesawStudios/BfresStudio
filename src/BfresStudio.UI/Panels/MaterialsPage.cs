@@ -9,8 +9,9 @@ namespace BfresStudio.UI;
 /// Picking a shape in the outliner picks its material here. Each preview is a snapshot drawn with the game's shaders once and kept (a sphere, or the shapes that use the material), so it costs nothing per
 /// frame. A texture row links to the Textures tab when the file carries a texture of that name.
 /// </remarks>
-public sealed class MaterialsPage(StudioState state, FrameImage images)
+public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
 {
+    private FrameImage images => renderer.Images;
     private const float Thumb = 72f;
     private readonly AddMaterialPicker _picker = new(state);
 
@@ -108,6 +109,40 @@ public sealed class MaterialsPage(StudioState state, FrameImage images)
         foreach (var option in material.Options) Props.Clipped(option.Key, option.Value);
     }
 
+    // The texture under the pointer in a slot's list, shown large in the middle of the window over everything with its name, the slot's sampler and the texture's format, size and mips.
+    private void FloatingTexture(TextureInfo texture, string sampler)
+    {
+        const float Box = 360f;
+        ImDrawListPtr draw = ImGui.GetForegroundDrawList();
+        Vector2 screen = ImGui.GetIO().DisplaySize;
+        string[] lines = [texture.Name, $"Sampler  {sampler}", $"{texture.Width} x {texture.Height}  {texture.Format}", $"{texture.MipCount} mip level(s)" + (texture.ArrayLength > 1 ? $", {texture.ArrayLength} layers" : "") + (texture.Depth > 1 ? $", depth {texture.Depth}" : "")];
+        float lineHeight = ImGui.GetTextLineHeightWithSpacing(), width = Box + 24f, height = Box + 24f + lines.Length * lineHeight + 8f;
+        Vector2 min = (screen - new Vector2(width, height)) / 2f, max = min + new Vector2(width, height);
+        draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Area with { W = 0.97f }), 8f);
+        draw.AddRect(min, max, ImGui.GetColorU32(Theme.Hex(0x6a6a6a)), 8f);
+        Vector2 boxMin = min + new Vector2(12f), boxMax = boxMin + new Vector2(Box);
+        draw.AddRectFilled(boxMin, boxMax, ImGui.GetColorU32(Theme.Field), Theme.WidgetRounding);
+        uint handle = renderer.TextureHandle(texture.Name);
+        if (handle == 0)
+        {
+            string none = "No picture for this format";
+            draw.AddText((boxMin + boxMax) / 2f - ImGui.CalcTextSize(none) / 2f, ImGui.GetColorU32(Theme.TextDim), none);
+        }
+        else
+        {
+            float aspect = texture.Height == 0 ? 1f : texture.Width / (float)texture.Height;
+            Vector2 size = aspect >= 1f ? new Vector2(Box, Box / aspect) : new Vector2(Box * aspect, Box), at = (boxMin + boxMax) / 2f - size / 2f;
+            draw.AddImage((IntPtr)handle, at, at + size);
+        }
+
+        float y = boxMax.Y + 8f;
+        for (int i = 0; i < lines.Length; i++, y += lineHeight)
+        {
+            string text = Props.Elide(lines[i], Box);
+            draw.AddText(new Vector2((min.X + max.X) / 2f - ImGui.CalcTextSize(text).X / 2f, y), ImGui.GetColorU32(i == 0 ? Theme.TextBright : Theme.TextDim), text);
+        }
+    }
+
     private void Textures(MaterialData material)
     {
         using Section section = Section.Begin($"Textures ({material.Textures.Count})");
@@ -128,9 +163,15 @@ public sealed class MaterialsPage(StudioState state, FrameImage images)
             {
                 if (ImGui.Selectable("Show in Textures tab")) state.ShowTexture(texture.Texture);
                 ImGui.Separator();
+                TextureInfo? hovered = null;
                 if (state.SelectedMaterial is { } picked && state.Document is { } document)
                     foreach (TextureInfo option in document.Textures)
+                    {
                         if (ImGui.Selectable(option.Name, option.Name == texture.Texture) && option.Name != texture.Texture) state.Edit(new SetMaterialTexture(picked.Model, picked.Material, slot, option.Name));
+                        if (ImGui.IsItemHovered()) hovered = option;
+                    }
+
+                if (hovered is { } look) FloatingTexture(look, texture.Sampler);
                 ImGui.EndCombo();
             }
 

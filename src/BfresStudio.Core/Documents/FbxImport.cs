@@ -68,11 +68,19 @@ public static class FbxImport
         return new Batch("Replace Skeleton and Objects", edits);
     }
 
+    /// <summary>Deletes every object of the model, then adds the chosen meshes (the model's skeleton stays). One edit, so one undo brings the old objects back.</summary>
+    public static ModelEdit ToReplaceObjectsEdit(ModelData model, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool useSkeleton, int rigidBone)
+    {
+        List<ModelEdit> edits = [.. Enumerable.Range(0, model.Shapes.Count).Reverse().Select(i => (ModelEdit)new DeleteShape(modelIndex, i))];
+        edits.Add(ToEdit(modelIndex, imported, meshes, materials, useSkeleton, rigidBone));
+        return new Batch("Replace Objects", edits);
+    }
+
     /// <summary>The document as the import window's "after" picture shows it: the model with the chosen meshes added (or, when replacing, only the chosen meshes on the file's skeleton), each drawn with the material it was given and the model's own textures.</summary>
-    public static ModelDocument Preview(ModelDocument document, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool replace, bool withImages)
+    public static ModelDocument Preview(ModelDocument document, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool replace, bool withImages, bool removeObjects = false)
     {
         ModelData model = document.Models[0];
-        List<ShapeData> shapes = replace ? [] : [.. model.Shapes];
+        List<ShapeData> shapes = replace || removeObjects ? [] : [.. model.Shapes];
         for (int i = 0; i < meshes.Count; i++)
         {
             ImportedMesh mesh = imported.Meshes[meshes[i]];

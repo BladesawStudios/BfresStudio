@@ -24,7 +24,7 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
     private string? _error;
     private int _turn;
     private float _scale = 1f;
-    private bool _flipV = true, _leaves = true, _useSkeleton = true, _replace, _opened, _exportSkeleton = true, _exportTextures = true, _exportOpened, _showBones = true;
+    private bool _flipV = true, _leaves = true, _useSkeleton = true, _replace, _removeObjects, _opened, _exportSkeleton = true, _exportTextures = true, _exportOpened, _showBones = true;
     private int _rigidBone, _look;
     private (int Turn, float Scale, bool Flip, bool Leaves) _readWith;
     private bool[] _include = [];
@@ -110,7 +110,8 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
             _flipV = true;
             _rigidBone = 0;
             _useSkeleton = true;
-            _replace = false;
+            _replace = !state.FbxAddMode;
+            _removeObjects = !state.FbxAddMode;
             _loadedKey = "";
             _reframe = true;
             _beforeLoaded = null;
@@ -209,6 +210,13 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
         ImGui.EndDisabled();
         if (_replace != wasReplace) { _loadedKey = ""; _reframe = true; }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(imported.Bones.Count == 0 ? "The file has no bones." : "Deletes every object of the model, makes the file's bones the model's skeleton and skins the chosen meshes to them. Animations and attachments that name the old bones will not match. One undo brings the old model back.");
+        bool wasRemove = _removeObjects;
+        ImGui.BeginDisabled(_replace);
+        bool removeShown = _replace || _removeObjects;
+        if (ImGui.Checkbox("Remove the model's current objects", ref removeShown)) _removeObjects = removeShown;
+        ImGui.EndDisabled();
+        if (_removeObjects != wasRemove) { _loadedKey = ""; _reframe = true; }
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Deletes the model's objects first, so the file's meshes take their place on the model's own skeleton. Off, the meshes are added to what is there. One undo brings everything back.");
         bool hasBones = imported.Bones.Count > 0 && model.Skeleton.Count > 0 && !_replace;
         ImGui.SameLine();
         ImGui.BeginDisabled(!hasBones);
@@ -239,12 +247,12 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
         _before ??= renderer.NewPreviewPanel();
         _after ??= renderer.NewPreviewPanel();
         int[] meshes = [.. Enumerable.Range(0, imported.Meshes.Count).Where(i => _include[i])];
-        string key = $"{_look == 1}|{_replace}|{string.Join(',', meshes)}|{string.Join(',', meshes.Select(i => _material[i]))}|{_readWith}";
+        string key = $"{_look == 1}|{_replace}|{_removeObjects}|{string.Join(',', meshes)}|{string.Join(',', meshes.Select(i => _material[i]))}|{_readWith}";
         ModelDocument after = default!;
         if (key != _loadedKey)
         {
             _loadedKey = key;
-            after = FbxImport.Preview(document, imported, meshes, [.. meshes.Select(i => _material[i])], _replace, _look == 1);
+            after = FbxImport.Preview(document, imported, meshes, [.. meshes.Select(i => _material[i])], _replace, _look == 1, _removeObjects);
             _after.Load(after);
             if (!ReferenceEquals(_beforeLoaded, document) || (_look == 1) != _beforeTextured)
             {
@@ -370,7 +378,7 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
         {
             int[] meshes = [.. Enumerable.Range(0, _imported!.Meshes.Count).Where(i => _include[i])];
             int[] chosen = [.. meshes.Select(i => _material[i])];
-            state.Edit(_replace ? FbxImport.ToReplaceEdit(model, 0, _imported, meshes, chosen) : FbxImport.ToEdit(0, _imported, meshes, chosen, _useSkeleton && _imported.Bones.Count > 0, _rigidBone));
+            state.Edit(_replace ? FbxImport.ToReplaceEdit(model, 0, _imported, meshes, chosen) : _removeObjects ? FbxImport.ToReplaceObjectsEdit(model, 0, _imported, meshes, chosen, _useSkeleton && _imported.Bones.Count > 0, _rigidBone) : FbxImport.ToEdit(0, _imported, meshes, chosen, _useSkeleton && _imported.Bones.Count > 0, _rigidBone));
             state.FbxToImport = null;
             ImGui.CloseCurrentPopup();
         }

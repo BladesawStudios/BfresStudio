@@ -10,7 +10,7 @@ public sealed class InspectorPanel(StudioState state, ViewportRenderer renderer)
     private static readonly string[] Names = ["General", "Materials", "Textures"];
 
     private readonly GeneralPage _general = new(state);
-    private readonly MaterialsPage _materials = new(state, renderer.Images);
+    private readonly MaterialsPage _materials = new(state, renderer);
     private readonly TexturesPage _textures = new(state, renderer);
 
     public void Draw(Rect rect)
