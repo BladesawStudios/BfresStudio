@@ -39,6 +39,9 @@ public sealed class ViewportRenderer : IDisposable
     /// <summary>The GL texture of a decoded texture of the opened file, for the Textures tab, or 0 when it has none.</summary>
     public uint TextureHandle(string name) => _model.TextureHandle(name);
 
+    /// <summary>A scene of its own for a window that shows some other model than the opened one; the caller disposes it.</summary>
+    public PreviewPanel NewPreviewPanel() => new(_gl);
+
     public void SetDocument(ModelDocument? document)
     {
         _model.Load(document);

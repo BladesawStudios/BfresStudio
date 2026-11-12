@@ -68,6 +68,46 @@ public static class FbxImport
         return new Batch("Replace Skeleton and Objects", edits);
     }
 
+    /// <summary>The document as the import window's "after" picture shows it: the model with the chosen meshes added (or, when replacing, only the chosen meshes on the file's skeleton), each drawn with the material it was given and the model's own textures.</summary>
+    public static ModelDocument Preview(ModelDocument document, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool replace, bool withImages)
+    {
+        ModelData model = document.Models[0];
+        List<ShapeData> shapes = replace ? [] : [.. model.Shapes];
+        for (int i = 0; i < meshes.Count; i++)
+        {
+            ImportedMesh mesh = imported.Meshes[meshes[i]];
+            float[] positions = Flatten(mesh.Positions), normals = mesh.Normals.Length == mesh.Positions.Length ? Flatten(mesh.Normals) : new float[mesh.Positions.Length * 3];
+            float[] uvs = mesh.Uvs.Length > 0 && mesh.Uvs[0].Length == mesh.Positions.Length ? [.. mesh.Uvs[0].SelectMany(u => new[] { u.X, u.Y })] : new float[mesh.Positions.Length * 2];
+            Vector3 min = new(float.MaxValue), max = new(float.MinValue);
+            foreach (Vector3 p in mesh.Positions)
+            {
+                min = Vector3.Min(min, p);
+                max = Vector3.Max(max, p);
+            }
+
+            shapes.Add(new ShapeData(mesh.Name, materials[i], positions, normals, uvs, mesh.Indices, mesh.Positions.Length == 0 ? Vector3.Zero : min, mesh.Positions.Length == 0 ? Vector3.Zero : max));
+        }
+
+        IReadOnlyList<BoneData> bones = replace
+            ? [.. imported.Bones.Select(b =>
+            {
+                Matrix4x4 local = Matrix4x4.CreateFromQuaternion(b.Rotation);
+                Vector3 degrees = BoneMath.EulerXyz(local) * (180f / MathF.PI);
+                return new BoneData(b.Name, b.ParentIndex, b.Position, degrees, b.Scale, b.BindWorld.Translation);
+            })]
+            : model.Skeleton;
+        ModelData after = model with { Shapes = shapes, Bones = bones };
+        return document with { Models = [after, .. document.Models.Skip(1)], Images = withImages ? document.Images : null, Editor = null };
+    }
+
+    /// <summary>The corners of the box that holds a document's first model, or null when it has no triangles.</summary>
+    public static (Vector3 Min, Vector3 Max)? Bounds(ModelDocument document)
+    {
+        List<ShapeData> shapes = [.. document.Models.SelectMany(m => m.Shapes).Where(s => s.Indices.Length > 0)];
+        if (shapes.Count == 0) return null;
+        return (shapes.Select(s => s.Min).Aggregate(Vector3.Min), shapes.Select(s => s.Max).Aggregate(Vector3.Max));
+    }
+
     private static float[] Flatten(Vector3[] values)
     {
         float[] flat = new float[values.Length * 3];

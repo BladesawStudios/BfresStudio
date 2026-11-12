@@ -59,16 +59,64 @@ public sealed class ShadedView : IShadedProvider, IDisposable
     public void DocumentChanged(ModelDocument? document)
     {
         _document = document;
+        Repack();
+    }
+
+    // The model is prepared again the next time something is drawn.
+    private void Repack()
+    {
         _pack = null;
+        _packed = null;
         _announced = false;
         DisposeScene();
         _frame = null;
     }
 
+    // What the prepared pack holds, by name, so an edit can be told apart: one the pack already covers (deleting or hiding things, bringing them back) only changes what is drawn, and
+    // one it does not (a new object, material, texture or skeleton, a rename) has the model prepared again from the file as it is now.
+    private sealed record Packed(Dictionary<string, (int Vertices, string Material)> Shapes, Dictionary<string, string> Materials, string Skeleton, HashSet<string> Textures)
+    {
+        public static Packed Of(ModelDocument document)
+        {
+            ModelData model = document.Models.Count > 0 ? document.Models[0] : new ModelData("", [], []);
+            return new Packed(
+                model.Shapes.GroupBy(s => s.Name).ToDictionary(g => g.Key, g => (g.First().VertexCount, MaterialName(model, g.First().MaterialIndex))),
+                model.Materials.GroupBy(m => m.Name).ToDictionary(g => g.Key, g => Signature(g.First())),
+                string.Join('|', model.Skeleton.Select(b => $"{b.Name}:{b.Parent}:{b.Position}:{b.RotationDegrees}:{b.Scale}")),
+                [.. document.Textures.Select(t => $"{t.Name}:{t.Width}x{t.Height}:{t.Format}")]);
+        }
+
+        private static string MaterialName(ModelData model, int index) => (uint)index < (uint)model.Materials.Count ? model.Materials[index].Name : "";
+
+        private static string Signature(MaterialData m) =>
+            $"{m.ShaderArchive}|{m.ShadingModel}|{string.Join(',', m.Options.Select(o => o.Key + "=" + o.Value))}|{string.Join(',', m.Textures.Select(t => t.Sampler + "=" + t.Texture))}|{m.ParameterCount}|{m.RenderInfoCount}";
+
+        /// <summary>True when everything in <paramref name="now"/> is in this pack.</summary>
+        public bool Covers(Packed now) =>
+            now.Skeleton == Skeleton && now.Textures.IsSubsetOf(Textures)
+            && now.Materials.All(m => Materials.TryGetValue(m.Key, out string? sig) && sig == m.Value)
+            && now.Shapes.All(s => Shapes.TryGetValue(s.Key, out var have) && have == s.Value);
+    }
+
+    private Packed? _packed;
+
+    public void DocumentEdited(ModelDocument document)
+    {
+        _document = document;
+        if (_pack is null) return;
+        if (_packed is { } packed && !packed.Covers(Packed.Of(document)))
+        {
+            Repack();
+            return;
+        }
+
+        _hiddenVersion++;
+        // The pictures kept for the grid were drawn with shapes that may be gone (or back).
+        _previews.Clear();
+    }
+
     private IReadOnlyCollection<int> _hidden = [];
     private int _hiddenVersion, _hiddenApplied = -1;
-
-    private IReadOnlyCollection<int> _removed = [];
 
     public void SetHiddenMaterials(IReadOnlyCollection<int> materials)
     {
@@ -77,13 +125,12 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         _hiddenVersion++;
     }
 
-    public void SetRemovedShapes(IReadOnlyCollection<int> shapes)
+    // The names of the shapes the document has now and of its hidden materials: the scene draws the pack's shapes that are in the first set and whose material is not in the second.
+    private (HashSet<string> Shapes, HashSet<string> Hidden) Visibility()
     {
-        if (shapes.Count == _removed.Count && shapes.All(_removed.Contains)) return;
-        _removed = shapes;
-        _hiddenVersion++;
-        // The pictures kept for the grid were drawn with the shapes that are now gone (or back).
-        _previews.Clear();
+        ModelData? model = _document is { Models.Count: > 0 } ? _document.Models[0] : null;
+        if (model is null) return ([], []);
+        return ([.. model.Shapes.Select(s => s.Name)], [.. _hidden.Where(i => (uint)i < (uint)model.Materials.Count).Select(i => model.Materials[i].Name)]);
     }
 
     public ShadedFrame? Render(OrbitCamera camera, int width, int height)
@@ -120,7 +167,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
     private const int PreviewSize = 192;
     private const long PreviewSettleMilliseconds = 350;
-    private readonly Dictionary<(int Material, PreviewShape Shape), (int Look, ShadedFrame Frame)> _previews = [];
+    private readonly Dictionary<(string Material, PreviewShape Shape), (int Look, ShadedFrame Frame)> _previews = [];
     private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
     private int _lookSeen = -1;
     private long _lookChangedAt, _lastPreviewAt;
@@ -129,18 +176,19 @@ public sealed class ShadedView : IShadedProvider, IDisposable
     // viewport: whichever asks first spends the frame on the next material.
     public ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape)
     {
-        if (_document is null || model != 0 || model >= _document.Models.Count) return null;
+        if (_document is null || model != 0 || model >= _document.Models.Count || (uint)material >= (uint)_document.Models[0].Materials.Count) return null;
+        string materialName = _document.Models[0].Materials[material].Name;
         if (_look.Version != _lookSeen)
         {
             _lookSeen = _look.Version;
             _lookChangedAt = _clock.ElapsedMilliseconds;
         }
 
-        _previews.TryGetValue((material, shape), out var cached);
+        _previews.TryGetValue((materialName, shape), out var cached);
         if (cached.Frame is not null && (cached.Look == _look.Version || _clock.ElapsedMilliseconds - _lookChangedAt < PreviewSettleMilliseconds)) return cached.Frame;
         // The thumbnails of a whole grid ask in one frame; each frame draws at most one so the interface never stalls.
         if (!Ready() || _clock.ElapsedMilliseconds - _lastPreviewAt < 12) return cached.Frame;
-        if (PreviewCamera(_document.Models[model], material, _removed) is not { } camera)
+        if (PreviewCamera(_document.Models[model], material) is not { } camera)
         {
             _status = "No shape uses this material.";
             return null;
@@ -163,8 +211,10 @@ public sealed class ShadedView : IShadedProvider, IDisposable
                 _key = default;
             }
 
-            ShadedFrame frame = new(PreviewSize, PreviewSize, _scene.RenderMaterial(camera, PreviewSize, material, shape, _removed));
-            _previews[(material, shape)] = (_look.Version, frame);
+            int packed = _scene.MaterialIndexOf(materialName);
+            if (packed < 0) return cached.Frame;
+            ShadedFrame frame = new(PreviewSize, PreviewSize, _scene.RenderMaterial(camera, PreviewSize, packed, shape, Visibility().Shapes));
+            _previews[(materialName, shape)] = (_look.Version, frame);
             _lastPreviewAt = _clock.ElapsedMilliseconds;
             return frame;
         }
@@ -182,9 +232,9 @@ public sealed class ShadedView : IShadedProvider, IDisposable
     }
 
     // A three-quarter view from the front, right and above, at the distance that fits the shapes' bounding sphere.
-    private static Camera? PreviewCamera(ModelData model, int material, IReadOnlyCollection<int> removed)
+    private static Camera? PreviewCamera(ModelData model, int material)
     {
-        List<ShapeData> shapes = [.. model.Shapes.Where((s, i) => s.MaterialIndex == material && s.Indices.Length > 0 && !removed.Contains(i))];
+        List<ShapeData> shapes = [.. model.Shapes.Where(s => s.MaterialIndex == material && s.Indices.Length > 0)];
         if (shapes.Count == 0) return null;
         Vector3 min = shapes.Select(s => s.Min).Aggregate(Vector3.Min), max = shapes.Select(s => s.Max).Aggregate(Vector3.Max);
         Vector3 center = (min + max) / 2f;
@@ -219,9 +269,12 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         {
             string path = _document.Path;
             IReadOnlyList<string> sources = _settings.RomfsPaths;
+            // A model with edits that are not saved is prepared from the file as it would be written; the pack then holds exactly what the document shows.
+            byte[]? edited = _document.Editor is { Dirty: true } editor ? editor.Write() : null;
+            _packed = Packed.Of(_document);
             _status = "Preparing the model for the game's renderer";
             Progress<string> stage = new(step => _status = step);
-            _pack = Task.Run(() => ShaderCache.PrepareModel(romfs, path, sources, stage));
+            _pack = Task.Run(() => ShaderCache.PrepareModel(romfs, path, sources, stage, edited));
         }
 
         if (!_pack.IsCompleted) return false;
@@ -257,7 +310,8 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
         if (_hiddenApplied != _hiddenVersion)
         {
-            scene.Hide(_hidden, _removed);
+            (HashSet<string> shapes, HashSet<string> hidden) = Visibility();
+            scene.Hide(hidden, shapes);
             _hiddenApplied = _hiddenVersion;
             _key = default;
         }
@@ -425,13 +479,23 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         private ModelResources? _visible;
 
         /// <summary>Leaves the shapes of these materials out of the pictures <see cref="Render"/> draws by default.</summary>
-        public void Hide(IReadOnlyCollection<int> materials, IReadOnlyCollection<int> removed) =>
-            _visible = materials.Count == 0 && removed.Count == 0 ? null : new ModelResources(_model.Name, _model.Skeleton, [.. _model.Shapes.Where((s, i) => !materials.Contains(s.MaterialIndex) && !removed.Contains(i))], _model.Materials);
+        public void Hide(IReadOnlySet<string> hiddenMaterials, IReadOnlySet<string> shapes) =>
+            _visible = hiddenMaterials.Count == 0 && _model.Shapes.All(s => shapes.Contains(s.Name))
+                ? null
+                : new ModelResources(_model.Name, _model.Skeleton, [.. _model.Shapes.Where(s => shapes.Contains(s.Name) && !hiddenMaterials.Contains(_model.Materials[s.MaterialIndex].Name))], _model.Materials);
 
-        public byte[] RenderMaterial(Camera meshCamera, int size, int material, PreviewShape shape, IReadOnlyCollection<int> removed)
+        /// <summary>The position in the prepared model of the material of this name, or -1.</summary>
+        public int MaterialIndexOf(string name)
+        {
+            for (int i = 0; i < _model.Materials.Count; i++)
+                if (_model.Materials[i].Name == name) return i;
+            return -1;
+        }
+
+        public byte[] RenderMaterial(Camera meshCamera, int size, int material, PreviewShape shape, IReadOnlySet<string> shapes)
         {
             if (shape == PreviewShape.Sphere && Sphere(material) is { } sphere) return Render(sphere.Camera, size, size, 2, sphere.Part);
-            ModelResources part = new(_model.Name, _model.Skeleton, [.. _model.Shapes.Where((s, i) => s.MaterialIndex == material && !removed.Contains(i))], _model.Materials);
+            ModelResources part = new(_model.Name, _model.Skeleton, [.. _model.Shapes.Where(s => s.MaterialIndex == material && shapes.Contains(s.Name))], _model.Materials);
             return Render(meshCamera, size, size, 2, part);
         }
 

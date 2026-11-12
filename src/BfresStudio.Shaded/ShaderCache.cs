@@ -24,10 +24,11 @@ public static class ShaderCache
     public static string Models => Path.Combine(Folder, "models");
 
     /// <summary>Prepares one model file against the romfs, which supplies shader programs and the textures the file does not carry. <paramref name="stage"/> is told what is being done.</summary>
-    public static PreparedModel PrepareModel(string romfs, string modelPath, IReadOnlyList<string> romfsPaths, IProgress<string>? stage = null)
+    public static PreparedModel PrepareModel(string romfs, string modelPath, IReadOnlyList<string> romfsPaths, IProgress<string>? stage = null, byte[]? edited = null)
     {
         stage?.Report("Reading the model");
-        byte[] bytes = Import.ModelFiles.ReadBytes(modelPath, romfsPaths);
+        // An edited model is prepared from its bytes as they are now (plain BFRES), not from the file on disk.
+        byte[] bytes = edited ?? Import.ModelFiles.ReadBytes(modelPath, romfsPaths);
         string name = RomfsFiles.StemOf(modelPath);
         string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..12];
         Directory.CreateDirectory(Models);

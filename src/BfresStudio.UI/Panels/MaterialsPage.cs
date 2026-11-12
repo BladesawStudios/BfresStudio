@@ -72,7 +72,7 @@ public sealed class MaterialsPage(StudioState state, FrameImage images)
         bool clicked = ImGui.InvisibleButton($"##material{model}.{material}", new Vector2(side));
         bool hot = ImGui.IsItemHovered(), picked = state.SelectedMaterial is { } s && s.Model == model && s.Material == material;
         draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Field), Theme.WidgetRounding);
-        ShadedFrame? frame = state.Shaded?.MaterialPreview(model, state.Document?.Editor?.OriginalMaterial(model, material) ?? material, state.PreviewShape);
+        ShadedFrame? frame = state.Shaded?.MaterialPreview(model, material, state.PreviewShape);
         bool hidden = state.IsHidden(model, material);
         if (frame is not null) draw.AddImageRounded((IntPtr)images.Get(frame), min, max, Vector2.Zero, Vector2.One, hidden ? 0x55FFFFFF : 0xFFFFFFFF, Theme.WidgetRounding);
         if (picked) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Accent), Theme.WidgetRounding, ImDrawFlags.None, 2f);

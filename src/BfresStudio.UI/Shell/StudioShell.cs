@@ -33,7 +33,7 @@ public sealed class StudioShell
         _settings = new SettingsWindow(state);
         _offer = new RomfsOfferDialog(state);
         _unsaved = new UnsavedDialog(state);
-        _fbx = new FbxDialogs(state);
+        _fbx = new FbxDialogs(state, renderer);
     }
 
     public bool Draw(System.Numerics.Vector2 window)

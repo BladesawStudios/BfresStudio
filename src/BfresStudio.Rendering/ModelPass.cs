@@ -128,7 +128,8 @@ public sealed unsafe class ModelPass : IDisposable
         _gl.BindVertexArray(0);
     }
 
-    public void Draw(in Matrix4x4 viewProjection, Vector3 eye, RenderMode mode, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden, Vector3 selectionColor)
+    /// <param name="materialTint">Gives a colour to draw the shapes of a material in (lit like clay), or null for the mode's own look; the import window uses it to show which material each object was given.</param>
+    public void Draw(in Matrix4x4 viewProjection, Vector3 eye, RenderMode mode, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden, Vector3 selectionColor, Func<int, Vector3?>? materialTint = null)
     {
         if (_pieces.Count == 0) return;
         _program.Use();
@@ -148,8 +149,10 @@ public sealed unsafe class ModelPass : IDisposable
         {
             if (hidden.Contains(new MaterialSelection(piece.Model, piece.Material))) continue;
             bool isSelected = selected.Contains(new ShapeSelection(piece.Model, piece.Shape));
-            _program.Set("tintAmount", isSelected && mode == RenderMode.Wireframe ? 1f : 0f);
-            _program.Set("hasTexture", mode == RenderMode.Textured && piece.Texture != 0 ? 1f : 0f);
+            Vector3? tint = mode == RenderMode.Wireframe ? null : materialTint?.Invoke(piece.Material);
+            _program.Set("tint", tint ?? selectionColor);
+            _program.Set("tintAmount", tint is not null ? 0.85f : isSelected && mode == RenderMode.Wireframe ? 1f : 0f);
+            _program.Set("hasTexture", tint is null && mode == RenderMode.Textured && piece.Texture != 0 ? 1f : 0f);
             if (piece.Texture != 0) _gl.BindTexture(TextureTarget.Texture2D, piece.Texture);
             _gl.DrawElements(PrimitiveType.Triangles, (uint)piece.IndexCount, DrawElementsType.UnsignedInt, (void*)(piece.FirstIndex * sizeof(uint)));
         }

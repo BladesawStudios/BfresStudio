@@ -27,11 +27,11 @@ public interface IShadedProvider
 
     ShadedFrame? Render(OrbitCamera camera, int width, int height);
 
-    /// <summary>Sets which materials of the first model <see cref="Render"/> leaves out; the next picture is drawn without their shapes.</summary>
-    void SetHiddenMaterials(IReadOnlyCollection<int> materials);
+    /// <summary>Tells the provider the open document was edited (or an edit undone or redone). Shapes and materials are found by name, so deleting, hiding and bringing back things only changes what is drawn; anything the picture was prepared without (a new object, material, texture or skeleton, a rename) has the model prepared again from the file as it is now.</summary>
+    void DocumentEdited(ModelDocument document);
 
-    /// <summary>Sets which shapes of the first model, by their position in the file as it was opened, <see cref="Render"/> leaves out because they were deleted since.</summary>
-    void SetRemovedShapes(IReadOnlyCollection<int> shapes);
+    /// <summary>Sets which materials of the first model (by their position in the document now) <see cref="Render"/> leaves out; the next picture is drawn without their shapes.</summary>
+    void SetHiddenMaterials(IReadOnlyCollection<int> materials);
 
     /// <summary>A snapshot of one material drawn with the game's shaders on a sphere or on the shapes of the file that use it, from a fixed angle and framed to fill the picture, or null while the model or the shaders are not ready.</summary>
     /// <remarks>

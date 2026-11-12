@@ -82,6 +82,7 @@ public sealed class StudioState
             _selectedShapes.Clear();
         }
 
+        Shaded?.DocumentEdited(next);
         RefreshHidden();
         Message = null;
         DocumentEdited?.Invoke(shapesChanged || next.Textures.Count != previous.Textures.Count || !next.Models.Select(m => m.Materials.Count).SequenceEqual(previous.Models.Select(m => m.Materials.Count)));
@@ -94,9 +95,7 @@ public sealed class StudioState
             for (int m = 0; m < document.Models.Count; m++)
                 for (int i = 0; i < document.Models[m].Materials.Count; i++)
                     if (!document.Models[m].Materials[i].Visible) _hidden.Add(new MaterialSelection(m, i));
-        // The shaded picture is made from the file as it was opened, so it is told the opened positions of the materials.
-        Shaded?.SetHiddenMaterials([.. _hidden.Where(h => h.Model == 0).Select(h => Document?.Editor?.OriginalMaterial(0, h.Material) ?? h.Material)]);
-        Shaded?.SetRemovedShapes(Document?.Editor?.RemovedShapes(0) ?? new HashSet<int>());
+        Shaded?.SetHiddenMaterials([.. _hidden.Where(h => h.Model == 0).Select(h => h.Material)]);
     }
 
     /// <summary>Raised after an edit, with whether the shapes or materials changed (so the geometry has to be uploaded again).</summary>
