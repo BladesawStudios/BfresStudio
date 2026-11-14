@@ -47,8 +47,7 @@ public sealed class MaterialCatalogueTests
         string target = Path.Combine(Path.GetTempPath(), "bfresstudio_test_" + Guid.NewGuid().ToString("N") + ".bfres.mc");
         try
         {
-            try { ModelSaver.Save(renamed, target, [romfs]); }
-            catch (InvalidDataException) { return; }
+            ModelSaver.Save(renamed, target, [romfs]);
             Assert.Equal("Mt_Renamed_Test", BfresImporter.Load(target, [romfs]).Models[0].Materials[0].Name);
         }
         finally

@@ -26,10 +26,16 @@ public static class ModelSaver
         File.Move(temp, path, overwrite: true);
     }
 
+    // The writer lays a file out whole, buffers inside it, so it is packed as a plain mesh codec package: the header bit that says the buffers wait in a separate mesh section is cleared, as it no longer holds.
     private static byte[] PackMc(byte[] bytes, string path)
     {
-        try { return McSharp.McEncoder.CompressMc(bytes); }
-        catch (ArgumentException e) { throw new InvalidDataException($"{Path.GetFileName(path)} has a mesh section the mesh codec keeps outside its payload, which cannot be written back yet: save it as a plain .bfres. ({e.Message})", e); }
+        if (McSharp.McEncoder.DeclaresMeshSection(bytes))
+        {
+            bytes = (byte[])bytes.Clone();
+            bytes[0xee] &= 0xf7;
+        }
+
+        return McSharp.McEncoder.CompressMc(bytes);
     }
 
     private static byte[] Compress(byte[] bytes, string path, IEnumerable<string> romfsPaths)
