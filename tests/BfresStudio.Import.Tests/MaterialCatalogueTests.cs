@@ -35,7 +35,7 @@ public sealed class MaterialCatalogueTests
     {
         string? romfs = Environment.GetEnvironmentVariable("BFRESSTUDIO_ROMFS");
         if (romfs is null || !Directory.Exists(Path.Combine(romfs, "Model"))) return;
-        string? model = Directory.GetFiles(Path.Combine(romfs, "Model"), "*.bfres.mc").FirstOrDefault(f => !f.Contains(".anim."));
+        string? model = Directory.GetFiles(Path.Combine(romfs, "Model"), "*.bfres.mc").FirstOrDefault(f => !f.Contains(".anim.") && McSharp.McEncoder.FindFmshOffset(File.ReadAllBytes(f)) >= 0);
         if (model is null) return;
         ModelDocument document;
         // Switch 2 has a few .mc files in a newer codec version than the reader knows.
