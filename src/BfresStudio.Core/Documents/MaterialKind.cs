@@ -43,7 +43,8 @@ public sealed record MaterialCatalogue(IReadOnlyList<MaterialKind> Kinds, IReadO
 public sealed record SetMaterialTexture(int Model, int Material, int Slot, string Texture) : ModelEdit("Set Texture");
 
 /// <summary>Draws an object with another material of the same model.</summary>
-public sealed record SetShapeMaterial(int Model, int Shape, int Material) : ModelEdit("Set Object Material");
+/// <remarks>SkinCount, when it is not -1, is the skin count the object is raised to for the material (<see cref="SkinFit"/>); Attributes are the vertex attributes the material reads, and those the object lacks and the studio can make (<see cref="VertexAttributes"/>) are added to it.</remarks>
+public sealed record SetShapeMaterial(int Model, int Shape, int Material, int SkinCount = -1, IReadOnlyList<string>? Attributes = null) : ModelEdit("Set Object Material");
 
 /// <summary>Adds a copy of a material of the game to a model: its shader, options, parameters, render state and texture names, under a new name.</summary>
 public sealed record AddMaterial(int Model, string File, string Key, string Name) : ModelEdit("Add Material");

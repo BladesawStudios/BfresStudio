@@ -284,9 +284,36 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
         BfresSharp.Model.Geometry.Shape shape = model.Shapes.Values[e.Shape];
         int was = shape.MaterialIndex, now = e.Material;
         if (was == now) throw new InvalidOperationException("The object already has that material.");
-        shape.MaterialIndex = (ushort)now;
-        return (With(doc, e.Model, m => m with { Shapes = [.. m.Shapes.Select((s, i) => i == e.Shape ? s with { MaterialIndex = now } : s)] }),
-            () => shape.MaterialIndex = (ushort)was, () => shape.MaterialIndex = (ushort)now);
+        if (shape.VertexBufferIndex >= model.VertexBuffers.Count) throw new InvalidOperationException("The object has no vertex data.");
+        BfresSharp.Model.Geometry.VertexBuffer buffer = model.VertexBuffers[shape.VertexBufferIndex];
+        int skinWas = shape.VertexSkinCount, skinNow = e.SkinCount < 0 ? skinWas : e.SkinCount;
+        if (skinNow != skinWas && (skinNow < skinWas || skinNow > SkinFit.Ceiling(skinWas))) throw new InvalidOperationException($"An object with {skinWas} bones per vertex cannot be given {skinNow}.");
+        byte bufferSkinWas = buffer.VertexSkinCount;
+        List<(string Name, BfresSharp.Model.Geometry.VertexAttrib Attrib, BfresSharp.Model.Geometry.VertexStream Stream)> made = MakeAttributes(shape, buffer, e.Attributes ?? []);
+        Action reapply = () =>
+        {
+            shape.MaterialIndex = (ushort)now;
+            shape.VertexSkinCount = (byte)skinNow;
+            if (skinNow != skinWas) buffer.VertexSkinCount = (byte)skinNow;
+            foreach (var m in made)
+            {
+                buffer.Attributes.Add(m.Name, m.Attrib);
+                buffer.Streams.Add(m.Stream);
+            }
+        };
+        reapply();
+        string[] names = [.. buffer.Attributes.Keys];
+        return (With(doc, e.Model, m => m with { Shapes = [.. m.Shapes.Select((s, i) => i == e.Shape ? s with { MaterialIndex = now, SkinCount = skinNow, VertexAttributes = names } : s)] }), () =>
+        {
+            shape.MaterialIndex = (ushort)was;
+            shape.VertexSkinCount = (byte)skinWas;
+            buffer.VertexSkinCount = bufferSkinWas;
+            for (int i = made.Count - 1; i >= 0; i--)
+            {
+                buffer.Streams.Remove(made[i].Stream);
+                buffer.Attributes.Remove(made[i].Name);
+            }
+        }, reapply);
     }
 
     // Points one texture slot of a material at another texture by name; the name need not be in this file (the game finds it in its own folders).

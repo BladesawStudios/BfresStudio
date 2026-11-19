@@ -18,14 +18,14 @@ public sealed class MaterialSearchTests
     public void WordsNarrowByMaterialAndModelName()
     {
         MaterialSearch search = new(Sample());
-        Assert.Equal(3, search.Run("", null, false).Count);
+        Assert.Equal(3, search.Run("", null, null, false).Count);
         // "face" is a whole part of Mt_Face and only inside Mt_RockSurface, so both match and the whole-part match comes first.
-        IReadOnlyList<MaterialMatch> face = search.Run("face", null, false);
+        IReadOnlyList<MaterialMatch> face = search.Run("face", null, null, false);
         Assert.Equal(2, face.Count);
         Assert.Equal(0, face[0].Entry);
-        Assert.Equal(2, search.Run("@link", null, false).Count);
-        Assert.Single(search.Run("rock", null, false));
-        Assert.Empty(search.Run("face body", null, false));
+        Assert.Equal(2, search.Run("@link", null, null, false).Count);
+        Assert.Single(search.Run("rock", null, null, false));
+        Assert.Empty(search.Run("face body", null, null, false));
         Assert.Equal(["Player_Link", "Rock_A"], search.Models("").Select(m => m.Model));
     }
 
@@ -34,11 +34,11 @@ public sealed class MaterialSearchTests
     {
         MaterialSearch search = new(Sample());
         // An object with no bones fits the kind the game has with none; one with three bones fits the kind that has two to four.
-        IReadOnlyList<MaterialMatch> rigid = search.Run("", 0, false);
+        IReadOnlyList<MaterialMatch> rigid = search.Run("", 0, null, false);
         Assert.Equal(3, rigid.Count);
         Assert.False(rigid[^1].Compatible);
-        Assert.Equal(2, search.Run("", 0, true).Count);
-        Assert.Equal([0], search.Run("", 3, true).Select(m => m.Entry));
-        Assert.Empty(search.Run("", 6, true));
+        Assert.Equal(2, search.Run("", 0, null, true).Count);
+        Assert.Equal([0], search.Run("", 3, null, true).Select(m => m.Entry));
+        Assert.Empty(search.Run("", 6, null, true));
     }
 }

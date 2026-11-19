@@ -11,7 +11,7 @@ public readonly record struct MaterialMatch(int Entry, int Score, bool Compatibl
 /// shader's description only. Results are ordered compatible first, then by score, then by name; there is no limit on how many are returned.
 /// </para>
 /// <para>
-/// A material is compatible when the game has its kind with a skin count the object can be given (<see cref="SkinFit"/>: the same count or a higher one within the object's vertex layout), as Prism decides it. With no skin count given nothing is known and every material counts as compatible.
+/// A material is compatible when the game has its kind with a skin count the object can be given (<see cref="SkinFit"/>: the same count or a higher one within the object's vertex layout), as Prism decides it. The vertex attributes its shader reads must be ones the object has or the studio can make for it (<see cref="VertexAttributes"/>). With nothing given nothing is known and every material counts as compatible.
 /// </para>
 /// </remarks>
 public sealed class MaterialSearch
@@ -48,12 +48,12 @@ public sealed class MaterialSearch
         }
     }
 
-    public IReadOnlyList<MaterialMatch> Run(string query, int? shapeSkin, bool onlyCompatible)
+    public IReadOnlyList<MaterialMatch> Run(string query, int? shapeSkin, IReadOnlyCollection<string>? shapeAttributes, bool onlyCompatible)
     {
         string[] words = query.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
         bool[] compatibleKind = new bool[_catalogue.Kinds.Count];
         for (int k = 0; k < compatibleKind.Length; k++)
-            compatibleKind[k] = shapeSkin is not { } skin || SkinFit.Target(_catalogue.Kinds[k].SkinCounts.Keys, skin) is not null;
+            compatibleKind[k] = (shapeSkin is not { } skin || SkinFit.Target(_catalogue.Kinds[k].SkinCounts.Keys, skin) is not null) && (shapeAttributes is null || VertexAttributes.Satisfied(_catalogue.Kinds[k].Attributes, shapeAttributes));
         List<MaterialMatch> found = [];
         for (int i = 0; i < _catalogue.Entries.Count; i++)
         {

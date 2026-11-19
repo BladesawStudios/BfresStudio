@@ -36,6 +36,27 @@ public sealed class MaterialCatalogueTests
         Assert.Equal(count, BfresImporter.Read(editor.Write(), "x.bfres").Models[0].Shapes[0].MaterialIndex);
         editor.Undo();
         Assert.Equal(before, editor.Write());
+
+        // A material that reads attributes the object lacks and the studio can make: they are added with it, written, and one undo takes them away again.
+        ShapeData shape = document.Models[0].Shapes[0];
+        Func<MaterialEntry, bool> fits = e => catalogue.Kinds[e.Kind] is { } k && SkinFit.Target(k.SkinCounts.Keys, shape.SkinCount) is not null
+            && VertexAttributes.Satisfied(k.Attributes, shape.Attributes) && VertexAttributes.Missing(k.Attributes, shape.Attributes).Count > 0;
+        // A tangent is the attribute that is made from the object's own data, so one that needs it is tried first.
+        MaterialEntry? needing = catalogue.Entries.Where(fits).OrderByDescending(e => VertexAttributes.Missing(catalogue.Kinds[e.Kind].Attributes, shape.Attributes).Contains("_t0")).Select(e => (MaterialEntry?)e).FirstOrDefault();
+        if (needing is { } need)
+        {
+            MaterialKind wants = catalogue.Kinds[need.Kind];
+            string[] missing = [.. VertexAttributes.Missing(wants.Attributes, shape.Attributes)];
+            int target = SkinFit.Target(wants.SkinCounts.Keys, shape.SkinCount)!.Value;
+            Console.Error.WriteLine($"adding {string.Join(",", missing)} to {shape.Name} (skin {shape.SkinCount} -> {target})");
+            ModelDocument made = editor.Apply(document, new Batch("Add Material", [new AddMaterial(0, catalogue.FileOf(need), need.Key, "Mt_Needing_Test"), new SetShapeMaterial(0, 0, count, target, wants.Attributes)]));
+            Assert.All(missing, a => Assert.Contains(a, made.Models[0].Shapes[0].Attributes));
+            ShapeData written = BfresImporter.Read(editor.Write(), "x.bfres").Models[0].Shapes[0];
+            Assert.All(missing, a => Assert.Contains(a, written.Attributes));
+            Assert.Equal(target, written.SkinCount);
+            editor.Undo();
+            Assert.Equal(before, editor.Write());
+        }
     }
 
     // A Tears of the Kingdom model in the mesh codec opens and, edited, is written back as a mesh-codec file that opens again (when its mesh section allows it).

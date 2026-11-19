@@ -197,6 +197,69 @@ public sealed partial class BfresEditor
         return (key, shape, buffer);
     }
 
+    // The attributes a material reads that the object lacks and the studio can make (see VertexAttributes), each as a stream of its own at the end of the object's vertex buffer. They are made from the object's own
+    // vertex data, in the space it is stored in: a tangent and a bitangent from positions, normals and texture coordinates, white for a vertex colour and a copy of the first texture coordinates for another set.
+    private static List<(string Name, VertexAttrib Attrib, VertexStream Stream)> MakeAttributes(Shape shape, VertexBuffer buffer, IEnumerable<string> read)
+    {
+        List<(string, VertexAttrib, VertexStream)> made = [];
+        int count = (int)buffer.VertexCount;
+        float[]? positions = null, normals = null, uvs = null, tangents = null;
+        uint access = buffer.Streams.Count > 0 ? buffer.Streams[0].GpuAccessFlags : 0;
+        void Load()
+        {
+            if (positions is not null) return;
+            positions = new float[count * 3];
+            normals = new float[count * 3];
+            uvs = new float[count * 2];
+            BfresImporter.Attribute? p = BfresImporter.Find(buffer, "_p0"), n = BfresImporter.Find(buffer, "_n0"), u = BfresImporter.Find(buffer, "_u0");
+            Span<uint> words = stackalloc uint[4];
+            for (int v = 0; v < count; v++)
+            {
+                if (p is { } pa) { pa.Read(v, words); BfresImporter.Store(positions, v, 3, words); }
+                if (n is { } na) { na.Read(v, words); BfresImporter.Store(normals, v, 3, words); }
+                if (u is { } ua) { ua.Read(v, words); BfresImporter.Store(uvs, v, 2, words); }
+            }
+        }
+
+        void Make(string name, GX2AttribFormat format, int stride, byte[] data)
+        {
+            made.Add((name, new VertexAttrib { Name = name, Format = format, Offset = 0, BufferIndex = (ushort)(buffer.Streams.Count + made.Count) }, new VertexStream { Stride = (ushort)stride, GpuAccessFlags = access, Data = data }));
+        }
+
+        foreach (string name in read.Distinct())
+        {
+            if (buffer.Attributes.ContainsKey(name) || !VertexAttributes.CanMake(name)) continue;
+            if (name is "_t0" or "_b0")
+            {
+                if (BfresImporter.Find(buffer, "_p0") is null || BfresImporter.Find(buffer, "_n0") is null) continue;
+                Load();
+                tangents ??= Tangents(positions!, normals!, uvs!, BfresImporter.Indices(shape, count));
+                if (name == "_t0") Make(name, GX2AttribFormat.Format_32_32_32_32_Single, 16, Floats(tangents));
+                else
+                {
+                    // The bitangent is the normal crossed with the tangent, turned by the handedness in the tangent's w.
+                    float[] bitangents = new float[count * 4];
+                    for (int v = 0; v < count; v++)
+                    {
+                        Vector3 b = Vector3.Cross(new Vector3(normals![v * 3], normals[v * 3 + 1], normals[v * 3 + 2]), new Vector3(tangents[v * 4], tangents[v * 4 + 1], tangents[v * 4 + 2])) * tangents[v * 4 + 3];
+                        (bitangents[v * 4], bitangents[v * 4 + 1], bitangents[v * 4 + 2], bitangents[v * 4 + 3]) = (b.X, b.Y, b.Z, 1f);
+                    }
+
+                    Make(name, GX2AttribFormat.Format_32_32_32_32_Single, 16, Floats(bitangents));
+                }
+            }
+            else if (name[1] == 'c') Make(name, GX2AttribFormat.Format_8_8_8_8_UNorm, 4, Enumerable.Repeat((byte)255, count * 4).ToArray());
+            else
+            {
+                if (BfresImporter.Find(buffer, "_u0") is null) continue;
+                Load();
+                Make(name, GX2AttribFormat.Format_32_32_Single, 8, Floats(uvs!));
+            }
+        }
+
+        return made;
+    }
+
     // The smooth matrix of the named bone, or of the nearest bone above it that has one; -1 when the skeleton has no bone of that name.
     private static int MatrixFor(string name, Skeleton skeleton, Dictionary<string, int> boneOf, Dictionary<int, int> matrixOfBone)
     {

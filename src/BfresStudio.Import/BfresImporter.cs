@@ -301,7 +301,7 @@ public static class BfresImporter
         return BoneOfVertexIndex(skeleton, shape, 0);
     }
 
-    private static void Store(float[] target, int vertex, int count, ReadOnlySpan<uint> words)
+    internal static void Store(float[] target, int vertex, int count, ReadOnlySpan<uint> words)
     {
         for (int c = 0; c < count; c++)
         {
@@ -310,7 +310,7 @@ public static class BfresImporter
         }
     }
 
-    private static uint[] Indices(Shape shape, int vertexCount)
+    internal static uint[] Indices(Shape shape, int vertexCount)
     {
         if (shape.Meshes.Count == 0 || shape.Meshes[0].PrimitiveType != GX2PrimitiveType.Triangles) return [];
         Mesh mesh = shape.Meshes[0];
@@ -348,7 +348,7 @@ public static class BfresImporter
         return (min, max);
     }
 
-    private static Attribute? Find(VertexBuffer buffer, string name)
+    internal static Attribute? Find(VertexBuffer buffer, string name)
     {
         if (!buffer.Attributes.TryGetValue(name, out VertexAttrib? attrib) || attrib.BufferIndex >= buffer.Streams.Count) return null;
         VertexStream stream = buffer.Streams[attrib.BufferIndex];
@@ -356,7 +356,7 @@ public static class BfresImporter
         catch (BfShaderSharp.Errors.BfShaderUnsupportedException) { return null; }
     }
 
-    private readonly record struct Attribute(VertexFormat Format, ReadOnlyMemory<byte> Data, int Stride, int Offset)
+    internal readonly record struct Attribute(VertexFormat Format, ReadOnlyMemory<byte> Data, int Stride, int Offset)
     {
         public void Read(int vertex, Span<uint> words)
         {

@@ -16,7 +16,7 @@ public static class CataloguePreviewModel
         ModelDocument copy = BfresImporter.LoadBytes(bytes, target.Path, romfsPaths);
         IModelEditor editor = copy.Editor ?? throw new InvalidOperationException("The model cannot be edited.");
         int index = copy.Models[0].Materials.Count;
-        ModelDocument edited = editor.Apply(copy, new Batch("Preview", [add with { Name = PreviewName }, new SetShapeMaterial(0, request.TargetShape, index)]));
+        ModelDocument edited = editor.Apply(copy, new Batch("Preview", [add with { Name = PreviewName }, new SetShapeMaterial(0, request.TargetShape, index, request.SkinCount, request.Attributes)]));
         return (edited, PreviewName);
     }
 }

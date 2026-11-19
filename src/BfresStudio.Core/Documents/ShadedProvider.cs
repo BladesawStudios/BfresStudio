@@ -10,7 +10,7 @@ public sealed record ShadedFrame(int Width, int Height, byte[] Rgba);
 /// <param name="Target">The open model, or null for the material on its own model.</param>
 /// <param name="TargetShape">The object of <paramref name="Target"/> that is drawn with the material.</param>
 /// <param name="Add">The edit that copies the material into the open model; the picture is made from a copy of the model with it applied, so the open model is never changed.</param>
-public sealed record CataloguePreviewRequest(string Key, string ModelPath, string Material, ModelDocument? Target, int TargetShape, AddMaterial? Add);
+public sealed record CataloguePreviewRequest(string Key, string ModelPath, string Material, ModelDocument? Target, int TargetShape, AddMaterial? Add, int SkinCount = -1, IReadOnlyList<string>? Attributes = null);
 
 /// <summary>Whatever draws the Shaded render mode: the bridge to the game's renderer, which the app supplies.</summary>
 /// <remarks>
