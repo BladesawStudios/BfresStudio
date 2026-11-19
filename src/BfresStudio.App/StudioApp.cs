@@ -294,7 +294,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         }
 
         // Whether or not the file opened, a game folder above it is offered as a romfs path the user may not have added yet.
-        if (ModelFiles.FindRomfs(path) is { } romfs) _state.OfferRomfsPath(romfs);
+        if (GameFolders.Find(path) is { } romfs) _state.OfferRomfsPath(romfs);
     }
 
     // Like Blender, the pointer disappears while a drag moves the camera and comes back where it was; disabled mode also keeps the drag going past the screen's edge.

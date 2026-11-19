@@ -34,7 +34,9 @@ public sealed class RomfsOfferDialog(StudioState state)
             ImGui.TextWrapped(folder);
             ImGui.PopStyleColor();
             ImGui.Dummy(new Vector2(0, 4));
-            ImGui.TextWrapped("Would you like to add it to your romfs paths? Its ZSTD dictionaries open compressed files, and Shaded reads the game's shaders and textures from it.");
+            ImGui.TextWrapped(File.Exists(Path.Combine(folder, "Pack", "ZsDic.pack.zs"))
+                ? "Would you like to add it to your romfs paths? Its ZSTD dictionaries open compressed files, and Shaded reads the game's shaders and textures from it."
+                : "Would you like to add it to your romfs paths? Shaded reads the game's shaders and textures from it.");
             ImGui.Dummy(new Vector2(0, 8));
             bool add = ImGui.Button("Add", new Vector2(110, 0));
             ImGui.SameLine();
