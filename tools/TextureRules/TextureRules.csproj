@@ -10,6 +10,8 @@
     <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\lib\vendor\ZsDicSharp\src\ZsDicSharp\ZsDicSharp.csproj" />
     <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\lib\vendor\BfresSharp\lib\vendor\BntxSharp\src\BntxSharp\BntxSharp.csproj" />
     <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\lib\vendor\BfresSharp\lib\vendor\TxtgSharp\src\TxtgSharp\TxtgSharp.csproj" />
+    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\lib\vendor\BfresSharp\src\BfresSharp\BfresSharp.csproj" />
+    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\lib\vendor\BfresSharp\lib\vendor\Yaz0Sharp\src\Yaz0Sharp\Yaz0Sharp.csproj" />
   </ItemGroup>
 
 </Project>

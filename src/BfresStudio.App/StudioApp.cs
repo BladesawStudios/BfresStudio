@@ -50,6 +50,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
 
     private void Load()
     {
+        AppIdentity.ApplyTo(_window);
         _state.CustomTitleBar = CustomTitleBar.Install(_window, _state);
         _state.WindowCommandRequested += command =>
         {

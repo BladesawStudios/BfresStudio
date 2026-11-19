@@ -144,8 +144,8 @@ public sealed class KingShadedView : IShadedProvider, IDisposable
         int generation = _generation;
         _worker.Post(() =>
         {
-            (string name, string file) = KingModelSource.Write(path, edited ?? ModelFiles.ReadBytes(path, sources));
-            _client.Open(game, romfs, KingModelSource.Cache, name, file, step => _status = step);
+            (string name, string file) = KingModelSource.Write(game, path, edited ?? ModelFiles.ReadBytes(path, sources));
+            _client.Open(game, romfs, KingModelSource.Cache(game), name, file, step => _status = step);
             if (generation != _generation) return;
             _ready = true;
             _status = "";

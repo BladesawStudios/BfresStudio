@@ -9,9 +9,8 @@ namespace BfresStudio.Shaded.King;
 /// </remarks>
 internal static class KingModelSource
 {
-    public static string Cache => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BfresStudio", "game", "king");
-
-    public static string Sources => Path.Combine(Cache, "sources");
+    /// <summary>The cache of a game. Each game has its own: the system pack holds that game's programs and deferred passes, so one game's cannot stand in for another's.</summary>
+    public static string Cache(ShadedGame game) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BfresStudio", "game", "king", game == ShadedGame.Botw ? "botw" : "totk");
 
     // The file name without the compression and container extensions: Enemy_Lizalfos.Lizalfos.bfres.mc is Enemy_Lizalfos.Lizalfos, Animal_Bear.sbfres is Animal_Bear.
     public static string StemOf(string path)
@@ -25,11 +24,12 @@ internal static class KingModelSource
     }
 
     // Writes the plain model bytes under the name the renderer prepares them as, and returns that name and the file.
-    public static (string Name, string File) Write(string path, byte[] plain)
+    public static (string Name, string File) Write(ShadedGame game, string path, byte[] plain)
     {
         string name = $"{StemOf(path)}-{Convert.ToHexString(SHA256.HashData(plain))[..12]}";
-        Directory.CreateDirectory(Sources);
-        string file = Path.Combine(Sources, name + ".bfres");
+        string sources = Path.Combine(Cache(game), "sources");
+        Directory.CreateDirectory(sources);
+        string file = Path.Combine(sources, name + ".bfres");
         if (!File.Exists(file)) File.WriteAllBytes(file, plain);
         return (name, file);
     }

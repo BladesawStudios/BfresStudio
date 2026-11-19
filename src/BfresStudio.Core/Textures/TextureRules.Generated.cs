@@ -226,6 +226,85 @@ public static partial class TextureRules
                 default: return new StoredFormat("BC4", false);
             }
 
+        case TextureGame.Botw:
+            switch (role)
+            {
+                case "00":
+                    return new StoredFormat("BC4", false);
+                case "01":
+                    return new StoredFormat("BC4", false);
+                case "02":
+                    return new StoredFormat("BC4", false);
+                case "?":
+                    return new StoredFormat("BC3", false);
+                case "AO":
+                    return new StoredFormat("BC4", false);
+                case "Alb":
+                    if (prefix == "Lash")
+                    {
+                        return new StoredFormat("BC3", true);
+                    }
+
+                    return new StoredFormat("BC1", true);
+                case "ClrMsk":
+                    return new StoredFormat("BC4", false);
+                case "Emm":
+                    return new StoredFormat("BC4", false);
+                case "EmmMsk":
+                    return new StoredFormat("BC4", false);
+                case "Fx":
+                    return new StoredFormat("BC5", false);
+                case "Him":
+                    return new StoredFormat("BC4", false);
+                case "Ind":
+                    return new StoredFormat("BC4", false);
+                case "LL":
+                    return new StoredFormat("BC3", false);
+                case "Msk":
+                    return new StoredFormat("BC4", false);
+                case "Mtl":
+                    return new StoredFormat("BC4", false);
+                case "Nrm":
+                    if (prefix == "Npc")
+                    {
+                        if (side <= 64)
+                        {
+                            return new StoredFormat("BC1", false);
+                        }
+
+                        return new StoredFormat("BC5", false);
+                    }
+
+                    if (prefix == "Armor")
+                    {
+                        if (side <= 256)
+                        {
+                            return new StoredFormat("BC5", false);
+                        }
+
+                        return new StoredFormat("BC1", false);
+                    }
+
+                    if (prefix == "UMii")
+                    {
+                        return new StoredFormat("BC5", false);
+                    }
+
+                    return new StoredFormat("BC1", false);
+                case "Spm":
+                    if (prefix == "Weapon")
+                    {
+                        return new StoredFormat("BC5", false);
+                    }
+
+                    return new StoredFormat("BC4", false);
+                case "Trs":
+                    return new StoredFormat("BC4", false);
+                case "f00":
+                    return new StoredFormat("BC4", false);
+                default: return new StoredFormat("BC1", true);
+            }
+
         }
 
         return new StoredFormat("BC1", true);
@@ -424,6 +503,52 @@ public static partial class TextureRules
                 case "R11G11B10": return "RGB1";
                 case "R16": return "RRR1";
                 case "RGBA16F": return "RGBA";
+            }
+
+            break;
+        case TextureGame.Botw:
+            switch (role + "|" + family)
+            {
+                case "00|BC4": return "RRRR";
+                case "01|BC4": return "RRRR";
+                case "02|BC4": return "RRRR";
+                case "?|BC3": return "RGBA";
+                case "AO|BC4": return "RRRR";
+                case "Alb|BC1": return "RGBA";
+                case "Alb|BC3": return "RGBA";
+                case "Alb|BC4": return "RRRR";
+                case "Alb|BC5": return "RRRG";
+                case "ClrMsk|BC4": return "RRRR";
+                case "Emm|BC1": return "RGBA";
+                case "Emm|BC3": return "RGBA";
+                case "Emm|BC4": return "RRRR";
+                case "Emm|BC5": return "RGGG";
+                case "EmmMsk|BC3": return "RGBA";
+                case "EmmMsk|BC4": return "RRRR";
+                case "Fx|BC4": return "RRRR";
+                case "Fx|BC5": return "RGGG";
+                case "Him|BC4": return "RRRR";
+                case "Ind|BC4": return "RRRR";
+                case "LL|BC3": return "RGBA";
+                case "Msk|BC4": return "RRRR";
+                case "Mtl|BC1": return "RGBA";
+                case "Mtl|BC4": return "RRRR";
+                case "Nrm|BC1": return "RGBA";
+                case "Nrm|BC5": return "RG11";
+                case "Spm|BC4": return "RRRR";
+                case "Spm|BC5": return "RGGG";
+                case "Trs|BC4": return "RRRR";
+                case "f00|BC4": return "R000";
+            }
+
+            switch (family)
+            {
+                case "BC1": return "RGBA";
+                case "BC3": return "RGBA";
+                case "BC4": return "RRRR";
+                case "BC4_SNORMS": return "RRR1";
+                case "BC5": return "RG11";
+                case "R8": return "RRR1";
             }
 
             break;

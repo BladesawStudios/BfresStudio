@@ -3,12 +3,12 @@ using BfresStudio;
 
 namespace TextureRules;
 
-/// <summary>usage: TextureRules learn &lt;totk.tsv&gt; &lt;oot.tsv&gt; &lt;out.cs&gt; — reads the two dumps, reports how well name and size explain the game's formats, and writes the rules.</summary>
+/// <summary>usage: TextureRules learn &lt;totk.tsv&gt; &lt;oot.tsv&gt; &lt;out.cs&gt; &lt;botw.tsv&gt; — reads the three dumps, reports how well name and size explain the game's formats, and writes the rules.</summary>
 internal static class LearnCommand
 {
     public static void Run(string[] args)
     {
-        (string Game, string Path)[] dumps = [("Totk", args[0]), ("Oot", args[1])];
+        (string Game, string Path)[] dumps = [("Totk", args[0]), ("Oot", args[1]), ("Botw", args[3])];
         StringBuilder body = new(), swizzles = new();
         foreach ((string game, string path) in dumps)
         {

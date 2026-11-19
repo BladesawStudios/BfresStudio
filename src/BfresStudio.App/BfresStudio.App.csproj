@@ -6,13 +6,24 @@
     <AssemblyName>BfresStudio</AssemblyName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <ApplicationIcon>Assets\BfresStudio.ico</ApplicationIcon>
     <Description>A viewer and editor for Nintendo BFRES model files.</Description>
   </PropertyGroup>
+
+  <!-- The icon's sizes, for the window to hand the shell as its own: the executable's icon resource is not what the taskbar shows of a window that sets none. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\icon16.png" LogicalName="icon16.png" />
+    <EmbeddedResource Include="Assets\icon32.png" LogicalName="icon32.png" />
+    <EmbeddedResource Include="Assets\icon48.png" LogicalName="icon48.png" />
+    <EmbeddedResource Include="Assets\icon64.png" LogicalName="icon64.png" />
+    <EmbeddedResource Include="Assets\icon256.png" LogicalName="icon256.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Silk.NET.Input" Version="2.23.0" />
     <PackageReference Include="NativeFileDialogSharp" Version="0.5.0" />
     <PackageReference Include="Silk.NET.Windowing" Version="2.23.0" />
+    <PackageReference Include="StbImageSharp" Version="2.30.15" />
   </ItemGroup>
 
   <ItemGroup>

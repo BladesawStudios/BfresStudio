@@ -34,7 +34,7 @@ public sealed class GeneralPage(StudioState state)
         TextureGame? detected = GameProfiles.Detect(document);
         Props.Value("Game", state.Game is { } game ? $"{GameProfiles.Name(game)}{(state.Settings.GameOverride is null ? " (detected)" : " (set)")}" : "unknown");
         int choice = state.Settings.GameOverride is { } set ? (int)set + 1 : 0;
-        if (Props.Segmented("Game Profile", ref choice, ["Auto", "TotK", "OOT"])) state.Settings.GameOverride = choice == 0 ? null : (TextureGame)(choice - 1);
+        if (Props.Segmented("Game Profile", ref choice, ["Auto", "TotK", "OOT", "BotW"])) state.Settings.GameOverride = choice == 0 ? null : (TextureGame)(choice - 1);
         if (detected is null && state.Settings.GameOverride is null) Dim("Pick a game so new textures follow its habits.");
         Props.Value("Models", document.Models.Count.ToString());
         Props.Value("Shapes", document.ShapeCount.ToString());

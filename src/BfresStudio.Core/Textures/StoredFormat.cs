@@ -5,6 +5,7 @@ public enum TextureGame
 {
     Totk,
     Oot,
+    Botw,
 }
 
 /// <summary>A texture's storage format as the rules name it: a family (<c>BC1</c>, <c>BC5</c>, <c>ASTC_8x5</c>, <c>R8</c>) and whether it holds colour in sRGB.</summary>

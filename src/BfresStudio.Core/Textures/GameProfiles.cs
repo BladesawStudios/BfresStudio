@@ -7,13 +7,31 @@ namespace BfresStudio;
 /// </remarks>
 public static class GameProfiles
 {
-    public static string Name(TextureGame game) => game == TextureGame.Totk ? "Tears of the Kingdom" : "Ocarina of Time";
+    public static string Name(TextureGame game) => game switch
+    {
+        TextureGame.Totk => "Tears of the Kingdom",
+        TextureGame.Botw => "Breath of the Wild",
+        _ => "Ocarina of Time",
+    };
 
     public static TextureGame? Detect(ModelDocument document)
     {
         if (document.Platform == "Switch2") return TextureGame.Oot;
         string path = document.Path.Replace('\\', '/');
         if (path.EndsWith(".bfres.mc", StringComparison.OrdinalIgnoreCase) || path.Contains("/Pack/Actor/", StringComparison.OrdinalIgnoreCase) || path.Contains("/TexToGo/", StringComparison.OrdinalIgnoreCase)) return TextureGame.Totk;
+        // A Breath of the Wild model is a Yaz0 .sbfres in a romfs whose Pack folder holds Bootup.pack.
+        if (path.EndsWith(".sbfres", StringComparison.OrdinalIgnoreCase) || InBotwRomfs(document.Path)) return TextureGame.Botw;
         return document.Platform == "Switch" ? TextureGame.Totk : null;
+    }
+
+    private static bool InBotwRomfs(string path)
+    {
+        try
+        {
+            for (DirectoryInfo? dir = new(Path.GetDirectoryName(Path.GetFullPath(path))!); dir is not null; dir = dir.Parent)
+                if (File.Exists(Path.Combine(dir.FullName, "Pack", "Bootup.pack"))) return true;
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or NotSupportedException) { }
+        return false;
     }
 }

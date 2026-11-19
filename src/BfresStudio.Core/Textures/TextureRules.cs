@@ -113,7 +113,7 @@ public static partial class TextureRules
         if (picture.IsGrey && !picture.HasAlpha) return new StoredFormat("BC4", false);
         if (picture.LooksLikeNormalMap) return game == TextureGame.Oot ? new StoredFormat("ASTC_5x5", false) : new StoredFormat("BC5", false);
         if (picture.HasAlpha) return game == TextureGame.Oot ? new StoredFormat("BC7", true) : new StoredFormat("BC3", true);
-        return game == TextureGame.Oot ? new StoredFormat("BC1", true) : new StoredFormat("BC1", false);
+        return game is TextureGame.Oot or TextureGame.Botw ? new StoredFormat("BC1", true) : new StoredFormat("BC1", false);
     }
 
     private static string DefaultSwizzle(string family, PictureTraits picture) => family switch

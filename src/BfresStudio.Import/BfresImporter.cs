@@ -24,16 +24,39 @@ public static class BfresImporter
     {
         IReadOnlyList<string> folders = [.. romfsPaths];
         byte[] bytes = ModelFiles.ReadBytes(path, folders);
-        string? romfs = ModelFiles.FindRomfs(path) ?? folders.FirstOrDefault(ModelFiles.HasDictionaries);
+        string? romfs = GameFolders.Find(path) ?? folders.FirstOrDefault(GameFolders.Is);
         if (romfs is null) return Read(bytes, path);
         // Textures the file does not carry are looked up by name in the game's Tex folder, as the game does.
         using BfShaderSharp.Assets.RomfsFiles files = new(romfs);
         BfShaderSharp.Assets.UnifyTex unify = BfShaderSharp.Assets.UnifyTex.Load(files);
+        // A Breath of the Wild model keeps its own textures as BNTX files inside its Tex.sbfres, Tex1.sbfres and so on beside it in the Model folder.
+        Lazy<Dictionary<string, byte[]>> own = new(() => OwnTextures(romfs, BfShaderSharp.Assets.RomfsFiles.StemOf(path)));
         return Read(bytes, path, name =>
         {
+            if (own.Value.TryGetValue(name, out byte[]? embedded)) return embedded;
             string? file = TextureFile(romfs, files, name) ?? (unify.TargetOf(name) is { } target ? TextureFile(romfs, files, target) : null);
             return file is null ? null : files.Read(file);
         }, files.ExternalNames(), ReadModel(romfs));
+    }
+
+    // The BNTX files of a model's Tex files by the name of each texture in them, each file once under every name it holds.
+    private static Dictionary<string, byte[]> OwnTextures(string romfs, string stem)
+    {
+        Dictionary<string, byte[]> byName = new(StringComparer.Ordinal);
+        foreach (string texFile in Directory.Exists(Path.Combine(romfs, "Model")) ? Directory.EnumerateFiles(Path.Combine(romfs, "Model"), stem + ".Tex*.sbfres").Order(StringComparer.Ordinal) : Enumerable.Empty<string>())
+        {
+            try
+            {
+                foreach (var external in BfresFile.Read(ModelFiles.ReadModel(romfs, Path.GetRelativePath(romfs, texFile), null)).ExternalFiles.Where(e => BntxFile.IsBntx(e.Value.Data.Span)))
+                {
+                    byte[] data = external.Value.Data.ToArray();
+                    foreach (BntxTexture texture in BntxFile.Load(data).Textures) byName.TryAdd(texture.Name, data);
+                }
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
+        }
+
+        return byName;
     }
 
     // A texture's file in the game's folders: Tex for BNTX files, and TexToGo, where Tears of the Kingdom keeps the textures a model shares, for TXTG or BNTX files.
