@@ -103,6 +103,46 @@ public sealed class TextureBakerTests
         Assert.Empty(BfresImporter.Read(editor.Write(), "t.bfres").Textures);
     }
 
+    // A texture the file carries can be removed again (the BNTX goes with its last texture), a texture a material still uses cannot, and undo restores the file byte for byte.
+    [Fact]
+    public void AnAddedTextureCanBeDeletedUnlessAMaterialUsesItAndUndoRestoresTheFile()
+    {
+        ModelDocument document = BfresImporter.Read(BfresImporterTests.TexturedQuad(), "q.bfres");
+        IModelEditor editor = document.Editor!;
+        byte[] before = editor.Write();
+        TexturePlan plan = TextureRules.Plan(TextureGame.Oot, "Mt_New_Alb", 16, 16, new PictureTraits(false, false, false));
+        ModelDocument two = editor.Apply(editor.Apply(document, new AddTexture("Mt_New_Alb", 16, 16, Ramp(16), plan)), new AddTexture("Mt_Other_Alb", 16, 16, Ramp(16), plan));
+        byte[] withTwo = editor.Write();
+        ModelDocument one = editor.Apply(two, new DeleteTexture("Mt_New_Alb"));
+        Assert.DoesNotContain(one.Textures, t => t.Name == "Mt_New_Alb");
+        Assert.DoesNotContain(BfresImporter.Read(editor.Write(), "q.bfres").Textures, t => t.Name == "Mt_New_Alb");
+        Assert.Throws<InvalidOperationException>(() => editor.Apply(one, new DeleteTexture("Mt_New_Alb")));
+        editor.Undo();
+        Assert.Equal(withTwo, editor.Write());
+        ModelDocument pointed = editor.Apply(two, new SetMaterialTexture(0, 0, 0, "Mt_New_Alb"));
+        Assert.Throws<InvalidOperationException>(() => editor.Apply(pointed, new DeleteTexture("Mt_New_Alb")));
+        editor.Undo();
+        editor.Undo();
+        editor.Undo();
+        Assert.Equal(before, editor.Write());
+    }
+
+    [Fact]
+    public void DeletingTheLastTextureTakesItsBntxOutOfTheFileAndUndoBringsItBack()
+    {
+        ModelDocument document = BfresImporter.Read(BfresImporterTests.Triangle(default), "t.bfres");
+        IModelEditor editor = document.Editor!;
+        TexturePlan plan = TextureRules.Plan(TextureGame.Oot, "Mt_New_Alb", 16, 16, new PictureTraits(false, false, false));
+        ModelDocument added = editor.Apply(document, new AddTexture("Mt_New_Alb", 16, 16, Ramp(16), plan));
+        byte[] withIt = editor.Write();
+        ModelDocument gone = editor.Apply(added, new DeleteTexture("Mt_New_Alb"));
+        Assert.Empty(gone.Textures);
+        Assert.Empty(BfresImporter.Read(editor.Write(), "t.bfres").Textures);
+        editor.Undo();
+        Assert.Equal(withIt, editor.Write());
+        Assert.Single(BfresImporter.Read(editor.Write(), "t.bfres").Textures);
+    }
+
     [Fact]
     public void AMaterialSlotCanBePointedAtAnAddedTextureAndUndoRestoresTheFile()
     {

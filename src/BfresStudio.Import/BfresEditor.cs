@@ -77,6 +77,7 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
         DeleteMaterial e => DeleteMaterialAt(doc, e),
         DeleteBone e => DeleteBoneAt(doc, e),
         AddTexture e => AddTextureTo(doc, e),
+        DeleteTexture e => DeleteTextureAt(doc, e),
         AddMaterial e => AddMaterialTo(doc, e),
         SetMaterialTexture e => SetTexture(doc, e),
         SetShapeMaterial e => SetShapeMaterialOf(doc, e),
@@ -244,6 +245,54 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
             if (created) file.ExternalFiles.Insert(file.ExternalFiles.Count, key, external);
             external.Data = after;
         });
+    }
+
+    // The texture comes out of the BNTX that carries it; a BNTX that would be left empty cannot be written, so it leaves the file instead. A material that still names the texture would be left pointing at nothing, so that is refused.
+    private (ModelDocument, Action, Action) DeleteTextureAt(ModelDocument doc, DeleteTexture e)
+    {
+        TextureInfo info = doc.Textures.FirstOrDefault(t => t.Name == e.Name) ?? throw new InvalidOperationException($"\"{e.Name}\" is not a texture of this file.");
+        if (info.Shared) throw new InvalidOperationException($"\"{e.Name}\" is in the game's Tex folder, not in this file, so it cannot be deleted from here.");
+        string? user = doc.Models.SelectMany(m => m.Materials).FirstOrDefault(m => m.Textures.Any(t => t.Texture == e.Name))?.Name;
+        if (user is not null) throw new InvalidOperationException($"Material \"{user}\" uses {e.Name}; point it at another texture first.");
+        string? key = null;
+        BntxSharp.BntxFile? bntx = null;
+        foreach (string candidate in file.ExternalFiles.Keys)
+        {
+            ReadOnlyMemory<byte> data = file.ExternalFiles[candidate].Data;
+            if (!BntxSharp.BntxFile.IsBntx(data.Span)) continue;
+            BntxSharp.BntxFile loaded = BntxSharp.BntxFile.Load(data.Span);
+            if (loaded.Textures.Any(t => t.Name == e.Name)) { (key, bntx) = (candidate, loaded); break; }
+        }
+
+        if (key is null || bntx is null) throw new InvalidOperationException($"\"{e.Name}\" could not be found in this file's textures.");
+        BfresSharp.Model.ExternalFile external = file.ExternalFiles[key];
+        int at = file.ExternalFiles.IndexOf(key);
+        ulong? hash = file.ExternalFiles.HashOf(at);
+        ReadOnlyMemory<byte> before = external.Data;
+        bool emptied = bntx.Textures.Count == 1;
+        ReadOnlyMemory<byte> after = default;
+        if (!emptied)
+        {
+            bntx.Textures.RemoveAll(t => t.Name == e.Name);
+            after = bntx.Save();
+        }
+
+        Action reapply = () =>
+        {
+            if (emptied) file.ExternalFiles.RemoveAt(file.ExternalFiles.IndexOf(key));
+            else external.Data = after;
+        };
+        reapply();
+        ModelDocument next = doc with
+        {
+            Textures = [.. doc.Textures.Where(t => t.Name != e.Name)],
+            Images = doc.Images?.Where(i => i.Name != e.Name).ToList(),
+        };
+        return (next, () =>
+        {
+            if (emptied) file.ExternalFiles.Insert(Math.Min(at, file.ExternalFiles.Count), key, external, hash);
+            external.Data = before;
+        }, reapply);
     }
 
     // The material is read from the game's model it was found in and put at the end of the model's materials under its new name. Its textures are named, not carried, so they resolve from the game as they did there.

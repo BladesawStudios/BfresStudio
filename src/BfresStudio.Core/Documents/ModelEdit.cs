@@ -30,6 +30,9 @@ public sealed record DeleteMaterial(int Model, int Material) : ModelEdit("Delete
 /// <summary>Adds a texture to the BNTX the file carries, made from a picture as <paramref name="Plan"/> says (format, selectors, size, mips).</summary>
 public sealed record AddTexture(string Name, int Width, int Height, byte[] Rgba, TexturePlan Plan) : ModelEdit("Add Texture");
 
+/// <summary>Removes a texture the file carries (not one that is only named, in the game's Tex folder) that no material uses. A BNTX left with no texture is removed from the file with it.</summary>
+public sealed record DeleteTexture(string Name) : ModelEdit("Delete Texture");
+
 /// <summary>An object to put into a model: triangles in the model's space with their normals and texture coordinates, the material it uses (an index into the model's materials), and the skin weights when it is bound to bones.</summary>
 /// <remarks>Normals and Uvs may be empty (then zeros are written). Positions are as the object stands in the bind pose; for an object that is not skinned they are turned into its bone's space when it is added.</remarks>
 public sealed record NewShape(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, NewSkin? Skin = null, string? RigidBoneName = null);

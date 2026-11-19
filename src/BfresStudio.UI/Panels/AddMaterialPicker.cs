@@ -49,8 +49,9 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
             _wantOpen = false;
         }
 
-        ImGui.SetNextWindowSize(new Vector2(1240, 720), ImGuiCond.Appearing);
-        ImGui.SetNextWindowSizeConstraints(new Vector2(900, 480), new Vector2(float.MaxValue));
+        Vector2 display = ImGui.GetIO().DisplaySize;
+        ImGui.SetNextWindowSize(new Vector2(Flow.Window(1240, display.X), Flow.Window(720, display.Y)), ImGuiCond.Appearing);
+        ImGui.SetNextWindowSizeConstraints(new Vector2(Flow.Window(900, display.X), Flow.Window(480, display.Y)), new Vector2(float.MaxValue));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(14, 12));
         bool open = true;
         if (!ImGui.BeginPopupModal(Title, ref open))
@@ -160,10 +161,11 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
     private void Header(MaterialCatalogue catalogue, int? attributes, ModelDocument document)
     {
         float width = ImGui.GetContentRegionAvail().X;
-        ImGui.SetNextItemWidth(width - 160f - 300f);
+        float targetWidth = MathF.Min(290f, width * 0.3f);
+        ImGui.SetNextItemWidth(MathF.Max(120f, width - 160f - targetWidth - 10f));
         ImGui.InputTextWithHint("##filter", "Search materials and models   (@model  #shader)", ref _filter, 128);
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(290f);
+        ImGui.SetNextItemWidth(targetWidth);
         IReadOnlyList<ShapeData> shapes = document.Models[0].Shapes;
         if (ImGui.BeginCombo("##target", $"For: {shapes[_target].Name}"))
         {

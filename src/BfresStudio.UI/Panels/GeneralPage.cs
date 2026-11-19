@@ -132,7 +132,7 @@ public sealed class GeneralPage(StudioState state)
         if (Props.Slider("Occlusion", ref occlusion, 0f, 2f, "%.2f")) look.Occlusion = occlusion;
         if (Props.Slider("Skin Scatter", ref skin, 0f, 1f, "%.2f")) look.Subsurface = skin;
         ImGui.Dummy(new Vector2(0, 4));
-        ImGui.SetCursorPosX(Theme.LabelWidth + ImGui.GetCursorStartPos().X);
+        ImGui.SetCursorPosX(MathF.Min(Theme.LabelWidth, MathF.Max(0f, ImGui.GetContentRegionAvail().X - 90f - 8f)) + ImGui.GetCursorStartPos().X);
         if (ImGui.Button("Reset", new Vector2(90, 0))) look.Reset();
     }
 

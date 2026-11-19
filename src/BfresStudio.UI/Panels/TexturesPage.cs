@@ -32,19 +32,39 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
     private void AddRow(ModelDocument document)
     {
         ImGui.BeginDisabled(document.Editor is null);
-        if (ImGui.Button("Add Textures...")) state.RequestAddTexture();
+        if (Flow.Button("Add Textures...", first: true)) state.RequestAddTexture();
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Pick pictures to add to this file's textures, in the formats the game uses for their names.");
-        ImGui.SameLine();
-        if (ImGui.Button("Make Game Files...")) state.RequestExportTextures();
+        DeleteButton(document);
+        if (Flow.Button("Make Game Files...")) state.RequestExportTextures();
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Turn picture files into the game's own texture files (TXTG or BNTX) in a folder.");
-        ImGui.SameLine();
         int quality = state.TextureQualitySteps;
-        ImGui.SetNextItemWidth(130f);
+        // The slider and its label go beside the buttons when they fit, and take a line of their own when they do not; the bar shrinks to the room that is left after the label.
+        float label = ImGui.CalcTextSize("Quality").X + ImGui.GetStyle().ItemInnerSpacing.X;
+        Flow.Next(80f + label);
+        ImGui.SetNextItemWidth(MathF.Max(80f, MathF.Min(130f, ImGui.GetContentRegionAvail().X - label)));
         if (ImGui.SliderInt("Quality", ref quality, TextureQuality.Lowest, TextureQuality.Highest, TextureQuality.Describe(quality))) state.TextureQualitySteps = TextureQuality.Clamp(quality);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("How the format of a new texture compares with the one the game uses for that kind of texture.\nHigher: a smaller ASTC block, BC7 for colour the game kept in BC1 or BC3 (sharper, bigger).\nLower: a larger ASTC block, BC1 for BC7 colour (smaller, blurrier).");
         ExportRow(document);
         ImGui.Dummy(new Vector2(0, 2));
+    }
+
+    // Removes the picked texture when it is one this file carries and no material uses it; otherwise says why it cannot.
+    private void DeleteButton(ModelDocument document)
+    {
+        TextureInfo? picked = state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count ? document.Textures[state.SelectedTexture] : null;
+        string? user = picked is null ? null : document.Models.SelectMany(m => m.Materials).FirstOrDefault(m => m.Textures.Any(t => t.Texture == picked.Name))?.Name;
+        string? why = document.Editor is null ? "This file cannot be edited." : picked is null ? "Pick a texture first." : picked.Shared ? "This texture is in the game's Tex folder, not in this file." : user is not null ? $"Material \"{user}\" uses this texture; point it at another first." : null;
+        Flow.Next(Flow.ButtonWidth("Delete Selected"));
+        ImGui.BeginDisabled(why is not null);
+        if (ImGui.Button("Delete Selected") && picked is not null)
+        {
+            state.SelectedTexture = -1;
+            state.Edit(new DeleteTexture(picked.Name));
+        }
+
+        ImGui.EndDisabled();
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(why ?? $"Remove {picked!.Name} from this file's textures (undo brings it back).");
     }
 
     private static readonly string[] KindNames = ["PNG (as the game reads it)", "PNG (channels as stored)", "DDS (every mip, stored format)"];
@@ -55,15 +75,14 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         bool picked = state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count;
         bool carried = picked && !document.Textures[state.SelectedTexture].Shared;
         ImGui.BeginDisabled(document.Editor is null || !carried);
-        if (ImGui.Button("Export Selected...")) state.RequestExportImages(false);
+        if (Flow.Button("Export Selected...", first: true)) state.RequestExportImages(false);
         ImGui.EndDisabled();
         if (picked && !carried && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This texture is in the game's Tex folder, not in this file; export it from there.");
-        ImGui.SameLine();
         ImGui.BeginDisabled(document.Editor is null || document.Textures.Count == 0);
-        if (ImGui.Button("Export All...")) state.RequestExportImages(true);
+        if (Flow.Button("Export All...")) state.RequestExportImages(true);
         ImGui.EndDisabled();
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(220);
+        Flow.Next(120f);
+        ImGui.SetNextItemWidth(Flow.Fit(220f, 120f));
         int kind = (int)state.ImageKind;
         if (ImGui.Combo("##imagekind", ref kind, KindNames, KindNames.Length)) state.ImageKind = (ImageFileKind)kind;
     }
