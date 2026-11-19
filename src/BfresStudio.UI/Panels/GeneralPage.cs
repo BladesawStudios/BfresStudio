@@ -62,6 +62,11 @@ public sealed class GeneralPage(StudioState state)
             Props.Value("Rotation", Triple(bone.RotationDegrees, "0.#"));
             Props.Value("Scale", Triple(bone.Scale, "0.###"));
             Props.Value("Head", Triple(bone.Head, "0.###"));
+            // The file's own bit, written on save and undone with Ctrl+Z; the eye of the outliner only hides the bone from the view.
+            bool visible = bone.Visible;
+            if (Props.Check("Visible", ref visible)) state.Edit(new SetBoneVisible(picked.Model, picked.Bone, visible));
+            bool inView = !state.ViewHiddenBones.Contains(picked);
+            if (Props.Check("Show In View", ref inView)) state.SetBonesHidden([picked], !inView);
         }
         else if (state.Selected is { } s)
         {
@@ -74,6 +79,15 @@ public sealed class GeneralPage(StudioState state)
             Props.Value("Triangles", (shape.Indices.Length / 3).ToString("N0"));
             Props.Value("Vertices", shape.VertexCount.ToString("N0"));
             Props.Value("Size", Triple(shape.Max - shape.Min, "0.##"));
+            // A shape has no visible bit of its own in the file: it is drawn when its material's bit is set, so this is the material's, and every shape that uses the material follows it.
+            if (shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count)
+            {
+                bool visible = model.Materials[shape.MaterialIndex].Visible;
+                if (Props.Check("Visible", ref visible)) state.SetMaterialHidden(s.Model, shape.MaterialIndex, !visible);
+            }
+
+            bool inView = !state.ViewHiddenShapes.Contains(s);
+            if (Props.Check("Show In View", ref inView)) state.SetShapesHidden([s], !inView);
         }
     }
 
