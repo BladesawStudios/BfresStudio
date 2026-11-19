@@ -18,6 +18,15 @@ public sealed class KingShadedView : IShadedProvider, IDisposable
     private readonly SerialWorker _worker;
     private readonly ConcurrentDictionary<string, ShadedFrame> _previews = new();
     private readonly HashSet<string> _previewsAsked = [];
+
+    // The Add Material window's pictures: a renderer process of its own so the viewport's model is left as it is.
+    private const int CatalogueSize = 320;
+    private readonly SnapshotClient _catalogueClient = new();
+    private readonly SerialWorker _catalogueWorker;
+    private readonly ConcurrentDictionary<string, ShadedFrame> _cataloguePictures = new();
+    private string? _catalogueQueued;
+    private string? _catalogueOpen;
+    private volatile string _catalogueNote = "";
     private ModelDocument? _document;
     private PreparedCoverage? _coverage;
     private volatile string _status = "";
@@ -37,6 +46,56 @@ public sealed class KingShadedView : IShadedProvider, IDisposable
             _failed = true;
             _status = $"Could not draw the model: {e.Message}";
         });
+        _catalogueWorker = new SerialWorker(e => _catalogueNote = $"Could not draw it: {e.Message}");
+    }
+
+    public string CatalogueNote => _catalogueNote;
+
+    public ShadedFrame? CataloguePreview(string modelPath, string material)
+    {
+        string key = modelPath + "|" + material;
+        if (_cataloguePictures.TryGetValue(key, out ShadedFrame? known)) return known;
+        if (!SnapshotClient.Available)
+        {
+            _catalogueNote = "The game renderer is not installed beside the studio.";
+            return null;
+        }
+
+        // Asking again for the picture being made does nothing; asking for another replaces whatever has not started yet.
+        if (_catalogueQueued == key) return null;
+        string? romfs = GameFolders.Find(modelPath) ?? _settings.RomfsPaths.FirstOrDefault(GameFolders.Is);
+        if (romfs is null)
+        {
+            _catalogueNote = "Add the game's romfs folder in Preferences > Game to see previews.";
+            return null;
+        }
+
+        _catalogueQueued = key;
+        _catalogueNote = "Preparing the preview...";
+        ShadedGame game = GameFolders.Of(romfs);
+        IReadOnlyList<string> sources = _settings.RomfsPaths;
+        _catalogueWorker.Post(() =>
+        {
+            byte[] plain = ModelFiles.ReadBytes(modelPath, sources);
+            string[] others = [.. BfresImporter.Read(plain, "preview.bfres").Models[0].Materials.Select(m => m.Name).Where(n => n != material).Distinct()];
+            (string name, string file) = KingModelSource.Write(game, modelPath, plain);
+            if (_catalogueOpen != name)
+            {
+                _catalogueOpen = null;
+                _catalogueClient.Open(game, romfs, KingModelSource.Cache(game), name, file, step => _catalogueNote = step);
+                _catalogueOpen = name;
+            }
+
+            _catalogueClient.Hide(others);
+            (System.Numerics.Vector3 min, System.Numerics.Vector3 max) = _catalogueClient.Bounds();
+            OrbitCamera camera = new();
+            camera.Frame((min + max) / 2f, System.Numerics.Vector3.Distance(min, max) / 2f);
+            camera.Distance *= 0.7f;
+            _cataloguePictures[key] = _catalogueClient.Render(camera, CatalogueSize, CatalogueSize);
+            if (_cataloguePictures.Count > 48) foreach (string old in _cataloguePictures.Keys.Where(k => k != key).Take(_cataloguePictures.Count - 32).ToList()) _cataloguePictures.TryRemove(old, out _);
+            _catalogueNote = "";
+        }, "catalogue");
+        return null;
     }
 
     public string Status => _status;
@@ -78,6 +137,16 @@ public sealed class KingShadedView : IShadedProvider, IDisposable
             finally { done.Set(); }
         });
         done.Wait(TimeSpan.FromSeconds(20));
+        _catalogueWorker.Clear();
+        _catalogueQueued = null;
+        _cataloguePictures.Clear();
+        using ManualResetEventSlim stopped = new();
+        _catalogueWorker.Post(() =>
+        {
+            try { _catalogueOpen = null; _catalogueClient.Stop(); }
+            finally { stopped.Set(); }
+        });
+        stopped.Wait(TimeSpan.FromSeconds(20));
     }
 
     public void DocumentEdited(ModelDocument document)
@@ -194,5 +263,7 @@ public sealed class KingShadedView : IShadedProvider, IDisposable
     {
         _worker.Dispose();
         _client.Dispose();
+        _catalogueWorker.Dispose();
+        _catalogueClient.Dispose();
     }
 }

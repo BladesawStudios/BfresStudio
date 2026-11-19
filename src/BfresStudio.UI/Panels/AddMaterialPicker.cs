@@ -1,19 +1,20 @@
 using System.Numerics;
+using BfresStudio.Rendering;
 using ImGuiNET;
 
 namespace BfresStudio.UI;
 
 /// <summary>The window that browses every material of the game's models, to pick one to add to the open model.</summary>
 /// <remarks>
-/// Three columns. On the left the materials are narrowed by shading model and by model, each with how many materials are left under it. In the middle is the list: a dot says whether the model's objects can feed the material, then its name, model and
-/// shading model. On the right is everything about the one picked: its shader, the options it sets, the textures it samples and the vertex data it reads, each marked against what the selected objects have, and the button to add it. What is typed
-/// narrows the list (see <see cref="MaterialSearch"/>): words match the material's name, its model and its shader; <c>@Link</c> looks in model names only. Only the materials the model can draw are listed until that is turned off.
-/// The whole list is kept and only the rows in view are drawn.
+/// Three columns. On the left the models, each with how many materials are left under it. In the middle is the list of materials and the model each is in; the ones the selected objects cannot feed are dimmed. On the right is a picture of the
+/// picked material drawn by the game's renderer on the model it is from (made in the background, so moving through the list never waits), then its options, textures and vertex data, the vertex data marked against what the selected
+/// objects have, and the button to add it. What is typed narrows the list (see <see cref="MaterialSearch"/>): words match the material's name, its model and its shader; <c>@Link</c> looks in model names only. Only the materials the model can
+/// draw are listed until that is turned off. The whole list is kept and only the rows in view are drawn.
 /// </remarks>
-public sealed class AddMaterialPicker(StudioState state)
+public sealed class AddMaterialPicker(StudioState state, FrameImage images)
 {
     private const string Title = "Add Material";
-    private const float RowHeight = 26f, FacetRow = 22f, DetailWidth = 340f, FacetWidth = 250f;
+    private const float RowHeight = 24f, FacetRow = 22f, DetailWidth = 360f, FacetWidth = 230f;
     private static readonly Vector4 Good = Theme.Hex(0x8fcf9a), Bad = Theme.Hex(0xe58b8b);
 
     private string _filter = "";
@@ -23,9 +24,9 @@ public sealed class AddMaterialPicker(StudioState state)
     private MaterialSearch? _search;
     private IReadOnlyList<MaterialMatch> _base = [];
     private List<MaterialMatch> _matches = [];
-    private List<(string Name, int Count)> _shadingFacets = [], _modelFacets = [];
-    private string? _shadingFacet, _modelFacet, _lastAttributesKey;
-    private string _lastShading = "\0", _lastModel = "\0";
+    private List<(string Name, int Count)> _modelFacets = [];
+    private string? _modelFacet, _lastAttributesKey;
+    private string _lastModel = "\0";
     private int _picked = -1;
     private string _newName = "";
 
@@ -35,7 +36,7 @@ public sealed class AddMaterialPicker(StudioState state)
         _picked = -1;
         _lastQuery = "\0";
         _onlyCompatible = true;
-        _shadingFacet = _modelFacet = null;
+        _modelFacet = null;
     }
 
     public void Draw()
@@ -76,7 +77,7 @@ public sealed class AddMaterialPicker(StudioState state)
                 _search = new MaterialSearch(catalogue);
                 _lastQuery = "\0";
                 _picked = -1;
-                _shadingFacet = _modelFacet = null;
+                _modelFacet = null;
             }
 
             string[]? attributes = ShapeAttributes(document);
@@ -124,7 +125,7 @@ public sealed class AddMaterialPicker(StudioState state)
         ImGui.PopStyleColor();
     }
 
-    // Runs the search again only when what it depends on changed, then narrows by the two facets and counts what each facet would leave.
+    // Runs the search again only when what it depends on changed, then narrows by the model and counts the models that are left.
     private void Refresh(MaterialCatalogue catalogue, string[]? attributes)
     {
         string attributesKey = attributes is null ? "" : string.Join(',', attributes);
@@ -133,24 +134,20 @@ public sealed class AddMaterialPicker(StudioState state)
         {
             _base = _search!.Run(_filter, attributes, onlyCompatible);
             (_lastQuery, _lastOnly, _lastAttributesKey) = (_filter, onlyCompatible, attributesKey);
-            _lastShading = _lastModel = "\0";
+            _lastModel = "\0";
         }
 
-        if (_shadingFacet == _lastShading && _modelFacet == _lastModel) return;
-        (_lastShading, _lastModel) = (_shadingFacet ?? "", _modelFacet ?? "");
-        Dictionary<string, int> shadings = [], models = [];
+        if (_modelFacet == _lastModel) return;
+        _lastModel = _modelFacet ?? "";
+        Dictionary<string, int> models = [];
         _matches = [];
         foreach (MaterialMatch match in _base)
         {
-            MaterialEntry entry = catalogue.Entries[match.Entry];
-            string shading = catalogue.Kinds[entry.Kind].ShadingModel, model = catalogue.ModelOf(entry);
-            bool shadingOk = _shadingFacet is null || shading == _shadingFacet, modelOk = _modelFacet is null || model == _modelFacet;
-            if (modelOk) shadings[shading] = shadings.GetValueOrDefault(shading) + 1;
-            if (shadingOk) models[model] = models.GetValueOrDefault(model) + 1;
-            if (shadingOk && modelOk) _matches.Add(match);
+            string model = catalogue.ModelOf(catalogue.Entries[match.Entry]);
+            models[model] = models.GetValueOrDefault(model) + 1;
+            if (_modelFacet is null || model == _modelFacet) _matches.Add(match);
         }
 
-        _shadingFacets = [.. shadings.OrderByDescending(s => s.Value).ThenBy(s => s.Key, StringComparer.Ordinal).Select(s => (s.Key, s.Value))];
         _modelFacets = [.. models.OrderBy(m => m.Key, StringComparer.OrdinalIgnoreCase).Select(m => (m.Key, m.Value))];
         if (_picked >= 0 && !_matches.Any(m => m.Entry == _picked)) _picked = -1;
     }
@@ -158,68 +155,40 @@ public sealed class AddMaterialPicker(StudioState state)
     private void Header(MaterialCatalogue catalogue, string[]? attributes)
     {
         float width = ImGui.GetContentRegionAvail().X;
-        ImGui.SetNextItemWidth(width - 190f);
-        ImGui.InputTextWithHint("##filter", "Search materials, models and shaders   (@model  #shader)", ref _filter, 128);
+        ImGui.SetNextItemWidth(width - 160f);
+        ImGui.InputTextWithHint("##filter", "Search materials and models   (@model  #shader)", ref _filter, 128);
         ImGui.SameLine();
         ImGui.BeginDisabled(attributes is null);
         bool only = _onlyCompatible && attributes is not null;
-        if (Toggle("Only compatible", ref only, attributes is null ? "Nothing is known about the model's vertex data, so every material counts." : "Hide the materials that read vertex data the selected objects do not have.")) _onlyCompatible = only;
+        if (ImGui.Checkbox("Only compatible", ref only)) _onlyCompatible = only;
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(attributes is null ? "Nothing is known about the model's vertex data, so every material counts." : "Hide the materials that read vertex data the selected objects do not have.");
         ImGui.EndDisabled();
         string game = state.CatalogueGame switch { ShadedGame.Botw => "Breath of the Wild", ShadedGame.Totk => "Tears of the Kingdom", ShadedGame.Oot => "Ocarina of Time", _ => "The game" };
-        int compatible = _matches.Count(m => m.Compatible);
-        GeneralPage.Dim($"{game}: {_matches.Count:N0} of {catalogue.Entries.Count:N0} materials" + (attributes is null ? "." : $", {compatible:N0} can draw {SelectionLabel()}."));
+        GeneralPage.Dim($"{game}: {_matches.Count:N0} of {catalogue.Entries.Count:N0} materials" + (attributes is null || _onlyCompatible ? "." : $", {_matches.Count(m => m.Compatible):N0} can draw {SelectionLabel()}."));
         ImGui.Dummy(new Vector2(0, 6));
     }
 
-    // A pill that is lit when on.
-    private static bool Toggle(string label, ref bool on, string tip)
-    {
-        Vector2 size = new(ImGui.CalcTextSize(label).X + 36f, 24f), min = ImGui.GetCursorScreenPos(), max = min + size;
-        bool clicked = ImGui.InvisibleButton("##toggle" + label, size);
-        bool hot = ImGui.IsItemHovered();
-        if (clicked) on = !on;
-        ImDrawListPtr draw = ImGui.GetWindowDrawList();
-        draw.AddRectFilled(min, max, ImGui.GetColorU32(on ? (hot ? Theme.AccentHover : Theme.Accent) : hot ? Theme.ButtonHover : Theme.Button), 12f);
-        Vector2 c = new(min.X + 14f, (min.Y + max.Y) / 2f);
-        draw.AddCircle(c, 5f, ImGui.GetColorU32(on ? Theme.TextBright : Theme.TextDim), 12, 1.5f);
-        if (on) draw.AddCircleFilled(c, 2.5f, ImGui.GetColorU32(Theme.TextBright));
-        draw.AddText(new Vector2(min.X + 25f, (min.Y + max.Y) / 2f - ImGui.GetTextLineHeight() / 2f), ImGui.GetColorU32(on ? Theme.TextBright : Theme.Text), label);
-        if (hot && tip.Length > 0) ImGui.SetTooltip(tip);
-        return clicked;
-    }
-
-    // The left column: the shading models and the models that are left, each a row with its count; a click narrows to it and a second click lets go.
+    // The left column: the models that are left, each a row with its count; a click narrows to it and a second click lets go.
     private void Facets()
     {
-        float half = (ImGui.GetContentRegionAvail().Y - 8f) * 0.4f;
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.SectionBody);
-        ImGui.BeginChild("shadingFacets", new Vector2(0, half), ImGuiChildFlags.None);
-        FacetHeader("Shading model", _shadingFacets.Count);
-        _shadingFacet = FacetList("sh", _shadingFacets, _shadingFacet);
-        ImGui.EndChild();
-        ImGui.Dummy(new Vector2(0, 8));
         ImGui.BeginChild("modelFacets", new Vector2(0, 0), ImGuiChildFlags.None);
-        FacetHeader("Model", _modelFacets.Count);
-        _modelFacet = FacetList("mo", _modelFacets, _modelFacet);
-        ImGui.EndChild();
-        ImGui.PopStyleColor();
-    }
-
-    private static void FacetHeader(string title, int count)
-    {
         ImGui.Dummy(new Vector2(0, 4));
         ImGui.SetCursorPosX(10f);
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextBright);
-        ImGui.TextUnformatted(title);
+        ImGui.TextUnformatted("Model");
         ImGui.PopStyleColor();
         ImGui.SameLine();
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);
-        ImGui.TextUnformatted($"  {count:N0}");
+        ImGui.TextUnformatted($"  {_modelFacets.Count:N0}");
         ImGui.PopStyleColor();
         ImGui.Dummy(new Vector2(0, 4));
+        _modelFacet = FacetList(_modelFacets, _modelFacet);
+        ImGui.EndChild();
+        ImGui.PopStyleColor();
     }
 
-    private static string? FacetList(string id, List<(string Name, int Count)> facets, string? current)
+    private static string? FacetList(List<(string Name, int Count)> facets, string? current)
     {
         string? result = current;
         float width = ImGui.GetContentRegionAvail().X;
@@ -229,7 +198,7 @@ public sealed class AddMaterialPicker(StudioState state)
             (string name, int count) = facets[i];
             bool on = name == current;
             Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(width, FacetRow);
-            bool clicked = ImGui.InvisibleButton($"{id}{i}", new Vector2(width, FacetRow));
+            bool clicked = ImGui.InvisibleButton($"mo{i}", new Vector2(width, FacetRow));
             bool hot = ImGui.IsItemHovered();
             ImDrawListPtr draw = ImGui.GetWindowDrawList();
             if (on) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Accent with { W = 0.8f }), 4f);
@@ -249,13 +218,12 @@ public sealed class AddMaterialPicker(StudioState state)
     private void List(MaterialCatalogue catalogue, ModelDocument document)
     {
         float width = ImGui.GetContentRegionAvail().X;
-        float nameWidth = Math.Max(160f, width * 0.36f), modelWidth = Math.Max(120f, width * 0.28f);
+        float nameWidth = Math.Max(180f, width * 0.5f);
         ImDrawListPtr head = ImGui.GetWindowDrawList();
         Vector2 at = ImGui.GetCursorScreenPos();
         uint dim = ImGui.GetColorU32(Theme.TextDim);
-        head.AddText(at + new Vector2(30f, 3f), dim, "MATERIAL");
-        head.AddText(at + new Vector2(30f + nameWidth, 3f), dim, "MODEL");
-        head.AddText(at + new Vector2(30f + nameWidth + modelWidth, 3f), dim, "SHADING MODEL");
+        head.AddText(at + new Vector2(10f, 3f), dim, "MATERIAL");
+        head.AddText(at + new Vector2(10f + nameWidth, 3f), dim, "MODEL");
         ImGui.Dummy(new Vector2(width, 22f));
         head.AddLine(new Vector2(at.X, at.Y + 21f), new Vector2(at.X + width, at.Y + 21f), ImGui.GetColorU32(Theme.Separator));
         ImGui.BeginChild("rows", new Vector2(0, 0), ImGuiChildFlags.None);
@@ -276,7 +244,6 @@ public sealed class AddMaterialPicker(StudioState state)
         {
             MaterialMatch match = _matches[i];
             MaterialEntry entry = catalogue.Entries[match.Entry];
-            MaterialKind kind = catalogue.Kinds[entry.Kind];
             bool selected = _picked == match.Entry;
             Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(width, RowHeight);
             bool clicked = ImGui.InvisibleButton($"##e{match.Entry}", new Vector2(width, RowHeight));
@@ -286,11 +253,9 @@ public sealed class AddMaterialPicker(StudioState state)
             else if (hot) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Hex(0x333333)), 4f);
             else if (i % 2 == 1) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Hex(0x272727)), 4f);
             float y = min.Y + (RowHeight - ImGui.GetTextLineHeight()) / 2f;
-            draw.AddCircleFilled(new Vector2(min.X + 14f, min.Y + RowHeight / 2f), 4f, ImGui.GetColorU32(match.Compatible ? Good : Bad with { W = 0.75f }));
-            uint text = ImGui.GetColorU32(selected ? Theme.TextBright : match.Compatible ? Theme.Text : Theme.TextDim);
-            draw.AddText(new Vector2(min.X + 30f, y), text, Props.Elide(entry.Name, nameWidth - 12f));
-            draw.AddText(new Vector2(min.X + 30f + nameWidth, y), ImGui.GetColorU32(selected ? Theme.TextBright : Theme.TextDim), Props.Elide(catalogue.ModelOf(entry), modelWidth - 12f));
-            Pill(draw, new Vector2(min.X + 30f + nameWidth + modelWidth, min.Y + 3f), Props.Elide(kind.ShadingModel, Math.Max(40f, width - 30f - nameWidth - modelWidth - 16f)), selected ? Theme.TextBright : Theme.Text, Theme.Hex(selected ? 0x3a62a0 : 0x333333));
+            uint text = ImGui.GetColorU32(selected ? Theme.TextBright : match.Compatible ? Theme.Text : Theme.TextDim with { W = 0.6f });
+            draw.AddText(new Vector2(min.X + 10f, y), text, Props.Elide(entry.Name, nameWidth - 12f));
+            draw.AddText(new Vector2(min.X + 10f + nameWidth, y), ImGui.GetColorU32(selected ? Theme.TextBright : Theme.TextDim), Props.Elide(catalogue.ModelOf(entry), width - nameWidth - 20f));
             if (clicked)
             {
                 if (_picked != match.Entry) _newName = "";
@@ -304,28 +269,29 @@ public sealed class AddMaterialPicker(StudioState state)
         ImGui.EndChild();
     }
 
-    // The right column: everything about the picked material, and the way to add it.
+    // The right column: a picture of the picked material and everything about it, and the way to add it.
     private void Detail(ModelDocument document, MaterialCatalogue catalogue, string[]? attributes)
     {
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.SectionBody);
-        ImGui.BeginChild("detailBody", new Vector2(0, -92f), ImGuiChildFlags.None, ImGuiWindowFlags.None);
+        ImGui.BeginChild("detailBody", new Vector2(0, -(96f + 14f)), ImGuiChildFlags.None, ImGuiWindowFlags.None);
         if (_picked < 0 || _picked >= catalogue.Entries.Count)
         {
             ImGui.Dummy(new Vector2(0, 60));
             float room = ImGui.GetContentRegionAvail().X;
             Centered("Pick a material", Theme.TextBright, room);
             ImGui.Dummy(new Vector2(0, 4));
-            Centered("to see its shader, options, textures", Theme.TextDim, room);
-            Centered("and vertex data, and to add it.", Theme.TextDim, room);
+            Centered("to see it, what it sets and what it needs,", Theme.TextDim, room);
+            Centered("and to add it.", Theme.TextDim, room);
             ImGui.EndChild();
             ImGui.PopStyleColor();
-            ImGui.Dummy(new Vector2(0, 8));
             return;
         }
 
         MaterialEntry entry = catalogue.Entries[_picked];
         MaterialKind kind = catalogue.Kinds[entry.Kind];
         float width = ImGui.GetContentRegionAvail().X - 24f;
+        ImGui.Dummy(new Vector2(0, 10));
+        Indented(() => Preview(catalogue, entry, width));
         ImGui.Dummy(new Vector2(0, 8));
         Indented(() =>
         {
@@ -334,27 +300,60 @@ public sealed class AddMaterialPicker(StudioState state)
             ImGui.TextUnformatted(entry.Name);
             ImGui.PopTextWrapPos();
             ImGui.PopStyleColor();
-            GeneralPage.Dim($"from {catalogue.ModelOf(entry)}");
+            GeneralPage.Dim($"from {catalogue.ModelOf(entry)}, like {kind.Uses:N0} {(kind.Uses == 1 ? "material" : "materials")} in the game");
         });
 
         string[] missing = attributes is null ? [] : [.. kind.Attributes.Where(a => !attributes.Contains(a))];
-        ImGui.Dummy(new Vector2(0, 6));
-        Indented(() => Banner(attributes is null ? "Nothing to compare: the model has no vertex data yet." : missing.Length == 0 ? $"Can draw {SelectionLabel()}" : $"Cannot draw {SelectionLabel()}: it lacks {string.Join(", ", missing)}", attributes is null ? Theme.TextDim : missing.Length == 0 ? Good : Bad, width));
-        Group("Shader", () =>
+        if (attributes is not null)
         {
-            Row("Shading model", kind.ShadingModel, width);
-            Row("Archive", kind.Archive, width);
-            Row("Used by", $"{kind.Uses:N0} {(kind.Uses == 1 ? "material" : "materials")} in the game", width);
-        }, width);
-        if (kind.Options.Count > 0) Group($"Options  {kind.Options.Count}", () => Pills(kind.Options.OrderBy(o => o.Key, StringComparer.Ordinal).Select(o => ($"{o.Key}  {o.Value}", Theme.Text, Theme.Hex(0x383838))), width), width);
-        if (kind.Samplers.Count > 0) Group($"Textures  {kind.Samplers.Count}", () => Pills(kind.Samplers.Select(s => (s, Theme.Text, Theme.Hex(0x383838))), width), width);
+            ImGui.Dummy(new Vector2(0, 6));
+            Indented(() => Banner(missing.Length == 0 ? $"Can draw {SelectionLabel()}" : $"Cannot draw {SelectionLabel()}: it lacks {string.Join(", ", missing)}", missing.Length == 0 ? Good : Bad, width));
+        }
+
+        if (kind.Options.Count > 0) Group($"Options  {kind.Options.Count}", () => { foreach (var option in kind.Options.OrderBy(o => o.Key, StringComparer.Ordinal)) Row(option.Key, option.Value, width); }, width);
+        if (kind.Samplers.Count > 0) Group($"Textures  {kind.Samplers.Count}", () => { foreach (string sampler in kind.Samplers) Row(sampler, null, width); }, width);
         if (kind.Attributes.Count > 0)
-            Group($"Vertex data  {kind.Attributes.Count}", () => Pills(kind.Attributes.Select(a => attributes is null ? (a, Theme.Text, Theme.Hex(0x383838)) : attributes.Contains(a) ? (a, Good, Theme.Hex(0x2b3d30)) : (a, Bad, Theme.Hex(0x45292b))), width), width);
+            Group($"Vertex data  {kind.Attributes.Count}", () =>
+            {
+                foreach (string attribute in kind.Attributes)
+                    Row(attribute, attributes is null ? null : attributes.Contains(attribute) ? "in the object" : "missing", width, attributes is null ? null : attributes.Contains(attribute) ? Good : Bad);
+            }, width);
         ImGui.Dummy(new Vector2(0, 8));
         ImGui.EndChild();
         ImGui.PopStyleColor();
-        ImGui.Dummy(new Vector2(0, 4));
+        ImGui.Dummy(new Vector2(0, 14));
         Footer(document, catalogue, entry);
+    }
+
+    // The picture the game's renderer draws of the material on its model; the room is kept while it is made.
+    private void Preview(MaterialCatalogue catalogue, MaterialEntry entry, float width)
+    {
+        Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(width, width * 0.75f);
+        ImDrawListPtr draw = ImGui.GetWindowDrawList();
+        draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Hex(0x1b1b1b)), 6f);
+        ShadedFrame? frame = null;
+        string note = "";
+        if (state.Shaded is { } shaded && state.CatalogueRomfs is { } romfs)
+        {
+            frame = shaded.CataloguePreview(Path.Combine(romfs, catalogue.FileOf(entry)), entry.Name);
+            note = shaded.CatalogueNote;
+        }
+
+        if (frame is not null)
+        {
+            // The picture is square and the box is not: it is shown as large as fits, in the middle.
+            float side = Math.Min(max.X - min.X, max.Y - min.Y);
+            Vector2 centre = (min + max) / 2f;
+            draw.AddImageRounded((IntPtr)images.Get(frame), centre - new Vector2(side) / 2f, centre + new Vector2(side) / 2f, Vector2.Zero, Vector2.One, 0xFFFFFFFF, 6f);
+        }
+        else
+        {
+            string text = note.Length > 0 ? note : "Preparing the preview...";
+            string shown = Props.Elide(text, width - 20f);
+            draw.AddText((min + max) / 2f - ImGui.CalcTextSize(shown) / 2f, ImGui.GetColorU32(Theme.TextDim), shown);
+        }
+
+        ImGui.Dummy(max - min);
     }
 
     // The name to give the copy, and the button.
@@ -398,7 +397,7 @@ public sealed class AddMaterialPicker(StudioState state)
     // A title with a line under it and the group's content beneath, inset from the column's edges.
     private static void Group(string title, Action content, float width)
     {
-        ImGui.Dummy(new Vector2(0, 10));
+        ImGui.Dummy(new Vector2(0, 12));
         Indented(() =>
         {
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);
@@ -411,14 +410,17 @@ public sealed class AddMaterialPicker(StudioState state)
         });
     }
 
-    private static void Row(string label, string value, float width)
+    // One line of a list: the name on the left and, when there is one, its value in a column on the right.
+    private static void Row(string label, string? value, float width, Vector4? valueColor = null)
     {
-        ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);
-        ImGui.TextUnformatted(label);
+        float valueWidth = value is null ? 0f : Math.Min(ImGui.CalcTextSize(value).X, width * 0.4f);
+        ImGui.TextUnformatted(Props.Elide(label, width - valueWidth - 12f));
+        if (ImGui.IsItemHovered() && ImGui.CalcTextSize(label).X > width - valueWidth - 12f) ImGui.SetTooltip(label);
+        if (value is null) return;
+        ImGui.SameLine(width - valueWidth);
+        ImGui.PushStyleColor(ImGuiCol.Text, valueColor ?? Theme.TextDim);
+        ImGui.TextUnformatted(Props.Elide(value, valueWidth));
         ImGui.PopStyleColor();
-        ImGui.SameLine(104f);
-        ImGui.TextUnformatted(Props.Elide(value, width - 96f));
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip(value);
     }
 
     private static void Banner(string text, Vector4 color, float width)
@@ -435,32 +437,6 @@ public sealed class AddMaterialPicker(StudioState state)
         ImGui.PopStyleColor();
         ImGui.PopTextWrapPos();
         ImGui.SetCursorScreenPos(min + new Vector2(0, size.Y + 2f));
-    }
-
-    // Small labelled rounded boxes that fill a line and then start the next.
-    private static void Pills(IEnumerable<(string Text, Vector4 Color, Vector4 Fill)> pills, float width)
-    {
-        Vector2 origin = ImGui.GetCursorScreenPos(), at = origin;
-        float lineHeight = 22f;
-        ImDrawListPtr draw = ImGui.GetWindowDrawList();
-        foreach ((string text, Vector4 color, Vector4 fill) in pills)
-        {
-            string shown = Props.Elide(text, width - 14f);
-            float w = ImGui.CalcTextSize(shown).X + 14f;
-            if (at.X > origin.X && at.X + w > origin.X + width) at = new Vector2(origin.X, at.Y + lineHeight + 4f);
-            Pill(draw, at, shown, color, fill);
-            at.X += w + 5f;
-        }
-
-        ImGui.SetCursorScreenPos(new Vector2(origin.X, at.Y + lineHeight + 2f));
-        ImGui.Dummy(Vector2.Zero);
-    }
-
-    private static void Pill(ImDrawListPtr draw, Vector2 at, string text, Vector4 color, Vector4 fill)
-    {
-        Vector2 size = new(ImGui.CalcTextSize(text).X + 14f, 20f);
-        draw.AddRectFilled(at, at + size, ImGui.GetColorU32(fill), 10f);
-        draw.AddText(at + new Vector2(7f, (size.Y - ImGui.GetTextLineHeight()) / 2f), ImGui.GetColorU32(color), text);
     }
 
     // Only the rows in view are drawn: the cursor jumps over the rows above and, at the end, below, so the scroll bar still spans the whole list.

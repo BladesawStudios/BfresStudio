@@ -64,6 +64,10 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
     public void ReleaseCache() => Repack();
 
+    public ShadedFrame? CataloguePreview(string modelPath, string material) => null;
+
+    public string CatalogueNote => "No preview for this game.";
+
     // The model is prepared again the next time something is drawn.
     private void Repack()
     {

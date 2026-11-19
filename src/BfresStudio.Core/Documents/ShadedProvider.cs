@@ -42,4 +42,11 @@ public interface IShadedProvider
     /// preparation <see cref="Render"/> does, so it works while the viewport is in another render mode. The same <see cref="ShadedFrame"/> object comes back until the picture is redrawn.
     /// </remarks>
     ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape);
+
+    /// <summary>A picture of one model file of the game with only the named material drawn, for the Add Material window. It is made on a background thread of its own, so asking never waits: null comes back until the picture is there, and only the latest ask is kept, so quickly switching between materials costs nothing for the ones passed over.</summary>
+    /// <param name="modelPath">The model file (a full path in the game's romfs).</param>
+    ShadedFrame? CataloguePreview(string modelPath, string material);
+
+    /// <summary>What <see cref="CataloguePreview"/> is doing or why it has no picture ("Drawing...", "Not available for this game"), or an empty string.</summary>
+    string CatalogueNote { get; }
 }

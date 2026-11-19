@@ -260,6 +260,9 @@ public sealed class StudioState
     /// <summary>The game the catalogue was read from, for the Add Material window to name it.</summary>
     public ShadedGame CatalogueGame { get; set; }
 
+    /// <summary>The romfs folder the catalogue was read from, for the Add Material window to find a material's model file.</summary>
+    public string? CatalogueRomfs { get; set; }
+
     /// <summary>What the catalogue is doing ("Reading materials: 250 of 7,896 models"), or null.</summary>
     public string? CatalogueStatus { get; set; }
 

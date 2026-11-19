@@ -13,7 +13,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
 {
     private FrameImage images => renderer.Images;
     private const float Thumb = 72f;
-    private readonly AddMaterialPicker _picker = new(state);
+    private readonly AddMaterialPicker _picker = new(state, renderer.Images);
 
     public void Draw()
     {

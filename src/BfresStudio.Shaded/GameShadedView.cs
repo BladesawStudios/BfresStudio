@@ -63,6 +63,10 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
 
     public ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape) => _active.MaterialPreview(model, material, shape);
 
+    public ShadedFrame? CataloguePreview(string modelPath, string material) => _king.CataloguePreview(modelPath, material);
+
+    public string CatalogueNote => _king.CatalogueNote;
+
     public void Dispose()
     {
         _owl.Dispose();

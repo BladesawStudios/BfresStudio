@@ -257,12 +257,14 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             _catalogueRomfs = null;
             _state.Catalogue = null;
             _state.CatalogueGame = ShadedGame.Unknown;
+            _state.CatalogueRomfs = null;
             return;
         }
 
         if (romfs == _catalogueRomfs) return;
         _catalogueRomfs = romfs;
         _state.CatalogueGame = GameFolders.Of(romfs);
+        _state.CatalogueRomfs = romfs;
         _state.Catalogue = MaterialCatalogueBuilder.LoadSaved(romfs);
         if (_state.Catalogue is not null) return;
         _state.CatalogueStatus = "Reading the game's materials...";
