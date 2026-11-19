@@ -38,7 +38,7 @@ public sealed record ModelData(string Name, IReadOnlyList<ShapeData> Shapes, IRe
 public sealed record BoneData(string Name, int Parent, Vector3 Position, Vector3 RotationDegrees, Vector3 Scale, Vector3 Head, bool Visible = true);
 
 /// <summary>One drawable piece: interleaved-free vertex arrays (three floats a position and a normal, two a uv) and triangle indices.</summary>
-public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, Vector3 Min, Vector3 Max, IReadOnlyList<string>? VertexAttributes = null, SkinData? Skin = null)
+public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, Vector3 Min, Vector3 Max, IReadOnlyList<string>? VertexAttributes = null, SkinData? Skin = null, int SkinCount = 0)
 {
     /// <summary>The names of the vertex attributes the shape carries (<c>_p0</c>, <c>_n0</c>, ...); empty when unknown.</summary>
     public IReadOnlyList<string> Attributes => VertexAttributes ?? [];

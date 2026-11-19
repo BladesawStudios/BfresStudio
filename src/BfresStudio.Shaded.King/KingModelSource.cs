@@ -23,6 +23,18 @@ internal static class KingModelSource
         return name;
     }
 
+    // Removes what preparing a model made (its pack, its shaders and the plain file it was prepared from), for a preparation that was given up before it finished.
+    public static void Discard(ShadedGame game, string name)
+    {
+        string cache = Cache(game);
+        foreach (string path in new[] { Path.Combine(cache, "_packs", name + ".bfap"), Path.Combine(cache, "sources", name + ".bfres") })
+            try { File.Delete(path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        try { Directory.Delete(Path.Combine(cache, "_packs", name + ".shaders"), true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    // Whether this model has been prepared already.
+    public static bool Prepared(ShadedGame game, string name) => File.Exists(Path.Combine(Cache(game), "_packs", name + ".bfap"));
+
     // Writes the plain model bytes under the name the renderer prepares them as, and returns that name and the file.
     public static (string Name, string File) Write(ShadedGame game, string path, byte[] plain)
     {

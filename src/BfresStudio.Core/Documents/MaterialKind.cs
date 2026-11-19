@@ -9,7 +9,8 @@ public sealed record MaterialKind(
     IReadOnlyDictionary<string, string> Options,
     IReadOnlyList<string> Samplers,
     IReadOnlyList<string> Attributes,
-    int Uses)
+    int Uses,
+    IReadOnlyDictionary<int, int> SkinCounts)
 {
     /// <summary>A line to find the kind by: its shading model and the options it sets.</summary>
     public string Summary => Options.Count == 0 ? ShadingModel : $"{ShadingModel}  ({string.Join(", ", Options.Select(o => $"{o.Key}={o.Value}").Take(4))}{(Options.Count > 4 ? ", ..." : "")})";

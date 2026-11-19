@@ -111,6 +111,20 @@ public sealed class SnapshotClient : IDisposable
         return new ShadedFrame(width, height, rgba);
     }
 
+    /// <summary>Ends the server at once from another thread, whatever it is doing: the command being waited for fails, and the next command starts a new server.</summary>
+    public void Abort()
+    {
+        try
+        {
+            if (_process is { HasExited: false } running)
+            {
+                running.Kill(true);
+                running.WaitForExit(3000);
+            }
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+    }
+
     /// <summary>Ends the server; the next command starts a new one.</summary>
     public void Stop()
     {

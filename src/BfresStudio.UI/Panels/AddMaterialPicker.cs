@@ -84,7 +84,7 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
 
             if (_target < 0 || _target >= document.Models[0].Shapes.Count)
                 _target = state.SelectedShapes.Count > 0 && state.SelectedShapes.First() is { Model: 0 } first && first.Shape < document.Models[0].Shapes.Count ? first.Shape : 0;
-            string[]? attributes = ShapeAttributes(document);
+            int? attributes = ShapeSkin(document);
             Refresh(catalogue, attributes);
             Header(catalogue, attributes, document);
             float body = ImGui.GetContentRegionAvail().Y;
@@ -130,9 +130,9 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
     }
 
     // Runs the search again only when what it depends on changed, then narrows by the model and counts the models that are left.
-    private void Refresh(MaterialCatalogue catalogue, string[]? attributes)
+    private void Refresh(MaterialCatalogue catalogue, int? attributes)
     {
-        string attributesKey = attributes is null ? "" : string.Join(',', attributes);
+        string attributesKey = attributes?.ToString() ?? "";
         bool onlyCompatible = _onlyCompatible && attributes is not null;
         if (_filter != _lastQuery || onlyCompatible != _lastOnly || attributesKey != _lastAttributesKey)
         {
@@ -156,7 +156,7 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         if (_picked >= 0 && !_matches.Any(m => m.Entry == _picked)) _picked = -1;
     }
 
-    private void Header(MaterialCatalogue catalogue, string[]? attributes, ModelDocument document)
+    private void Header(MaterialCatalogue catalogue, int? attributes, ModelDocument document)
     {
         float width = ImGui.GetContentRegionAvail().X;
         ImGui.SetNextItemWidth(width - 160f - 300f);
@@ -176,7 +176,7 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         ImGui.BeginDisabled(attributes is null);
         bool only = _onlyCompatible && attributes is not null;
         if (ImGui.Checkbox("Only compatible", ref only)) _onlyCompatible = only;
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(attributes is null ? "Nothing is known about the object's vertex data, so every material counts." : "Hide the materials that read vertex data the object does not have.");
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(attributes is null ? "Nothing is known about the object, so every material counts." : "Hide the materials the game does not have for an object with this many bones per vertex.");
         ImGui.EndDisabled();
         string game = state.CatalogueGame switch { ShadedGame.Botw => "Breath of the Wild", ShadedGame.Totk => "Tears of the Kingdom", ShadedGame.Oot => "Ocarina of Time", _ => "The game" };
         GeneralPage.Dim($"{game}: {_matches.Count:N0} of {catalogue.Entries.Count:N0} materials" + (attributes is null || _onlyCompatible ? "." : $", {_matches.Count(m => m.Compatible):N0} can draw {SelectionLabel()}."));
@@ -285,10 +285,10 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
     }
 
     // The right column: a picture of the picked material and everything about it, and the way to add it.
-    private void Detail(ModelDocument document, MaterialCatalogue catalogue, string[]? attributes)
+    private void Detail(ModelDocument document, MaterialCatalogue catalogue, int? attributes)
     {
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.SectionBody);
-        ImGui.BeginChild("detailBody", new Vector2(0, -(122f + 14f)), ImGuiChildFlags.None, ImGuiWindowFlags.None);
+        ImGui.BeginChild("detailBody", new Vector2(0, -(116f + 34f)), ImGuiChildFlags.None, ImGuiWindowFlags.None);
         if (_picked < 0 || _picked >= catalogue.Entries.Count)
         {
             ImGui.Dummy(new Vector2(0, 60));
@@ -318,11 +318,12 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
             GeneralPage.Dim($"from {catalogue.ModelOf(entry)}, like {kind.Uses:N0} {(kind.Uses == 1 ? "material" : "materials")} in the game");
         });
 
-        string[] missing = attributes is null ? [] : [.. kind.Attributes.Where(a => !attributes.Contains(a))];
-        if (attributes is not null)
+        if (attributes is { } skin)
         {
+            bool fits = SkinFit.Target(kind.SkinCounts.Keys, skin) is not null;
+            string used = kind.SkinCounts.Count == 0 ? "no object" : $"objects with {string.Join(", ", kind.SkinCounts.Keys.Order())} bones";
             ImGui.Dummy(new Vector2(0, 6));
-            Indented(() => Banner(missing.Length == 0 ? $"Can draw {SelectionLabel()}" : $"Cannot draw {SelectionLabel()}: it lacks {string.Join(", ", missing)}", missing.Length == 0 ? Good : Bad, width));
+            Indented(() => Banner(fits ? $"Can draw {SelectionLabel()}" : $"Cannot draw {SelectionLabel()}: it has {skin} bones per vertex and the game uses this with {used}", fits ? Good : Bad, width));
         }
 
         if (kind.Options.Count > 0) Group($"Options  {kind.Options.Count}", () => { foreach (var option in kind.Options.OrderBy(o => o.Key, StringComparer.Ordinal)) Row(option.Key, option.Value, width); }, width);
@@ -330,8 +331,7 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         if (kind.Attributes.Count > 0)
             Group($"Vertex data  {kind.Attributes.Count}", () =>
             {
-                foreach (string attribute in kind.Attributes)
-                    Row(attribute, attributes is null ? null : attributes.Contains(attribute) ? "in the object" : "missing", width, attributes is null ? null : attributes.Contains(attribute) ? Good : Bad);
+                foreach (string attribute in kind.Attributes) Row(attribute, null, width);
             }, width);
         ImGui.Dummy(new Vector2(0, 8));
         ImGui.EndChild();
@@ -496,13 +496,9 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         ImGui.Dummy(Vector2.Zero);
     }
 
-    // The vertex attributes of the object the material is for, or null when it has none listed.
-    private string[]? ShapeAttributes(ModelDocument document)
-    {
-        if (document.Models.Count == 0 || _target < 0 || _target >= document.Models[0].Shapes.Count) return null;
-        IReadOnlyList<string> attributes = document.Models[0].Shapes[_target].Attributes;
-        return attributes.Count == 0 ? null : [.. attributes];
-    }
+    // The bones per vertex of the object the material is for, or null when there is none chosen.
+    private int? ShapeSkin(ModelDocument document) =>
+        document.Models.Count == 0 || _target < 0 || _target >= document.Models[0].Shapes.Count ? null : document.Models[0].Shapes[_target].SkinCount;
 
     private string SelectionLabel() => state.Document is { } d && _target >= 0 && _target < d.Models[0].Shapes.Count ? d.Models[0].Shapes[_target].Name : "the object";
 

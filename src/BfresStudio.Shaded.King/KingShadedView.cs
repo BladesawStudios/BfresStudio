@@ -25,6 +25,7 @@ public sealed class KingShadedView : IShadedProvider, IDisposable
     private readonly SerialWorker _catalogueWorker;
     private readonly ConcurrentDictionary<string, ShadedFrame> _cataloguePictures = new();
     private string? _catalogueQueued;
+    private CancellationTokenSource? _catalogueCancel;
     private string? _catalogueOpen;
     private volatile string _catalogueNote = "";
     private ModelDocument? _document;
@@ -77,30 +78,58 @@ public sealed class KingShadedView : IShadedProvider, IDisposable
             return null;
         }
 
+        // Another picture asked for while one is being made gives that one up: its preparation is stopped where it is and what it made is deleted.
+        _catalogueCancel?.Cancel();
+        CancellationTokenSource cancel = _catalogueCancel = new();
+        CancellationToken token = cancel.Token;
         _catalogueQueued = key;
         _catalogueNote = "Preparing the preview...";
         IReadOnlyList<string> sources = _settings.RomfsPaths;
         _catalogueWorker.Post(() =>
         {
-            (ModelDocument document, string material) = CataloguePreviewModel.Build(request, sources);
-            string[] others = [.. document.Models[0].Materials.Select(m => m.Name).Where(n => n != material).Distinct()];
-            byte[] plain = document.Editor is { Dirty: true } editor ? editor.Write() : ModelFiles.ReadBytes(document.Path, sources);
-            (string name, string file) = KingModelSource.Write(game, document.Path, plain);
-            if (_catalogueOpen != name)
+            string? opening = null;
+            try
             {
-                _catalogueOpen = null;
-                _catalogueClient.Open(game, romfs, KingModelSource.Cache(game), name, file, step => _catalogueNote = step);
-                _catalogueOpen = name;
-            }
+                token.ThrowIfCancellationRequested();
+                (ModelDocument document, string material) = CataloguePreviewModel.Build(request, sources);
+                token.ThrowIfCancellationRequested();
+                string[] others = [.. document.Models[0].Materials.Select(m => m.Name).Where(n => n != material).Distinct()];
+                byte[] plain = document.Editor is { Dirty: true } editor ? editor.Write() : ModelFiles.ReadBytes(document.Path, sources);
+                bool known = KingModelSource.Prepared(game, $"{KingModelSource.StemOf(document.Path)}-{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(plain))[..12]}");
+                (string name, string file) = KingModelSource.Write(game, document.Path, plain);
+                token.ThrowIfCancellationRequested();
+                if (_catalogueOpen != name)
+                {
+                    _catalogueOpen = null;
+                    if (!known) opening = name;
+                    // Preparing is the long part: giving the picture up ends the renderer, which stops it at once.
+                    using (token.Register(_catalogueClient.Abort))
+                        _catalogueClient.Open(game, romfs, KingModelSource.Cache(game), name, file, step => _catalogueNote = step);
+                    opening = null;
+                    _catalogueOpen = name;
+                }
 
-            _catalogueClient.Hide(others);
-            (System.Numerics.Vector3 min, System.Numerics.Vector3 max) = _catalogueClient.Bounds();
-            OrbitCamera camera = new();
-            camera.Frame((min + max) / 2f, System.Numerics.Vector3.Distance(min, max) / 2f);
-            camera.Distance *= 0.7f;
-            _cataloguePictures[key] = _catalogueClient.Render(camera, CatalogueSize, CatalogueSize);
-            if (_cataloguePictures.Count > 48) foreach (string old in _cataloguePictures.Keys.Where(k => k != key).Take(_cataloguePictures.Count - 32).ToList()) _cataloguePictures.TryRemove(old, out _);
-            _catalogueNote = "";
+                token.ThrowIfCancellationRequested();
+                _catalogueClient.Hide(others);
+                (System.Numerics.Vector3 min, System.Numerics.Vector3 max) = _catalogueClient.Bounds();
+                OrbitCamera camera = new();
+                camera.Frame((min + max) / 2f, System.Numerics.Vector3.Distance(min, max) / 2f);
+                camera.Distance *= 0.7f;
+                token.ThrowIfCancellationRequested();
+                _cataloguePictures[key] = _catalogueClient.Render(camera, CatalogueSize, CatalogueSize);
+                if (_cataloguePictures.Count > 48) foreach (string old in _cataloguePictures.Keys.Where(k => k != key).Take(_cataloguePictures.Count - 32).ToList()) _cataloguePictures.TryRemove(old, out _);
+                _catalogueNote = "";
+            }
+            catch (Exception e) when (token.IsCancellationRequested && e is OperationCanceledException or InvalidOperationException or IOException)
+            {
+                // Given up for another picture: the renderer, if it was stopped in the middle of preparing, has not finished what it made, so that is deleted.
+                _catalogueOpen = null;
+                if (opening is not null)
+                {
+                    _catalogueClient.Stop();
+                    KingModelSource.Discard(game, opening);
+                }
+            }
         }, "catalogue");
         return null;
     }

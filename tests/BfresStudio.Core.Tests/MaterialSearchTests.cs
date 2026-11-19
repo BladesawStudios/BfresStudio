@@ -4,8 +4,8 @@ public sealed class MaterialSearchTests
 {
     private static MaterialCatalogue Sample()
     {
-        MaterialKind skin = new("a", "arc", "Skin", new Dictionary<string, string>(), ["_a0"], ["_p0", "_n0", "_u0", "_w0"], 2);
-        MaterialKind plain = new("b", "arc", "Standard", new Dictionary<string, string>(), ["_a0"], ["_p0", "_n0", "_u0"], 5);
+        MaterialKind skin = new("a", "arc", "Skin", new Dictionary<string, string>(), ["_a0"], ["_p0", "_n0", "_u0", "_w0"], 2, new Dictionary<int, int> { [2] = 1, [4] = 1 });
+        MaterialKind plain = new("b", "arc", "Standard", new Dictionary<string, string>(), ["_a0"], ["_p0", "_n0", "_u0"], 5, new Dictionary<int, int> { [0] = 3, [1] = 2 });
         return new MaterialCatalogue([skin, plain], ["Model/Player_Link.bfres.zs", "Model/Rock_A.bfres.zs"],
         [
             new MaterialEntry(0, 0, "Mt_Face", "Mt_Face"),
@@ -30,13 +30,15 @@ public sealed class MaterialSearchTests
     }
 
     [Fact]
-    public void AMaterialNeedsTheVertexDataItsShaderReads()
+    public void AMaterialNeedsASkinCountTheGameUsesItWith()
     {
         MaterialSearch search = new(Sample());
-        string[] noWeights = ["_p0", "_n0", "_u0"];
-        IReadOnlyList<MaterialMatch> all = search.Run("", noWeights, false);
-        Assert.Equal(3, all.Count);
-        Assert.False(all[^1].Compatible);
-        Assert.Equal(2, search.Run("", noWeights, true).Count);
+        // An object with no bones fits the kind the game has with none; one with three bones fits the kind that has two to four.
+        IReadOnlyList<MaterialMatch> rigid = search.Run("", 0, false);
+        Assert.Equal(3, rigid.Count);
+        Assert.False(rigid[^1].Compatible);
+        Assert.Equal(2, search.Run("", 0, true).Count);
+        Assert.Equal([0], search.Run("", 3, true).Select(m => m.Entry));
+        Assert.Empty(search.Run("", 6, true));
     }
 }
