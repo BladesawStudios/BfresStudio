@@ -79,6 +79,7 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
         AddTexture e => AddTextureTo(doc, e),
         AddMaterial e => AddMaterialTo(doc, e),
         SetMaterialTexture e => SetTexture(doc, e),
+        SetShapeMaterial e => SetShapeMaterialOf(doc, e),
         Batch e => Several(doc, e),
         _ => throw new InvalidOperationException("That edit is not supported."),
     };
@@ -272,6 +273,20 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
             model.Materials.Insert(index, name, material);
             order?.Add(-1);
         });
+    }
+
+    // The object is drawn with another material of the model; the file's shape holds the material by position.
+    private (ModelDocument, Action, Action) SetShapeMaterialOf(ModelDocument doc, SetShapeMaterial e)
+    {
+        ResModel model = ModelAt(e.Model);
+        if ((uint)e.Shape >= (uint)model.Shapes.Count) throw new InvalidOperationException("That object is not in the file.");
+        if ((uint)e.Material >= (uint)model.Materials.Count) throw new InvalidOperationException("That material is not in the file.");
+        BfresSharp.Model.Geometry.Shape shape = model.Shapes.Values[e.Shape];
+        int was = shape.MaterialIndex, now = e.Material;
+        if (was == now) throw new InvalidOperationException("The object already has that material.");
+        shape.MaterialIndex = (ushort)now;
+        return (With(doc, e.Model, m => m with { Shapes = [.. m.Shapes.Select((s, i) => i == e.Shape ? s with { MaterialIndex = now } : s)] }),
+            () => shape.MaterialIndex = (ushort)was, () => shape.MaterialIndex = (ushort)now);
     }
 
     // Points one texture slot of a material at another texture by name; the name need not be in this file (the game finds it in its own folders).

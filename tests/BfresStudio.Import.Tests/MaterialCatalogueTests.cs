@@ -28,6 +28,14 @@ public sealed class MaterialCatalogueTests
         Assert.Equal("Mt_Added_Test", reread.Models[0].Materials[^1].Name);
         editor.Undo();
         Assert.Equal(before, editor.Write());
+
+        // Added and given to the first object in one edit: the object draws with it, and one undo takes both back.
+        int count = document.Models[0].Materials.Count;
+        ModelDocument assigned = editor.Apply(document, new Batch("Add Material", [new AddMaterial(0, catalogue.FileOf(entry), entry.Key, "Mt_Added_Test"), new SetShapeMaterial(0, 0, count)]));
+        Assert.Equal(count, assigned.Models[0].Shapes[0].MaterialIndex);
+        Assert.Equal(count, BfresImporter.Read(editor.Write(), "x.bfres").Models[0].Shapes[0].MaterialIndex);
+        editor.Undo();
+        Assert.Equal(before, editor.Write());
     }
 
     // A Tears of the Kingdom model in the mesh codec opens and, edited, is written back as a mesh-codec file that opens again (when its mesh section allows it).

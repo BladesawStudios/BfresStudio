@@ -27,7 +27,8 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
     private List<(string Name, int Count)> _modelFacets = [];
     private string? _modelFacet, _lastAttributesKey;
     private string _lastModel = "\0";
-    private int _picked = -1;
+    private int _picked = -1, _target = -1;
+    private bool _assign = true;
     private string _newName = "";
 
     public void Open()
@@ -37,6 +38,7 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         _lastQuery = "\0";
         _onlyCompatible = true;
         _modelFacet = null;
+        _target = -1;
     }
 
     public void Draw()
@@ -80,9 +82,11 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
                 _modelFacet = null;
             }
 
+            if (_target < 0 || _target >= document.Models[0].Shapes.Count)
+                _target = state.SelectedShapes.Count > 0 && state.SelectedShapes.First() is { Model: 0 } first && first.Shape < document.Models[0].Shapes.Count ? first.Shape : 0;
             string[]? attributes = ShapeAttributes(document);
             Refresh(catalogue, attributes);
-            Header(catalogue, attributes);
+            Header(catalogue, attributes, document);
             float body = ImGui.GetContentRegionAvail().Y;
             ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(8, 0));
             ImGui.BeginChild("facets", new Vector2(FacetWidth, body), ImGuiChildFlags.None);
@@ -152,16 +156,27 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         if (_picked >= 0 && !_matches.Any(m => m.Entry == _picked)) _picked = -1;
     }
 
-    private void Header(MaterialCatalogue catalogue, string[]? attributes)
+    private void Header(MaterialCatalogue catalogue, string[]? attributes, ModelDocument document)
     {
         float width = ImGui.GetContentRegionAvail().X;
-        ImGui.SetNextItemWidth(width - 160f);
+        ImGui.SetNextItemWidth(width - 160f - 300f);
         ImGui.InputTextWithHint("##filter", "Search materials and models   (@model  #shader)", ref _filter, 128);
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(290f);
+        IReadOnlyList<ShapeData> shapes = document.Models[0].Shapes;
+        if (ImGui.BeginCombo("##target", $"For: {shapes[_target].Name}"))
+        {
+            for (int i = 0; i < shapes.Count; i++)
+                if (ImGui.Selectable($"{shapes[i].Name}##t{i}", i == _target)) { _target = i; _lastAttributesKey = null; }
+            ImGui.EndCombo();
+        }
+
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("The object the material is for. What a material needs from the vertex data depends on the object, so only the materials this object can be drawn with count as compatible.");
         ImGui.SameLine();
         ImGui.BeginDisabled(attributes is null);
         bool only = _onlyCompatible && attributes is not null;
         if (ImGui.Checkbox("Only compatible", ref only)) _onlyCompatible = only;
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(attributes is null ? "Nothing is known about the model's vertex data, so every material counts." : "Hide the materials that read vertex data the selected objects do not have.");
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(attributes is null ? "Nothing is known about the object's vertex data, so every material counts." : "Hide the materials that read vertex data the object does not have.");
         ImGui.EndDisabled();
         string game = state.CatalogueGame switch { ShadedGame.Botw => "Breath of the Wild", ShadedGame.Totk => "Tears of the Kingdom", ShadedGame.Oot => "Ocarina of Time", _ => "The game" };
         GeneralPage.Dim($"{game}: {_matches.Count:N0} of {catalogue.Entries.Count:N0} materials" + (attributes is null || _onlyCompatible ? "." : $", {_matches.Count(m => m.Compatible):N0} can draw {SelectionLabel()}."));
@@ -273,7 +288,7 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
     private void Detail(ModelDocument document, MaterialCatalogue catalogue, string[]? attributes)
     {
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.SectionBody);
-        ImGui.BeginChild("detailBody", new Vector2(0, -(96f + 14f)), ImGuiChildFlags.None, ImGuiWindowFlags.None);
+        ImGui.BeginChild("detailBody", new Vector2(0, -(122f + 14f)), ImGuiChildFlags.None, ImGuiWindowFlags.None);
         if (_picked < 0 || _picked >= catalogue.Entries.Count)
         {
             ImGui.Dummy(new Vector2(0, 60));
@@ -363,6 +378,7 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         float width = ImGui.GetContentRegionAvail().X;
         ImGui.SetNextItemWidth(width);
         ImGui.InputTextWithHint("##name", "Name in this model", ref _newName, 96);
+        ImGui.Checkbox($"Use it on {Props.Elide(document.Models[0].Shapes[_target].Name, width - 90f)}", ref _assign);
         bool taken = document.Models[0].Materials.Any(m => m.Name == _newName.Trim());
         bool blank = _newName.Trim().Length == 0;
         ImGui.BeginDisabled(blank || taken);
@@ -383,7 +399,9 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         MaterialEntry entry = catalogue.Entries[_picked];
         string name = _newName.Trim().Length > 0 ? _newName.Trim() : NewName(document, entry.Name);
         if (document.Models[0].Materials.Any(m => m.Name == name)) return;
-        state.Edit(new AddMaterial(0, catalogue.FileOf(entry), entry.Key, name));
+        AddMaterial add = new(0, catalogue.FileOf(entry), entry.Key, name);
+        if (_assign && _target >= 0 && _target < document.Models[0].Shapes.Count) state.Edit(new Batch("Add Material", [add, new SetShapeMaterial(0, _target, document.Models[0].Materials.Count)]));
+        else state.Edit(add);
         ImGui.CloseCurrentPopup();
     }
 
@@ -455,21 +473,15 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         ImGui.Dummy(Vector2.Zero);
     }
 
-    // The vertex attributes every selected object has (all objects of the model when none is selected), or null when there is no model to judge by.
+    // The vertex attributes of the object the material is for, or null when it has none listed.
     private string[]? ShapeAttributes(ModelDocument document)
     {
-        if (document.Models.Count == 0) return null;
-        IEnumerable<ShapeData> shapes = state.SelectedShapes.Count > 0
-            ? state.SelectedShapes.Where(s => s.Model < document.Models.Count && s.Shape < document.Models[s.Model].Shapes.Count).Select(s => document.Models[s.Model].Shapes[s.Shape])
-            : document.Models[0].Shapes;
-        List<IReadOnlyList<string>> sets = [.. shapes.Select(s => s.Attributes).Where(a => a.Count > 0)];
-        if (sets.Count == 0) return null;
-        IEnumerable<string> common = sets[0];
-        foreach (IReadOnlyList<string> set in sets.Skip(1)) common = common.Intersect(set);
-        return [.. common];
+        if (document.Models.Count == 0 || _target < 0 || _target >= document.Models[0].Shapes.Count) return null;
+        IReadOnlyList<string> attributes = document.Models[0].Shapes[_target].Attributes;
+        return attributes.Count == 0 ? null : [.. attributes];
     }
 
-    private string SelectionLabel() => state.SelectedShapes.Count switch { 0 => "the model's objects", 1 => "the selected object", var n => $"the {n} selected objects" };
+    private string SelectionLabel() => state.Document is { } d && _target >= 0 && _target < d.Models[0].Shapes.Count ? d.Models[0].Shapes[_target].Name : "the object";
 
     // The material's name with a number, taken until nothing in the model has it.
     private static string NewName(ModelDocument document, string stem)
