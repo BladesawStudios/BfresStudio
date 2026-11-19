@@ -105,6 +105,19 @@ public static class BfresImporter
         return world;
     }
 
+    private const uint SegmentScaleCompensate = 0x800000;
+
+    // Divides the three basis rows of a world matrix by a scale, leaving its translation alone.
+    private static Matrix4x4 Descale(Matrix4x4 m, Vector3 scale)
+    {
+        if (scale == Vector3.One) return m;
+        float ix = scale.X != 0f ? 1f / scale.X : 0f, iy = scale.Y != 0f ? 1f / scale.Y : 0f, iz = scale.Z != 0f ? 1f / scale.Z : 0f;
+        m.M11 *= ix; m.M12 *= ix; m.M13 *= ix;
+        m.M21 *= iy; m.M22 *= iy; m.M23 *= iy;
+        m.M31 *= iz; m.M32 *= iz; m.M33 *= iz;
+        return m;
+    }
+
     private static Matrix4x4 World(Skeleton skeleton, int index, Matrix4x4[] world, bool[] done, int depth)
     {
         if (done[index]) return world[index];
@@ -114,10 +127,20 @@ public static class BfresImporter
         Matrix4x4 rotation = bone.FlagsRotation == BoneFlagsRotation.EulerXYZ
             ? Matrix4x4.CreateRotationX(r.X) * Matrix4x4.CreateRotationY(r.Y) * Matrix4x4.CreateRotationZ(r.Z)
             : Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W)));
-        Matrix4x4 local = Matrix4x4.CreateScale(bone.Scale) * rotation * Matrix4x4.CreateTranslation(bone.Position);
+        // The skeleton's scaling mode: with none a bone's scale is not part of its pose, and under Maya or Softimage scaling a bone with segment scale compensate divides its parent's own
+        // local scale out of the parent's basis before it is placed in it, as the game renders the bind pose.
+        int mode = (int)(skeleton.RawFlags >> 8) & 3;
+        Matrix4x4 local = mode == 0 ? rotation * Matrix4x4.CreateTranslation(bone.Position) : Matrix4x4.CreateScale(bone.Scale) * rotation * Matrix4x4.CreateTranslation(bone.Position);
         int parent = bone.ParentIndex;
+        Matrix4x4 result = local;
         // The depth guard stops a malformed file whose bones name each other as parents.
-        Matrix4x4 result = parent >= 0 && parent < skeleton.Bones.Count && parent != index && depth < skeleton.Bones.Count ? local * World(skeleton, parent, world, done, depth + 1) : local;
+        if (parent >= 0 && parent < skeleton.Bones.Count && parent != index && depth < skeleton.Bones.Count)
+        {
+            Matrix4x4 parentWorld = World(skeleton, parent, world, done, depth + 1);
+            if (mode >= 2 && (bone.RawFlags & SegmentScaleCompensate) != 0) parentWorld = Descale(parentWorld, skeleton.Bones.Values[parent].Scale);
+            result = local * parentWorld;
+        }
+
         world[index] = result;
         done[index] = true;
         return result;
