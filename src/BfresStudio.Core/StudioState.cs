@@ -246,6 +246,15 @@ public sealed class StudioState
 
     public event Action? BrowseRomfsRequested;
 
+    /// <summary>Deletes the game cache: the renderer lets go of it first, and the open model is prepared again when it is next drawn.</summary>
+    public void ClearGameCache()
+    {
+        Shaded?.ReleaseCache();
+        int failed = GameCache.Clear();
+        Message = failed == 0 ? "Game cache deleted." : $"Game cache deleted except {failed} file(s) still in use.";
+        Shaded?.DocumentChanged(Document);
+    }
+
     /// <summary>Asks the app to let the user pick a folder to add to <see cref="StudioSettings.RomfsPaths"/>.</summary>
     public void RequestBrowseRomfs() => BrowseRomfsRequested?.Invoke();
 

@@ -62,6 +62,8 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         Repack();
     }
 
+    public void ReleaseCache() => Repack();
+
     // The model is prepared again the next time something is drawn.
     private void Repack()
     {

@@ -111,6 +111,14 @@ public sealed class SnapshotClient : IDisposable
         return new ShadedFrame(width, height, rgba);
     }
 
+    /// <summary>Ends the server; the next command starts a new one.</summary>
+    public void Stop()
+    {
+        Dispose();
+        _process = null;
+        _out = null;
+    }
+
     public void Dispose()
     {
         if (_process is { HasExited: false } running)

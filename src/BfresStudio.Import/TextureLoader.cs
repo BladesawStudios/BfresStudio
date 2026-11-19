@@ -2,6 +2,7 @@ using BfShaderSharp.Errors;
 using BfShaderSharp.Pack.Records;
 using BfresSharp.Model;
 using BntxSharp;
+using TxtgSharp;
 using OwlRenderingSharp.Content.Textures;
 
 namespace BfresStudio.Import;
@@ -37,7 +38,16 @@ public static class TextureLoader
                 byte[]? data;
                 try { data = resolver(name); }
                 catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { continue; }
-                if (data is null || !BntxFile.IsBntx(data)) continue;
+                if (data is null) continue;
+                // Tears of the Kingdom keeps the textures a model shares in its TexToGo folder as TXTG files.
+                if (DecodeTxtg(name, data) is { } shared)
+                {
+                    infos.Add(shared.Info);
+                    images.Add(shared.Image);
+                    continue;
+                }
+
+                if (!BntxFile.IsBntx(data)) continue;
                 try
                 {
                     foreach (BntxTexture texture in BntxFile.Load(data).Textures.Where(t => t.Name == name || wanted.Contains(t.Name)))
@@ -50,6 +60,26 @@ public static class TextureLoader
             }
 
         return (infos, images);
+    }
+
+    // A TXTG file as an image and its description, or null when the bytes are not a TXTG the decoder reads (an array or a cube is described by the file but has no image here).
+    private static (TextureInfo Info, TextureImage Image)? DecodeTxtg(string name, byte[] data)
+    {
+        try
+        {
+            TxtgFile file = TxtgFile.FromBytes(data);
+            TextureInfo info = new(name, file.FormatName, file.Width, file.Height, 1, file.LayerCount, file.MipCount, Shared: true);
+            if (file.LayerCount > 1 || file.MipCount == 0) return null;
+            List<byte[]> levels = [];
+            for (int mip = 0; mip < file.MipCount; mip++) levels.Add(file.Render(0, mip));
+            // Red, green, blue and alpha in the channel types the decoder gives an ordinary texture; the swizzle is already applied in the pixels.
+            uint channels = 2u | 3u << 8 | 4u << 16 | 5u << 24;
+            return (info, new TextureImage(name, file.Width, file.Height, file.Format.IsSrgb() ? PixelEncoding.Rgba8Srgb : PixelEncoding.Rgba8, levels, channels));
+        }
+        catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     internal static TextureImage? Decode(BntxTexture texture)

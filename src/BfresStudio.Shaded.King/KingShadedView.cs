@@ -67,6 +67,19 @@ public sealed class KingShadedView : IShadedProvider, IDisposable
         _status = "";
     }
 
+    // The renderer process holds the cache open, so it is ended (after whatever it is doing) and started again by the next drawing.
+    public void ReleaseCache()
+    {
+        Reopen();
+        using ManualResetEventSlim done = new();
+        _worker.Post(() =>
+        {
+            try { _client.Stop(); }
+            finally { done.Set(); }
+        });
+        done.Wait(TimeSpan.FromSeconds(20));
+    }
+
     public void DocumentEdited(ModelDocument document)
     {
         _document = document;

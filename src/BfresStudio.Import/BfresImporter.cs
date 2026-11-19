@@ -31,10 +31,14 @@ public static class BfresImporter
         BfShaderSharp.Assets.UnifyTex unify = BfShaderSharp.Assets.UnifyTex.Load(files);
         return Read(bytes, path, name =>
         {
-            string? file = files.TextureFile(name) ?? (unify.TargetOf(name) is { } target ? files.TextureFile(target) : null);
+            string? file = TextureFile(romfs, files, name) ?? (unify.TargetOf(name) is { } target ? TextureFile(romfs, files, target) : null);
             return file is null ? null : files.Read(file);
         }, files.ExternalNames(), ReadModel(romfs));
     }
+
+    // A texture's file in the game's folders: Tex for BNTX files, and TexToGo, where Tears of the Kingdom keeps the textures a model shares, for TXTG or BNTX files.
+    private static string? TextureFile(string romfs, BfShaderSharp.Assets.RomfsFiles files, string name) =>
+        files.TextureFile(name) ?? new[] { ".txtg", ".bntx.zs", ".bntx" }.Select(extension => Path.Combine(romfs, "TexToGo", name + extension)).FirstOrDefault(File.Exists);
 
     // Reads a model file of the game (decompressed) by its path relative to the romfs, for a material to be copied from.
     private static Func<string, byte[]?> ReadModel(string romfs)
@@ -164,10 +168,17 @@ public static class BfresImporter
             if (uv is { } u) { u.Read(v, words); Store(uvs, v, 2, words); }
             if (shape.VertexSkinCount > 1) continue;
             Matrix4x4 matrix = own;
-            if (shape.VertexSkinCount == 1 && index is { } i)
+            if (shape.VertexSkinCount == 1)
             {
-                i.Read(v, words);
-                matrix = RigidMatrix(model.Skeleton, shape, (int)words[0], world) ?? own;
+                // A rigid shape rides one bone of its skin list; a file that gives each vertex an index names it there, otherwise it is the list's first.
+                int slot = -1;
+                if (index is { } i)
+                {
+                    i.Read(v, words);
+                    slot = (int)words[0];
+                }
+
+                matrix = RigidMatrix(model.Skeleton, shape, slot, world) ?? own;
             }
 
             Vector3 moved = Vector3.Transform(new Vector3(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]), matrix);
@@ -187,13 +198,7 @@ public static class BfresImporter
     {
         int bones = model.Skeleton.Bones.Count;
         if (bones == 0) return null;
-        int Bone(int slot)
-        {
-            if (slot < 0 || slot >= shape.SkinBoneIndices.Count) return -1;
-            int matrix = shape.SkinBoneIndices[slot];
-            int bone = matrix < model.Skeleton.MatrixToBoneList.Count ? model.Skeleton.MatrixToBoneList[matrix] : matrix;
-            return bone < bones ? bone : -1;
-        }
+        int Bone(int slot) => BoneOfVertexIndex(model.Skeleton, shape, slot);
 
         int influences = Math.Clamp((int)shape.VertexSkinCount, 1, 4);
         int[] indices = new int[count * influences];
@@ -203,7 +208,9 @@ public static class BfresImporter
         {
             if (shape.VertexSkinCount == 0 || index is not { } i)
             {
-                indices[v * influences] = Math.Clamp(shape.BoneIndex, 0, bones - 1);
+                // A rigid shape with no per-vertex index rides the first bone of its skin list.
+                int ridden = shape.VertexSkinCount == 1 ? FirstBone(model.Skeleton, shape) : -1;
+                indices[v * influences] = ridden >= 0 ? ridden : Math.Clamp(shape.BoneIndex, 0, bones - 1);
                 weights[v * influences] = 1f;
                 continue;
             }
@@ -229,12 +236,39 @@ public static class BfresImporter
     }
 
     // A rigid vertex names a slot of the shape's bone list; the slot maps to a matrix of the skeleton and that to a bone. A file that stores bone indices directly is read as that.
-    private static Matrix4x4? RigidMatrix(Skeleton skeleton, Shape shape, int slot, Matrix4x4[] world)
+    private static Matrix4x4? RigidMatrix(Skeleton skeleton, Shape shape, int vertexIndex, Matrix4x4[] world)
     {
-        if (slot < 0 || slot >= shape.SkinBoneIndices.Count) return null;
-        int matrix = shape.SkinBoneIndices[slot];
-        int bone = matrix < skeleton.MatrixToBoneList.Count ? skeleton.MatrixToBoneList[matrix] : matrix;
-        return bone < world.Length ? world[bone] : null;
+        int bone = vertexIndex < 0 ? FirstBone(skeleton, shape) : BoneOfVertexIndex(skeleton, shape, vertexIndex);
+        return bone >= 0 && bone < world.Length ? world[bone] : null;
+    }
+
+    // A file lists either the bones themselves in a shape's skin list, as the game's newer files do (every entry is a bone that carries a matrix), or matrices of the palette that the skeleton
+    // maps to bones.
+    private static bool ListsBones(Skeleton skeleton, Shape shape) =>
+        shape.SkinBoneIndices.Count > 0 && shape.SkinBoneIndices.All(v => v < skeleton.Bones.Count && (skeleton.Bones.Values[v].SmoothMatrixIndex >= 0 || skeleton.Bones.Values[v].RigidMatrixIndex >= 0));
+
+    // The bone a vertex's blend index names. Where the skin list holds bones the index is a matrix of the palette; otherwise it is a slot of the list, which holds matrices.
+    private static int BoneOfVertexIndex(Skeleton skeleton, Shape shape, int index)
+    {
+        int bones = skeleton.Bones.Count, matrices = skeleton.MatrixToBoneList.Count;
+        int bone;
+        if (ListsBones(skeleton, shape)) bone = index >= 0 && index < matrices ? skeleton.MatrixToBoneList[index] : -1;
+        else if (index < 0 || index >= shape.SkinBoneIndices.Count) bone = -1;
+        else
+        {
+            int matrix = shape.SkinBoneIndices[index];
+            bone = matrix < matrices ? skeleton.MatrixToBoneList[matrix] : matrix;
+        }
+
+        return bone >= 0 && bone < bones ? bone : -1;
+    }
+
+    // The bone a rigid shape rides when its vertices carry no index: the first of its skin list.
+    private static int FirstBone(Skeleton skeleton, Shape shape)
+    {
+        if (shape.SkinBoneIndices.Count == 0) return -1;
+        if (ListsBones(skeleton, shape)) return shape.SkinBoneIndices[0];
+        return BoneOfVertexIndex(skeleton, shape, 0);
     }
 
     private static void Store(float[] target, int vertex, int count, ReadOnlySpan<uint> words)

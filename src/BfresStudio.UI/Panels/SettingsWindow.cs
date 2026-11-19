@@ -160,6 +160,15 @@ public sealed class SettingsWindow(StudioState state)
             ImGui.Dummy(new Vector2(0, 6));
             GeneralPage.Dim(shaded.Status);
         }
+
+        ImGui.Dummy(new Vector2(0, 10));
+        using Section cache = Section.Begin("Game Cache");
+        if (!cache.Open) return;
+        GeneralPage.Dim("What Shaded prepares from your game files (shader archives, model packs, shared assets) is kept so a model opens faster the next time. It is made again whenever it is needed.");
+        ImGui.Dummy(new Vector2(0, 4));
+        GeneralPage.Dim($"Using {GameCache.Size() / 1048576.0:N1} MB in {GameCache.Folder}");
+        ImGui.Dummy(new Vector2(0, 4));
+        if (ImGui.Button("Delete Cache", new Vector2(120, 0))) state.ClearGameCache();
     }
 
     private void Footer(Rect panel)

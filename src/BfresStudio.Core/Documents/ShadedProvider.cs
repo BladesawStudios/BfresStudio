@@ -22,6 +22,9 @@ public interface IShadedProvider
     /// <summary>How far along the preparation is, from 0 to 1, or a negative number when it cannot say (the bar then just shows activity).</summary>
     float Progress { get; }
 
+    /// <summary>Lets go of everything the provider has open in the game cache folder, so the folder can be deleted. The model is prepared again the next time something is drawn.</summary>
+    void ReleaseCache();
+
     /// <summary>Tells the provider a different file was opened, or none.</summary>
     void DocumentChanged(ModelDocument? document);
 

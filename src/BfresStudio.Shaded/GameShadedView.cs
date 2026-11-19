@@ -49,6 +49,12 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
         return romfs is null ? ShadedGame.Unknown : GameFolders.Of(romfs);
     }
 
+    public void ReleaseCache()
+    {
+        _owl.ReleaseCache();
+        _king.ReleaseCache();
+    }
+
     public ShadedFrame? Render(OrbitCamera camera, int width, int height) => _active.Render(camera, width, height);
 
     public void DocumentEdited(ModelDocument document) => _active.DocumentEdited(document);
