@@ -111,7 +111,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
 
     // The plan for a picture: how the game would store a texture of this name, from its size and pixels.
     private TexturePlan PlanFor(TextureGame game, string name, LoadedPicture picture) =>
-        TextureRules.Plan(game, name, picture.Width, picture.Height, PictureTraitsReader.Measure(picture.Rgba, picture.Width, picture.Height), _state.HighQualityTextures ? TextureQuality.High : TextureQuality.Game);
+        TextureRules.Plan(game, name, picture.Width, picture.Height, PictureTraitsReader.Measure(picture.Rgba, picture.Width, picture.Height), _state.TextureQualitySteps);
 
     // Asks for pictures and adds them all to the file as one edit, so a single undo takes them all back.
     private void AddTextures()

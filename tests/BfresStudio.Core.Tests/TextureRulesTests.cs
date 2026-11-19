@@ -36,11 +36,35 @@ public sealed class TextureRulesTests
         Assert.Equal("RGBA", alpha.Swizzle);
     }
 
+    // Each step of the quality slider moves an ASTC block one place along the ladder of block sizes, up for smaller blocks and down for larger, and stops at the ends.
+    [Fact]
+    public void QualityStepsMoveTheAstcBlock()
+    {
+        string Block(int steps) => TextureRules.Plan(TextureGame.Oot, "Rock_A_Alb", 1024, 1024, Plain, steps).Target.Family;
+        string[] ladder = ["12x12", "10x10", "10x8", "8x8", "8x6", "8x5", "6x6", "6x5", "5x5", "5x4", "4x4"];
+        string game = Block(0);
+        Assert.StartsWith("ASTC_", game);
+        int at = Array.IndexOf(ladder, game[5..]);
+        Assert.True(at >= 0);
+        Assert.Equal("ASTC_" + ladder[Math.Min(at + 1, ladder.Length - 1)], Block(1));
+        Assert.Equal("ASTC_" + ladder[Math.Max(at - 1, 0)], Block(-1));
+        Assert.Equal(Block(TextureQuality.Highest), Block(TextureQuality.Highest + 20));
+        Assert.Equal(Block(TextureQuality.Lowest), Block(TextureQuality.Lowest - 20));
+    }
+
+    [Fact]
+    public void LoweringTheQualityTurnsBc7ColourIntoBc1()
+    {
+        TexturePlan up = TextureRules.Plan(TextureGame.Totk, "Rock_A_Alb", 512, 512, Plain, 1);
+        Assert.Equal("BC7", up.Target.Family);
+        Assert.Equal("BC1", TextureRules.Plan(TextureGame.Totk, "Rock_A_Alb", 512, 512, Plain, -2).Target.Family);
+    }
+
     [Fact]
     public void HighQualityRaisesBc1ToBc7AndLeavesOneChannelFormatsAlone()
     {
-        Assert.Equal("BC7", TextureRules.Plan(TextureGame.Totk, "Rock_A_Alb", 512, 512, Plain, TextureQuality.High).Target.Family);
-        Assert.Equal("BC4", TextureRules.Plan(TextureGame.Totk, "Rock_A_Mtl", 512, 512, Plain, TextureQuality.High).Target.Family);
+        Assert.Equal("BC7", TextureRules.Plan(TextureGame.Totk, "Rock_A_Alb", 512, 512, Plain, 1).Target.Family);
+        Assert.Equal("BC4", TextureRules.Plan(TextureGame.Totk, "Rock_A_Mtl", 512, 512, Plain, 1).Target.Family);
     }
 
     [Fact]

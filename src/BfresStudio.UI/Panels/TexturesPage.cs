@@ -39,9 +39,10 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         if (ImGui.Button("Make Game Files...")) state.RequestExportTextures();
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Turn picture files into the game's own texture files (TXTG or BNTX) in a folder.");
         ImGui.SameLine();
-        bool high = state.HighQualityTextures;
-        if (ImGui.Checkbox("High quality", ref high)) state.HighQualityTextures = high;
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Make the texture in a better format than the game used for that kind of texture.");
+        int quality = state.TextureQualitySteps;
+        ImGui.SetNextItemWidth(130f);
+        if (ImGui.SliderInt("Quality", ref quality, TextureQuality.Lowest, TextureQuality.Highest, TextureQuality.Describe(quality))) state.TextureQualitySteps = TextureQuality.Clamp(quality);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("How the format of a new texture compares with the one the game uses for that kind of texture.\nHigher: a smaller ASTC block, BC7 for colour the game kept in BC1 or BC3 (sharper, bigger).\nLower: a larger ASTC block, BC1 for BC7 colour (smaller, blurrier).");
         ExportRow(document);
         ImGui.Dummy(new Vector2(0, 2));
     }

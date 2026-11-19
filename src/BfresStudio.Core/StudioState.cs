@@ -269,8 +269,8 @@ public sealed class StudioState
     /// <summary>Raised when the user asks to add a texture from a picture file; the app asks which file and makes the edit.</summary>
     public event Action? AddTextureRequested;
 
-    /// <summary>Whether a new texture is made at higher quality than the game would have (BC7 for a colour the game kept in BC1, a smaller ASTC block).</summary>
-    public bool HighQualityTextures { get; set; }
+    /// <summary>Steps above (or below) the game's own habits that a new texture is made at: see <see cref="TextureQuality"/>.</summary>
+    public int TextureQualitySteps { get; set; }
 
     public void RequestAddTexture() => AddTextureRequested?.Invoke();
 

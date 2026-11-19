@@ -16,11 +16,23 @@ public readonly record struct PictureTraits(bool HasAlpha, bool IsGrey, bool Loo
     public bool IsMeasured => Flat > 0 || Detail > 0 || Contrast > 0;
 }
 
-/// <summary>How much the stored texture may cost: <see cref="Game"/> follows the game's own habits for that kind of texture, <see cref="High"/> spends more space for fewer artefacts.</summary>
-public enum TextureQuality
+/// <summary>How much the stored texture may cost, as a number of steps from the game's own habits for that kind of texture: 0 follows them, each step up spends more space for fewer artefacts (a smaller ASTC block, BC7 for what the
+/// game kept in BC1 or BC3) and each step down saves space (a larger ASTC block, BC1 or BC3 for BC7).</summary>
+/// <remarks>The game's tool picks an ASTC block size from the original picture and a quality target the studio cannot see, so the size it chose cannot be told from the picture alone; this lets the person choose instead.</remarks>
+public static class TextureQuality
 {
-    Game,
-    High,
+    public const int Lowest = -4;
+    public const int Game = 0;
+    public const int Highest = 4;
+
+    public static int Clamp(int steps) => Math.Clamp(steps, Lowest, Highest);
+
+    public static string Describe(int steps) => steps switch
+    {
+        0 => "Game",
+        > 0 => $"Game +{steps}",
+        _ => $"Game {steps}",
+    };
 }
 
 /// <summary>How a picture is to be stored as a game texture: the format, the channel selectors the shader reads it through, the size and the number of mip levels.</summary>
@@ -109,7 +121,7 @@ public static partial class TextureRules
         _ => IsMakeable(target.Family) ? target : new StoredFormat("BC7", target.Srgb),
     };
 
-    public static TexturePlan Plan(TextureGame game, string name, int width, int height, PictureTraits picture, TextureQuality quality = TextureQuality.Game)
+    public static TexturePlan Plan(TextureGame game, string name, int width, int height, PictureTraits picture, int quality = TextureQuality.Game)
     {
         double scale = Math.Min(1.0, (double)MaxSide / Math.Max(width, height));
         int w = Math.Max(1, (int)Math.Round(width * scale)), h = Math.Max(1, (int)Math.Round(height * scale));
@@ -139,13 +151,14 @@ public static partial class TextureRules
             why += "; BC1 has no alpha, so " + target.Family;
         }
 
-        if (quality == TextureQuality.High)
+        quality = TextureQuality.Clamp(quality);
+        if (quality != 0)
         {
-            StoredFormat up = Raise(target);
-            if (up != target)
+            StoredFormat moved = Shift(target, quality, swizzle, picture.HasAlpha);
+            if (moved != target)
             {
-                why += $"; raised from {target.Family} to {up.Family}";
-                target = up;
+                why += $"; {(quality > 0 ? "raised" : "lowered")} from {target.Family} to {moved.Family}";
+                target = moved;
             }
         }
 
@@ -183,15 +196,22 @@ public static partial class TextureRules
         _ => picture.HasAlpha ? "RGBA" : "RGB1",
     };
 
-    // The next format up in quality: BC1 colour becomes BC7, and an ASTC block becomes the next smaller. Formats that are already exact (one or two channels, BC7) stay.
-    private static StoredFormat Raise(StoredFormat target)
+    // The format a number of steps up (more space, fewer artefacts) or down: an ASTC block moves along the ladder of block sizes, BC1 and BC3 colour become BC7 on the first step up, and BC7 colour becomes BC1 (BC3 where the
+    // picture has alpha) from the second step down. Formats that are exact already (one or two channels) stay.
+    private static StoredFormat Shift(StoredFormat target, int steps, string swizzle, bool hasAlpha)
     {
-        if (target.Family == "BC1") return new StoredFormat("BC7", target.Srgb);
-        if (target.Family == "BC3") return new StoredFormat("BC7", target.Srgb);
         if (target.Family.StartsWith("ASTC_", StringComparison.Ordinal))
         {
             int at = Array.IndexOf(AstcLadder, target.Family[5..]);
-            if (at >= 0 && at < AstcLadder.Length - 1) return target with { Family = "ASTC_" + AstcLadder[Math.Min(at + 2, AstcLadder.Length - 1)] };
+            if (at < 0) return target;
+            return target with { Family = "ASTC_" + AstcLadder[Math.Clamp(at + steps, 0, AstcLadder.Length - 1)] };
+        }
+
+        if (steps > 0 && target.Family is "BC1" or "BC3") return new StoredFormat("BC7", target.Srgb);
+        if (steps <= -2 && target.Family == "BC7")
+        {
+            if (swizzle == "RGB1") return target with { Family = "BC1" };
+            if (swizzle == "RGBA" && hasAlpha) return target with { Family = "BC3" };
         }
 
         return target;
