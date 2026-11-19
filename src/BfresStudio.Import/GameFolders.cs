@@ -22,6 +22,15 @@ public static class GameFolders
     /// <summary>True when the path is inside a game dump (a romfs with the game's ZsDic pack, or Bootup.pack for Breath of the Wild). Those files are the game's own and are never written; a mod is saved into a folder of its own.</summary>
     public static bool IsVanilla(string path) => Find(path) is not null;
 
+    /// <summary>The root of the mod a model file belongs to: the folder above the <c>Model</c> folder it sits in, when that is not a game dump. Nothing is stored for it; it comes from where the file is, so several mods that edit the same texture never mix.</summary>
+    public static string? ModRoot(string path)
+    {
+        if (IsVanilla(path)) return null;
+        for (DirectoryInfo? dir = new(Path.GetDirectoryName(Path.GetFullPath(path))!); dir?.Parent is not null; dir = dir.Parent)
+            if (dir.Name.Equals("Model", StringComparison.OrdinalIgnoreCase)) return dir.Parent.FullName;
+        return null;
+    }
+
     public static ShadedGame Of(string folder)
     {
         if (ModelFiles.HasDictionaries(folder))

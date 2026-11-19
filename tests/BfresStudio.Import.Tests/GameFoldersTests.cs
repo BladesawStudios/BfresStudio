@@ -83,4 +83,26 @@ public sealed class GameFoldersTests : IDisposable
         Assert.NotEmpty(document.Models[0].Shapes);
         Assert.NotEmpty(document.Models[0].Materials);
     }
+
+    // A mod is told from a game dump by where the model is: no ZsDic above it, and a Model folder whose parent is the mod's root. Nothing is stored.
+    [Fact]
+    public void AModRootComesFromTheModelsOwnPlace()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mods-" + Guid.NewGuid().ToString("N"));
+        string dump = Path.Combine(root, "dump");
+        Directory.CreateDirectory(Path.Combine(dump, "Pack"));
+        File.WriteAllBytes(Path.Combine(dump, "Pack", "ZsDic.pack.zs"), [0]);
+        try
+        {
+            Assert.Null(GameFolders.ModRoot(Path.Combine(dump, "Model", "a.bfres")));
+            string one = Path.Combine(root, "modA", "Model", "a.bfres"), two = Path.Combine(root, "modB", "Model", "a.bfres");
+            Assert.Equal(Path.Combine(root, "modA"), GameFolders.ModRoot(one));
+            Assert.Equal(Path.Combine(root, "modB"), GameFolders.ModRoot(two));
+            Assert.Null(GameFolders.ModRoot(Path.Combine(root, "loose.bfres")));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
 }

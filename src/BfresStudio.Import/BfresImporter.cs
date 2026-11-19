@@ -37,9 +37,12 @@ public static class BfresImporter
         BfShaderSharp.Assets.UnifyTex unify = BfShaderSharp.Assets.UnifyTex.Load(files);
         // A Breath of the Wild model keeps its own textures as BNTX files inside its Tex.sbfres, Tex1.sbfres and so on beside it in the Model folder.
         Lazy<Dictionary<string, byte[]>> own = new(() => OwnTextures(romfs, BfShaderSharp.Assets.RomfsFiles.StemOf(path)));
+        // A mod's own textures come before the game's: the model's mod root (from where the file is) is looked in first, so each mod sees its own version of a texture.
+        string? mod = GameFolders.ModRoot(path);
         return Read(bytes, path, name =>
         {
             if (own.Value.TryGetValue(name, out byte[]? embedded)) return embedded;
+            if (mod is not null && ModTextureFile(mod, name) is { } modded) return ModelFiles.ReadBytes(modded, [romfs]);
             string? file = TextureFile(romfs, files, name) ?? (unify.TargetOf(name) is { } target ? TextureFile(romfs, files, target) : null);
             return file is null ? null : files.Read(file);
         }, files.ExternalNames(), ReadModel(romfs));
@@ -68,6 +71,10 @@ public static class BfresImporter
     // A texture's file in the game's folders: Tex for BNTX files, and TexToGo, where Tears of the Kingdom keeps the textures a model shares, for TXTG or BNTX files.
     private static string? TextureFile(string romfs, BfShaderSharp.Assets.RomfsFiles files, string name) =>
         files.TextureFile(name) ?? new[] { ".txtg", ".bntx.zs", ".bntx" }.Select(extension => Path.Combine(romfs, "TexToGo", name + extension)).FirstOrDefault(File.Exists);
+
+    // A texture file of a mod: TexToGo for TXTG or BNTX, Tex for BNTX, by the texture's name.
+    private static string? ModTextureFile(string mod, string name) =>
+        new[] { ("TexToGo", ".txtg"), ("TexToGo", ".bntx.zs"), ("TexToGo", ".bntx"), ("Tex", ".bntx.zs"), ("Tex", ".bntx") }.Select(f => Path.Combine(mod, f.Item1, name + f.Item2)).FirstOrDefault(File.Exists);
 
     // Reads a model file of the game (decompressed) by its path relative to the romfs, for a material to be copied from.
     private static Func<string, byte[]?> ReadModel(string romfs)
