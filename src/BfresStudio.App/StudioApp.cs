@@ -247,10 +247,11 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     // The textures added to the open file, by name, with the pictures they were made from; they are written as the game's own texture files when the model is saved.
     private readonly Dictionary<string, AddTexture> _added = [];
 
-    // Writes the open file back to where it came from, or to a path the user picks.
+    // Writes the open file back to where it came from, or to a path the user picks. A file of a game dump is read-only: it is saved into a mod folder the user picks, in the same place relative to it.
     private void SaveAs()
     {
         if (_state.Document is not { Editor: not null } document) return;
+        if (GameFolders.IsVanilla(document.Path)) { SaveToMod(document); return; }
         string name = Path.GetFileName(document.Path), suffix = name.Contains('.') ? name[name.IndexOf('.')..] : "";
         DialogResult result = Dialog.FileSave(suffix.TrimStart('.'), Path.GetDirectoryName(document.Path));
         if (!result.IsOk) return;
@@ -259,14 +260,29 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         Save(path);
     }
 
-    private void Save(string? target)
+    // The model goes to <mod folder>/<its path in the romfs> and the textures added to it to the mod folder's TexToGo or Tex, so the folder can be dropped over the game's romfs as it is.
+    private void SaveToMod(ModelDocument document)
+    {
+        string romfs = GameFolders.Find(document.Path)!;
+        DialogResult folder = Dialog.FolderPicker(_modFolder ?? Path.GetDirectoryName(romfs));
+        if (!folder.IsOk) return;
+        if (GameFolders.IsVanilla(Path.Combine(folder.Path, "x"))) { _state.Message = "That folder is inside a game dump, which is never written. Pick or make a mod folder."; return; }
+        _modFolder = folder.Path;
+        Save(Path.Combine(folder.Path, Path.GetRelativePath(romfs, document.Path)), folder.Path);
+    }
+
+    private string? _modFolder;
+
+    private void Save(string? target, string? modRoot = null)
     {
         if (_state.Document is not { Editor: not null } document) return;
+        if (target is null && GameFolders.IsVanilla(document.Path)) { SaveToMod(document); return; }
         string path = target ?? document.Path;
         try
         {
-            ModelSaver.Save(document, path, _state.Settings.RomfsPaths);
-            (int files, string? folder) = WriteGameTextures(path, document);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            ModelSaver.Save(document, path, [.. _state.Settings.RomfsPaths, .. (GameFolders.Find(document.Path) is { } own ? new[] { own } : [])]);
+            (int files, string? folder) = WriteGameTextures(path, document, modRoot);
             if (target is not null) _state.SetPath(path);
             _state.Saved(true);
             _state.Message = $"Saved {Path.GetFileName(path)}" + (files == 0 ? "." : $" and {files} texture file{(files == 1 ? "" : "s")} in {folder}.");
@@ -280,15 +296,15 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
 
     // The textures added to this file are also written as the game's own texture files, which is where Tears of the Kingdom (TexToGo, .txtg) and Ocarina of Time (Tex, .bntx.zs) look for textures by name: in the
     // romfs the model is saved into, or next to the model when it is saved somewhere else. Breath of the Wild keeps its textures in the model's own files, so it has nothing more to write.
-    private (int Written, string? Folder) WriteGameTextures(string modelPath, ModelDocument document)
+    private (int Written, string? Folder) WriteGameTextures(string modelPath, ModelDocument document, string? modRoot)
     {
         if (_state.Game is not { } game || game == TextureGame.Botw) return (0, null);
         AddTexture[] pending = [.. _added.Values.Where(t => document.Textures.Any(x => x.Name == t.Name))];
         if (pending.Length == 0) return (0, null);
-        string? inside = ModelFiles.FindRomfs(modelPath);
-        string folder = inside is null ? Path.GetDirectoryName(Path.GetFullPath(modelPath))! : Path.Combine(inside, game == TextureGame.Totk ? "TexToGo" : "Tex");
+        string folder = modRoot is null ? Path.GetDirectoryName(Path.GetFullPath(modelPath))! : Path.Combine(modRoot, game == TextureGame.Totk ? "TexToGo" : "Tex");
+        if (GameFolders.IsVanilla(Path.Combine(folder, "x"))) throw new InvalidOperationException("Textures are never written inside a game dump.");
         Directory.CreateDirectory(folder);
-        string? romfs = inside ?? _state.Settings.RomfsPaths.FirstOrDefault(ModelFiles.HasDictionaries);
+        string? romfs = _state.Settings.RomfsPaths.FirstOrDefault(ModelFiles.HasDictionaries) ?? ModelFiles.FindRomfs(document.Path);
         using ZsDicSharp.ZsDic? dictionaries = game == TextureGame.Oot && romfs is not null ? ZsDicSharp.ZsDic.FromRomfs(romfs) : null;
         foreach (AddTexture texture in pending)
         {
@@ -362,7 +378,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         {
             _state.Open(BfresImporter.Load(path, _state.Settings.RomfsPaths));
             _added.Clear();
-            _state.Message = $"Opened {Path.GetFileName(path)}";
+            _state.Message = $"Opened {Path.GetFileName(path)}" + (GameFolders.IsVanilla(path) ? ". This is a game file: it is never written, and saving asks for a mod folder." : "");
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
         {

@@ -228,4 +228,26 @@ public sealed class EditingTests
         Assert.True(ran);
         Assert.False(state.Dirty);
     }
+
+    // A path inside a game dump (a folder with Pack/ZsDic.pack.zs) is never written.
+    [Fact]
+    public void AGameDumpIsNeverWritten()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "dump-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "Pack"));
+        Directory.CreateDirectory(Path.Combine(root, "Model"));
+        File.WriteAllBytes(Path.Combine(root, "Pack", "ZsDic.pack.zs"), [0]);
+        try
+        {
+            ModelDocument document = BfresImporter.Read(BfresImporterTests.Triangle(default), "t.bfres");
+            string path = Path.Combine(root, "Model", "t.bfres");
+            Assert.True(GameFolders.IsVanilla(path));
+            Assert.Throws<InvalidOperationException>(() => ModelSaver.Save(document, path, []));
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
 }

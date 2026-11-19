@@ -19,6 +19,9 @@ public static class GameFolders
         return null;
     }
 
+    /// <summary>True when the path is inside a game dump (a romfs with the game's ZsDic pack, or Bootup.pack for Breath of the Wild). Those files are the game's own and are never written; a mod is saved into a folder of its own.</summary>
+    public static bool IsVanilla(string path) => Find(path) is not null;
+
     public static ShadedGame Of(string folder)
     {
         if (ModelFiles.HasDictionaries(folder))

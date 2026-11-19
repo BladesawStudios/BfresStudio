@@ -14,6 +14,7 @@ public static class ModelSaver
     public static void Save(ModelDocument document, string path, IEnumerable<string> romfsPaths)
     {
         if (document.Editor is not { } editor) throw new InvalidOperationException("This file cannot be written.");
+        if (GameFolders.IsVanilla(path)) throw new InvalidOperationException("That path is inside a game dump, which is never written. Save into a mod folder instead.");
         byte[] bytes = editor.Write();
         try { BfresFile.Read(bytes); }
         catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"The edited file could not be read back, so nothing was written: {e.Message}", e); }
