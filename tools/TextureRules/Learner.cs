@@ -4,8 +4,10 @@ using BfresStudio;
 namespace TextureRules;
 
 /// <summary>One texture of a dump, with what the rules may look at: its name and its size.</summary>
-internal sealed record Sample(string Name, int Width, int Height, StoredFormat Target, string Swizzle)
+internal sealed record Sample(string Name, int Width, int Height, StoredFormat Target, string Swizzle, PictureTraits? Measured = null)
 {
+    public PictureTraits Picture => Measured ?? default;
+
     public string Role { get; } = TextureName.Role(Name);
 
     public string Prefix { get; } = TextureName.Prefix(Name);
@@ -15,12 +17,13 @@ internal sealed record Sample(string Name, int Width, int Height, StoredFormat T
 
 /// <summary>Learns, per texture role, a small decision tree over the prefix of the name and the size that reproduces the formats the game chose, and writes it as C#.</summary>
 /// <remarks>
-/// A split is kept only when it makes at least <see cref="MinGain"/> more of the textures come out right and leaves at least <see cref="MinLeaf"/> in each branch, so the rules stay few and do not memorise names.
+/// Besides the name and the size, a split may ask what the picture is like (its alpha, greyness, detail, contrast and colour, measured as the studio measures a picture it is given), because the Switch 2 game's tool picks its
+/// formats from the picture too. A split is kept only when it makes at least <see cref="MinGain"/> more of the textures come out right and leaves at least <see cref="MinLeaf"/> in each branch, so the rules stay few and do not memorise names.
 /// What the tree cannot explain is not in the name or the size; it is the game's tool choosing a bit rate from the picture.
 /// </remarks>
 internal static class Learner
 {
-    private const int MinLeaf = 12, MinGain = 12, MaxDepth = 3;
+    private const int MinLeaf = 12, MinGain = 12, MaxDepth = 4;
 
     internal abstract record Node;
 
@@ -28,8 +31,18 @@ internal static class Learner
 
     internal sealed record Split(string Test, string Value, Node Yes, Node No) : Node;
 
+    // Whether a split may ask about the picture; the rules used for a picture that was not measured are learnt without.
+    private static bool _picture = true;
+
     public static Dictionary<string, Node> Learn(IReadOnlyList<Sample> samples) =>
         samples.GroupBy(s => s.Role).Where(g => g.Count() >= MinLeaf).ToDictionary(g => g.Key, g => Grow([.. g], 0));
+
+    public static T WithoutPicture<T>(Func<T> learn)
+    {
+        _picture = false;
+        try { return learn(); }
+        finally { _picture = true; }
+    }
 
     public static StoredFormat Majority(IReadOnlyList<Sample> samples) =>
         samples.GroupBy(s => s.Target).OrderByDescending(g => g.Count()).ThenBy(g => g.Key.ToString(), StringComparer.Ordinal).First().Key;
@@ -46,6 +59,15 @@ internal static class Learner
         "prefix" => s.Prefix == value,
         "side" => s.Side <= int.Parse(value),
         "square" => s.Width == s.Height,
+        "alpha" => s.Picture.HasAlpha,
+        "grey" => s.Picture.IsGrey,
+        "normal" => s.Picture.LooksLikeNormalMap,
+        "detail" => s.Picture.Detail <= int.Parse(value),
+        "contrast" => s.Picture.Contrast <= int.Parse(value),
+        "colour" => s.Picture.Colour <= int.Parse(value),
+        "clear" => s.Picture.Clear <= int.Parse(value),
+        "coarse" => s.Picture.Coarse <= int.Parse(value),
+        "flat" => s.Picture.Flat <= int.Parse(value),
         _ => throw new InvalidOperationException(test),
     };
 
@@ -75,6 +97,15 @@ internal static class Learner
         foreach (string prefix in samples.GroupBy(s => s.Prefix).OrderByDescending(g => g.Count()).Take(24).Select(g => g.Key)) yield return ("prefix", prefix);
         foreach (int side in samples.Select(s => s.Side).Distinct().Order()) yield return ("side", side.ToString());
         yield return ("square", "");
+        if (!_picture || samples.All(s => s.Measured is null)) yield break;
+        yield return ("alpha", "");
+        yield return ("grey", "");
+        yield return ("normal", "");
+        foreach ((string test, Func<Sample, int> pick) in new (string, Func<Sample, int>)[] { ("detail", s => s.Picture.Detail), ("contrast", s => s.Picture.Contrast), ("colour", s => s.Picture.Colour), ("clear", s => s.Picture.Clear), ("coarse", s => s.Picture.Coarse), ("flat", s => s.Picture.Flat) })
+        {
+            int[] values = [.. samples.Select(pick).Order()];
+            foreach (int cut in Enumerable.Range(1, 19).Select(i => values[values.Length * i / 20]).Distinct()) yield return (test, cut.ToString());
+        }
     }
 
     /// <summary>The fraction of <paramref name="test"/> the rules learnt from <paramref name="train"/> get right, falling back to the game-wide majority for a role with no tree.</summary>
@@ -130,7 +161,10 @@ internal static class Learner
         return test.Count(s => (byRole.TryGetValue((s.Role, s.Target.Family), out string? w) ? w : byFamily.GetValueOrDefault(s.Target.Family, "RGBA")) == s.Swizzle) / (double)test.Count;
     }
 
-    public static string Emit(string game, IReadOnlyList<Sample> samples)
+    public static string Emit(string game, IReadOnlyList<Sample> samples, bool picture = true) =>
+        picture ? EmitRules(game, samples) : WithoutPicture(() => EmitRules(game, samples));
+
+    private static string EmitRules(string game, IReadOnlyList<Sample> samples)
     {
         Dictionary<string, Node> trees = Learn(samples);
         StoredFormat fallback = Majority(samples);
@@ -164,6 +198,15 @@ internal static class Learner
         {
             "prefix" => $"prefix == \"{split.Value}\"",
             "side" => $"side <= {split.Value}",
+            "alpha" => "picture.HasAlpha",
+            "grey" => "picture.IsGrey",
+            "normal" => "picture.LooksLikeNormalMap",
+            "detail" => $"picture.Detail <= {split.Value}",
+            "contrast" => $"picture.Contrast <= {split.Value}",
+            "colour" => $"picture.Colour <= {split.Value}",
+            "clear" => $"picture.Clear <= {split.Value}",
+            "coarse" => $"picture.Coarse <= {split.Value}",
+            "flat" => $"picture.Flat <= {split.Value}",
             _ => "width == height",
         };
         code.AppendLine($"{pad}if ({condition})");

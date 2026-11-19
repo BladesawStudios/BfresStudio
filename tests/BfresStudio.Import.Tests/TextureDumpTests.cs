@@ -40,6 +40,49 @@ public sealed class TextureDumpTests
         Assert.True((double)right / total >= least, string.Join("; ", wrong));
     }
 
+    // The format the rules choose for a texture, given its name, its size and what its picture is like, is the one the game gave it for this share of the game's textures (a floor a little under what was measured).
+    [Theory]
+    [InlineData("totk", TextureGame.Totk, 0.94)]
+    [InlineData("botw", TextureGame.Botw, 0.935)]
+    [InlineData("oot", TextureGame.Oot, 0.775)]
+    public void TheFormatIsTheGamesOwnForMostTextures(string file, TextureGame game, double least)
+    {
+        string? folder = Environment.GetEnvironmentVariable("BFRESSTUDIO_TEXTURE_DUMPS");
+        if (folder is null) return;
+        int total = 0, right = 0;
+        foreach (string line in File.ReadLines(Path.Combine(folder, file + ".tsv")))
+        {
+            string[] p = line.Split('	');
+            if (p.Length < 16 || !int.TryParse(p[1], out int w) || !int.TryParse(p[2], out int h) || Family(p[5]) is not { } actual) continue;
+            PictureTraits picture = new(p[7] == "1", p[8] == "1", p[9] == "1", int.Parse(p[10]), int.Parse(p[11]), int.Parse(p[12]), int.Parse(p[13]), int.Parse(p[14]), int.Parse(p[15]));
+            total++;
+            if (TextureRules.Choose(game, p[0], w, h, picture) == actual) right++;
+        }
+
+        Console.Error.WriteLine($"{file}: format is the game's on {right:N0} of {total:N0} ({(double)right / total:P1})");
+        Assert.True((double)right / total >= least);
+    }
+
+    // "BC3 sRGB", "ASTC_8x5_SRGB", "BC5_SNORM" and the rest as a format of the rules.
+    private static StoredFormat? Family(string format)
+    {
+        string f = format.Trim().ToUpperInvariant().Replace(' ', '_');
+        bool srgb = f.EndsWith("_SRGB", StringComparison.Ordinal);
+        foreach (string suffix in new[] { "_SRGB", "_UNORM", "_SNORM", "_UFLOAT", "_FLOAT", "_UINT" })
+            if (f.EndsWith(suffix, StringComparison.Ordinal)) { f = f[..^suffix.Length]; break; }
+
+        string? family = f switch
+        {
+            "R8G8B8A8" => "RGBA8", "R8G8" => "RG8", "R8" => "R8", "R16" => "R16", "R16_G16_B16_A16" => "RGBA16F", "BC6" => "BC6H", "R11_G11_B10" => "R11G11B10",
+            _ when f.StartsWith("BC", StringComparison.Ordinal) || f.StartsWith("ASTC", StringComparison.Ordinal) => f,
+            _ => null,
+        };
+        if (family is null) return null;
+        if (family.StartsWith("ASTC", StringComparison.Ordinal)) family = family.Replace('X', 'x');
+        if (format.Contains("SNORM", StringComparison.OrdinalIgnoreCase) && family.StartsWith("BC", StringComparison.Ordinal)) family += "S";
+        return new StoredFormat(family, srgb);
+    }
+
     // Every kind of texture each game has can be planned, written as a BNTX (and for Tears of the Kingdom as a TXTG) with the levels the plan says, and read back.
     [Theory]
     [InlineData("totk", TextureGame.Totk)]

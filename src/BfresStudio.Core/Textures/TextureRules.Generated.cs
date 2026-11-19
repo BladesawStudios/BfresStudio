@@ -3,7 +3,464 @@ namespace BfresStudio;
 
 public static partial class TextureRules
 {
-    private static StoredFormat Learned(TextureGame game, string role, string prefix, int width, int height)
+    private static StoredFormat Learned(TextureGame game, string role, string prefix, int width, int height, PictureTraits picture)
+    {
+        int side = Math.Max(width, height);
+        switch (game)
+        {
+        case TextureGame.Totk:
+            switch (role)
+            {
+                case "00":
+                    return new StoredFormat("BC4", false);
+                case "001":
+                    return new StoredFormat("BC5", false);
+                case "01":
+                    return new StoredFormat("BC4", false);
+                case "02":
+                    return new StoredFormat("BC4", false);
+                case "?":
+                    if (picture.Colour <= 0)
+                    {
+                        return new StoredFormat("BC4", false);
+                    }
+
+                    if (picture.Contrast <= 73)
+                    {
+                        if (picture.Colour <= 128)
+                        {
+                            if (picture.Clear <= 950)
+                            {
+                                return new StoredFormat("BC1", false);
+                            }
+
+                            return new StoredFormat("BC5", false);
+                        }
+
+                        if (side <= 128)
+                        {
+                            return new StoredFormat("BC1", false);
+                        }
+
+                        return new StoredFormat("BC5", false);
+                    }
+
+                    return new StoredFormat("BC5", false);
+                case "AO":
+                    return new StoredFormat("BC4", false);
+                case "Alb":
+                    if (prefix == "Lash")
+                    {
+                        if (picture.Clear <= 0)
+                        {
+                            return new StoredFormat("ASTC_4x4", false);
+                        }
+
+                        return new StoredFormat("BC3", true);
+                    }
+
+                    if (picture.Clear <= 777)
+                    {
+                        if (picture.IsGrey)
+                        {
+                            if (picture.Colour <= 0)
+                            {
+                                return new StoredFormat("BC4", false);
+                            }
+
+                            return new StoredFormat("BC1", false);
+                        }
+
+                        return new StoredFormat("BC1", false);
+                    }
+
+                    if (picture.Clear <= 909)
+                    {
+                        if (picture.Flat <= 674)
+                        {
+                            return new StoredFormat("BC3", true);
+                        }
+
+                        return new StoredFormat("BC1", false);
+                    }
+
+                    if (picture.Colour <= 0)
+                    {
+                        return new StoredFormat("BC5", false);
+                    }
+
+                    return new StoredFormat("BC3", true);
+                case "Emc":
+                    if (picture.Clear <= 0)
+                    {
+                        return new StoredFormat("BC1", false);
+                    }
+
+                    return new StoredFormat("BC3", true);
+                case "Emm":
+                    if (picture.IsGrey)
+                    {
+                        return new StoredFormat("BC4", false);
+                    }
+
+                    return new StoredFormat("BC5", false);
+                case "EmmMsk":
+                    return new StoredFormat("BC4", false);
+                case "Fca":
+                    return new StoredFormat("ASTC_4x4", true);
+                case "Fi":
+                    return new StoredFormat("BC4", false);
+                case "Fia":
+                    return new StoredFormat("BC5", false);
+                case "Fx":
+                    return new StoredFormat("BC4", false);
+                case "Gn0":
+                    return new StoredFormat("BC1", false);
+                case "Gn3":
+                    return new StoredFormat("BC4", false);
+                case "Gn4":
+                    return new StoredFormat("BC5", false);
+                case "Him":
+                    return new StoredFormat("BC4", false);
+                case "Ind":
+                    return new StoredFormat("BC4", false);
+                case "Msk":
+                    return new StoredFormat("BC4", false);
+                case "Mtl":
+                    return new StoredFormat("BC4", false);
+                case "Nrm":
+                    if (picture.Colour <= 128)
+                    {
+                        if (picture.Colour <= 127)
+                        {
+                            if (prefix == "Npc")
+                            {
+                                return new StoredFormat("BC5", false);
+                            }
+
+                            return new StoredFormat("BC1", false);
+                        }
+
+                        if (picture.Coarse <= 28)
+                        {
+                            return new StoredFormat("BC5", false);
+                        }
+
+                        return new StoredFormat("BC1", false);
+                    }
+
+                    if (prefix == "Enemy")
+                    {
+                        return new StoredFormat("BC1", false);
+                    }
+
+                    if (prefix == "CmnTex")
+                    {
+                        return new StoredFormat("BC1", false);
+                    }
+
+                    if (prefix == "Rock")
+                    {
+                        return new StoredFormat("BC1", false);
+                    }
+
+                    return new StoredFormat("BC5", false);
+                case "Spm":
+                    if (picture.IsGrey)
+                    {
+                        return new StoredFormat("BC4", false);
+                    }
+
+                    return new StoredFormat("BC5", false);
+                case "Trs":
+                    return new StoredFormat("BC4", false);
+                case "t0":
+                    return new StoredFormat("BC4", false);
+                default: return new StoredFormat(TextureRules.UnlearntFamily, false);
+            }
+
+        case TextureGame.Oot:
+            switch (role)
+            {
+                case "?":
+                    return new StoredFormat("R16", false);
+                case "AO":
+                    return new StoredFormat("BC4", false);
+                case "Adult":
+                    return new StoredFormat("R16", false);
+                case "Alb":
+                    if (picture.Flat <= 461)
+                    {
+                        if (picture.Clear <= 69)
+                        {
+                            if (picture.Flat <= 301)
+                            {
+                                if (picture.Coarse <= 91)
+                                {
+                                    return new StoredFormat("ASTC_6x6", true);
+                                }
+
+                                return new StoredFormat("ASTC_8x5", true);
+                            }
+
+                            if (prefix == "Mt")
+                            {
+                                return new StoredFormat("ASTC_8x6", true);
+                            }
+
+                            return new StoredFormat("ASTC_8x5", true);
+                        }
+
+                        return new StoredFormat("BC7", true);
+                    }
+
+                    if (picture.Clear <= 46)
+                    {
+                        if (picture.Detail <= 12)
+                        {
+                            return new StoredFormat("ASTC_12x12", true);
+                        }
+
+                        if (picture.Contrast <= 5)
+                        {
+                            return new StoredFormat("ASTC_8x5", true);
+                        }
+
+                        return new StoredFormat("ASTC_8x6", true);
+                    }
+
+                    if (picture.Contrast <= 22)
+                    {
+                        return new StoredFormat("BC7", true);
+                    }
+
+                    return new StoredFormat("BC1", true);
+                case "Cav":
+                    return new StoredFormat("BC4", false);
+                case "Child":
+                    return new StoredFormat("R16", false);
+                case "Dst":
+                    return new StoredFormat("BC5S", false);
+                case "Emc":
+                    if (picture.Detail <= 64)
+                    {
+                        if (picture.Contrast <= 16)
+                        {
+                            return new StoredFormat("ASTC_8x6", true);
+                        }
+
+                        return new StoredFormat("ASTC_12x12", true);
+                    }
+
+                    return new StoredFormat("ASTC_8x6", true);
+                case "Emm":
+                    return new StoredFormat("BC4", false);
+                case "Fc":
+                    return new StoredFormat("BC1", true);
+                case "Fca":
+                    return new StoredFormat("BC7", true);
+                case "Fi":
+                    return new StoredFormat("BC4", false);
+                case "Fi4L":
+                    return new StoredFormat("BC7", false);
+                case "FiL":
+                    return new StoredFormat("BC4", false);
+                case "Fia":
+                    return new StoredFormat("BC5", false);
+                case "Fx":
+                    return new StoredFormat("BC4", false);
+                case "Fzm":
+                    return new StoredFormat("BC4", false);
+                case "Fzn":
+                    return new StoredFormat("BC4", false);
+                case "Gn0":
+                    return new StoredFormat("ASTC_12x12", true);
+                case "Gn2":
+                    return new StoredFormat("BC1", false);
+                case "Gn3":
+                    return new StoredFormat("BC4", false);
+                case "Hdr":
+                    return new StoredFormat("BC6H", false);
+                case "Hgt":
+                    return new StoredFormat("BC4", false);
+                case "Ind":
+                    return new StoredFormat("BC5", false);
+                case "Mtl":
+                    return new StoredFormat("BC4", false);
+                case "Nrm":
+                    if (picture.LooksLikeNormalMap)
+                    {
+                        return new StoredFormat("ASTC_5x5", false);
+                    }
+
+                    return new StoredFormat("BC5", false);
+                case "RAH":
+                    if (picture.Flat <= 415)
+                    {
+                        return new StoredFormat("ASTC_6x6", false);
+                    }
+
+                    if (picture.Flat <= 892)
+                    {
+                        return new StoredFormat("ASTC_8x6", false);
+                    }
+
+                    return new StoredFormat("ASTC_12x12", false);
+                case "RMH":
+                    return new StoredFormat("ASTC_8x5", false);
+                case "Rgh":
+                    return new StoredFormat("BC4", false);
+                case "Thc":
+                    if (picture.Detail <= 32)
+                    {
+                        return new StoredFormat("ASTC_8x5", false);
+                    }
+
+                    return new StoredFormat("BC4", false);
+                case "Trs":
+                    return new StoredFormat("BC4", false);
+                case "Vfc":
+                    return new StoredFormat("RGBA16F", false);
+                case "Vpp":
+                    return new StoredFormat("RGBA16F", false);
+                case "Vrp":
+                    return new StoredFormat("RGBA16F", false);
+                case "Vsp":
+                    return new StoredFormat("RGBA16F", false);
+                case "t0":
+                    return new StoredFormat("BC5", false);
+                case "uf3":
+                    return new StoredFormat("BC6H", false);
+                case "un3":
+                    return new StoredFormat("BC7", false);
+                default: return new StoredFormat(TextureRules.UnlearntFamily, false);
+            }
+
+        case TextureGame.Botw:
+            switch (role)
+            {
+                case "00":
+                    return new StoredFormat("BC4", false);
+                case "01":
+                    return new StoredFormat("BC4", false);
+                case "02":
+                    return new StoredFormat("BC4", false);
+                case "?":
+                    return new StoredFormat("BC3", false);
+                case "AO":
+                    return new StoredFormat("BC4", false);
+                case "Alb":
+                    if (picture.Clear <= 706)
+                    {
+                        if (prefix == "Lash")
+                        {
+                            if (picture.Clear <= 0)
+                            {
+                                return new StoredFormat("BC1", true);
+                            }
+
+                            return new StoredFormat("BC3", true);
+                        }
+
+                        return new StoredFormat("BC1", true);
+                    }
+
+                    if (picture.Clear <= 883)
+                    {
+                        if (picture.Flat <= 729)
+                        {
+                            return new StoredFormat("BC3", true);
+                        }
+
+                        return new StoredFormat("BC1", true);
+                    }
+
+                    return new StoredFormat("BC3", true);
+                case "ClrMsk":
+                    return new StoredFormat("BC4", false);
+                case "Emm":
+                    if (picture.HasAlpha)
+                    {
+                        if (picture.IsGrey)
+                        {
+                            return new StoredFormat("BC4", false);
+                        }
+
+                        return new StoredFormat("BC5", false);
+                    }
+
+                    return new StoredFormat("BC1", true);
+                case "EmmMsk":
+                    return new StoredFormat("BC4", false);
+                case "Fx":
+                    return new StoredFormat("BC5", false);
+                case "Him":
+                    return new StoredFormat("BC4", false);
+                case "Ind":
+                    return new StoredFormat("BC4", false);
+                case "LL":
+                    return new StoredFormat("BC3", false);
+                case "Msk":
+                    return new StoredFormat("BC4", false);
+                case "Mtl":
+                    if (picture.Clear <= 0)
+                    {
+                        return new StoredFormat("BC1", true);
+                    }
+
+                    return new StoredFormat("BC4", false);
+                case "Nrm":
+                    if (prefix == "Npc")
+                    {
+                        if (picture.Detail <= 0)
+                        {
+                            return new StoredFormat("BC1", false);
+                        }
+
+                        return new StoredFormat("BC5", false);
+                    }
+
+                    if (prefix == "Armor")
+                    {
+                        if (picture.Contrast <= 8)
+                        {
+                            return new StoredFormat("BC1", false);
+                        }
+
+                        return new StoredFormat("BC5", false);
+                    }
+
+                    if (prefix == "UMii")
+                    {
+                        if (picture.Contrast <= 7)
+                        {
+                            return new StoredFormat("BC1", false);
+                        }
+
+                        return new StoredFormat("BC5", false);
+                    }
+
+                    return new StoredFormat("BC1", false);
+                case "Spm":
+                    if (picture.IsGrey)
+                    {
+                        return new StoredFormat("BC4", false);
+                    }
+
+                    return new StoredFormat("BC5", false);
+                case "Trs":
+                    return new StoredFormat("BC4", false);
+                case "f00":
+                    return new StoredFormat("BC4", false);
+                default: return new StoredFormat(TextureRules.UnlearntFamily, false);
+            }
+
+        }
+
+        return new StoredFormat("BC1", true);
+    }
+
+    private static StoredFormat LearnedByName(TextureGame game, string role, string prefix, int width, int height)
     {
         int side = Math.Max(width, height);
         switch (game)
@@ -75,6 +532,11 @@ public static partial class TextureRules
                     }
 
                     if (prefix == "Armor")
+                    {
+                        return new StoredFormat("BC5", false);
+                    }
+
+                    if (prefix == "Weapon")
                     {
                         return new StoredFormat("BC5", false);
                     }
@@ -198,6 +660,11 @@ public static partial class TextureRules
                         return new StoredFormat("BC5", false);
                     }
 
+                    if (prefix == "Debris")
+                    {
+                        return new StoredFormat("BC5", false);
+                    }
+
                     return new StoredFormat("ASTC_5x5", false);
                 case "RAH":
                     return new StoredFormat("ASTC_8x6", false);
@@ -287,6 +754,11 @@ public static partial class TextureRules
 
                     if (prefix == "UMii")
                     {
+                        if (side <= 64)
+                        {
+                            return new StoredFormat("BC1", false);
+                        }
+
                         return new StoredFormat("BC5", false);
                     }
 

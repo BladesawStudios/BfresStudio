@@ -24,7 +24,7 @@ if (game == "totk")
         {
             TxtgFile t = TxtgFile.FromFile(file);
             (byte r, byte g, byte b, byte a) = t.ChannelSelectors;
-            rows.Add($"{Path.GetFileNameWithoutExtension(file)}\t{t.Width}\t{t.Height}\t{t.MipCount}\t{t.LayerCount}\t{t.FormatName}\t{r}{g}{b}{a}");
+            rows.Add($"{Path.GetFileNameWithoutExtension(file)}\t{t.Width}\t{t.Height}\t{t.MipCount}\t{t.LayerCount}\t{t.FormatName}\t{r}{g}{b}{a}\t{Features(t.Width, t.Height, t.MipCount, level => t.Render(0, level))}");
         }
         catch (Exception) { Interlocked.Increment(ref failed); }
     });
@@ -42,7 +42,7 @@ else if (game == "botw")
             if (Yaz0Sharp.Yaz0.IsCompressed(data)) data = Yaz0Sharp.Yaz0.Decompress(data);
             foreach (var external in BfresSharp.BfresFile.Read(data).ExternalFiles.Where(e => BntxFile.IsBntx(e.Value.Data.Span)))
                 foreach (BntxTexture t in BntxFile.Load(external.Value.Data.ToArray()).Textures)
-                    if (seen.TryAdd(t.Name, "")) rows.Add($"{t.Name}	{t.Width}	{t.Height}	{t.MipCount}	{t.ArrayLength}	{t.Format}	{string.Concat(t.ChannelTypes.Select(c => (int)c))}");
+                    if (seen.TryAdd(t.Name, "")) rows.Add($"{t.Name}	{t.Width}	{t.Height}	{t.MipCount}	{t.ArrayLength}	{t.Format}	{string.Concat(t.ChannelTypes.Select(c => (int)c))}	{Features(t.Width, t.Height, t.MipCount, level => t.Render(level))}");
         }
         catch (Exception) { Interlocked.Increment(ref failed); }
     });
@@ -57,7 +57,7 @@ else
         {
             BntxFile bntx = BntxFile.Load(dic.DecompressFile(file));
             foreach (BntxTexture t in bntx.Textures)
-                rows.Add($"{t.Name}\t{t.Width}\t{t.Height}\t{t.MipCount}\t{t.ArrayLength}\t{t.Format}\t{string.Concat(t.ChannelTypes.Select(c => (int)c))}");
+                rows.Add($"{t.Name}\t{t.Width}\t{t.Height}\t{t.MipCount}\t{t.ArrayLength}\t{t.Format}\t{string.Concat(t.ChannelTypes.Select(c => (int)c))}\t{Features(t.Width, t.Height, t.MipCount, level => t.Render(level))}");
         }
         catch (Exception) { Interlocked.Increment(ref failed); }
     });
@@ -65,3 +65,19 @@ else
 
 File.WriteAllLines(output, rows.OrderBy(r => r, StringComparer.Ordinal));
 Console.WriteLine($"{rows.Count} textures, {failed} files failed");
+return;
+
+// What the picture is like, measured as the studio measures a picture it is given: on the smallest mip level whose sides are not larger than 128 (the whole texture when it is smaller), so that the learnt rules can be asked the
+// same question of a new picture. Tab separated: alpha, grey, normal, detail, contrast, colour; empty when the level cannot be decoded.
+static string Features(int width, int height, int mips, Func<int, byte[]> decode)
+{
+    try
+    {
+        int level = 0;
+        while (level + 1 < mips && Math.Max(width >> level, height >> level) > BfresStudio.PictureTraitsReader.Side) level++;
+        int w = Math.Max(1, width >> level), h = Math.Max(1, height >> level);
+        BfresStudio.PictureTraits t = BfresStudio.PictureTraitsReader.Measure(decode(level), w, h);
+        return $"{(t.HasAlpha ? 1 : 0)}	{(t.IsGrey ? 1 : 0)}	{(t.LooksLikeNormalMap ? 1 : 0)}	{t.Detail}	{t.Contrast}	{t.Colour}	{t.Clear}	{t.Coarse}	{t.Flat}";
+    }
+    catch (Exception) { return ""; }
+}

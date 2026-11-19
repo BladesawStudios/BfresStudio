@@ -92,7 +92,7 @@
     "rgh0"
    ],
    "title": "Roughness",
-   "meaning": "Roughness of the surface: white is rough and matte, black is smooth and shiny. One greyscale channel.",
+   "meaning": "Roughness of the surface on its own: white is rough and matte, black is smooth and shiny. One greyscale channel. A shader that reads the packed _rah sampler instead has no _rgh sampler.",
    "basis": "Textures end in _Rgh; ns_roughness_select=2 selects it (about 14,000 OOT materials).",
    "uses": {
     "OOT": 15260,
@@ -115,7 +115,7 @@
     "_rah0"
    ],
    "title": "Roughness, AO, Height (packed)",
-   "meaning": "One texture carrying roughness, ambient occlusion and height in separate channels, in place of three. The channel order follows the name: R, A, H.",
+   "meaning": "One texture carrying roughness, ambient occlusion and height in separate channels, in place of three. Red is roughness, green is ambient occlusion (the A), blue is height, in the order of the name.",
    "basis": "Textures end in _RAH; ns_roughness_select=1 and ns_normal_map_select=6 select it.",
    "uses": {
     "OOT": 9457,

@@ -26,6 +26,8 @@ public enum MipMode
 /// <remarks>
 /// The filter is a triangle that widens as the picture shrinks, so every source pixel counts, with the edges clamped. Levels are kept as floats between steps so that rounding does not build up, and each is written
 /// to 8 bits only for the encoder. Sizes halve rounding down, to a least one pixel, as the games' own chains do.
+/// A cut-out picture (alpha that is nearly all opaque or clear, tested against a cutoff) would thin out as it shrinks, because averaging pulls its edges below the cutoff: the leaves of a tree turn to twigs at a distance. So the alpha
+/// of each lower level is scaled until the share of pixels that pass the cutoff is the share the first level had (<see cref="PreserveCoverage"/>).
 /// </remarks>
 public static class MipChain
 {
@@ -41,6 +43,59 @@ public static class MipChain
         return v <= 0.0031308f ? v * 12.92f : 1.055f * MathF.Pow(v, 1f / 2.4f) - 0.055f;
     }
 
+    /// <summary>The alpha a pixel needs for a cut-out test to pass it.</summary>
+    public const float Cutoff = 0.5f;
+
+    /// <summary>Whether the alpha of the picture (0 to 1, a value for each pixel) is a cut-out: some of it clear, some opaque, and little in between.</summary>
+    public static bool IsCutout(IReadOnlyList<float> alpha)
+    {
+        if (alpha.Count == 0) return false;
+        int clear = 0, solid = 0, between = 0;
+        foreach (float a in alpha)
+        {
+            if (a < 0.1f) clear++;
+            else if (a > 0.9f) solid++;
+            else between++;
+        }
+
+        return clear * 50 >= alpha.Count && solid * 50 >= alpha.Count && between * 100 < alpha.Count * 20;
+    }
+
+    /// <summary>Scales the alpha of a level (and the premultiplied colour with it) so that the share of pixels at or above <see cref="Cutoff"/> is <paramref name="coverage"/>, as near as can be had.</summary>
+    public static void PreserveCoverage(float[] level, float coverage)
+    {
+        int pixels = level.Length / 4;
+        if (pixels == 0) return;
+        float Share(float scale)
+        {
+            int n = 0;
+            for (int o = 3; o < level.Length; o += 4) if (level[o] * scale >= Cutoff) n++;
+            return n / (float)pixels;
+        }
+
+        float low = 0.25f, high = 8f;
+        if (Share(1f) == coverage) return;
+        for (int i = 0; i < 24; i++)
+        {
+            float mid = (low + high) / 2;
+            if (Share(mid) < coverage) low = mid; else high = mid;
+        }
+
+        float scale = (low + high) / 2;
+        for (int o = 0; o < level.Length; o += 4)
+        {
+            float a = level[o + 3], scaled = MathF.Min(1f, a * scale), factor = a > 1e-6f ? scaled / a : 0f;
+            level[o] *= factor; level[o + 1] *= factor; level[o + 2] *= factor; level[o + 3] = scaled;
+        }
+    }
+
+    private static float Coverage(float[] level)
+    {
+        int n = 0;
+        for (int o = 3; o < level.Length; o += 4) if (level[o] >= Cutoff) n++;
+        return n / (float)Math.Max(1, level.Length / 4);
+    }
+
     /// <summary>The picture at <paramref name="width"/> by <paramref name="height"/> and then <paramref name="count"/> - 1 levels below it, as RGBA8.</summary>
     public static List<byte[]> Build(byte[] rgba, int sourceWidth, int sourceHeight, int width, int height, int count, MipMode mode, bool srgb)
     {
@@ -49,12 +104,23 @@ public static class MipChain
         float[] level = ToFloats(rgba, sourceWidth * sourceHeight, mode, linear);
         if (sourceWidth != width || sourceHeight != height) level = Resize(level, sourceWidth, sourceHeight, width, height);
         List<byte[]> chain = [ToBytes(level, mode, linear)];
+        float coverage = 0f;
+        bool cutout = false;
+        if (mode == MipMode.ColourAlpha)
+        {
+            float[] alpha = new float[level.Length / 4];
+            for (int i = 0; i < alpha.Length; i++) alpha[i] = level[i * 4 + 3];
+            cutout = IsCutout(alpha);
+            coverage = Coverage(level);
+        }
+
         int w = width, h = height;
         for (int i = 1; i < count; i++)
         {
             int nw = Math.Max(1, w >> 1), nh = Math.Max(1, h >> 1);
             level = Resize(level, w, h, nw, nh);
             if (mode is MipMode.NormalXY or MipMode.NormalXA or MipMode.NormalXYZ) Renormalize(level);
+            if (cutout) PreserveCoverage(level, coverage);
             chain.Add(ToBytes(level, mode, linear));
             (w, h) = (nw, nh);
         }

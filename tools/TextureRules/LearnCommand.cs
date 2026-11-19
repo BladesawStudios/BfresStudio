@@ -9,7 +9,7 @@ internal static class LearnCommand
     public static void Run(string[] args)
     {
         (string Game, string Path)[] dumps = [("Totk", args[0]), ("Oot", args[1]), ("Botw", args[3])];
-        StringBuilder body = new(), swizzles = new();
+        StringBuilder body = new(), byName = new(), swizzles = new();
         foreach ((string game, string path) in dumps)
         {
             List<Sample> all = Read(path, game == "Totk" ? "RGBA01" : "01RGBA");
@@ -22,6 +22,7 @@ internal static class LearnCommand
             Console.WriteLine($"  the emitted rules on every texture:  {Learner.Accuracy(all, all):P1}");
             Console.WriteLine($"  channel selectors given the format:  {Learner.SwizzleAccuracy(train, test):P1}");
             body.Append(Learner.Emit(game, all));
+            byName.Append(Learner.Emit(game, all, picture: false));
             swizzles.Append(Learner.EmitSwizzles(game, all));
         }
 
@@ -31,12 +32,23 @@ internal static class LearnCommand
         code.AppendLine();
         code.AppendLine("public static partial class TextureRules");
         code.AppendLine("{");
-        code.AppendLine("    private static StoredFormat Learned(TextureGame game, string role, string prefix, int width, int height)");
+        code.AppendLine("    private static StoredFormat Learned(TextureGame game, string role, string prefix, int width, int height, PictureTraits picture)");
         code.AppendLine("    {");
         code.AppendLine("        int side = Math.Max(width, height);");
         code.AppendLine("        switch (game)");
         code.AppendLine("        {");
         code.Append(body);
+        code.AppendLine("        }");
+        code.AppendLine();
+        code.AppendLine("        return new StoredFormat(\"BC1\", true);");
+        code.AppendLine("    }");
+        code.AppendLine();
+        code.AppendLine("    private static StoredFormat LearnedByName(TextureGame game, string role, string prefix, int width, int height)");
+        code.AppendLine("    {");
+        code.AppendLine("        int side = Math.Max(width, height);");
+        code.AppendLine("        switch (game)");
+        code.AppendLine("        {");
+        code.Append(byName);
         code.AppendLine("        }");
         code.AppendLine();
         code.AppendLine("        return new StoredFormat(\"BC1\", true);");
@@ -64,7 +76,8 @@ internal static class LearnCommand
             if (p.Length < 7 || !int.TryParse(p[1], out int width) || !int.TryParse(p[2], out int height)) continue;
             if (Normalize(p[5]) is not { } target) continue;
             string swizzle = string.Concat(p[6].Select(c => char.IsAsciiDigit(c) && c - '0' < selectorNames.Length ? selectorNames[c - '0'] : '?'));
-            samples.Add(new Sample(p[0], width, height, target, swizzle));
+            PictureTraits? measured = p.Length >= 16 && int.TryParse(p[10], out int detail) && int.TryParse(p[11], out int contrast) && int.TryParse(p[12], out int colour) && int.TryParse(p[13], out int clear) && int.TryParse(p[14], out int coarse) && int.TryParse(p[15], out int flat) ? new PictureTraits(p[7] == "1", p[8] == "1", p[9] == "1", detail, contrast, colour, clear, coarse, flat) : null;
+            samples.Add(new Sample(p[0], width, height, target, swizzle, measured));
         }
 
         return samples;

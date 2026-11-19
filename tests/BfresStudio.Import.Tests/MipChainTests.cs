@@ -62,6 +62,33 @@ public sealed class MipChainTests
         Assert.InRange(data[1], 126, 129);
     }
 
+    // A thin cut-out (a ring two pixels wide) fades below the cutoff as it shrinks; the lower levels keep the share of pixels that pass it, so it does not vanish at a distance.
+    [Fact]
+    public void ACutoutKeepsItsCoverageDownTheChain()
+    {
+        const int size = 64;
+        byte[] rgba = new byte[size * size * 4];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                double d = Math.Sqrt((x - 31.5) * (x - 31.5) + (y - 31.5) * (y - 31.5));
+                int o = (y * size + x) * 4;
+                (rgba[o], rgba[o + 1], rgba[o + 2], rgba[o + 3]) = (0, 200, 0, d is >= 19 and <= 21 ? (byte)255 : (byte)0);
+            }
+
+        static int Passing(byte[] level) { int n = 0; for (int o = 3; o < level.Length; o += 4) if (level[o] >= 128) n++; return n; }
+        List<byte[]> chain = MipChain.Build(rgba, size, size, size, size, 4, MipMode.ColourAlpha, true);
+        double first = Passing(chain[0]) / (double)(size * size);
+        double last = Passing(chain[3]) / 64.0;
+        Assert.True(first > 0.03);
+        Assert.InRange(last, first * 0.6, first * 1.6);
+
+        // A smooth gradient is not a cut-out and is averaged as it is.
+        byte[] ramp = new byte[size * size * 4];
+        for (int i = 0; i < size * size; i++) ramp[i * 4 + 3] = (byte)(i % size * 255 / (size - 1));
+        Assert.False(MipChain.IsCutout(Enumerable.Range(0, size * size).Select(i => ramp[i * 4 + 3] / 255f).ToArray()));
+    }
+
     // Averaging the directions of a normal map shortens them; each level is made unit length again, so the surface does not go flat.
     [Theory]
     [InlineData(MipMode.NormalXY)]

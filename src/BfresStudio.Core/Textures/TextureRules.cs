@@ -4,7 +4,17 @@ namespace BfresStudio;
 /// <param name="HasAlpha">Some pixel is not opaque, so a format without alpha would lose something.</param>
 /// <param name="IsGrey">Every pixel has equal red, green and blue, so one channel holds it all.</param>
 /// <param name="LooksLikeNormalMap">The picture is the blue-violet or yellow of a tangent-space normal map: its pixels sit near (0.5, 0.5, 1) or carry no blue at all.</param>
-public readonly record struct PictureTraits(bool HasAlpha, bool IsGrey, bool LooksLikeNormalMap);
+/// <param name="Detail">How much fine detail the picture has: the mean difference in brightness between neighbouring pixels of a small copy of it, times eight. A smooth picture needs few bits, a busy one many, which is what the Switch 2 game's tool weighs when it picks a block size.</param>
+/// <param name="Contrast">The spread of the picture's brightness (its standard deviation, 0 to 128) in the same small copy.</param>
+/// <param name="Colour">How far from grey the colours are: the mean difference between a pixel's strongest and weakest channel, 0 to 255.</param>
+/// <param name="Coarse">The same measure of detail on a copy half the size again: detail that survives the smaller copy is broad, and detail that does not is fine grain.</param>
+/// <param name="Flat">How much of the picture is smooth, in thousandths of its neighbouring pixel pairs that differ by two levels of brightness or less.</param>
+/// <param name="Clear">How much of the picture is not opaque, in thousandths of its pixels: a cut-out leaf has a lot, an edge that is only antialiased a little.</param>
+public readonly record struct PictureTraits(bool HasAlpha, bool IsGrey, bool LooksLikeNormalMap, int Detail = 0, int Contrast = 0, int Colour = 0, int Clear = 0, int Coarse = 0, int Flat = 0)
+{
+    /// <summary>Whether the detail of the picture was measured: a picture that has none at all is entirely flat, which <see cref="Flat"/> says, so traits with neither were made by hand and say nothing about the picture's detail.</summary>
+    public bool IsMeasured => Flat > 0 || Detail > 0 || Contrast > 0;
+}
 
 /// <summary>How much the stored texture may cost: <see cref="Game"/> follows the game's own habits for that kind of texture, <see cref="High"/> spends more space for fewer artefacts.</summary>
 public enum TextureQuality
@@ -41,7 +51,7 @@ public enum TexturePacking
 /// <para>
 /// The game's textures are named for their use (<c>_Alb</c> a colour, <c>_Nrm</c> a normal map, <c>_Rgh</c> a roughness mask), and the rules in <c>TextureRules.Generated.cs</c> were learnt from the name, its prefix and
 /// size of every texture the three games ship (see <c>tools/TextureRules</c>): the format each kind is made in, and the channel selectors its shader reads it through. Measured on every texture of each game, that reproduces
-/// the game's own format for 91% of Tears of the Kingdom's, 88% of Breath of the Wild's and 76% of Ocarina of Time's, and its channel selectors for 81%, 99% and 99% once the format is right. What is left is not in the name or
+/// the game's own format for 95% of Tears of the Kingdom's, 95% of Breath of the Wild's and 80% of Ocarina of Time's (given what the picture is like as well, see <see cref="PictureTraits"/>), and its channel selectors for 81%, 99% and 99% once the format is right. What is left is not in the name or
 /// the size: the Switch 2 game's tool picks an ASTC block size from the picture itself, and a few Tears of the Kingdom roles are stored in more than one way.
 /// </para>
 /// <para>
@@ -59,8 +69,8 @@ public static partial class TextureRules
     private static readonly string[] AstcLadder = ["12x12", "10x10", "10x8", "8x8", "8x6", "8x5", "6x6", "6x5", "5x5", "5x4", "4x4"];
 
     /// <summary>The format the game would have made a texture of this name and size in, ignoring its picture.</summary>
-    public static StoredFormat Choose(TextureGame game, string name, int width, int height) =>
-        Learned(game, TextureName.Role(name), TextureName.Prefix(name), width, height);
+    public static StoredFormat Choose(TextureGame game, string name, int width, int height, PictureTraits picture = default) =>
+        picture.IsMeasured ? Learned(game, TextureName.Role(name), TextureName.Prefix(name), width, height, picture) : LearnedByName(game, TextureName.Role(name), TextureName.Prefix(name), width, height);
 
     /// <summary>The channel selectors the game gave a texture of this name in this format.</summary>
     public static string Swizzle(TextureGame game, string name, string family) => LearnedSwizzle(game, TextureName.Role(name), family);
@@ -104,7 +114,7 @@ public static partial class TextureRules
         double scale = Math.Min(1.0, (double)MaxSide / Math.Max(width, height));
         int w = Math.Max(1, (int)Math.Round(width * scale)), h = Math.Max(1, (int)Math.Round(height * scale));
         string role = TextureName.Role(name);
-        StoredFormat target = role == TextureName.Unknown ? Guess(game, picture) : Choose(game, name, w, h);
+        StoredFormat target = role == TextureName.Unknown ? Guess(game, picture) : Choose(game, name, w, h, picture);
         // A kind of texture the game has too few of to have learnt anything about is decided by the picture as well.
         bool byPicture = role == TextureName.Unknown || target.Family == UnlearntFamily;
         if (byPicture && role != TextureName.Unknown) target = Guess(game, picture);
