@@ -29,10 +29,7 @@ public sealed class TopBar(StudioState state, uint logo)
         ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);
         if (ImGui.Button("File")) ImGui.OpenPopup(FileMenu);
         ImGui.SetNextWindowPos(new Vector2(ImGui.GetItemRectMin().X, ImGui.GetItemRectMax().Y + 3f));
-        ImGui.SetNextWindowSizeConstraints(new Vector2(190, 0), new Vector2(float.MaxValue, float.MaxValue));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(4, 4));
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(6, 5));
-        if (ImGui.BeginPopup(FileMenu))
+        if (PopupMenu.Begin(FileMenu, 250f))
         {
             if (ImGui.MenuItem("Open...", "Ctrl+O")) state.RequestOpen();
             if (ImGui.MenuItem("Save", "Ctrl+S", false, state.Document?.Editor is not null && state.Dirty)) state.RequestSave();
@@ -45,27 +42,23 @@ public sealed class TopBar(StudioState state, uint logo)
             if (ImGui.MenuItem("Preferences...", "Ctrl+,")) state.SettingsOpen = true;
             ImGui.Separator();
             if (ImGui.MenuItem("Quit", "Alt+F4")) quit = true;
-            ImGui.EndPopup();
+            PopupMenu.End();
         }
 
         ImGui.SameLine(0f, 2f);
         if (ImGui.Button("Edit")) ImGui.OpenPopup(EditMenu);
         float menuEnd = ImGui.GetItemRectMax().X - origin.X;
         ImGui.SetNextWindowPos(new Vector2(ImGui.GetItemRectMin().X, ImGui.GetItemRectMax().Y + 3f));
-        ImGui.SetNextWindowSizeConstraints(new Vector2(220, 0), new Vector2(float.MaxValue, float.MaxValue));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(4, 4));
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(6, 5));
-        if (ImGui.BeginPopup(EditMenu))
+        if (PopupMenu.Begin(EditMenu, 270f))
         {
             if (ImGui.MenuItem(state.UndoLabel is { } undo ? $"Undo {undo}" : "Undo", "Ctrl+Z", false, state.UndoLabel is not null)) state.Undo();
             if (ImGui.MenuItem(state.RedoLabel is { } redo ? $"Redo {redo}" : "Redo", "Ctrl+Shift+Z", false, state.RedoLabel is not null)) state.Redo();
             ImGui.Separator();
             string? target = DeleteSelection.Target(state);
             if (ImGui.MenuItem(target is null ? "Delete" : $"Delete {target}", "Delete", false, target is not null)) DeleteSelection.Run(state);
-            ImGui.EndPopup();
+            PopupMenu.End();
         }
 
-        ImGui.PopStyleVar(2);
         ImGui.PopStyleVar(2);
         ImGui.PopStyleColor();
         ImGui.PopStyleVar(2);

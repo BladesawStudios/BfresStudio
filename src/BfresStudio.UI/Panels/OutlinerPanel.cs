@@ -115,14 +115,15 @@ public sealed class OutlinerPanel(StudioState state)
         Row(0, "archive", Glyph.Archive, document.Name, $"{document.Models.Count} {(document.Models.Count == 1 ? "model" : "models")}", Expandable("archive", true), false, document.Path, out bool toggled, eye: document.Models.Count == 0 ? -1 : ModelsEye(document, Enumerable.Range(0, document.Models.Count)));
         if (_eyeHit) HideModels(document, Enumerable.Range(0, document.Models.Count), ModelsEye(document, Enumerable.Range(0, document.Models.Count)) != 0);
         else if (toggled) Toggle("archive");
-        if (ImGui.BeginPopupContextItem("archive menu"))
+        if (PopupMenu.Begin("archive menu", 230f, context: true))
         {
             ImGui.BeginDisabled(document.Editor is null || document.Models.Count == 0);
             if (ImGui.MenuItem("Replace from FBX...")) state.RequestImportFbx();
             if (ImGui.MenuItem("Add from FBX...")) state.RequestImportFbx(true);
             ImGui.EndDisabled();
+            ImGui.Separator();
             if (ImGui.MenuItem("Export FBX...", null, false, document.Models.Count > 0)) state.FbxExportOpen = true;
-            ImGui.EndPopup();
+            PopupMenu.End();
         }
 
         if (IsOpen("archive", true))

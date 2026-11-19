@@ -36,8 +36,6 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Pick pictures to add to this file's textures, in the formats the game uses for their names.");
         DeleteButton(document);
-        if (Flow.Button("Make Game Files...")) state.RequestExportTextures();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Turn picture files into the game's own texture files (TXTG or BNTX) in a folder.");
         int quality = state.TextureQualitySteps;
         // The slider and its label go beside the buttons when they fit, and take a line of their own when they do not; the bar shrinks to the room that is left after the label.
         float label = ImGui.CalcTextSize("Quality").X + ImGui.GetStyle().ItemInnerSpacing.X;
@@ -67,7 +65,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(why ?? $"Remove {picked!.Name} from this file's textures (undo brings it back).");
     }
 
-    private static readonly string[] KindNames = ["PNG (as the game reads it)", "PNG (channels as stored)", "DDS (every mip, stored format)"];
+    private bool _exportAll;
 
     // Writes this file's textures out as image files: the picked one or all of them.
     private void ExportRow(ModelDocument document)
@@ -75,16 +73,31 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         bool picked = state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count;
         bool carried = picked && !document.Textures[state.SelectedTexture].Shared;
         ImGui.BeginDisabled(document.Editor is null || !carried);
-        if (Flow.Button("Export Selected...", first: true)) state.RequestExportImages(false);
+        if (Flow.Button("Export Selected...", first: true)) { _exportAll = false; ImGui.OpenPopup("export kind"); }
         ImGui.EndDisabled();
         if (picked && !carried && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This texture is in the game's Tex folder, not in this file; export it from there.");
         ImGui.BeginDisabled(document.Editor is null || document.Textures.Count == 0);
-        if (Flow.Button("Export All...")) state.RequestExportImages(true);
+        if (Flow.Button("Export All...")) { _exportAll = true; ImGui.OpenPopup("export kind"); }
         ImGui.EndDisabled();
-        Flow.Next(120f);
-        ImGui.SetNextItemWidth(Flow.Fit(220f, 120f));
-        int kind = (int)state.ImageKind;
-        if (ImGui.Combo("##imagekind", ref kind, KindNames, KindNames.Length)) state.ImageKind = (ImageFileKind)kind;
+        ExportKinds();
+    }
+
+    // Which kind of image file to write, asked when an export button is pressed, with what each kind is for.
+    private void ExportKinds()
+    {
+        if (!PopupMenu.Begin("export kind", 320f)) return;
+        ImGui.TextDisabled(_exportAll ? "Export all textures as" : "Export the selected texture as");
+        ImGui.Separator();
+        if (PopupMenu.Item("PNG, as the game shows it", "An ordinary picture with the texture's channel selectors applied: open it in any image editor.")) Export(ImageFileKind.Png);
+        if (PopupMenu.Item("PNG, channels as stored", "The channels exactly as the file keeps them, so a packed map (roughness, occlusion and height in one) shows its raw channels.")) Export(ImageFileKind.PngStored);
+        if (PopupMenu.Item("DDS, every mip level", "Keeps the stored format and all mip levels, for tools that read DDS.")) Export(ImageFileKind.Dds);
+        PopupMenu.End();
+    }
+
+    private void Export(ImageFileKind kind)
+    {
+        state.ImageKind = kind;
+        state.RequestExportImages(_exportAll);
     }
 
     private void Grid(ModelDocument document)

@@ -19,6 +19,7 @@ public static class ModelSaver
         catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"The edited file could not be read back, so nothing was written: {e.Message}", e); }
         if (path.EndsWith(".zs", StringComparison.OrdinalIgnoreCase)) bytes = Compress(bytes, path, romfsPaths);
         else if (ModelFiles.IsMeshCodec(path)) bytes = PackMc(bytes, path);
+        else if (path.EndsWith(".sbfres", StringComparison.OrdinalIgnoreCase)) bytes = Yaz0Sharp.Yaz0.Compress(bytes);
 
         string backup = path + ".bak", temp = path + ".tmp";
         if (File.Exists(path) && !File.Exists(backup)) File.Copy(path, backup);

@@ -118,6 +118,28 @@ public sealed class EditingTests
         Assert.NotNull(edited);
     }
 
+    // A Breath of the Wild model (.sbfres) is Yaz0 packed on disk, so saving packs it again and opening it unpacks it.
+    [Fact]
+    public void ASavedSbfresIsYaz0PackedAndOpensAgain()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "bfres-sbfres-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string path = Path.Combine(folder, "q.sbfres");
+            File.WriteAllBytes(path, BfresImporterTests.TexturedQuad());
+            ModelDocument document = BfresImporter.Read(File.ReadAllBytes(path), path);
+            document = document.Editor!.Apply(document, new RenameMaterial(0, 0, "Mt_Saved"));
+            ModelSaver.Save(document, path, []);
+            Assert.True(Yaz0Sharp.Yaz0.IsCompressed(File.ReadAllBytes(path)));
+            Assert.Equal("Mt_Saved", BfresImporter.Load(path, []).Models[0].Materials[0].Name);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     [Fact]
     public void ASavedFileReadsBackAsEditedAndTheFirstOverwriteKeepsABackup()
     {

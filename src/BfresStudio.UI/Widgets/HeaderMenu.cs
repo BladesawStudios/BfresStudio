@@ -23,15 +23,11 @@ public static class HeaderMenu
         if (!flat) ImGui.GetWindowDrawList().AddTriangleFilled(arrow + new Vector2(-4, -2), arrow + new Vector2(4, -2), arrow + new Vector2(0, 3), ImGui.GetColorU32(Theme.TextDim));
         if (clicked) ImGui.OpenPopup(label);
         ImGui.SetNextWindowPos(new Vector2(min.X, min.Y + size.Y + 3f));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(4, 4));
-        bool open = ImGui.BeginPopup(label);
-        if (!open) ImGui.PopStyleVar();
-        return open;
+        return PopupMenu.Begin(label, 200f);
     }
 
     public static void End()
     {
-        ImGui.EndPopup();
-        ImGui.PopStyleVar();
+        PopupMenu.End();
     }
 }

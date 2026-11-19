@@ -274,11 +274,6 @@ public sealed class StudioState
 
     public void RequestAddTexture() => AddTextureRequested?.Invoke();
 
-    /// <summary>Raised when the user asks to turn pictures into texture files (TXTG or BNTX) in a folder, without touching the open file.</summary>
-    public event Action? ExportTexturesRequested;
-
-    public void RequestExportTextures() => ExportTexturesRequested?.Invoke();
-
     /// <summary>Raised when the user asks to write the file's textures as image files into a folder: all of them or only the selected one, in the given kind.</summary>
     public event Action<bool, ImageFileKind>? ExportImagesRequested;
 

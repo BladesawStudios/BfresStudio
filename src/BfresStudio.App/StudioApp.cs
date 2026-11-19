@@ -87,7 +87,8 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.DocumentEdited += geometry => _renderer.Edited(_state.Document, geometry, _state.ViewHiddenBones);
         _state.OpenRequested += PickFile;
         _state.AddTextureRequested += AddTextures;
-        _state.ExportTexturesRequested += ExportTextures;
+        _state.SaveRequested += () => Save(null);
+        _state.SaveAsRequested += SaveAs;
         _state.ExportImagesRequested += ExportImages;
         _state.ImportFbxRequested += PickFbx;
         _state.ExportFbxRequested += ExportFbx;
@@ -138,6 +139,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             }
 
             _state.Edit(edits.Count == 1 ? edits[0] : new Batch($"Add {edits.Count} Textures", edits));
+            foreach (AddTexture added in edits.OfType<AddTexture>()) _added[added.Name] = added;
             if (_state.Message is null) _state.Message = $"Added {edits.Count} texture{(edits.Count == 1 ? "" : "s")} as {GameProfiles.Name(game)} would store them. Plug them into materials on the Materials tab.";
         }
         catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
@@ -202,47 +204,66 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         }
     }
 
-    // Pictures to the game's own texture files in a folder: .txtg for Tears of the Kingdom, .bntx.zs (or .bntx without the romfs) for Ocarina of Time. The open file is not touched.
-    private void ExportTextures()
-    {
-        if (_state.Game is not { } game)
-        {
-            _state.Message = "Open a file, or pick a game under General > File > Game Profile, so the textures follow its formats.";
-            return;
-        }
+    // The textures added to the open file, by name, with the pictures they were made from; they are written as the game's own texture files when the model is saved.
+    private readonly Dictionary<string, AddTexture> _added = [];
 
-        string? start = _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path);
-        string[] paths = Pictures(start);
-        if (paths.Length == 0) return;
-        DialogResult folder = Dialog.FolderPicker(start);
-        if (!folder.IsOk) return;
-        string? romfs = (_state.Document is null ? null : ModelFiles.FindRomfs(_state.Document.Path)) ?? _state.Settings.RomfsPaths.FirstOrDefault(ModelFiles.HasDictionaries);
-        int written = 0;
+    // Writes the open file back to where it came from, or to a path the user picks.
+    private void SaveAs()
+    {
+        if (_state.Document is not { Editor: not null } document) return;
+        string name = Path.GetFileName(document.Path), suffix = name.Contains('.') ? name[name.IndexOf('.')..] : "";
+        DialogResult result = Dialog.FileSave(suffix.TrimStart('.'), Path.GetDirectoryName(document.Path));
+        if (!result.IsOk) return;
+        string path = result.Path;
+        if (Path.GetExtension(path).Length == 0) path += suffix;
+        Save(path);
+    }
+
+    private void Save(string? target)
+    {
+        if (_state.Document is not { Editor: not null } document) return;
+        string path = target ?? document.Path;
         try
         {
-            using ZsDicSharp.ZsDic? dictionaries = game == TextureGame.Oot && romfs is not null ? ZsDicSharp.ZsDic.FromRomfs(romfs) : null;
-            foreach (string path in paths)
-            {
-                LoadedPicture picture = TextureBaker.Read(path);
-                string name = Path.GetFileNameWithoutExtension(path);
-                byte[] bytes = TextureExport.Make(game, name, PlanFor(game, name, picture), picture.Rgba, picture.Width, picture.Height);
-                string file = Path.Combine(folder.Path, TextureExport.FileName(game, name));
-                if (dictionaries is not null)
-                {
-                    file += ".zs";
-                    bytes = dictionaries.Compress(bytes, file);
-                }
+            ModelSaver.Save(document, path, _state.Settings.RomfsPaths);
+            (int files, string? folder) = WriteGameTextures(path, document);
+            if (target is not null) _state.SetPath(path);
+            _state.Saved(true);
+            _state.Message = $"Saved {Path.GetFileName(path)}" + (files == 0 ? "." : $" and {files} texture file{(files == 1 ? "" : "s")} in {folder}.");
+        }
+        catch (Exception e) when (e is InvalidDataException or InvalidOperationException or IOException or NotSupportedException or UnauthorizedAccessException)
+        {
+            _state.Saved(false);
+            _state.Message = e.Message;
+        }
+    }
 
-                File.WriteAllBytes(file, bytes);
-                written++;
+    // The textures added to this file are also written as the game's own texture files, which is where Tears of the Kingdom (TexToGo, .txtg) and Ocarina of Time (Tex, .bntx.zs) look for textures by name: in the
+    // romfs the model is saved into, or next to the model when it is saved somewhere else. Breath of the Wild keeps its textures in the model's own files, so it has nothing more to write.
+    private (int Written, string? Folder) WriteGameTextures(string modelPath, ModelDocument document)
+    {
+        if (_state.Game is not { } game || game == TextureGame.Botw) return (0, null);
+        AddTexture[] pending = [.. _added.Values.Where(t => document.Textures.Any(x => x.Name == t.Name))];
+        if (pending.Length == 0) return (0, null);
+        string? inside = ModelFiles.FindRomfs(modelPath);
+        string folder = inside is null ? Path.GetDirectoryName(Path.GetFullPath(modelPath))! : Path.Combine(inside, game == TextureGame.Totk ? "TexToGo" : "Tex");
+        Directory.CreateDirectory(folder);
+        string? romfs = inside ?? _state.Settings.RomfsPaths.FirstOrDefault(ModelFiles.HasDictionaries);
+        using ZsDicSharp.ZsDic? dictionaries = game == TextureGame.Oot && romfs is not null ? ZsDicSharp.ZsDic.FromRomfs(romfs) : null;
+        foreach (AddTexture texture in pending)
+        {
+            byte[] bytes = TextureExport.Make(game, texture.Name, texture.Plan, texture.Rgba, texture.Width, texture.Height);
+            string file = Path.Combine(folder, TextureExport.FileName(game, texture.Name));
+            if (dictionaries is not null)
+            {
+                file += ".zs";
+                bytes = dictionaries.Compress(bytes, file);
             }
 
-            _state.Message = $"Wrote {written} texture file{(written == 1 ? "" : "s")} to {folder.Path}.";
+            File.WriteAllBytes(file, bytes);
         }
-        catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
-        {
-            _state.Message = $"{e.Message} ({written} written)";
-        }
+
+        return (pending.Length, folder);
     }
 
     // The game's materials are read once per romfs on a worker thread and kept in a file; until they are there the Add Material window says so.
@@ -300,6 +321,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         try
         {
             _state.Open(BfresImporter.Load(path, _state.Settings.RomfsPaths));
+            _added.Clear();
             _state.Message = $"Opened {Path.GetFileName(path)}";
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
