@@ -106,7 +106,7 @@ public static partial class TextureRules
                     return new StoredFormat("BC4", false);
                 case "t0":
                     return new StoredFormat("BC4", false);
-                default: return new StoredFormat("BC4", false);
+                default: return new StoredFormat(TextureRules.UnlearntFamily, false);
             }
 
         case TextureGame.Oot:
@@ -145,7 +145,7 @@ public static partial class TextureRules
                 case "Child":
                     return new StoredFormat("R16", false);
                 case "Dst":
-                    return new StoredFormat("BC5_SNORMS", false);
+                    return new StoredFormat("BC5S", false);
                 case "Emc":
                     return new StoredFormat("ASTC_12x12", true);
                 case "Emm":
@@ -223,7 +223,7 @@ public static partial class TextureRules
                     return new StoredFormat("BC6H", false);
                 case "un3":
                     return new StoredFormat("BC7", false);
-                default: return new StoredFormat("BC4", false);
+                default: return new StoredFormat(TextureRules.UnlearntFamily, false);
             }
 
         case TextureGame.Botw:
@@ -302,7 +302,7 @@ public static partial class TextureRules
                     return new StoredFormat("BC4", false);
                 case "f00":
                     return new StoredFormat("BC4", false);
-                default: return new StoredFormat("BC1", true);
+                default: return new StoredFormat(TextureRules.UnlearntFamily, false);
             }
 
         }
@@ -412,7 +412,7 @@ public static partial class TextureRules
                 case "Alb|BC7": return "RGBA";
                 case "Cav|BC4": return "RRRR";
                 case "Child|R16": return "RRR1";
-                case "Dst|BC5_SNORMS": return "RGGG";
+                case "Dst|BC5S": return "RGGG";
                 case "Emc|ASTC_10x10": return "RGBA";
                 case "Emc|ASTC_10x8": return "RGBA";
                 case "Emc|ASTC_12x10": return "RGBA";
@@ -497,7 +497,7 @@ public static partial class TextureRules
                 case "BC3": return "RGBA";
                 case "BC4": return "RRRR";
                 case "BC5": return "RG01";
-                case "BC5_SNORMS": return "RGGG";
+                case "BC5S": return "RGGG";
                 case "BC6H": return "RGB1";
                 case "BC7": return "RGB1";
                 case "R11G11B10": return "RGB1";
@@ -546,7 +546,7 @@ public static partial class TextureRules
                 case "BC1": return "RGBA";
                 case "BC3": return "RGBA";
                 case "BC4": return "RRRR";
-                case "BC4_SNORMS": return "RRR1";
+                case "BC4S": return "RRR1";
                 case "BC5": return "RG11";
                 case "R8": return "RRR1";
             }

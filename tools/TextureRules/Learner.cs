@@ -144,7 +144,7 @@ internal static class Learner
             Write(code, tree, 5);
         }
 
-        code.AppendLine($"                default: return new StoredFormat(\"{fallback.Family}\", {(fallback.Srgb ? "true" : "false")});");
+        code.AppendLine("                default: return new StoredFormat(TextureRules.UnlearntFamily, false);");
         code.AppendLine("            }");
         code.AppendLine();
         return code.ToString();

@@ -57,9 +57,18 @@ public static class TextureBaker
     {
         TextureFormat format = FormatOf(plan.Target.Family) ?? throw new NotSupportedException($"{plan.Target.Family} textures cannot be made from a picture.");
         byte[] packed = Pack(rgba, plan.Packing, plan.Swizzle);
-        DdsImage source = new(width, height, TextureFormat.Rgba8, [packed]);
-        // Only colour is resampled in linear light; data in the channels (normals, masks) is averaged as stored.
-        List<byte[]> levels = TextureConverter.Convert(source, format, plan.Width, plan.Height, plan.Mips, plan.Target.Srgb && plan.Packing == TexturePacking.Colour);
+        // The chain is made here, because what its channels hold decides how they are averaged (colour in linear light, masks as stored, normals as vectors made unit length again); the converter then only encodes it.
+        MipMode mode = plan.Packing switch
+        {
+            TexturePacking.Luminance => MipMode.Data,
+            TexturePacking.NormalXY => MipMode.NormalXY,
+            TexturePacking.NormalXA => MipMode.NormalXA,
+            _ when plan.IsNormalMap => MipMode.NormalXYZ,
+            _ => plan.Swizzle.Contains('A') ? MipMode.ColourAlpha : MipMode.Colour,
+        };
+        List<byte[]> chain = MipChain.Build(packed, width, height, plan.Width, plan.Height, plan.Mips, mode, plan.LinearLight);
+        DdsImage source = new(plan.Width, plan.Height, TextureFormat.Rgba8, chain);
+        List<byte[]> levels = TextureConverter.Convert(source, format, plan.Width, plan.Height, plan.Mips);
         return (format, new DdsImage(plan.Width, plan.Height, format, levels, plan.Target.Srgb));
     }
 

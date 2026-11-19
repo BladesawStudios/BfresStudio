@@ -60,6 +60,32 @@ public sealed class TextureRulesTests
         Assert.Equal(1, TextureRules.MipCount(new StoredFormat("R16", false), 640, 640));
     }
 
+    // The textures the games keep at one level are kept at one level; every other kind has the whole chain.
+    [Theory]
+    [InlineData(TextureGame.Oot, "RBake_Scene_BarinadeStage_G_1_0_d0_t0", 1)]
+    [InlineData(TextureGame.Oot, "Dm_Symbol_Crystal_VATFluid_BtoU_02_Vfi", 1)]
+    [InlineData(TextureGame.Oot, "Mt_Foo_Alb", 10)]
+    [InlineData(TextureGame.Botw, "MergedGrudge_B-3_0_Slime_Nrm_L", 1)]
+    [InlineData(TextureGame.Botw, "Moriblin_Alb", 10)]
+    [InlineData(TextureGame.Totk, "Rock_A_Alb", 10)]
+    public void TheGamesOneLevelTexturesKeepOneLevel(TextureGame game, string name, int mips)
+    {
+        Assert.Equal(mips, TextureRules.Plan(game, name, 512, 512, Plain).Mips);
+    }
+
+    // A format the studio cannot write (HDR, 16-bit, signed) is never planned: the nearest it can write stands in, and the levels the game keeps do not change.
+    [Theory]
+    [InlineData(TextureGame.Oot, "Mt_Foo_Hdr", "BC7")]
+    [InlineData(TextureGame.Oot, "Mt_Foo_Dst", "BC5")]
+    [InlineData(TextureGame.Oot, "Dm_Foo_Vpp", "RGBA8")]
+    [InlineData(TextureGame.Oot, "Mt_Foo_Adult", "R8")]
+    public void AFormatThatCannotBeWrittenIsReplacedByOneThatCan(TextureGame game, string name, string family)
+    {
+        TexturePlan plan = TextureRules.Plan(game, name, 256, 256, Plain);
+        Assert.Equal(family, plan.Target.Family);
+        Assert.True(TextureRules.IsMakeable(plan.Target.Family));
+    }
+
     [Fact]
     public void PackingFollowsTheSlot()
     {

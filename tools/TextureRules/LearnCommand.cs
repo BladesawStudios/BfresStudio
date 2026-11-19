@@ -75,7 +75,7 @@ internal static class LearnCommand
     {
         string f = format.Trim().ToUpperInvariant().Replace(' ', '_');
         bool srgb = f.EndsWith("_SRGB", StringComparison.Ordinal);
-        foreach (string suffix in new[] { "_SRGB", "_UNORM", "_UFLOAT", "_FLOAT", "_UINT" })
+        foreach (string suffix in new[] { "_SRGB", "_UNORM", "_SNORM", "_UFLOAT", "_FLOAT", "_UINT" })
             if (f.EndsWith(suffix, StringComparison.Ordinal)) { f = f[..^suffix.Length]; break; }
 
         string? family = f switch
