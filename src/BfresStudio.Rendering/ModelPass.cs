@@ -40,6 +40,8 @@ public sealed unsafe class ModelPass : IDisposable
         uniform float tintAmount;
         uniform int mode;
         uniform float hasTexture;
+        uniform int alphaFunction;
+        uniform float alphaReference;
         uniform sampler2D albedo;
         out vec4 color;
         void main()
@@ -63,7 +65,16 @@ public sealed unsafe class ModelPass : IDisposable
             float sky = n.y * 0.5 + 0.5;
             vec3 ambient = mix(vec3(0.16, 0.15, 0.15), vec3(0.34, 0.35, 0.37), sky);
             vec3 baseColor = vec3(0.70, 0.69, 0.67);
-            if (mode == 1 && hasTexture > 0.5) baseColor = texture(albedo, texCoord).rgb;
+            if (mode == 1 && hasTexture > 0.5)
+            {
+                vec4 sampled = texture(albedo, texCoord);
+                baseColor = sampled.rgb;
+                // The material's alpha test: the function numbers are never, less, equal, lequal, greater, notequal, gequal, always (0 is no test).
+                float a = sampled.a, r = alphaReference;
+                bool pass = alphaFunction == 0 || (alphaFunction == 1 && false) || (alphaFunction == 2 && a < r) || (alphaFunction == 3 && abs(a - r) < 0.002)
+                    || (alphaFunction == 4 && a <= r) || (alphaFunction == 5 && a > r) || (alphaFunction == 6 && abs(a - r) >= 0.002) || (alphaFunction == 7 && a >= r) || alphaFunction == 8;
+                if (!pass) discard;
+            }
             vec3 lit = baseColor * (ambient + headlight * 0.62);
             color = vec4(mix(lit, tint * (0.35 + headlight * 0.75), tintAmount), 1.0);
         }
@@ -82,7 +93,7 @@ public sealed unsafe class ModelPass : IDisposable
         _program = new ShaderProgram(gl, "model", Vertex, Fragment);
     }
 
-    private readonly record struct Piece(int Model, int Shape, int Material, int FirstIndex, int IndexCount, uint Texture);
+    private readonly record struct Piece(int Model, int Shape, int Material, int FirstIndex, int IndexCount, uint Texture, int AlphaFunction, float AlphaReference);
 
     public void Load(ModelDocument? document)
     {
@@ -106,7 +117,8 @@ public sealed unsafe class ModelPass : IDisposable
                     vertices.AddRange([shape.Uvs[v * 2], shape.Uvs[v * 2 + 1]]);
                 }
 
-                _pieces.Add(new Piece(m, s, shape.MaterialIndex, indices.Count, shape.Indices.Length, AlbedoOf(document.Models[m], shape, textures)));
+                AlphaClip? clip = shape.MaterialIndex >= 0 && shape.MaterialIndex < document.Models[m].Materials.Count ? document.Models[m].Materials[shape.MaterialIndex].AlphaClip : null;
+                _pieces.Add(new Piece(m, s, shape.MaterialIndex, indices.Count, shape.Indices.Length, AlbedoOf(document.Models[m], shape, textures), AlphaFunctionNumber(clip), clip?.Reference ?? 0f));
                 indices.AddRange(shape.Indices.Select(i => i + baseVertex));
             }
 
@@ -153,6 +165,8 @@ public sealed unsafe class ModelPass : IDisposable
             _program.Set("tint", tint ?? selectionColor);
             _program.Set("tintAmount", tint is not null ? 0.85f : isSelected && mode == RenderMode.Wireframe ? 1f : 0f);
             _program.Set("hasTexture", tint is null && mode == RenderMode.Textured && piece.Texture != 0 ? 1f : 0f);
+            _program.Set("alphaFunction", piece.AlphaFunction);
+            _program.Set("alphaReference", piece.AlphaReference);
             if (piece.Texture != 0) _gl.BindTexture(TextureTarget.Texture2D, piece.Texture);
             _gl.DrawElements(PrimitiveType.Triangles, (uint)piece.IndexCount, DrawElementsType.UnsignedInt, (void*)(piece.FirstIndex * sizeof(uint)));
         }
@@ -186,6 +200,12 @@ public sealed unsafe class ModelPass : IDisposable
         Release();
         _program.Dispose();
     }
+
+    // 0 for a material with no alpha test; otherwise 1 to 8 for never, less, equal, lequal, greater, notequal, gequal, always.
+    private static int AlphaFunctionNumber(AlphaClip? clip) => clip is null ? 0 : clip.Function switch
+    {
+        "never" => 1, "less" => 2, "equal" => 3, "lequal" => 4, "greater" => 5, "notequal" => 6, "gequal" => 7, "always" => 8, _ => 7,
+    };
 
     private static uint AlbedoOf(ModelData model, ShapeData shape, Dictionary<string, uint> textures)
     {

@@ -343,7 +343,26 @@ public static class BfresImporter
         var textures = new List<MaterialTexture>();
         for (int i = 0; i < material.TextureRefs.Count; i++)
             textures.Add(new MaterialTexture(i < material.Samplers.Count ? Named(material.Samplers.Keys[i], names) : $"#{i}", material.TextureRefs[i]));
-        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count, material.Visible);
+        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count, material.Visible, AlphaClipOf(material, names));
+    }
+
+    // The material's alpha test from its render info (gsys_alpha_test_enable, _func and _value), or null when it has none turned on.
+    private static AlphaClip? AlphaClipOf(BfresSharp.Model.Material.Material material, IReadOnlyDictionary<ulong, string>? names)
+    {
+        string? enable = null, function = null;
+        float reference = 0.5f;
+        for (int i = 0; i < material.RenderInfos.Count; i++)
+        {
+            BfresSharp.Model.Material.RenderInfo info = material.RenderInfos.Values[i];
+            switch (Named(info.Name, names))
+            {
+                case "gsys_alpha_test_enable": enable = info.Strings.FirstOrDefault(); break;
+                case "gsys_alpha_test_func": function = info.Strings.FirstOrDefault(); break;
+                case "gsys_alpha_test_value" when info.Floats.Length > 0: reference = info.Floats[0]; break;
+            }
+        }
+
+        return enable == "true" ? new AlphaClip(function ?? "gequal", reference) : null;
     }
 
     /// <summary>A name the file stores as a hash (0x and sixteen hex digits) shown by its name from the game's ExternalBinaryString table; any other name, or a hash the table lacks, is returned as it is.</summary>
