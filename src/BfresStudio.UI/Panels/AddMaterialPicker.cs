@@ -28,7 +28,7 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
     private string? _modelFacet, _lastAttributesKey;
     private string _lastModel = "\0";
     private int _picked = -1, _target = -1;
-    private bool _assign = true;
+    private bool _assign = true, _previewOnTarget;
     private string _newName = "";
 
     public void Open()
@@ -306,7 +306,7 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         MaterialKind kind = catalogue.Kinds[entry.Kind];
         float width = ImGui.GetContentRegionAvail().X - 24f;
         ImGui.Dummy(new Vector2(0, 10));
-        Indented(() => Preview(catalogue, entry, width));
+        Indented(() => Preview(document, catalogue, entry, width));
         ImGui.Dummy(new Vector2(0, 8));
         Indented(() =>
         {
@@ -340,8 +340,8 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         Footer(document, catalogue, entry);
     }
 
-    // The picture the game's renderer draws of the material on its model; the room is kept while it is made.
-    private void Preview(MaterialCatalogue catalogue, MaterialEntry entry, float width)
+    // The picture the game's renderer draws of the material, on the model it is from or on the object it is for (a switch picks); the room is kept while it is made.
+    private void Preview(ModelDocument document, MaterialCatalogue catalogue, MaterialEntry entry, float width)
     {
         Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(width, width * 0.75f);
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
@@ -350,7 +350,11 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         string note = "";
         if (state.Shaded is { } shaded && state.CatalogueRomfs is { } romfs)
         {
-            frame = shaded.CataloguePreview(Path.Combine(romfs, catalogue.FileOf(entry)), entry.Name);
+            string file = Path.Combine(romfs, catalogue.FileOf(entry));
+            CataloguePreviewRequest request = _previewOnTarget && _target >= 0 && _target < document.Models[0].Shapes.Count
+                ? new($"object|{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(document)}|{_target}|{file}|{entry.Key}", file, entry.Name, document, _target, new AddMaterial(0, catalogue.FileOf(entry), entry.Key, entry.Name))
+                : new($"model|{file}|{entry.Key}", file, entry.Name, null, -1, null);
+            frame = shaded.CataloguePreview(request);
             note = shaded.CatalogueNote;
         }
 
@@ -363,12 +367,31 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         }
         else
         {
-            string text = note.Length > 0 ? note : "Preparing the preview...";
-            string shown = Props.Elide(text, width - 20f);
-            draw.AddText((min + max) / 2f - ImGui.CalcTextSize(shown) / 2f, ImGui.GetColorU32(Theme.TextDim), shown);
+            ImGui.SetCursorScreenPos(min + new Vector2(12f, 12f));
+            ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);
+            ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width - 24f);
+            ImGui.TextUnformatted(note.Length > 0 ? note : "Preparing the preview...");
+            ImGui.PopTextWrapPos();
+            ImGui.PopStyleColor();
         }
 
-        ImGui.Dummy(max - min);
+        ImGui.SetCursorScreenPos(new Vector2(min.X, max.Y + 6f));
+        float half = (width - 6f) / 2f;
+        string onShape = _target >= 0 && _target < document.Models[0].Shapes.Count ? document.Models[0].Shapes[_target].Name : "the object";
+        if (Switch("Original", !_previewOnTarget, half, "The material on the model it comes from.")) _previewOnTarget = false;
+        ImGui.SameLine(0f, 6f);
+        if (Switch(Props.Elide(onShape, half - 20f), _previewOnTarget, half, $"The material put on {onShape}: a copy of your model is drawn, so nothing in it changes.")) _previewOnTarget = true;
+    }
+
+    // One of two side by side buttons, lit when it is the one that is on.
+    private static bool Switch(string label, bool on, float width, string tip)
+    {
+        ImGui.PushStyleColor(ImGuiCol.Button, on ? Theme.Accent : Theme.Button);
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, on ? Theme.AccentHover : Theme.ButtonHover);
+        bool clicked = ImGui.Button($"{label}##switch{width}", new Vector2(width, 24f));
+        ImGui.PopStyleColor(2);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+        return clicked;
     }
 
     // The name to give the copy, and the button.

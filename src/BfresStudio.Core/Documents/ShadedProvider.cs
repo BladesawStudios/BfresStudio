@@ -3,6 +3,15 @@ namespace BfresStudio;
 /// <summary>One rendered picture of the model by the game's own shaders: straight-alpha RGBA bytes, top row first, with the background transparent.</summary>
 public sealed record ShadedFrame(int Width, int Height, byte[] Rgba);
 
+/// <summary>What the Add Material window wants a picture of: a material of one of the game's models, either on that model as it is (<see cref="Target"/> null) or put on an object of the open model.</summary>
+/// <param name="Key">Names the picture: the same key is the same picture, so asking again every frame costs nothing and a different key replaces whatever has not started.</param>
+/// <param name="ModelPath">The game's model file the material is from (a full path).</param>
+/// <param name="Material">The material's name in that file.</param>
+/// <param name="Target">The open model, or null for the material on its own model.</param>
+/// <param name="TargetShape">The object of <paramref name="Target"/> that is drawn with the material.</param>
+/// <param name="Add">The edit that copies the material into the open model; the picture is made from a copy of the model with it applied, so the open model is never changed.</param>
+public sealed record CataloguePreviewRequest(string Key, string ModelPath, string Material, ModelDocument? Target, int TargetShape, AddMaterial? Add);
+
 /// <summary>Whatever draws the Shaded render mode: the bridge to the game's renderer, which the app supplies.</summary>
 /// <remarks>
 /// It lives in Core so the renderer and the panels can use it without knowing the game libraries. <see cref="Render"/> returns the same <see cref="ShadedFrame"/> object while nothing
@@ -45,7 +54,7 @@ public interface IShadedProvider
 
     /// <summary>A picture of one model file of the game with only the named material drawn, for the Add Material window. It is made on a background thread of its own, so asking never waits: null comes back until the picture is there, and only the latest ask is kept, so quickly switching between materials costs nothing for the ones passed over.</summary>
     /// <param name="modelPath">The model file (a full path in the game's romfs).</param>
-    ShadedFrame? CataloguePreview(string modelPath, string material);
+    ShadedFrame? CataloguePreview(CataloguePreviewRequest request);
 
     /// <summary>What <see cref="CataloguePreview"/> is doing or why it has no picture ("Drawing...", "Not available for this game"), or an empty string.</summary>
     string CatalogueNote { get; }

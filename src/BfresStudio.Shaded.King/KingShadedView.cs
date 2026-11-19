@@ -51,9 +51,9 @@ public sealed class KingShadedView : IShadedProvider, IDisposable
 
     public string CatalogueNote => _catalogueNote;
 
-    public ShadedFrame? CataloguePreview(string modelPath, string material)
+    public ShadedFrame? CataloguePreview(CataloguePreviewRequest request)
     {
-        string key = modelPath + "|" + material;
+        string key = request.Key;
         if (_cataloguePictures.TryGetValue(key, out ShadedFrame? known)) return known;
         if (!SnapshotClient.Available)
         {
@@ -63,22 +63,29 @@ public sealed class KingShadedView : IShadedProvider, IDisposable
 
         // Asking again for the picture being made does nothing; asking for another replaces whatever has not started yet.
         if (_catalogueQueued == key) return null;
-        string? romfs = GameFolders.Find(modelPath) ?? _settings.RomfsPaths.FirstOrDefault(GameFolders.Is);
+        string? romfs = GameFolders.Find(request.ModelPath) ?? _settings.RomfsPaths.FirstOrDefault(GameFolders.Is);
         if (romfs is null)
         {
             _catalogueNote = "Add the game's romfs folder in Preferences > Game to see previews.";
             return null;
         }
 
+        ShadedGame game = GameFolders.Of(romfs);
+        if (game is not (ShadedGame.Botw or ShadedGame.Totk))
+        {
+            _catalogueNote = "No preview for this game.";
+            return null;
+        }
+
         _catalogueQueued = key;
         _catalogueNote = "Preparing the preview...";
-        ShadedGame game = GameFolders.Of(romfs);
         IReadOnlyList<string> sources = _settings.RomfsPaths;
         _catalogueWorker.Post(() =>
         {
-            byte[] plain = ModelFiles.ReadBytes(modelPath, sources);
-            string[] others = [.. BfresImporter.Read(plain, "preview.bfres").Models[0].Materials.Select(m => m.Name).Where(n => n != material).Distinct()];
-            (string name, string file) = KingModelSource.Write(game, modelPath, plain);
+            (ModelDocument document, string material) = CataloguePreviewModel.Build(request, sources);
+            string[] others = [.. document.Models[0].Materials.Select(m => m.Name).Where(n => n != material).Distinct()];
+            byte[] plain = document.Editor is { Dirty: true } editor ? editor.Write() : ModelFiles.ReadBytes(document.Path, sources);
+            (string name, string file) = KingModelSource.Write(game, document.Path, plain);
             if (_catalogueOpen != name)
             {
                 _catalogueOpen = null;

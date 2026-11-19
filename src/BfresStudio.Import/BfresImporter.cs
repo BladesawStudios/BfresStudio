@@ -23,7 +23,13 @@ public static class BfresImporter
     public static ModelDocument Load(string path, IEnumerable<string> romfsPaths)
     {
         IReadOnlyList<string> folders = [.. romfsPaths];
-        byte[] bytes = ModelFiles.ReadBytes(path, folders);
+        return LoadBytes(ModelFiles.ReadBytes(path, folders), path, folders);
+    }
+
+    /// <summary>Reads model bytes as <see cref="Load"/> reads a file, with the game's textures and example models found from the path: for a model as it would be written, not as it is on disk.</summary>
+    public static ModelDocument LoadBytes(byte[] bytes, string path, IEnumerable<string> romfsPaths)
+    {
+        IReadOnlyList<string> folders = [.. romfsPaths];
         string? romfs = GameFolders.Find(path) ?? folders.FirstOrDefault(GameFolders.Is);
         if (romfs is null) return Read(bytes, path);
         // Textures the file does not carry are looked up by name in the game's Tex folder, as the game does.

@@ -64,15 +64,62 @@ public sealed class ShadedView : IShadedProvider, IDisposable
 
     public void ReleaseCache() => Repack();
 
-    public ShadedFrame? CataloguePreview(string modelPath, string material) => null;
+    // The Add Material window's pictures come from a second view of this kind that only it uses: the model is made on a worker, handed to the view on the next call and then drawn as a material preview.
+    private string? _catalogueKey;
+    private Task<(ModelDocument Document, string Material)>? _catalogueBuild;
+    private bool _catalogueAdopted;
+    private int _catalogueMaterial = -1;
+    private string _catalogueNote = "";
 
-    public string CatalogueNote => "No preview for this game.";
+    public string CatalogueNote => _catalogueNote;
+
+    public ShadedFrame? CataloguePreview(CataloguePreviewRequest request)
+    {
+        if (_catalogueKey != request.Key)
+        {
+            _catalogueKey = request.Key;
+            _catalogueAdopted = false;
+            IReadOnlyList<string> sources = _settings.RomfsPaths;
+            _catalogueBuild = Task.Run(() => Shaded.King.CataloguePreviewModel.Build(request, sources));
+        }
+
+        if (!_catalogueBuild!.IsCompleted)
+        {
+            _catalogueNote = "Preparing the preview...";
+            return null;
+        }
+
+        if (_catalogueBuild.IsFaulted)
+        {
+            _catalogueNote = $"Could not draw it: {_catalogueBuild.Exception!.GetBaseException().Message}";
+            return null;
+        }
+
+        if (!_catalogueAdopted)
+        {
+            (ModelDocument document, string material) = _catalogueBuild.Result;
+            _catalogueAdopted = true;
+            _catalogueMaterial = document.Models[0].Materials.ToList().FindIndex(m => m.Name == material);
+            DocumentChanged(document);
+        }
+
+        if (_catalogueMaterial < 0)
+        {
+            _catalogueNote = "The material is not in its model.";
+            return null;
+        }
+
+        ShadedFrame? frame = MaterialPreview(0, _catalogueMaterial, PreviewShape.Mesh);
+        _catalogueNote = frame is null ? (_status.Length > 0 ? _status : "Preparing the preview...") : "";
+        return frame;
+    }
 
     // The model is prepared again the next time something is drawn.
     private void Repack()
     {
         _pack = null;
         _packed = null;
+        _previews.Clear();
         _announced = false;
         DisposeScene();
         _frame = null;
