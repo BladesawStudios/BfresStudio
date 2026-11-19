@@ -21,4 +21,12 @@
     <ProjectReference Include="..\BfresStudio.UI\BfresStudio.UI.csproj" />
   </ItemGroup>
 
+  <!-- The game renderer for Tears of the Kingdom and Breath of the Wild, built by the Shaded.King project, runs beside the studio. -->
+  <Target Name="CopyKingRenderer" AfterTargets="Build">
+    <ItemGroup>
+      <_KingRendererFiles Include="$(MSBuildThisFileDirectory)..\BfresStudio.Shaded.King\bin\$(Configuration)\$(TargetFramework)\king\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_KingRendererFiles)" DestinationFiles="@(_KingRendererFiles->'$(OutDir)king\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\BfresStudio.Core\BfresStudio.Core.csproj" />
     <ProjectReference Include="..\BfresStudio.Import\BfresStudio.Import.csproj" />
+    <ProjectReference Include="..\BfresStudio.Shaded.King\BfresStudio.Shaded.King.csproj" />
     <ProjectReference Include="..\..\vendor\OwlRenderingSharp\src\OwlRenderingSharp.Games.Oot\OwlRenderingSharp.Games.Oot.csproj" />
     <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\src\BfShaderSharp.Assets\BfShaderSharp.Assets.csproj" />
     <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\src\BfShaderSharp.Preparation\BfShaderSharp.Preparation.csproj" />
