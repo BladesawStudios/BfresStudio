@@ -33,6 +33,7 @@ public sealed record MaterialCatalogue(IReadOnlyList<MaterialKind> Kinds, IReadO
         string name = Path.GetFileName(Files[entry.File]);
         foreach (string suffix in new[] { ".zs", ".mc" })
             if (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) name = name[..^suffix.Length];
+        if (name.EndsWith(".sbfres", StringComparison.OrdinalIgnoreCase)) return name[..^7];
         return name.EndsWith(".bfres", StringComparison.OrdinalIgnoreCase) ? name[..^6] : name;
     }
 }

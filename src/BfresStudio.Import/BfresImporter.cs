@@ -70,7 +70,8 @@ public static class BfresImporter
         return relative =>
         {
             if (!File.Exists(Path.Combine(romfs, relative))) return null;
-            dictionaries ??= ZsDicSharp.ZsDic.FromRomfs(romfs);
+            // Only a game with zstd files has dictionaries to load.
+            if (dictionaries is null && ModelFiles.HasDictionaries(romfs)) dictionaries = ZsDicSharp.ZsDic.FromRomfs(romfs);
             return ModelFiles.ReadModel(romfs, relative, dictionaries);
         };
     }

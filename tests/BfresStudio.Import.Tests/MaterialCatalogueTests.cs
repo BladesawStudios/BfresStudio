@@ -10,13 +10,14 @@ public sealed class MaterialCatalogueTests
         if (romfs is null || !Directory.Exists(Path.Combine(romfs, "Model"))) return;
         MaterialCatalogue catalogue = MaterialCatalogueBuilder.Build(romfs, null);
         Assert.NotEmpty(catalogue.Kinds);
+        Console.Error.WriteLine($"catalogue: {catalogue.Entries.Count} materials, {catalogue.Kinds.Count} kinds, skipped {MaterialCatalogueBuilder.Skipped}, first model {catalogue.ModelOf(catalogue.Entries[0])}");
         Assert.InRange(MaterialCatalogueBuilder.Skipped, 0, 5);
         MaterialKind kind = catalogue.Kinds.OrderByDescending(k => k.Uses).First();
         Assert.True(catalogue.Entries.Count >= catalogue.Kinds.Count);
         MaterialEntry entry = catalogue.Entries.First(e => catalogue.Kinds[e.Kind] == kind);
         Assert.True(File.Exists(Path.Combine(romfs, catalogue.FileOf(entry))));
 
-        string model = Directory.GetFiles(Path.Combine(romfs, "Model"), "*.bfres.*").First(f => !f.Contains(".anim.") && (f.EndsWith(".zs") || f.EndsWith(".mc")));
+        string model = MaterialCatalogueBuilder.ModelFilesOf(Path.Combine(romfs, "Model")).First();
         ModelDocument document = BfresImporter.Load(model, [romfs]);
         IModelEditor editor = document.Editor!;
         byte[] before = editor.Write();

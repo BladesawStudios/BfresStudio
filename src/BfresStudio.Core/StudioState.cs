@@ -257,6 +257,9 @@ public sealed class StudioState
     /// <summary>Every kind of material the game has, once its models have been read; null until then.</summary>
     public MaterialCatalogue? Catalogue { get; set; }
 
+    /// <summary>The game the catalogue was read from, for the Add Material window to name it.</summary>
+    public ShadedGame CatalogueGame { get; set; }
+
     /// <summary>What the catalogue is doing ("Reading materials: 250 of 7,896 models"), or null.</summary>
     public string? CatalogueStatus { get; set; }
 

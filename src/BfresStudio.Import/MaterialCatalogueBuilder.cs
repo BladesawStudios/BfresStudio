@@ -48,6 +48,18 @@ public static class MaterialCatalogueBuilder
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
+    /// <summary>The model files of a game's Model folder: Switch 2 models are zstd files, Tears of the Kingdom's are in the mesh codec and Breath of the Wild's are Yaz0 .sbfres files. Animation files and the texture files of a Breath of the Wild model carry no materials.</summary>
+    public static IEnumerable<string> ModelFilesOf(string folder) =>
+        Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly)
+            .Where(f =>
+            {
+                string name = Path.GetFileName(f);
+                if (name.Contains(".anim.", StringComparison.OrdinalIgnoreCase) || name.Contains(".Tex", StringComparison.Ordinal) && name.EndsWith(".sbfres", StringComparison.OrdinalIgnoreCase)) return false;
+                if (name.EndsWith("_Animation.sbfres", StringComparison.OrdinalIgnoreCase)) return false;
+                return name.EndsWith(".bfres.zs", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".bfres.mc", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".sbfres", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".bfres", StringComparison.OrdinalIgnoreCase);
+            })
+            .Order(StringComparer.Ordinal);
+
     private sealed class Tally
     {
         public string Archive = "", Model = "";
@@ -63,9 +75,9 @@ public static class MaterialCatalogueBuilder
     {
         string folder = Path.Combine(romfs, ModelFolder);
         if (!Directory.Exists(folder)) return MaterialCatalogue.Empty;
-        // Switch 2 models are zstd files and Tears of the Kingdom's are in the mesh codec; animation files carry no materials.
-        string[] files = [.. Directory.GetFiles(folder, "*.bfres.*").Where(f => (f.EndsWith(".zs", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".mc", StringComparison.OrdinalIgnoreCase)) && !f.Contains(".anim.", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal)];
-        ZsDic dictionaries = ZsDic.FromRomfs(romfs);
+        string[] files = [.. ModelFilesOf(folder)];
+        // Only a game whose files are zstd (Ocarina of Time, Tears of the Kingdom's packs) has dictionaries; Breath of the Wild's models are Yaz0 or plain.
+        ZsDic? dictionaries = ModelFiles.HasDictionaries(romfs) ? ZsDic.FromRomfs(romfs) : null;
         ConcurrentDictionary<string, Tally> tallies = [];
         ConcurrentBag<Found> found = [];
         int done = 0;

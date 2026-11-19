@@ -251,9 +251,18 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     private void StartCatalogue()
     {
         if (_state.Document is not { } document) return;
-        string? romfs = ModelFiles.FindRomfs(document.Path) ?? _state.Settings.RomfsPaths.FirstOrDefault(ModelFiles.HasDictionaries);
-        if (romfs is null || romfs == _catalogueRomfs) return;
+        string? romfs = GameFolders.Find(document.Path) ?? _state.Settings.RomfsPaths.FirstOrDefault(GameFolders.Is);
+        if (romfs is null)
+        {
+            _catalogueRomfs = null;
+            _state.Catalogue = null;
+            _state.CatalogueGame = ShadedGame.Unknown;
+            return;
+        }
+
+        if (romfs == _catalogueRomfs) return;
         _catalogueRomfs = romfs;
+        _state.CatalogueGame = GameFolders.Of(romfs);
         _state.Catalogue = MaterialCatalogueBuilder.LoadSaved(romfs);
         if (_state.Catalogue is not null) return;
         _state.CatalogueStatus = "Reading the game's materials...";
@@ -264,6 +273,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
                 using BfShaderSharp.Assets.RomfsFiles files = new(romfs);
                 MaterialCatalogue built = MaterialCatalogueBuilder.Build(romfs, files.ExternalNames(), new Progress<string>(text => _state.CatalogueStatus = text));
                 if (built.Kinds.Count > 0) MaterialCatalogueBuilder.Save(romfs, built);
+                if (_catalogueRomfs != romfs) return;
                 _state.Catalogue = built;
                 _state.CatalogueStatus = built.Kinds.Count == 0 ? "No model files were found in this romfs." : null;
             }
@@ -278,8 +288,8 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     {
         DialogResult result = Dialog.FolderPicker(_state.Settings.RomfsPaths.FirstOrDefault(Directory.Exists));
         if (!result.IsOk) return;
-        if (ModelFiles.HasDictionaries(result.Path)) _state.Settings.AddRomfsPath(result.Path);
-        else _state.Message = "That folder has no Pack/ZsDic.pack.zs: pick the game's romfs folder.";
+        if (GameFolders.Is(result.Path)) _state.Settings.AddRomfsPath(result.Path);
+        else _state.Message = "That folder has no Pack/ZsDic.pack.zs or Pack/Bootup.pack: pick the game's romfs folder.";
     }
 
     private void OpenFile(string? path)
