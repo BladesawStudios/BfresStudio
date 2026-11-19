@@ -24,6 +24,27 @@ public static class TextureBaker
         }
     }
 
+    /// <summary>The textures of a game texture file picked to be added: each texture of a BNTX (or <c>.bntx.zs</c>) by name with the whole file's bytes, so it can be copied as it is, or a TXTG decoded to a picture to be encoded again.</summary>
+    public static (List<(string Name, byte[] Bntx)> Bntx, List<(string Name, LoadedPicture Picture)> Pictures) ReadGameFile(string path, IEnumerable<string> romfsPaths)
+    {
+        List<(string, byte[])> bntx = [];
+        List<(string, LoadedPicture)> pictures = [];
+        string name = Path.GetFileName(path);
+        byte[] bytes = ModelFiles.ReadBytes(path, romfsPaths);
+        if (BntxFile.IsBntx(bytes))
+        {
+            foreach (BntxTexture texture in BntxFile.Load(bytes).Textures) bntx.Add((texture.Name, bytes));
+        }
+        else if (name.Contains(".txtg", StringComparison.OrdinalIgnoreCase))
+        {
+            TxtgSharp.TxtgFile file = TxtgSharp.TxtgFile.FromBytes(bytes);
+            pictures.Add((Path.GetFileNameWithoutExtension(name.Replace(".zs", "", StringComparison.OrdinalIgnoreCase)), new LoadedPicture(file.Width, file.Height, TxtgSharp.TxtgFileTexExtensions.Render(file, 0, 0))));
+        }
+        else throw new InvalidDataException($"{name} is not a BNTX or TXTG texture file.");
+
+        return (bntx, pictures);
+    }
+
     /// <summary>The TexSharp format a plan's family names, or null for one this can't make (BC6H holds HDR, which an 8-bit picture cannot fill).</summary>
     public static TextureFormat? FormatOf(string family) => family switch
     {

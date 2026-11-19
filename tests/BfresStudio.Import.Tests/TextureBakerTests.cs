@@ -119,12 +119,35 @@ public sealed class TextureBakerTests
         Assert.Throws<InvalidOperationException>(() => editor.Apply(one, new DeleteTexture("Mt_New_Alb")));
         editor.Undo();
         Assert.Equal(withTwo, editor.Write());
+        // A texture a material uses can be deleted too: the slot is cleared, and undo points it back.
         ModelDocument pointed = editor.Apply(two, new SetMaterialTexture(0, 0, 0, "Mt_New_Alb"));
-        Assert.Throws<InvalidOperationException>(() => editor.Apply(pointed, new DeleteTexture("Mt_New_Alb")));
+        byte[] pointedBytes = editor.Write();
+        ModelDocument cleared = editor.Apply(pointed, new DeleteTexture("Mt_New_Alb"));
+        Assert.Equal("", cleared.Models[0].Materials[0].Textures[0].Texture);
+        Assert.Equal("", BfresImporter.Read(editor.Write(), "q.bfres").Models[0].Materials[0].Textures[0].Texture);
+        editor.Undo();
+        Assert.Equal(pointedBytes, editor.Write());
         editor.Undo();
         editor.Undo();
         editor.Undo();
         Assert.Equal(before, editor.Write());
+    }
+
+    // A texture of the game's Tex folder is not in the file: deleting it clears the slots that name it and takes it off the list, and the file is otherwise untouched.
+    [Fact]
+    public void ATextureOfTheGamesTexFolderLosesItsReferencesAndLeavesTheList()
+    {
+        ModelDocument document = BfresImporter.Read(BfresImporterTests.TexturedQuad(), "q.bfres");
+        IModelEditor editor = document.Editor!;
+        ModelDocument pointed = editor.Apply(document, new SetMaterialTexture(0, 0, 0, "Mt_Game_Alb"));
+        ModelDocument listed = pointed with { Textures = [.. pointed.Textures, new TextureInfo("Mt_Game_Alb", "BC1_SRGB", 64, 64, 1, 1, 7, Shared: true)] };
+        byte[] bytes = editor.Write();
+        ModelDocument gone = editor.Apply(listed, new DeleteTexture("Mt_Game_Alb"));
+        Assert.DoesNotContain(gone.Textures, t => t.Name == "Mt_Game_Alb");
+        Assert.Equal("", gone.Models[0].Materials[0].Textures[0].Texture);
+        Assert.Equal("", BfresImporter.Read(editor.Write(), "q.bfres").Models[0].Materials[0].Textures[0].Texture);
+        editor.Undo();
+        Assert.Equal(bytes, editor.Write());
     }
 
     [Fact]
@@ -141,6 +164,52 @@ public sealed class TextureBakerTests
         editor.Undo();
         Assert.Equal(withIt, editor.Write());
         Assert.Single(BfresImporter.Read(editor.Write(), "t.bfres").Textures);
+    }
+
+    // A texture that is already a BNTX is copied into the file as it is, in the format it had, and a name the file has is refused.
+    [Fact]
+    public void ATextureOfAnExistingBntxIsCopiedAsItIs()
+    {
+        ModelDocument document = BfresImporter.Read(BfresImporterTests.Triangle(default), "t.bfres");
+        IModelEditor editor = document.Editor!;
+        byte[] before = editor.Write();
+        TexturePlan plan = TextureRules.Plan(TextureGame.Oot, "Mt_Game_Alb", 32, 32, new PictureTraits(false, false, false));
+        byte[] bntx = TextureExport.Bntx("Mt_Game_Alb", plan, Ramp(32), 32, 32);
+        ModelDocument added = editor.Apply(document, new AddGameTexture("Mt_Game_Alb", bntx));
+        TextureInfo info = Assert.Single(added.Textures);
+        Assert.Equal("Mt_Game_Alb", info.Name);
+        Assert.Equal(BntxSharp.BntxFile.Load(bntx).Textures[0].Format.ToString(), info.Format);
+        Assert.Throws<InvalidOperationException>(() => editor.Apply(added, new AddGameTexture("Mt_Game_Alb", bntx)));
+        Assert.Throws<InvalidOperationException>(() => editor.Apply(added, new AddGameTexture("Missing", bntx)));
+        editor.Undo();
+        Assert.Equal(before, editor.Write());
+    }
+
+    // A picked game texture file gives its textures: every texture of a BNTX with its bytes, a TXTG as a decoded picture named for the file.
+    [Fact]
+    public void GameTextureFilesAreReadAsBntxTexturesOrTxtgPictures()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "game-tex-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            TexturePlan plan = TextureRules.Plan(TextureGame.Totk, "Mt_Game_Alb", 32, 32, new PictureTraits(false, false, false));
+            File.WriteAllBytes(Path.Combine(folder, "Mt_Game_Alb.bntx"), TextureExport.Bntx("Mt_Game_Alb", plan, Ramp(32), 32, 32));
+            File.WriteAllBytes(Path.Combine(folder, "Mt_Other_Alb.txtg"), TextureExport.Txtg(plan, Ramp(32), 32, 32));
+            var bntx = TextureBaker.ReadGameFile(Path.Combine(folder, "Mt_Game_Alb.bntx"), []);
+            Assert.Equal("Mt_Game_Alb", Assert.Single(bntx.Bntx).Name);
+            Assert.Empty(bntx.Pictures);
+            var txtg = TextureBaker.ReadGameFile(Path.Combine(folder, "Mt_Other_Alb.txtg"), []);
+            (string name, LoadedPicture picture) = Assert.Single(txtg.Pictures);
+            Assert.Equal("Mt_Other_Alb", name);
+            Assert.Equal((32, 32), (picture.Width, picture.Height));
+            File.WriteAllText(Path.Combine(folder, "notes.bntx"), "nope");
+            Assert.ThrowsAny<Exception>(() => TextureBaker.ReadGameFile(Path.Combine(folder, "notes.bntx"), []));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 
     [Fact]

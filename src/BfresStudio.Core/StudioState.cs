@@ -274,6 +274,11 @@ public sealed class StudioState
 
     public void RequestAddTexture() => AddTextureRequested?.Invoke();
 
+    /// <summary>Raised when the user asks to add textures from the game's own texture files (BNTX or TXTG) instead of from pictures.</summary>
+    public event Action? AddGameTexturesRequested;
+
+    public void RequestAddGameTextures() => AddGameTexturesRequested?.Invoke();
+
     /// <summary>Raised when the user asks to write the file's textures as image files into a folder: all of them or only the selected one, in the given kind.</summary>
     public event Action<bool, ImageFileKind>? ExportImagesRequested;
 

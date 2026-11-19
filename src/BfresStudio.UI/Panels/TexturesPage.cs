@@ -35,6 +35,10 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         if (Flow.Button("Add Textures...", first: true)) state.RequestAddTexture();
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Pick pictures to add to this file's textures, in the formats the game uses for their names.");
+        ImGui.BeginDisabled(document.Editor is null);
+        if (Flow.Button("Add Game Files...")) state.RequestAddGameTextures();
+        ImGui.EndDisabled();
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Add textures from the game's own texture files (.bntx, .bntx.zs or .txtg), such as ones in its Tex or TexToGo folder. A BNTX is copied as it is; a TXTG is decoded and stored again in the format the game uses for its name.");
         DeleteButton(document);
         int quality = state.TextureQualitySteps;
         // The slider and its label go beside the buttons when they fit, and take a line of their own when they do not; the bar shrinks to the room that is left after the label.
@@ -47,12 +51,12 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         ImGui.Dummy(new Vector2(0, 2));
     }
 
-    // Removes the picked texture when it is one this file carries and no material uses it; otherwise says why it cannot.
+    // Removes the picked texture from the list and clears the material slots that name it. A texture of the game's Tex folder only loses its references here; the game's own files are never touched.
     private void DeleteButton(ModelDocument document)
     {
         TextureInfo? picked = state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count ? document.Textures[state.SelectedTexture] : null;
-        string? user = picked is null ? null : document.Models.SelectMany(m => m.Materials).FirstOrDefault(m => m.Textures.Any(t => t.Texture == picked.Name))?.Name;
-        string? why = document.Editor is null ? "This file cannot be edited." : picked is null ? "Pick a texture first." : picked.Shared ? "This texture is in the game's Tex folder, not in this file." : user is not null ? $"Material \"{user}\" uses this texture; point it at another first." : null;
+        int users = picked is null ? 0 : document.Models.SelectMany(m => m.Materials).Sum(m => m.Textures.Count(t => t.Texture == picked.Name));
+        string? why = document.Editor is null ? "This file cannot be edited." : picked is null ? "Pick a texture first." : null;
         Flow.Next(Flow.ButtonWidth("Delete Selected"));
         ImGui.BeginDisabled(why is not null);
         if (ImGui.Button("Delete Selected") && picked is not null)
@@ -62,7 +66,10 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         }
 
         ImGui.EndDisabled();
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(why ?? $"Remove {picked!.Name} from this file's textures (undo brings it back).");
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            ImGui.SetTooltip(why ?? (picked!.Shared
+                ? $"Remove {picked.Name} from the list and clear the {users} material slot{(users == 1 ? "" : "s")} that use it. The game's own file is not touched. Undo brings it back."
+                : $"Remove {picked.Name} from this file" + (users == 0 ? "." : $" and clear the {users} material slot{(users == 1 ? "" : "s")} that use it.") + " Undo brings it back."));
     }
 
     private bool _exportAll;

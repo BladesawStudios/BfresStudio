@@ -76,7 +76,8 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
         ReplaceSkeleton e => ReplaceSkeletonOf(doc, e),
         DeleteMaterial e => DeleteMaterialAt(doc, e),
         DeleteBone e => DeleteBoneAt(doc, e),
-        AddTexture e => AddTextureTo(doc, e),
+        AddTexture e => AddTextureTo(doc, e.Name, name => TextureBaker.Bake(name, e.Plan, e.Rgba, e.Width, e.Height)),
+        AddGameTexture e => AddTextureTo(doc, e.Name, name => BntxSharp.BntxFile.Load(e.Bntx).Textures.FirstOrDefault(t => t.Name == name) ?? throw new InvalidOperationException($"\"{name}\" is not in that texture file.")),
         DeleteTexture e => DeleteTextureAt(doc, e),
         AddMaterial e => AddMaterialTo(doc, e),
         SetMaterialTexture e => SetTexture(doc, e),
@@ -206,9 +207,9 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
     }
 
     // The texture goes into the first BNTX the file carries. A file that carries none keeps its textures in the game's Tex folder, which an edit of this file cannot add to.
-    private (ModelDocument, Action, Action) AddTextureTo(ModelDocument doc, AddTexture e)
+    private (ModelDocument, Action, Action) AddTextureTo(ModelDocument doc, string wanted, Func<string, BntxSharp.BntxTexture> make)
     {
-        string name = e.Name.Trim();
+        string name = wanted.Trim();
         if (name.Length == 0) throw new InvalidOperationException("A texture needs a name.");
         if (doc.Textures.Any(t => t.Name == name)) throw new InvalidOperationException($"\"{name}\" is already a texture of this file.");
         string? key = file.ExternalFiles.Keys.FirstOrDefault(k => BntxSharp.BntxFile.IsBntx(file.ExternalFiles[k].Data.Span));
@@ -225,7 +226,7 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
         BfresSharp.Model.ExternalFile external = created ? new BfresSharp.Model.ExternalFile() : file.ExternalFiles[key];
         ReadOnlyMemory<byte> before = external.Data;
         BntxSharp.BntxFile bntx = created ? new BntxSharp.BntxFile { Name = "textures" } : BntxSharp.BntxFile.Load(before.Span);
-        BntxSharp.BntxTexture texture = TextureBaker.Bake(name, e.Plan, e.Rgba, e.Width, e.Height);
+        BntxSharp.BntxTexture texture = make(name);
         bntx.Textures.Add(texture);
         ReadOnlyMemory<byte> after = bntx.Save();
         external.Data = after;
@@ -247,31 +248,45 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
         });
     }
 
-    // The texture comes out of the BNTX that carries it; a BNTX that would be left empty cannot be written, so it leaves the file instead. A material that still names the texture would be left pointing at nothing, so that is refused.
+    // Every slot of every material that names the texture is cleared, so nothing is left pointing at it, and the texture leaves the list. A texture this file carries also comes out of the BNTX that holds it (a BNTX that
+    // would be left empty cannot be written, so it leaves the file instead); a texture of the game's Tex folder was never in the file, so only the references go and the game's files are not touched.
     private (ModelDocument, Action, Action) DeleteTextureAt(ModelDocument doc, DeleteTexture e)
     {
         TextureInfo info = doc.Textures.FirstOrDefault(t => t.Name == e.Name) ?? throw new InvalidOperationException($"\"{e.Name}\" is not a texture of this file.");
-        if (info.Shared) throw new InvalidOperationException($"\"{e.Name}\" is in the game's Tex folder, not in this file, so it cannot be deleted from here.");
-        string? user = doc.Models.SelectMany(m => m.Materials).FirstOrDefault(m => m.Textures.Any(t => t.Texture == e.Name))?.Name;
-        if (user is not null) throw new InvalidOperationException($"Material \"{user}\" uses {e.Name}; point it at another texture first.");
-        string? key = null;
-        BntxSharp.BntxFile? bntx = null;
-        foreach (string candidate in file.ExternalFiles.Keys)
+        List<(BfresSharp.Model.Material.Material Material, int Slot, int Model, int Index)> slots = [];
+        for (int m = 0; m < file.Models.Count; m++)
         {
-            ReadOnlyMemory<byte> data = file.ExternalFiles[candidate].Data;
-            if (!BntxSharp.BntxFile.IsBntx(data.Span)) continue;
-            BntxSharp.BntxFile loaded = BntxSharp.BntxFile.Load(data.Span);
-            if (loaded.Textures.Any(t => t.Name == e.Name)) { (key, bntx) = (candidate, loaded); break; }
+            ResModel model = file.Models.Values[m];
+            for (int i = 0; i < model.Materials.Count; i++)
+            {
+                BfresSharp.Model.Material.Material material = model.Materials.Values[i];
+                for (int slot = 0; slot < material.TextureRefs.Count; slot++)
+                    if (material.TextureRefs[slot] == e.Name) slots.Add((material, slot, m, i));
+            }
         }
 
-        if (key is null || bntx is null) throw new InvalidOperationException($"\"{e.Name}\" could not be found in this file's textures.");
-        BfresSharp.Model.ExternalFile external = file.ExternalFiles[key];
-        int at = file.ExternalFiles.IndexOf(key);
-        ulong? hash = file.ExternalFiles.HashOf(at);
-        ReadOnlyMemory<byte> before = external.Data;
-        bool emptied = bntx.Textures.Count == 1;
+        string? key = null;
+        BntxSharp.BntxFile? bntx = null;
+        if (!info.Shared)
+        {
+            foreach (string candidate in file.ExternalFiles.Keys)
+            {
+                ReadOnlyMemory<byte> data = file.ExternalFiles[candidate].Data;
+                if (!BntxSharp.BntxFile.IsBntx(data.Span)) continue;
+                BntxSharp.BntxFile loaded = BntxSharp.BntxFile.Load(data.Span);
+                if (loaded.Textures.Any(t => t.Name == e.Name)) { (key, bntx) = (candidate, loaded); break; }
+            }
+
+            if (key is null || bntx is null) throw new InvalidOperationException($"\"{e.Name}\" could not be found in this file's textures.");
+        }
+
+        BfresSharp.Model.ExternalFile? external = key is null ? null : file.ExternalFiles[key];
+        int at = key is null ? -1 : file.ExternalFiles.IndexOf(key);
+        ulong? hash = key is null ? null : file.ExternalFiles.HashOf(at);
+        ReadOnlyMemory<byte> before = external?.Data ?? default;
+        bool emptied = bntx is not null && bntx.Textures.Count == 1;
         ReadOnlyMemory<byte> after = default;
-        if (!emptied)
+        if (bntx is not null && !emptied)
         {
             bntx.Textures.RemoveAll(t => t.Name == e.Name);
             after = bntx.Save();
@@ -279,6 +294,8 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
 
         Action reapply = () =>
         {
+            foreach ((BfresSharp.Model.Material.Material material, int slot, _, _) in slots) material.TextureRefs[slot] = "";
+            if (key is null || external is null) return;
             if (emptied) file.ExternalFiles.RemoveAt(file.ExternalFiles.IndexOf(key));
             else external.Data = after;
         };
@@ -288,8 +305,16 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
             Textures = [.. doc.Textures.Where(t => t.Name != e.Name)],
             Images = doc.Images?.Where(i => i.Name != e.Name).ToList(),
         };
+        foreach (IGrouping<(int Model, int Index), (BfresSharp.Model.Material.Material Material, int Slot, int Model, int Index)> group in slots.GroupBy(s => (s.Model, s.Index)))
+        {
+            HashSet<int> cleared = [.. group.Select(s => s.Slot)];
+            next = ReplaceMaterial(next, group.Key.Model, group.Key.Index, m => m with { Textures = [.. m.Textures.Select((t, i) => cleared.Contains(i) ? t with { Texture = "" } : t)] });
+        }
+
         return (next, () =>
         {
+            foreach ((BfresSharp.Model.Material.Material material, int slot, _, _) in slots) material.TextureRefs[slot] = e.Name;
+            if (key is null || external is null) return;
             if (emptied) file.ExternalFiles.Insert(Math.Min(at, file.ExternalFiles.Count), key, external, hash);
             external.Data = before;
         }, reapply);

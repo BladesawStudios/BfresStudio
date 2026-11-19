@@ -87,6 +87,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.DocumentEdited += geometry => _renderer.Edited(_state.Document, geometry, _state.ViewHiddenBones);
         _state.OpenRequested += PickFile;
         _state.AddTextureRequested += AddTextures;
+        _state.AddGameTexturesRequested += AddGameTextures;
         _state.SaveRequested += () => Save(null);
         _state.SaveAsRequested += SaveAs;
         _state.ExportImagesRequested += ExportImages;
@@ -143,6 +144,45 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             if (_state.Message is null) _state.Message = $"Added {edits.Count} texture{(edits.Count == 1 ? "" : "s")} as {GameProfiles.Name(game)} would store them. Plug them into materials on the Materials tab.";
         }
         catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
+        {
+            _state.Message = e.Message;
+        }
+    }
+
+    // Asks for the game's own texture files and adds their textures as one edit. A BNTX is copied as it is; a TXTG is decoded and encoded again as the rules say. A name the file already has is skipped.
+    // These are not written out again on save: they came from the game's files, which are left as they are.
+    private void AddGameTextures()
+    {
+        if (_state.Document is not { Editor: not null } document) return;
+        DialogResult result = Dialog.FileOpenMultiple("bntx,txtg,zs", Path.GetDirectoryName(document.Path));
+        if (!result.IsOk) return;
+        List<ModelEdit> edits = [];
+        HashSet<string> taken = [.. document.Textures.Where(t => !t.Shared).Select(t => t.Name)];
+        int skipped = 0;
+        try
+        {
+            foreach (string path in result.Paths)
+            {
+                (List<(string Name, byte[] Bntx)> bntx, List<(string Name, LoadedPicture Picture)> pictures) = TextureBaker.ReadGameFile(path, _state.Settings.RomfsPaths);
+                foreach ((string name, byte[] bytes) in bntx)
+                    if (taken.Add(name)) edits.Add(new AddGameTexture(name, bytes)); else skipped++;
+                foreach ((string name, LoadedPicture picture) in pictures)
+                {
+                    if (_state.Game is not { } game) throw new InvalidOperationException("The game of this file is not known; pick one under General > File > Game Profile.");
+                    if (taken.Add(name)) edits.Add(new AddTexture(name, picture.Width, picture.Height, picture.Rgba, PlanFor(game, name, picture))); else skipped++;
+                }
+            }
+
+            if (edits.Count == 0)
+            {
+                _state.Message = skipped > 0 ? "Every texture in those files is already in this file." : "Those files hold no textures.";
+                return;
+            }
+
+            _state.Edit(edits.Count == 1 ? edits[0] : new Batch($"Add {edits.Count} Textures", edits));
+            if (_state.Message is null) _state.Message = $"Added {edits.Count} texture{(edits.Count == 1 ? "" : "s")} from the game's files" + (skipped == 0 ? "." : $"; skipped {skipped} already in the file.");
+        }
+        catch (Exception e) when (e is InvalidDataException or InvalidOperationException or IOException or NotSupportedException or UnauthorizedAccessException)
         {
             _state.Message = e.Message;
         }
