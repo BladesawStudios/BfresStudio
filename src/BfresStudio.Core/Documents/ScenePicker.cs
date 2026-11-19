@@ -16,7 +16,7 @@ public static class ScenePicker
 
     /// <param name="viewProjection">The matrix the scene is drawn with.</param>
     /// <param name="pixel">The point, in pixels from the top-left of the viewport image.</param>
-    public static Pick Pick(ModelDocument document, in Matrix4x4 viewProjection, Vector2 size, Vector2 pixel, bool includeBones, IReadOnlySet<MaterialSelection>? hidden = null)
+    public static Pick Pick(ModelDocument document, in Matrix4x4 viewProjection, Vector2 size, Vector2 pixel, bool includeBones, IReadOnlySet<MaterialSelection>? hidden = null, IReadOnlySet<ShapeSelection>? hiddenShapes = null, IReadOnlySet<BoneSelection>? hiddenBones = null)
     {
         if (size.X < 1f || size.Y < 1f || !Matrix4x4.Invert(viewProjection, out Matrix4x4 inverse)) return default;
         Vector2 ndc = new(pixel.X / size.X * 2f - 1f, 1f - pixel.Y / size.Y * 2f);
@@ -29,6 +29,7 @@ public static class ScenePicker
             for (int s = 0; s < document.Models[m].Shapes.Count; s++)
             {
                 if (hidden is not null && hidden.Contains(new MaterialSelection(m, document.Models[m].Shapes[s].MaterialIndex))) continue;
+                if (hiddenShapes is not null && hiddenShapes.Contains(new ShapeSelection(m, s))) continue;
                 float t = Nearest(document.Models[m].Shapes[s], origin, direction);
                 if (t < shapeT)
                 {
@@ -47,7 +48,7 @@ public static class ScenePicker
                 SkeletonLayout.Segment[] segments = SkeletonLayout.Build(bones, MaxBoneLength(document)).Segments;
                 for (int i = 0; i < bones.Count; i++)
                 {
-                    if (!bones[i].Visible) continue;
+                    if (!bones[i].Visible || hiddenBones?.Contains(new BoneSelection(m, i)) == true) continue;
                     Vector3 a = segments[i].Head, b = segments[i].Tail;
                     if (!Project(viewProjection, a, size, out Vector2 pa) || !Project(viewProjection, b, size, out Vector2 pb)) continue;
                     float along = Closest(pixel, pa, pb, out float distance);

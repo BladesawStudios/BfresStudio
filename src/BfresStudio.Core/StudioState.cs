@@ -32,6 +32,58 @@ public sealed class StudioState
     /// <summary>The materials whose visible bit is clear in the file, which are not drawn.</summary>
     public IReadOnlySet<MaterialSelection> HiddenMaterials => _hidden;
 
+    private readonly HashSet<ShapeSelection> _viewHiddenShapes = [];
+    private readonly HashSet<BoneSelection> _viewHiddenBones = [];
+
+    /// <summary>The shapes the user hid from the view with the eyes of the outliner. Only the view: nothing is written to the file and undo does not touch it.</summary>
+    public IReadOnlySet<ShapeSelection> ViewHiddenShapes => _viewHiddenShapes;
+
+    /// <summary>The bones the user hid from the view, each with the bones below it.</summary>
+    public IReadOnlySet<BoneSelection> ViewHiddenBones => _viewHiddenBones;
+
+    /// <summary>Raised when the shapes or bones hidden from the view changed.</summary>
+    public event Action? ViewVisibilityChanged;
+
+    /// <summary>True when the shape is drawn: not hidden from the view and its material's visible bit is set.</summary>
+    public bool IsShapeShown(int model, int shape) =>
+        !_viewHiddenShapes.Contains(new ShapeSelection(model, shape)) && !(Document is { } d && (uint)model < (uint)d.Models.Count && (uint)shape < (uint)d.Models[model].Shapes.Count && IsHidden(model, d.Models[model].Shapes[shape].MaterialIndex));
+
+    /// <summary>Hides or shows shapes in the view. Showing a shape whose material has its visible bit clear sets the bit again, so the shape actually appears.</summary>
+    public void SetShapesHidden(IEnumerable<ShapeSelection> shapes, bool hidden)
+    {
+        List<ModelEdit> unhide = [];
+        foreach (ShapeSelection shape in shapes)
+        {
+            if (hidden) _viewHiddenShapes.Add(shape);
+            else
+            {
+                _viewHiddenShapes.Remove(shape);
+                if (Document is { } d && (uint)shape.Model < (uint)d.Models.Count && (uint)shape.Shape < (uint)d.Models[shape.Model].Shapes.Count)
+                {
+                    int material = d.Models[shape.Model].Shapes[shape.Shape].MaterialIndex;
+                    if (IsHidden(shape.Model, material) && !unhide.Any(e => e is SetMaterialVisible v && v.Model == shape.Model && v.Material == material)) unhide.Add(new SetMaterialVisible(shape.Model, material, true));
+                }
+            }
+        }
+
+        if (unhide.Count > 0) Edit(unhide.Count == 1 ? unhide[0] : new Batch("Show Materials", unhide));
+        ViewVisibilityApplied();
+    }
+
+    /// <summary>Hides or shows bones of the view; the caller names a bone together with the bones below it when it means the branch.</summary>
+    public void SetBonesHidden(IEnumerable<BoneSelection> bones, bool hidden)
+    {
+        foreach (BoneSelection bone in bones)
+            if (hidden) _viewHiddenBones.Add(bone); else _viewHiddenBones.Remove(bone);
+        ViewVisibilityApplied();
+    }
+
+    private void ViewVisibilityApplied()
+    {
+        RefreshHidden();
+        ViewVisibilityChanged?.Invoke();
+    }
+
     public bool IsHidden(int model, int material) => _hidden.Contains(new MaterialSelection(model, material));
 
     /// <summary>Shows or hides every shape that uses the material by setting its visible bit, as an edit that undoes.</summary>
@@ -76,6 +128,9 @@ public sealed class StudioState
         // A material or bone that went (or came back) moves the ones after it, so a pick of either is dropped rather than left on the wrong one.
         if (!next.Models.Select(m => m.Materials.Count).SequenceEqual(previous.Models.Select(m => m.Materials.Count))) SelectedMaterial = null;
         if (!next.Models.Select(m => m.Skeleton.Count).SequenceEqual(previous.Models.Select(m => m.Skeleton.Count))) SelectedBone = null;
+        // The hidden shapes and bones are named by index, so an edit that moves the indices takes them back.
+        if (shapesChanged) _viewHiddenShapes.Clear();
+        if (!next.Models.Select(m => m.Skeleton.Count).SequenceEqual(previous.Models.Select(m => m.Skeleton.Count))) _viewHiddenBones.Clear();
         if (shapesChanged)
         {
             Selected = null;
@@ -95,7 +150,12 @@ public sealed class StudioState
             for (int m = 0; m < document.Models.Count; m++)
                 for (int i = 0; i < document.Models[m].Materials.Count; i++)
                     if (!document.Models[m].Materials[i].Visible) _hidden.Add(new MaterialSelection(m, i));
-        Shaded?.SetHiddenMaterials([.. _hidden.Where(h => h.Model == 0).Select(h => h.Material)]);
+        // The game's renderer hides by material: one is hidden there when its bit is clear or when every shape that uses it is hidden from the view.
+        List<int> shadedHidden = [.. _hidden.Where(h => h.Model == 0).Select(h => h.Material)];
+        if (Document is { Models.Count: > 0 } first)
+            foreach (var group in first.Shapes0().Where(s => s.Material >= 0).GroupBy(s => s.Material))
+                if (!shadedHidden.Contains(group.Key) && group.All(s => _viewHiddenShapes.Contains(new ShapeSelection(0, s.Shape)))) shadedHidden.Add(group.Key);
+        Shaded?.SetHiddenMaterials(shadedHidden);
     }
 
     /// <summary>Raised after an edit, with whether the shapes or materials changed (so the geometry has to be uploaded again).</summary>
@@ -284,6 +344,8 @@ public sealed class StudioState
     public void Open(ModelDocument document)
     {
         Document = document;
+        _viewHiddenShapes.Clear();
+        _viewHiddenBones.Clear();
         Selected = null;
         _selectedShapes.Clear();
         SelectedBone = null;

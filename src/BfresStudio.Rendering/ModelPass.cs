@@ -141,7 +141,7 @@ public sealed unsafe class ModelPass : IDisposable
     }
 
     /// <param name="materialTint">Gives a colour to draw the shapes of a material in (lit like clay), or null for the mode's own look; the import window uses it to show which material each object was given.</param>
-    public void Draw(in Matrix4x4 viewProjection, Vector3 eye, RenderMode mode, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden, Vector3 selectionColor, Func<int, Vector3?>? materialTint = null)
+    public void Draw(in Matrix4x4 viewProjection, Vector3 eye, RenderMode mode, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden, Vector3 selectionColor, Func<int, Vector3?>? materialTint = null, IReadOnlySet<ShapeSelection>? hiddenShapes = null)
     {
         if (_pieces.Count == 0) return;
         _program.Use();
@@ -160,6 +160,7 @@ public sealed unsafe class ModelPass : IDisposable
         foreach (Piece piece in _pieces)
         {
             if (hidden.Contains(new MaterialSelection(piece.Model, piece.Material))) continue;
+            if (hiddenShapes is not null && hiddenShapes.Contains(new ShapeSelection(piece.Model, piece.Shape))) continue;
             bool isSelected = selected.Contains(new ShapeSelection(piece.Model, piece.Shape));
             Vector3? tint = mode == RenderMode.Wireframe ? null : materialTint?.Invoke(piece.Material);
             _program.Set("tint", tint ?? selectionColor);
@@ -176,7 +177,7 @@ public sealed unsafe class ModelPass : IDisposable
     }
 
     /// <summary>Draws just the selected shape as solid white, for the outline's mask; no lighting, no depth.</summary>
-    public void DrawMask(in Matrix4x4 viewProjection, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden)
+    public void DrawMask(in Matrix4x4 viewProjection, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden, IReadOnlySet<ShapeSelection>? hiddenShapes = null)
     {
         if (_pieces.Count == 0) return;
         _program.Use();
@@ -186,7 +187,7 @@ public sealed unsafe class ModelPass : IDisposable
         _gl.Disable(EnableCap.CullFace);
         _gl.BindVertexArray(_vao);
         foreach (Piece piece in _pieces)
-            if (selected.Contains(new ShapeSelection(piece.Model, piece.Shape)) && !hidden.Contains(new MaterialSelection(piece.Model, piece.Material)))
+            if (selected.Contains(new ShapeSelection(piece.Model, piece.Shape)) && !hidden.Contains(new MaterialSelection(piece.Model, piece.Material)) && hiddenShapes?.Contains(new ShapeSelection(piece.Model, piece.Shape)) != true)
                 _gl.DrawElements(PrimitiveType.Triangles, (uint)piece.IndexCount, DrawElementsType.UnsignedInt, (void*)(piece.FirstIndex * sizeof(uint)));
         _gl.BindVertexArray(0);
         _gl.Enable(EnableCap.DepthTest);

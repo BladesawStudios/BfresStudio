@@ -82,8 +82,9 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         {
             if (!SettingsStore.Save(_state.Settings, SettingsStore.DefaultPath)) _state.Message = "Could not save the preferences.";
         };
-        _state.DocumentChanged += () => _renderer.SetDocument(_state.Document);
-        _state.DocumentEdited += geometry => _renderer.Edited(_state.Document, geometry);
+        _state.DocumentChanged += () => _renderer.SetDocument(_state.Document, _state.ViewHiddenBones);
+        _state.ViewVisibilityChanged += () => _renderer.Edited(_state.Document, false, _state.ViewHiddenBones);
+        _state.DocumentEdited += geometry => _renderer.Edited(_state.Document, geometry, _state.ViewHiddenBones);
         _state.OpenRequested += PickFile;
         _state.AddTextureRequested += AddTextures;
         _state.ExportTexturesRequested += ExportTextures;

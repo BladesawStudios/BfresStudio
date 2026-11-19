@@ -112,8 +112,9 @@ public sealed class OutlinerPanel(StudioState state)
 
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(0, 1));
         int shown = 0;
-        Row(0, "archive", Glyph.Archive, document.Name, $"{document.Models.Count} {(document.Models.Count == 1 ? "model" : "models")}", Expandable("archive", true), false, document.Path, out bool toggled);
-        if (toggled) Toggle("archive");
+        Row(0, "archive", Glyph.Archive, document.Name, $"{document.Models.Count} {(document.Models.Count == 1 ? "model" : "models")}", Expandable("archive", true), false, document.Path, out bool toggled, eye: document.Models.Count == 0 ? -1 : ModelsEye(document, Enumerable.Range(0, document.Models.Count)));
+        if (_eyeHit) HideModels(document, Enumerable.Range(0, document.Models.Count), ModelsEye(document, Enumerable.Range(0, document.Models.Count)) != 0);
+        else if (toggled) Toggle("archive");
         if (ImGui.BeginPopupContextItem("archive menu"))
         {
             ImGui.BeginDisabled(document.Editor is null || document.Models.Count == 0);
@@ -135,8 +136,9 @@ public sealed class OutlinerPanel(StudioState state)
                 bool open = true;
                 if (!single)
                 {
-                    Row(depth, key, Glyph.Model, model.Name, null, Expandable(key, true), false, null, out bool modelToggled);
-                    if (modelToggled) Toggle(key);
+                    Row(depth, key, Glyph.Model, model.Name, null, Expandable(key, true), false, null, out bool modelToggled, eye: ModelsEye(document, [m]));
+                    if (_eyeHit) HideModels(document, [m], ModelsEye(document, [m]) != 0);
+                    else if (modelToggled) Toggle(key);
                     open = IsOpen(key, true);
                     depth++;
                 }
@@ -161,8 +163,10 @@ public sealed class OutlinerPanel(StudioState state)
         if (!Filtering || shapes.Count > 0)
         {
             string id = key + "/objects";
-            Row(depth, id, Glyph.Group, "Objects", Filtering ? $"{shapes.Count} of {model.Shapes.Count}" : model.Shapes.Count.ToString(), Expandable(id, true), false, null, out bool toggled);
-            if (toggled) Toggle(id);
+            int objectsEye = ShapesEye(m, Enumerable.Range(0, model.Shapes.Count));
+            Row(depth, id, Glyph.Group, "Objects", Filtering ? $"{shapes.Count} of {model.Shapes.Count}" : model.Shapes.Count.ToString(), Expandable(id, true), false, null, out bool toggled, eye: model.Shapes.Count == 0 ? -1 : objectsEye);
+            if (_eyeHit) state.SetShapesHidden(Enumerable.Range(0, model.Shapes.Count).Select(s => new ShapeSelection(m, s)), objectsEye != 0);
+            else if (toggled) Toggle(id);
             if (IsOpen(id, true))
                 foreach (int s in shapes)
                 {
@@ -170,8 +174,7 @@ public sealed class OutlinerPanel(StudioState state)
                     bool picked = state.SelectedShapes.Contains(new ShapeSelection(m, s));
                     bool empty = shape.Indices.Length == 0;
                     string tip = $"{shape.Name}\nMaterial: {(shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count ? model.Materials[shape.MaterialIndex].Name : "none")}\n{shape.Indices.Length / 3:N0} triangles, {shape.VertexCount:N0} vertices" + (empty ? "\nDraws nothing" : "");
-                    bool materialKnown = shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count;
-                    bool shown = !materialKnown || !state.IsHidden(m, shape.MaterialIndex);
+                    bool shown = state.IsShapeShown(m, s);
                     string rowId = id + "/" + s;
                     if (Renaming(rowId, shape.Name, depth + 1, out string? newName))
                     {
@@ -179,8 +182,8 @@ public sealed class OutlinerPanel(StudioState state)
                     }
                     else
                     {
-                        bool clicked = Row(depth + 1, rowId, Glyph.Mesh, shape.Name, empty ? "empty" : null, null, picked, tip, out _, dim: empty, selectable: true, eye: materialKnown ? (shown ? 1 : 0) : -1);
-                        if (_eyeHit && materialKnown) state.SetMaterialHidden(m, shape.MaterialIndex, shown);
+                        bool clicked = Row(depth + 1, rowId, Glyph.Mesh, shape.Name, empty ? "empty" : null, null, picked, tip, out _, dim: empty, selectable: true, eye: shown ? 1 : 0);
+                        if (_eyeHit) state.SetShapesHidden([new ShapeSelection(m, s)], shown);
                         else if (clicked) state.SelectShape(picked && state.SelectedShapes.Count == 1 ? null : new ShapeSelection(m, s));
                         if (picked && state.SelectedShapes.Count == 1 && ImGui.IsKeyPressed(ImGuiKey.F2, false) && !ImGui.GetIO().WantTextInput) StartRename(rowId, shape.Name);
                         if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && !_eyeHit) StartRename(rowId, shape.Name);
@@ -198,8 +201,10 @@ public sealed class OutlinerPanel(StudioState state)
             if (!Filtering || count > 0)
             {
                 string id = key + "/skeleton";
-                Row(depth, id, Glyph.Bone, "Skeleton", Filtering ? $"{bones.Count(b => Matches(b.Name))} of {bones.Count}" : bones.Count.ToString(), Expandable(id, true), false, null, out bool toggled);
-                if (toggled) Toggle(id);
+                int skeletonEye = BonesEye(m, Enumerable.Range(0, bones.Count));
+                Row(depth, id, Glyph.Bone, "Skeleton", Filtering ? $"{bones.Count(b => Matches(b.Name))} of {bones.Count}" : bones.Count.ToString(), Expandable(id, true), false, null, out bool toggled, eye: skeletonEye);
+                if (_eyeHit) state.SetBonesHidden(Enumerable.Range(0, bones.Count).Select(b => new BoneSelection(m, b)), skeletonEye != 0);
+                else if (toggled) Toggle(id);
                 if (IsOpen(id, true)) matched += Bones(m, bones, show, id, depth + 1);
             }
         }
@@ -242,8 +247,8 @@ public sealed class OutlinerPanel(StudioState state)
             }
             else
             {
-                bool clicked = Row(level, id, Glyph.Bone, bone.Name, parent ? kids.Count.ToString() : null, parent ? Expandable(id, level - depth < OpenDepth) : null, picked, BoneTip(bone), out bool toggled, selectable: true, eye: bone.Visible ? 1 : 0);
-                if (_eyeHit) state.Edit(new SetBoneVisible(model, i, !bone.Visible));
+                bool clicked = Row(level, id, Glyph.Bone, bone.Name, parent ? kids.Count.ToString() : null, parent ? Expandable(id, level - depth < OpenDepth) : null, picked, BoneTip(bone), out bool toggled, selectable: true, eye: BranchEye(model, bones, i));
+                if (_eyeHit) state.SetBonesHidden(ViewVisibility.Branch(bones, i).Select(b => new BoneSelection(model, b)), BranchEye(model, bones, i) != 0);
                 else if (toggled) Toggle(id);
                 else if (clicked) state.SelectBone(picked ? null : new BoneSelection(model, i));
                 if (picked && ImGui.IsKeyPressed(ImGuiKey.F2, false) && !ImGui.GetIO().WantTextInput) StartRename(id, bone.Name);
@@ -256,6 +261,38 @@ public sealed class OutlinerPanel(StudioState state)
 
         foreach (int root in roots) Walk(root, depth);
         return matched;
+    }
+
+    // The eye of a set of rows: 1 when everything in it is drawn, 0 when nothing is, 2 when some is.
+    private static int Combine(IEnumerable<bool> shown)
+    {
+        bool any = false, all = true;
+        foreach (bool one in shown)
+        {
+            any |= one;
+            all &= one;
+        }
+
+        return all ? 1 : any ? 2 : 0;
+    }
+
+    private int ShapesEye(int model, IEnumerable<int> shapes) => Combine(shapes.Select(s => state.IsShapeShown(model, s)));
+
+    private int BonesEye(int model, IEnumerable<int> bones) => Combine(bones.Select(b => !state.ViewHiddenBones.Contains(new BoneSelection(model, b))));
+
+    // A bone's eye follows its whole branch: closed when the bone itself is hidden, half when something below it is.
+    private int BranchEye(int model, IReadOnlyList<BoneData> bones, int bone) =>
+        state.ViewHiddenBones.Contains(new BoneSelection(model, bone)) ? 0 : BonesEye(model, ViewVisibility.Branch(bones, bone)) == 1 ? 1 : 2;
+
+    // Models drawn: every shape and every bone of them.
+    private int ModelsEye(ModelDocument document, IEnumerable<int> models) =>
+        Combine(models.SelectMany(m => new[] { ShapesEye(m, Enumerable.Range(0, document.Models[m].Shapes.Count)), BonesEye(m, Enumerable.Range(0, document.Models[m].Skeleton.Count)) }).Select(e => e == 1));
+
+    private void HideModels(ModelDocument document, IEnumerable<int> models, bool hide)
+    {
+        int[] chosen = [.. models];
+        state.SetShapesHidden(chosen.SelectMany(m => Enumerable.Range(0, document.Models[m].Shapes.Count).Select(s => new ShapeSelection(m, s))), hide);
+        state.SetBonesHidden(chosen.SelectMany(m => Enumerable.Range(0, document.Models[m].Skeleton.Count).Select(b => new BoneSelection(m, b))), hide);
     }
 
     private static string BoneTip(BoneData bone) =>
@@ -345,7 +382,7 @@ public sealed class OutlinerPanel(StudioState state)
         string shown = Props.Elide(label, room);
         float textY = middle - ImGui.GetTextLineHeight() / 2f;
         draw.AddText(new Vector2(textX, textY), text, shown);
-        if (eye >= 0 && (hot || eye == 0 || selected)) Icons.Eye(draw, eyeAt, eye == 1, ImGui.GetColorU32(selected ? Theme.TextBright : eye == 0 ? Theme.TextDim : Theme.Text with { W = 0.75f }));
+        if (eye >= 0 && (hot || eye != 1 || selected)) Icons.Eye(draw, eyeAt, eye != 0, ImGui.GetColorU32(selected ? Theme.TextBright : eye == 0 ? Theme.TextDim : eye == 2 ? Theme.Text with { W = 0.45f } : Theme.Text with { W = 0.75f }));
         if (detail is not null) draw.AddText(new Vector2(max.X - (eye >= 0 ? 26f : 8f) - detailWidth, textY), selected ? ImGui.GetColorU32(Theme.TextBright with { W = 0.8f }) : faint, detail);
         if (hot && (tip is not null || shown != label)) ImGui.SetTooltip(tip ?? label);
         return clicked;

@@ -9,7 +9,7 @@ namespace BfresStudio.UI;
 /// When <see cref="StudioState.CustomTitleBar"/> is set the empty stretch between the menus and the window buttons is reported as the region that drags the window, and the buttons
 /// minimise, maximise or restore, and close it through the state.
 /// </remarks>
-public sealed class TopBar(StudioState state)
+public sealed class TopBar(StudioState state, uint logo)
 {
     private const string FileMenu = "file menu", EditMenu = "edit menu";
     private const float ButtonWidth = 46f;
@@ -87,21 +87,12 @@ public sealed class TopBar(StudioState state)
         return quit;
     }
 
-    // A monogram: a bold white B on a rounded accent square, lit a little from the top left.
-    private static void Logo(ImDrawListPtr draw, Vector2 c)
+    // The application's icon, a little larger than the old badge so the cube reads.
+    private void Logo(ImDrawListPtr draw, Vector2 c)
     {
-        const float half = 10f;
-        Vector2 min = c - new Vector2(half), max = c + new Vector2(half);
-        draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.AccentActive), 5f);
-        draw.AddRectFilled(min, max - new Vector2(1f), ImGui.GetColorU32(Theme.Accent), 5f);
-        draw.AddRectFilledMultiColor(min + new Vector2(1f), max - new Vector2(2f), ImGui.GetColorU32(Theme.AccentHover with { W = 0.55f }), 0u, 0u, 0u);
-        ImFontPtr font = ImGui.GetFont();
-        const float size = 15f;
-        Vector2 text = font.CalcTextSizeA(size, float.MaxValue, 0f, "B"), at = c - text / 2f + new Vector2(0f, 0.5f);
-        uint white = ImGui.GetColorU32(Theme.TextBright);
-        // The face has one weight, so the letter is drawn twice, a little apart, to make it bold.
-        draw.AddText(font, size, at, white, "B");
-        draw.AddText(font, size, at + new Vector2(0.7f, 0f), white, "B");
+        const float half = 11f;
+        if (logo == 0) return;
+        draw.AddImage((IntPtr)logo, c - new Vector2(half), c + new Vector2(half));
     }
 
     private void CaptionButtons(ImDrawListPtr draw, Vector2 origin, float width, float height)

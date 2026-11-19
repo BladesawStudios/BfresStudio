@@ -31,10 +31,14 @@ public sealed class ViewportRenderer : IDisposable
         _skeleton = new SkeletonPass(gl);
         _outline = new OutlinePass(gl);
         Images = new FrameImage(gl);
+        Logo = new AppLogo(gl);
     }
 
     /// <summary>The texture of the material preview shown in the inspector.</summary>
     public FrameImage Images { get; }
+
+    /// <summary>The application icon, drawn in the title bar.</summary>
+    public AppLogo Logo { get; }
 
     /// <summary>The GL texture of a decoded texture of the opened file, for the Textures tab, or 0 when it has none.</summary>
     public uint TextureHandle(string name) => _model.TextureHandle(name);
@@ -42,20 +46,20 @@ public sealed class ViewportRenderer : IDisposable
     /// <summary>A scene of its own for a window that shows some other model than the opened one; the caller disposes it.</summary>
     public PreviewPanel NewPreviewPanel() => new(_gl);
 
-    public void SetDocument(ModelDocument? document)
+    public void SetDocument(ModelDocument? document, IReadOnlySet<BoneSelection>? hiddenBones = null)
     {
         _model.Load(document);
-        _skeleton.Load(document);
+        _skeleton.Load(document, hiddenBones);
     }
 
     /// <summary>Takes in an edited document: the skeleton is always drawn again, the geometry only when shapes or materials changed.</summary>
-    public void Edited(ModelDocument? document, bool geometryChanged)
+    public void Edited(ModelDocument? document, bool geometryChanged, IReadOnlySet<BoneSelection>? hiddenBones = null)
     {
         if (geometryChanged) _model.Load(document);
-        _skeleton.Load(document);
+        _skeleton.Load(document, hiddenBones);
     }
 
-    public uint Render(OrbitCamera camera, ViewportSettings settings, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden, BoneSelection? selectedBone, IShadedProvider? shaded, int width, int height)
+    public uint Render(OrbitCamera camera, ViewportSettings settings, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden, BoneSelection? selectedBone, IShadedProvider? shaded, int width, int height, IReadOnlySet<ShapeSelection>? hiddenShapes = null)
     {
         // The game renderer draws first, in targets of its own, and resets the GL state it changed before the studio's passes run.
         ShadedFrame? frame = settings.Mode == RenderMode.Shaded ? shaded?.Render(camera, Math.Max(width, 1), Math.Max(height, 1)) : null;
@@ -64,7 +68,7 @@ public sealed class ViewportRenderer : IDisposable
         if (outlined)
         {
             _outline.BeginMask(Math.Max(width, 1), Math.Max(height, 1));
-            _model.DrawMask(viewProjection, selected, hidden);
+            _model.DrawMask(viewProjection, selected, hidden, hiddenShapes);
         }
 
         _target.Begin(width, height);
@@ -72,7 +76,7 @@ public sealed class ViewportRenderer : IDisposable
         _gl.Clear(ClearBufferMask.DepthBufferBit | ClearBufferMask.ColorBufferBit);
         _background.Draw();
         // Until the shaded picture exists the model shows as clay, so the view is never empty.
-        if (frame is null) _model.Draw(viewProjection, camera.Eye, settings.Mode == RenderMode.Shaded ? RenderMode.Clay : settings.Mode, selected, hidden, SelectionColor);
+        if (frame is null) _model.Draw(viewProjection, camera.Eye, settings.Mode == RenderMode.Shaded ? RenderMode.Clay : settings.Mode, selected, hidden, SelectionColor, null, hiddenShapes);
         _grid.Draw(camera, viewProjection, settings);
         if (frame is not null) _shadedImage.Draw(frame);
         if (outlined) _outline.Draw(Orange);
@@ -83,6 +87,7 @@ public sealed class ViewportRenderer : IDisposable
 
     public void Dispose()
     {
+        Logo.Dispose();
         Images.Dispose();
         _outline.Dispose();
         _skeleton.Dispose();

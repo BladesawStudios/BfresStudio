@@ -65,7 +65,7 @@ public sealed unsafe class SkeletonPass : IDisposable
 
     private const int FaceVertices = 24, EdgeVertices = 24;
 
-    public void Load(ModelDocument? document)
+    public void Load(ModelDocument? document, IReadOnlySet<BoneSelection>? hiddenBones = null)
     {
         Release();
         if (document is null) return;
@@ -79,7 +79,7 @@ public sealed unsafe class SkeletonPass : IDisposable
             {
                 int joint = joints.Count / 4;
                 // A bone marked invisible is left out of the picture; it can still be picked in the outliner.
-                if (!bones[i].Visible)
+                if (!bones[i].Visible || hiddenBones?.Contains(new BoneSelection(m, i)) == true)
                 {
                     _ranges[(m, i)] = (-1, -1, -1);
                     continue;
@@ -98,7 +98,7 @@ public sealed unsafe class SkeletonPass : IDisposable
             }
 
             foreach ((int parent, int child) in layout.Links)
-                if (bones[parent].Visible && bones[child].Visible) Segment(links, bones[parent].Head, bones[child].Head);
+                if (bones[parent].Visible && bones[child].Visible && hiddenBones?.Contains(new BoneSelection(m, parent)) != true && hiddenBones?.Contains(new BoneSelection(m, child)) != true) Segment(links, bones[parent].Head, bones[child].Head);
         }
 
         _linkCount = links.Count / 4;
