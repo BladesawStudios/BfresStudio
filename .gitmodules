@@ -6,4 +6,4 @@
 	url = https://github.com/BladesawStudios/OwlRenderingSharp
 [submodule "vendor/KingRenderingSharp"]
 	path = vendor/KingRenderingSharp
-	url = git@github.com:BladesawStudios/WildRenderingSharp
+	url = git@github.com:BladesawStudios/KingRenderingSharp
