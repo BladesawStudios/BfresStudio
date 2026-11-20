@@ -40,4 +40,12 @@
     <Copy SourceFiles="@(_KingRendererFiles)" DestinationFiles="@(_KingRendererFiles->'$(OutDir)king\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 
+  <!-- So does the process that prepares models for Owl (the Switch 2 game), built by the Shaded project. -->
+  <Target Name="CopyPrepProcess" AfterTargets="Build">
+    <ItemGroup>
+      <_PrepProcessFiles Include="$(MSBuildThisFileDirectory)..\BfresStudio.Shaded\bin\$(Configuration)\$(TargetFramework)\prep\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PrepProcessFiles)" DestinationFiles="@(_PrepProcessFiles->'$(OutDir)prep\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

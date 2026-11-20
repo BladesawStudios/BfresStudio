@@ -306,7 +306,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             _packed = PreparedCoverage.Of(_document);
             _status = "Preparing the model for the game's renderer";
             Progress<string> stage = new(step => _status = step);
-            _pack = Task.Run(() => ShaderCache.PrepareModel(romfs, path, sources, stage, edited));
+            _pack = Task.Run(() => PrepClient.Shared.Prepare(romfs, path, sources, stage, edited));
         }
 
         if (!_pack.IsCompleted) return false;

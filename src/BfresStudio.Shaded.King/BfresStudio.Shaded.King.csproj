@@ -15,15 +15,18 @@
 
   <!--
     KingRenderingSharp draws Tears of the Kingdom and Breath of the Wild in a process of its own, so its shader libraries never meet the studio's. It is built from the King checkout in
-    vendor and copied to king\ beside the studio; this project talks to it over standard input and output and references none of it.
+    vendor and copied to king\ beside the studio, always as a Release build, because preparing shaders is several times slower unoptimised. Only the Windows x64 runtime files are copied, not other platforms' or debug symbols. This project talks to it over standard input and output and references none of it.
   -->
   <ItemGroup>
-    <ProjectReference Include="..\..\vendor\KingRenderingSharp\src\KingRenderingSharp.Snapshot\KingRenderingSharp.Snapshot.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\vendor\KingRenderingSharp\src\KingRenderingSharp.Snapshot\KingRenderingSharp.Snapshot.csproj" ReferenceOutputAssembly="false" Private="false" SetConfiguration="Configuration=Release" />
   </ItemGroup>
 
   <Target Name="CopyKingSnapshot" AfterTargets="Build">
+    <PropertyGroup>
+      <_KingOut>$(MSBuildThisFileDirectory)..\..\vendor\KingRenderingSharp\src\KingRenderingSharp.Snapshot\bin\Release\$(TargetFramework)\</_KingOut>
+    </PropertyGroup>
     <ItemGroup>
-      <_KingFiles Include="$(MSBuildThisFileDirectory)..\..\vendor\KingRenderingSharp\src\KingRenderingSharp.Snapshot\bin\$(Configuration)\$(TargetFramework)\**\*" />
+      <_KingFiles Include="$(_KingOut)**\*" Exclude="$(_KingOut)**\runtimes\osx*\**;$(_KingOut)**\runtimes\linux*\**;$(_KingOut)**\runtimes\win-x86\**;$(_KingOut)**\runtimes\win-arm64\**;$(_KingOut)**\*.pdb" />
     </ItemGroup>
     <Copy SourceFiles="@(_KingFiles)" DestinationFiles="@(_KingFiles->'$(OutDir)king\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>

@@ -16,4 +16,19 @@
     <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\src\BfShaderSharp.Preparation\BfShaderSharp.Preparation.csproj" />
   </ItemGroup>
 
+  <!-- Owl's models are prepared in a process of their own (see PrepClient), built as Release and copied to prep\ beside the studio, as KingRenderingSharp's pack tool is. -->
+  <ItemGroup>
+    <ProjectReference Include="..\BfresStudio.Prep\BfresStudio.Prep.csproj" ReferenceOutputAssembly="false" Private="false" SetConfiguration="Configuration=Release" />
+  </ItemGroup>
+
+  <Target Name="CopyPrep" AfterTargets="Build">
+    <PropertyGroup>
+      <_PrepOut>$(MSBuildThisFileDirectory)..\BfresStudio.Prep\bin\Release\$(TargetFramework)\</_PrepOut>
+    </PropertyGroup>
+    <ItemGroup>
+      <_PrepFiles Include="$(_PrepOut)**\*" Exclude="$(_PrepOut)**\*.pdb;$(_PrepOut)**\runtimes\osx*\**;$(_PrepOut)**\runtimes\linux*\**;$(_PrepOut)**\runtimes\win-x86\**;$(_PrepOut)**\runtimes\win-arm64\**" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PrepFiles)" DestinationFiles="@(_PrepFiles->'$(OutDir)prep\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

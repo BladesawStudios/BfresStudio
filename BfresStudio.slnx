@@ -3,6 +3,7 @@
     <Project Path="src/BfresStudio.Core/BfresStudio.Core.csproj" />
     <Project Path="src/BfresStudio.Fbx/BfresStudio.Fbx.csproj" />
     <Project Path="src/BfresStudio.Import/BfresStudio.Import.csproj" />
+    <Project Path="src/BfresStudio.Prep/BfresStudio.Prep.csproj" />
     <Project Path="src/BfresStudio.Shaded/BfresStudio.Shaded.csproj" />
     <Project Path="src/BfresStudio.Shaded.King/BfresStudio.Shaded.King.csproj" />
     <Project Path="src/BfresStudio.Rendering/BfresStudio.Rendering.csproj" />
