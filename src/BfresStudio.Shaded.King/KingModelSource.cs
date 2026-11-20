@@ -10,7 +10,7 @@ namespace BfresStudio.Shaded.King;
 internal static class KingModelSource
 {
     /// <summary>The cache of a game. Each game has its own: the system pack holds that game's programs and deferred passes, so one game's cannot stand in for another's.</summary>
-    public static string Cache(ShadedGame game) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BfresStudio", "game", "king", game == ShadedGame.Botw ? "botw" : "totk");
+    public static string Cache(ShadedGame game) => Path.Combine(BfShaderSharp.RenderCache.Folder("king"), game == ShadedGame.Botw ? "botw" : "totk");
 
     // The file name without the compression and container extensions: Enemy_Lizalfos.Lizalfos.bfres.mc is Enemy_Lizalfos.Lizalfos, Animal_Bear.sbfres is Animal_Bear.
     public static string StemOf(string path)
