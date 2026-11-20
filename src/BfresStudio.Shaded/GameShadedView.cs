@@ -1,6 +1,5 @@
 using BfresStudio.Import;
 using BfresStudio.Shaded.King;
-using Silk.NET.OpenGL;
 
 namespace BfresStudio.Shaded;
 
@@ -12,18 +11,14 @@ namespace BfresStudio.Shaded;
 public sealed class GameShadedView : IShadedProvider, IDisposable
 {
     private readonly StudioSettings _settings;
-    private readonly ShadedView _owl;
-    private readonly GL _gl;
-    private readonly ShadedSettings _look;
-    private ShadedView? _owlCatalogue;
+    private readonly OwlShadedView _owl;
     private readonly KingShadedView _king;
     private IShadedProvider _active;
 
-    public GameShadedView(GL gl, StudioSettings settings, ShadedSettings look)
+    public GameShadedView(StudioSettings settings, ShadedSettings look)
     {
         _settings = settings;
-        (_gl, _look) = (gl, look);
-        _owl = new ShadedView(gl, settings, look);
+        _owl = new OwlShadedView(settings, look);
         _king = new KingShadedView(settings);
         _active = _owl;
     }
@@ -56,7 +51,6 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
     public void ReleaseCache()
     {
         _owl.ReleaseCache();
-        _owlCatalogue?.ReleaseCache();
         _king.ReleaseCache();
     }
 
@@ -68,7 +62,7 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
 
     public ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape) => _active.MaterialPreview(model, material, shape);
 
-    // Each game's own renderer draws the pictures of its materials; the Switch 2 game's is a second view that only the Add Material window uses.
+    // Each game's own renderer draws the pictures of its materials; the Switch 2 game's view keeps a second process for the Add Material window.
     private ShadedGame _catalogueGame;
 
     public ShadedFrame? CataloguePreview(CataloguePreviewRequest request)
@@ -78,7 +72,7 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
         return _catalogueGame switch
         {
             ShadedGame.Totk or ShadedGame.Botw => _king.CataloguePreview(request),
-            ShadedGame.Oot => (_owlCatalogue ??= new ShadedView(_gl, _settings, _look)).CataloguePreview(request),
+            ShadedGame.Oot => _owl.CataloguePreview(request),
             _ => null,
         };
     }
@@ -86,14 +80,13 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
     public string CatalogueNote => _catalogueGame switch
     {
         ShadedGame.Totk or ShadedGame.Botw => _king.CatalogueNote,
-        ShadedGame.Oot => _owlCatalogue?.CatalogueNote ?? "",
+        ShadedGame.Oot => _owl.CatalogueNote,
         _ => "Add the game's romfs folder in Preferences > Game to see previews.",
     };
 
     public void Dispose()
     {
         _owl.Dispose();
-        _owlCatalogue?.Dispose();
         _king.Dispose();
     }
 }

@@ -3,32 +3,31 @@
   <PropertyGroup>
     <RootNamespace>BfresStudio.Shaded</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
-  <!-- The bridge to Owl, the game renderer. BfShaderSharp's asset and archive preparers come through Owl's own vendor tree. -->
   <ItemGroup>
     <ProjectReference Include="..\BfresStudio.Core\BfresStudio.Core.csproj" />
     <ProjectReference Include="..\BfresStudio.Import\BfresStudio.Import.csproj" />
     <ProjectReference Include="..\BfresStudio.Shaded.King\BfresStudio.Shaded.King.csproj" />
-    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\src\OwlRenderingSharp.Games.Oot\OwlRenderingSharp.Games.Oot.csproj" />
-    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\src\BfShaderSharp.Assets\BfShaderSharp.Assets.csproj" />
-    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\src\BfShaderSharp.Preparation\BfShaderSharp.Preparation.csproj" />
   </ItemGroup>
 
-  <!-- Owl's models are prepared in a process of their own (see PrepClient), built as Release and copied to prep\ beside the studio, as KingRenderingSharp's pack tool is. -->
+  <!--
+    OwlRenderingSharp draws Ocarina of Time in a process of its own, as KingRenderingSharp does the other games, so neither renderer's shader libraries meet the studio's. It is built from the Owl
+    checkout in vendor, always as a Release build (preparing shaders is several times slower unoptimised), and copied to owl\ beside the studio, with its model preparer in owl\owl-pack. Only the
+    Windows x64 runtime files are copied, not other platforms' or debug symbols. This project talks to it over standard input and output and references none of it.
+  -->
   <ItemGroup>
-    <ProjectReference Include="..\BfresStudio.Prep\BfresStudio.Prep.csproj" ReferenceOutputAssembly="false" Private="false" SetConfiguration="Configuration=Release" />
+    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\src\OwlRenderingSharp.Server\OwlRenderingSharp.Server.csproj" ReferenceOutputAssembly="false" Private="false" SetConfiguration="Configuration=Release" />
   </ItemGroup>
 
-  <Target Name="CopyPrep" AfterTargets="Build">
+  <Target Name="CopyOwlServer" AfterTargets="Build">
     <PropertyGroup>
-      <_PrepOut>$(MSBuildThisFileDirectory)..\BfresStudio.Prep\bin\Release\$(TargetFramework)\</_PrepOut>
+      <_OwlOut>$(MSBuildThisFileDirectory)..\..\vendor\OwlRenderingSharp\src\OwlRenderingSharp.Server\bin\Release\$(TargetFramework)\</_OwlOut>
     </PropertyGroup>
     <ItemGroup>
-      <_PrepFiles Include="$(_PrepOut)**\*" Exclude="$(_PrepOut)**\*.pdb;$(_PrepOut)**\runtimes\osx*\**;$(_PrepOut)**\runtimes\linux*\**;$(_PrepOut)**\runtimes\win-x86\**;$(_PrepOut)**\runtimes\win-arm64\**" />
+      <_OwlFiles Include="$(_OwlOut)**\*" Exclude="$(_OwlOut)**\runtimes\osx*\**;$(_OwlOut)**\runtimes\linux*\**;$(_OwlOut)**\runtimes\win-x86\**;$(_OwlOut)**\runtimes\win-arm64\**;$(_OwlOut)**\*.pdb" />
     </ItemGroup>
-    <Copy SourceFiles="@(_PrepFiles)" DestinationFiles="@(_PrepFiles->'$(OutDir)prep\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_OwlFiles)" DestinationFiles="@(_OwlFiles->'$(OutDir)owl\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 
 </Project>

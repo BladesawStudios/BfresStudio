@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="BfresStudio.Core.Tests" />
+    <InternalsVisibleTo Include="BfresStudio.Shaded" />
   </ItemGroup>
 
   <ItemGroup>
