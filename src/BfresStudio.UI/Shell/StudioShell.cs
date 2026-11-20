@@ -25,7 +25,7 @@ public sealed class StudioShell
     public StudioShell(StudioState state, ViewportRenderer renderer, string rendererName)
     {
         _state = state;
-        _topBar = new TopBar(state);
+        _topBar = new TopBar(state, renderer.Logo.Handle);
         _statusBar = new StatusBar(state, rendererName);
         _outliner = new OutlinerPanel(state);
         _inspector = new InspectorPanel(state, renderer);

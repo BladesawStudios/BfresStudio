@@ -23,18 +23,58 @@ public static class BfresImporter
     public static ModelDocument Load(string path, IEnumerable<string> romfsPaths)
     {
         IReadOnlyList<string> folders = [.. romfsPaths];
-        byte[] bytes = ModelFiles.ReadBytes(path, folders);
-        string? romfs = ModelFiles.FindRomfs(path) ?? folders.FirstOrDefault(ModelFiles.HasDictionaries);
+        return LoadBytes(ModelFiles.ReadBytes(path, folders), path, folders);
+    }
+
+    /// <summary>Reads model bytes as <see cref="Load"/> reads a file, with the game's textures and example models found from the path: for a model as it would be written, not as it is on disk.</summary>
+    public static ModelDocument LoadBytes(byte[] bytes, string path, IEnumerable<string> romfsPaths)
+    {
+        IReadOnlyList<string> folders = [.. romfsPaths];
+        string? romfs = GameFolders.Find(path) ?? folders.FirstOrDefault(GameFolders.Is);
         if (romfs is null) return Read(bytes, path);
         // Textures the file does not carry are looked up by name in the game's Tex folder, as the game does.
         using BfShaderSharp.Assets.RomfsFiles files = new(romfs);
         BfShaderSharp.Assets.UnifyTex unify = BfShaderSharp.Assets.UnifyTex.Load(files);
+        // A Breath of the Wild model keeps its own textures as BNTX files inside its Tex.sbfres, Tex1.sbfres and so on beside it in the Model folder.
+        Lazy<Dictionary<string, byte[]>> own = new(() => OwnTextures(romfs, BfShaderSharp.Assets.RomfsFiles.StemOf(path)));
+        // A mod's own textures come before the game's: the model's mod root (from where the file is) is looked in first, so each mod sees its own version of a texture.
+        string? mod = GameFolders.ModRoot(path);
         return Read(bytes, path, name =>
         {
-            string? file = files.TextureFile(name) ?? (unify.TargetOf(name) is { } target ? files.TextureFile(target) : null);
+            if (own.Value.TryGetValue(name, out byte[]? embedded)) return embedded;
+            if (mod is not null && ModTextureFile(mod, name) is { } modded) return ModelFiles.ReadBytes(modded, [romfs]);
+            string? file = TextureFile(romfs, files, name) ?? (unify.TargetOf(name) is { } target ? TextureFile(romfs, files, target) : null);
             return file is null ? null : files.Read(file);
         }, files.ExternalNames(), ReadModel(romfs));
     }
+
+    // The BNTX files of a model's Tex files by the name of each texture in them, each file once under every name it holds.
+    private static Dictionary<string, byte[]> OwnTextures(string romfs, string stem)
+    {
+        Dictionary<string, byte[]> byName = new(StringComparer.Ordinal);
+        foreach (string texFile in Directory.Exists(Path.Combine(romfs, "Model")) ? Directory.EnumerateFiles(Path.Combine(romfs, "Model"), stem + ".Tex*.sbfres").Order(StringComparer.Ordinal) : Enumerable.Empty<string>())
+        {
+            try
+            {
+                foreach (var external in BfresFile.Read(ModelFiles.ReadModel(romfs, Path.GetRelativePath(romfs, texFile), null)).ExternalFiles.Where(e => BntxFile.IsBntx(e.Value.Data.Span)))
+                {
+                    byte[] data = external.Value.Data.ToArray();
+                    foreach (BntxTexture texture in BntxFile.Load(data).Textures) byName.TryAdd(texture.Name, data);
+                }
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
+        }
+
+        return byName;
+    }
+
+    // A texture's file in the game's folders: Tex for BNTX files, and TexToGo, where Tears of the Kingdom keeps the textures a model shares, for TXTG or BNTX files.
+    private static string? TextureFile(string romfs, BfShaderSharp.Assets.RomfsFiles files, string name) =>
+        files.TextureFile(name) ?? new[] { ".txtg", ".bntx.zs", ".bntx" }.Select(extension => Path.Combine(romfs, "TexToGo", name + extension)).FirstOrDefault(File.Exists);
+
+    // A texture file of a mod: TexToGo for TXTG or BNTX, Tex for BNTX, by the texture's name.
+    private static string? ModTextureFile(string mod, string name) =>
+        new[] { ("TexToGo", ".txtg"), ("TexToGo", ".bntx.zs"), ("TexToGo", ".bntx"), ("Tex", ".bntx.zs"), ("Tex", ".bntx") }.Select(f => Path.Combine(mod, f.Item1, name + f.Item2)).FirstOrDefault(File.Exists);
 
     // Reads a model file of the game (decompressed) by its path relative to the romfs, for a material to be copied from.
     private static Func<string, byte[]?> ReadModel(string romfs)
@@ -43,7 +83,8 @@ public static class BfresImporter
         return relative =>
         {
             if (!File.Exists(Path.Combine(romfs, relative))) return null;
-            dictionaries ??= ZsDicSharp.ZsDic.FromRomfs(romfs);
+            // Only a game with zstd files has dictionaries to load.
+            if (dictionaries is null && ModelFiles.HasDictionaries(romfs)) dictionaries = ZsDicSharp.ZsDic.FromRomfs(romfs);
             return ModelFiles.ReadModel(romfs, relative, dictionaries);
         };
     }
@@ -105,6 +146,19 @@ public static class BfresImporter
         return world;
     }
 
+    private const uint SegmentScaleCompensate = 0x800000;
+
+    // Divides the three basis rows of a world matrix by a scale, leaving its translation alone.
+    private static Matrix4x4 Descale(Matrix4x4 m, Vector3 scale)
+    {
+        if (scale == Vector3.One) return m;
+        float ix = scale.X != 0f ? 1f / scale.X : 0f, iy = scale.Y != 0f ? 1f / scale.Y : 0f, iz = scale.Z != 0f ? 1f / scale.Z : 0f;
+        m.M11 *= ix; m.M12 *= ix; m.M13 *= ix;
+        m.M21 *= iy; m.M22 *= iy; m.M23 *= iy;
+        m.M31 *= iz; m.M32 *= iz; m.M33 *= iz;
+        return m;
+    }
+
     private static Matrix4x4 World(Skeleton skeleton, int index, Matrix4x4[] world, bool[] done, int depth)
     {
         if (done[index]) return world[index];
@@ -114,10 +168,20 @@ public static class BfresImporter
         Matrix4x4 rotation = bone.FlagsRotation == BoneFlagsRotation.EulerXYZ
             ? Matrix4x4.CreateRotationX(r.X) * Matrix4x4.CreateRotationY(r.Y) * Matrix4x4.CreateRotationZ(r.Z)
             : Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W)));
-        Matrix4x4 local = Matrix4x4.CreateScale(bone.Scale) * rotation * Matrix4x4.CreateTranslation(bone.Position);
+        // The skeleton's scaling mode: with none a bone's scale is not part of its pose, and under Maya or Softimage scaling a bone with segment scale compensate divides its parent's own
+        // local scale out of the parent's basis before it is placed in it, as the game renders the bind pose.
+        int mode = (int)(skeleton.RawFlags >> 8) & 3;
+        Matrix4x4 local = mode == 0 ? rotation * Matrix4x4.CreateTranslation(bone.Position) : Matrix4x4.CreateScale(bone.Scale) * rotation * Matrix4x4.CreateTranslation(bone.Position);
         int parent = bone.ParentIndex;
+        Matrix4x4 result = local;
         // The depth guard stops a malformed file whose bones name each other as parents.
-        Matrix4x4 result = parent >= 0 && parent < skeleton.Bones.Count && parent != index && depth < skeleton.Bones.Count ? local * World(skeleton, parent, world, done, depth + 1) : local;
+        if (parent >= 0 && parent < skeleton.Bones.Count && parent != index && depth < skeleton.Bones.Count)
+        {
+            Matrix4x4 parentWorld = World(skeleton, parent, world, done, depth + 1);
+            if (mode >= 2 && (bone.RawFlags & SegmentScaleCompensate) != 0) parentWorld = Descale(parentWorld, skeleton.Bones.Values[parent].Scale);
+            result = local * parentWorld;
+        }
+
         world[index] = result;
         done[index] = true;
         return result;
@@ -141,10 +205,17 @@ public static class BfresImporter
             if (uv is { } u) { u.Read(v, words); Store(uvs, v, 2, words); }
             if (shape.VertexSkinCount > 1) continue;
             Matrix4x4 matrix = own;
-            if (shape.VertexSkinCount == 1 && index is { } i)
+            if (shape.VertexSkinCount == 1)
             {
-                i.Read(v, words);
-                matrix = RigidMatrix(model.Skeleton, shape, (int)words[0], world) ?? own;
+                // A rigid shape rides one bone of its skin list; a file that gives each vertex an index names it there, otherwise it is the list's first.
+                int slot = -1;
+                if (index is { } i)
+                {
+                    i.Read(v, words);
+                    slot = (int)words[0];
+                }
+
+                matrix = RigidMatrix(model.Skeleton, shape, slot, world) ?? own;
             }
 
             Vector3 moved = Vector3.Transform(new Vector3(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]), matrix);
@@ -156,7 +227,7 @@ public static class BfresImporter
 
         uint[] indices = Indices(shape, count);
         (Vector3 min, Vector3 max) = Bounds(positions, indices);
-        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")));
+        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount);
     }
 
     // Smooth skin names up to four slots of the shape's bone list per vertex with weights; rigid skin one slot; an unskinned shape rides its own bone.
@@ -164,13 +235,7 @@ public static class BfresImporter
     {
         int bones = model.Skeleton.Bones.Count;
         if (bones == 0) return null;
-        int Bone(int slot)
-        {
-            if (slot < 0 || slot >= shape.SkinBoneIndices.Count) return -1;
-            int matrix = shape.SkinBoneIndices[slot];
-            int bone = matrix < model.Skeleton.MatrixToBoneList.Count ? model.Skeleton.MatrixToBoneList[matrix] : matrix;
-            return bone < bones ? bone : -1;
-        }
+        int Bone(int slot) => BoneOfVertexIndex(model.Skeleton, shape, slot);
 
         int influences = Math.Clamp((int)shape.VertexSkinCount, 1, 4);
         int[] indices = new int[count * influences];
@@ -180,7 +245,9 @@ public static class BfresImporter
         {
             if (shape.VertexSkinCount == 0 || index is not { } i)
             {
-                indices[v * influences] = Math.Clamp(shape.BoneIndex, 0, bones - 1);
+                // A rigid shape with no per-vertex index rides the first bone of its skin list.
+                int ridden = shape.VertexSkinCount == 1 ? FirstBone(model.Skeleton, shape) : -1;
+                indices[v * influences] = ridden >= 0 ? ridden : Math.Clamp(shape.BoneIndex, 0, bones - 1);
                 weights[v * influences] = 1f;
                 continue;
             }
@@ -206,15 +273,42 @@ public static class BfresImporter
     }
 
     // A rigid vertex names a slot of the shape's bone list; the slot maps to a matrix of the skeleton and that to a bone. A file that stores bone indices directly is read as that.
-    private static Matrix4x4? RigidMatrix(Skeleton skeleton, Shape shape, int slot, Matrix4x4[] world)
+    private static Matrix4x4? RigidMatrix(Skeleton skeleton, Shape shape, int vertexIndex, Matrix4x4[] world)
     {
-        if (slot < 0 || slot >= shape.SkinBoneIndices.Count) return null;
-        int matrix = shape.SkinBoneIndices[slot];
-        int bone = matrix < skeleton.MatrixToBoneList.Count ? skeleton.MatrixToBoneList[matrix] : matrix;
-        return bone < world.Length ? world[bone] : null;
+        int bone = vertexIndex < 0 ? FirstBone(skeleton, shape) : BoneOfVertexIndex(skeleton, shape, vertexIndex);
+        return bone >= 0 && bone < world.Length ? world[bone] : null;
     }
 
-    private static void Store(float[] target, int vertex, int count, ReadOnlySpan<uint> words)
+    // A file lists either the bones themselves in a shape's skin list, as the game's newer files do (every entry is a bone that carries a matrix), or matrices of the palette that the skeleton
+    // maps to bones.
+    private static bool ListsBones(Skeleton skeleton, Shape shape) =>
+        shape.SkinBoneIndices.Count > 0 && shape.SkinBoneIndices.All(v => v < skeleton.Bones.Count && (skeleton.Bones.Values[v].SmoothMatrixIndex >= 0 || skeleton.Bones.Values[v].RigidMatrixIndex >= 0));
+
+    // The bone a vertex's blend index names. Where the skin list holds bones the index is a matrix of the palette; otherwise it is a slot of the list, which holds matrices.
+    private static int BoneOfVertexIndex(Skeleton skeleton, Shape shape, int index)
+    {
+        int bones = skeleton.Bones.Count, matrices = skeleton.MatrixToBoneList.Count;
+        int bone;
+        if (ListsBones(skeleton, shape)) bone = index >= 0 && index < matrices ? skeleton.MatrixToBoneList[index] : -1;
+        else if (index < 0 || index >= shape.SkinBoneIndices.Count) bone = -1;
+        else
+        {
+            int matrix = shape.SkinBoneIndices[index];
+            bone = matrix < matrices ? skeleton.MatrixToBoneList[matrix] : matrix;
+        }
+
+        return bone >= 0 && bone < bones ? bone : -1;
+    }
+
+    // The bone a rigid shape rides when its vertices carry no index: the first of its skin list.
+    private static int FirstBone(Skeleton skeleton, Shape shape)
+    {
+        if (shape.SkinBoneIndices.Count == 0) return -1;
+        if (ListsBones(skeleton, shape)) return shape.SkinBoneIndices[0];
+        return BoneOfVertexIndex(skeleton, shape, 0);
+    }
+
+    internal static void Store(float[] target, int vertex, int count, ReadOnlySpan<uint> words)
     {
         for (int c = 0; c < count; c++)
         {
@@ -223,7 +317,7 @@ public static class BfresImporter
         }
     }
 
-    private static uint[] Indices(Shape shape, int vertexCount)
+    internal static uint[] Indices(Shape shape, int vertexCount)
     {
         if (shape.Meshes.Count == 0 || shape.Meshes[0].PrimitiveType != GX2PrimitiveType.Triangles) return [];
         Mesh mesh = shape.Meshes[0];
@@ -261,7 +355,7 @@ public static class BfresImporter
         return (min, max);
     }
 
-    private static Attribute? Find(VertexBuffer buffer, string name)
+    internal static Attribute? Find(VertexBuffer buffer, string name)
     {
         if (!buffer.Attributes.TryGetValue(name, out VertexAttrib? attrib) || attrib.BufferIndex >= buffer.Streams.Count) return null;
         VertexStream stream = buffer.Streams[attrib.BufferIndex];
@@ -269,7 +363,7 @@ public static class BfresImporter
         catch (BfShaderSharp.Errors.BfShaderUnsupportedException) { return null; }
     }
 
-    private readonly record struct Attribute(VertexFormat Format, ReadOnlyMemory<byte> Data, int Stride, int Offset)
+    internal readonly record struct Attribute(VertexFormat Format, ReadOnlyMemory<byte> Data, int Stride, int Offset)
     {
         public void Read(int vertex, Span<uint> words)
         {
@@ -286,7 +380,26 @@ public static class BfresImporter
         var textures = new List<MaterialTexture>();
         for (int i = 0; i < material.TextureRefs.Count; i++)
             textures.Add(new MaterialTexture(i < material.Samplers.Count ? Named(material.Samplers.Keys[i], names) : $"#{i}", material.TextureRefs[i]));
-        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count, material.Visible);
+        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count, material.Visible, AlphaClipOf(material, names));
+    }
+
+    // The material's alpha test from its render info (gsys_alpha_test_enable, _func and _value), or null when it has none turned on.
+    private static AlphaClip? AlphaClipOf(BfresSharp.Model.Material.Material material, IReadOnlyDictionary<ulong, string>? names)
+    {
+        string? enable = null, function = null;
+        float reference = 0.5f;
+        for (int i = 0; i < material.RenderInfos.Count; i++)
+        {
+            BfresSharp.Model.Material.RenderInfo info = material.RenderInfos.Values[i];
+            switch (Named(info.Name, names))
+            {
+                case "gsys_alpha_test_enable": enable = info.Strings.FirstOrDefault(); break;
+                case "gsys_alpha_test_func": function = info.Strings.FirstOrDefault(); break;
+                case "gsys_alpha_test_value" when info.Floats.Length > 0: reference = info.Floats[0]; break;
+            }
+        }
+
+        return enable == "true" ? new AlphaClip(function ?? "gequal", reference) : null;
     }
 
     /// <summary>A name the file stores as a hash (0x and sixteen hex digits) shown by its name from the game's ExternalBinaryString table; any other name, or a hash the table lacks, is returned as it is.</summary>

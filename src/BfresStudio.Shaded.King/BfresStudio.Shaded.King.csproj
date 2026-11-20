@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>BfresStudio.Shaded.King</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BfresStudio.Core.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BfresStudio.Core\BfresStudio.Core.csproj" />
+    <ProjectReference Include="..\BfresStudio.Import\BfresStudio.Import.csproj" />
+  </ItemGroup>
+
+  <!--
+    KingRenderingSharp draws Tears of the Kingdom and Breath of the Wild in a process of its own, so its shader libraries never meet the studio's. It is built from the King checkout in
+    vendor and copied to king\ beside the studio; this project talks to it over standard input and output and references none of it.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\vendor\KingRenderingSharp\src\KingRenderingSharp.Snapshot\KingRenderingSharp.Snapshot.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CopyKingSnapshot" AfterTargets="Build">
+    <ItemGroup>
+      <_KingFiles Include="$(MSBuildThisFileDirectory)..\..\vendor\KingRenderingSharp\src\KingRenderingSharp.Snapshot\bin\$(Configuration)\$(TargetFramework)\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_KingFiles)" DestinationFiles="@(_KingFiles->'$(OutDir)king\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

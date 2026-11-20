@@ -26,12 +26,13 @@
 
 ## Projects
 
-- Dependencies point down: `Core`, then `Rendering`, then `UI`, then `App`. A project never references one above it. `Import` sits beside `Rendering`: it references `Core` only, and `App` references it. `Shaded` sits there too: it references `Core` and Owl, the game renderer, draws the model with the game's shaders, and keeps the prepared game data in the user's application folder.
+- Dependencies point down: `Core`, then `Rendering`, then `UI`, then `App`. A project never references one above it. `Import` sits beside `Rendering`: it references `Core` only, and `App` references it. `Shaded` sits there too: it references `Core`, Owl (the Switch 2 game) and `Shaded.King`; Owl, the game renderer, draws the model with the game's shaders, and keeps the prepared game data in the user's application folder.
 - `Core` holds state and math and knows no GL, no ImGui and no windowing.
 - Only `Rendering` calls GL. `UI` asks it for what is on the card; `App` creates the context and hands it over.
 - Only `UI` calls ImGui. Windowing, input devices and the operating system belong to `App`.
 - Format libraries (BfresSharp and what it reads) are referenced only by `Import`, which turns a file into plain `Core` data, and not by `Core`, `Rendering` or `UI`.
-- Owl and the game's own files are referenced only by `Shaded`. Nothing from a game is written into the repository or shipped.
+- `Shaded.King` talks to KingRenderingSharp's snapshot server (Tears of the Kingdom, Breath of the Wild) over pipes, because its shader libraries cannot share a process with Owl's; the server is built into `king\` beside the app. `Shaded` routes each file to Owl or King by its romfs.
+- Owl and the game's own files are referenced only by `Shaded` and `Shaded.King`. Nothing from a game is written into the repository or shipped.
 - A new project is added in the same commit as the first thing that belongs in it, and an empty project is not created.
 
 ## Interface

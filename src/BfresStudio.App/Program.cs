@@ -8,6 +8,7 @@ internal static class Program
     {
         try
         {
+            AppIdentity.Register();
             string? file = args.FirstOrDefault(a => !a.StartsWith("--"));
             int render = Array.IndexOf(args, "--render");
             RenderMode? mode = render >= 0 && render + 1 < args.Length && Enum.TryParse(args[render + 1], true, out RenderMode parsed) ? parsed : null;

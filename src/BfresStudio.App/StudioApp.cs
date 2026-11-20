@@ -27,7 +27,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     private ImGuiController _imgui = null!;
     private ViewportRenderer _renderer = null!;
     private StudioShell _shell = null!;
-    private ShadedView _shaded = null!;
+    private GameShadedView _shaded = null!;
 
     public void Run()
     {
@@ -50,6 +50,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
 
     private void Load()
     {
+        AppIdentity.ApplyTo(_window);
         _state.CustomTitleBar = CustomTitleBar.Install(_window, _state);
         _state.WindowCommandRequested += command =>
         {
@@ -74,18 +75,21 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _shell = new StudioShell(_state, _renderer, _gl.GetStringS(StringName.Renderer));
 
         SettingsStore.Load(_state.Settings, SettingsStore.DefaultPath);
-        _shaded = new ShadedView(_gl, _state.Settings, _state.ShadedLook);
+        _shaded = new GameShadedView(_gl, _state.Settings, _state.ShadedLook);
         _state.Shaded = _shaded;
         _state.BrowseRomfsRequested += PickRomfs;
         _state.Settings.Changed += () =>
         {
             if (!SettingsStore.Save(_state.Settings, SettingsStore.DefaultPath)) _state.Message = "Could not save the preferences.";
         };
-        _state.DocumentChanged += () => _renderer.SetDocument(_state.Document);
-        _state.DocumentEdited += geometry => _renderer.Edited(_state.Document, geometry);
+        _state.DocumentChanged += () => _renderer.SetDocument(_state.Document, _state.ViewHiddenBones);
+        _state.ViewVisibilityChanged += () => _renderer.Edited(_state.Document, false, _state.ViewHiddenBones);
+        _state.DocumentEdited += geometry => _renderer.Edited(_state.Document, geometry, _state.ViewHiddenBones);
         _state.OpenRequested += PickFile;
         _state.AddTextureRequested += AddTextures;
-        _state.ExportTexturesRequested += ExportTextures;
+        _state.AddGameTexturesRequested += AddGameTextures;
+        _state.SaveRequested += () => Save(null);
+        _state.SaveAsRequested += SaveAs;
         _state.ExportImagesRequested += ExportImages;
         _state.ImportFbxRequested += PickFbx;
         _state.ExportFbxRequested += ExportFbx;
@@ -97,7 +101,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     // The dialog blocks until it closes; the frame loop resumes afterwards.
     private void PickFile()
     {
-        DialogResult result = Dialog.FileOpen("bfres,zs,mc", _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path));
+        DialogResult result = Dialog.FileOpen("bfres,sbfres,zs,mc", _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path));
         if (result.IsOk) OpenFile(result.Path);
     }
 
@@ -109,7 +113,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
 
     // The plan for a picture: how the game would store a texture of this name, from its size and pixels.
     private TexturePlan PlanFor(TextureGame game, string name, LoadedPicture picture) =>
-        TextureRules.Plan(game, name, picture.Width, picture.Height, PictureTraitsReader.Measure(picture.Rgba, picture.Width, picture.Height), _state.HighQualityTextures ? TextureQuality.High : TextureQuality.Game);
+        TextureRules.Plan(game, name, picture.Width, picture.Height, PictureTraitsReader.Measure(picture.Rgba, picture.Width, picture.Height), _state.TextureQualitySteps);
 
     // Asks for pictures and adds them all to the file as one edit, so a single undo takes them all back.
     private void AddTextures()
@@ -136,9 +140,49 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             }
 
             _state.Edit(edits.Count == 1 ? edits[0] : new Batch($"Add {edits.Count} Textures", edits));
+            foreach (AddTexture added in edits.OfType<AddTexture>()) _added[added.Name] = added;
             if (_state.Message is null) _state.Message = $"Added {edits.Count} texture{(edits.Count == 1 ? "" : "s")} as {GameProfiles.Name(game)} would store them. Plug them into materials on the Materials tab.";
         }
         catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
+        {
+            _state.Message = e.Message;
+        }
+    }
+
+    // Asks for the game's own texture files and adds their textures as one edit. A BNTX is copied as it is; a TXTG is decoded and encoded again as the rules say. A name the file already has is skipped.
+    // These are not written out again on save: they came from the game's files, which are left as they are.
+    private void AddGameTextures()
+    {
+        if (_state.Document is not { Editor: not null } document) return;
+        DialogResult result = Dialog.FileOpenMultiple("bntx,txtg,zs", Path.GetDirectoryName(document.Path));
+        if (!result.IsOk) return;
+        List<ModelEdit> edits = [];
+        HashSet<string> taken = [.. document.Textures.Where(t => !t.Shared).Select(t => t.Name)];
+        int skipped = 0;
+        try
+        {
+            foreach (string path in result.Paths)
+            {
+                (List<(string Name, byte[] Bntx)> bntx, List<(string Name, LoadedPicture Picture)> pictures) = TextureBaker.ReadGameFile(path, _state.Settings.RomfsPaths);
+                foreach ((string name, byte[] bytes) in bntx)
+                    if (taken.Add(name)) edits.Add(new AddGameTexture(name, bytes)); else skipped++;
+                foreach ((string name, LoadedPicture picture) in pictures)
+                {
+                    if (_state.Game is not { } game) throw new InvalidOperationException("The game of this file is not known; pick one under General > File > Game Profile.");
+                    if (taken.Add(name)) edits.Add(new AddTexture(name, picture.Width, picture.Height, picture.Rgba, PlanFor(game, name, picture))); else skipped++;
+                }
+            }
+
+            if (edits.Count == 0)
+            {
+                _state.Message = skipped > 0 ? "Every texture in those files is already in this file." : "Those files hold no textures.";
+                return;
+            }
+
+            _state.Edit(edits.Count == 1 ? edits[0] : new Batch($"Add {edits.Count} Textures", edits));
+            if (_state.Message is null) _state.Message = $"Added {edits.Count} texture{(edits.Count == 1 ? "" : "s")} from the game's files" + (skipped == 0 ? "." : $"; skipped {skipped} already in the file.");
+        }
+        catch (Exception e) when (e is InvalidDataException or InvalidOperationException or IOException or NotSupportedException or UnauthorizedAccessException)
         {
             _state.Message = e.Message;
         }
@@ -200,47 +244,82 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         }
     }
 
-    // Pictures to the game's own texture files in a folder: .txtg for Tears of the Kingdom, .bntx.zs (or .bntx without the romfs) for Ocarina of Time. The open file is not touched.
-    private void ExportTextures()
-    {
-        if (_state.Game is not { } game)
-        {
-            _state.Message = "Open a file, or pick a game under General > File > Game Profile, so the textures follow its formats.";
-            return;
-        }
+    // The textures added to the open file, by name, with the pictures they were made from; they are written as the game's own texture files when the model is saved.
+    private readonly Dictionary<string, AddTexture> _added = [];
 
-        string? start = _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path);
-        string[] paths = Pictures(start);
-        if (paths.Length == 0) return;
-        DialogResult folder = Dialog.FolderPicker(start);
+    // Writes the open file back to where it came from, or to a path the user picks. A file of a game dump is read-only: it is saved into a mod folder the user picks, in the same place relative to it.
+    private void SaveAs()
+    {
+        if (_state.Document is not { Editor: not null } document) return;
+        if (GameFolders.IsVanilla(document.Path)) { SaveToMod(document); return; }
+        string name = Path.GetFileName(document.Path), suffix = name.Contains('.') ? name[name.IndexOf('.')..] : "";
+        DialogResult result = Dialog.FileSave(suffix.TrimStart('.'), Path.GetDirectoryName(document.Path));
+        if (!result.IsOk) return;
+        string path = result.Path;
+        if (Path.GetExtension(path).Length == 0) path += suffix;
+        Save(path);
+    }
+
+    // The model goes to <mod folder>/<its path in the romfs> and the textures added to it to the mod folder's TexToGo or Tex, so the folder can be dropped over the game's romfs as it is.
+    private void SaveToMod(ModelDocument document)
+    {
+        string romfs = GameFolders.Find(document.Path)!;
+        DialogResult folder = Dialog.FolderPicker(_modFolder ?? Path.GetDirectoryName(romfs));
         if (!folder.IsOk) return;
-        string? romfs = (_state.Document is null ? null : ModelFiles.FindRomfs(_state.Document.Path)) ?? _state.Settings.RomfsPaths.FirstOrDefault(ModelFiles.HasDictionaries);
-        int written = 0;
+        if (GameFolders.IsVanilla(Path.Combine(folder.Path, "x"))) { _state.Message = "That folder is inside a game dump, which is never written. Pick or make a mod folder."; return; }
+        _modFolder = folder.Path;
+        Save(Path.Combine(folder.Path, Path.GetRelativePath(romfs, document.Path)), folder.Path);
+    }
+
+    private string? _modFolder;
+
+    private void Save(string? target, string? modRoot = null)
+    {
+        if (_state.Document is not { Editor: not null } document) return;
+        if (target is null && GameFolders.IsVanilla(document.Path)) { SaveToMod(document); return; }
+        string path = target ?? document.Path;
         try
         {
-            using ZsDicSharp.ZsDic? dictionaries = game == TextureGame.Oot && romfs is not null ? ZsDicSharp.ZsDic.FromRomfs(romfs) : null;
-            foreach (string path in paths)
-            {
-                LoadedPicture picture = TextureBaker.Read(path);
-                string name = Path.GetFileNameWithoutExtension(path);
-                byte[] bytes = TextureExport.Make(game, name, PlanFor(game, name, picture), picture.Rgba, picture.Width, picture.Height);
-                string file = Path.Combine(folder.Path, TextureExport.FileName(game, name));
-                if (dictionaries is not null)
-                {
-                    file += ".zs";
-                    bytes = dictionaries.Compress(bytes, file);
-                }
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            ModelSaver.Save(document, path, [.. _state.Settings.RomfsPaths, .. (GameFolders.Find(document.Path) is { } own ? new[] { own } : [])]);
+            (int files, string? folder) = WriteGameTextures(path, document, modRoot);
+            if (target is not null) _state.SetPath(path);
+            _state.Saved(true);
+            _state.Message = $"Saved {Path.GetFileName(path)}" + (files == 0 ? "." : $" and {files} texture file{(files == 1 ? "" : "s")} in {folder}.");
+        }
+        catch (Exception e) when (e is InvalidDataException or InvalidOperationException or IOException or NotSupportedException or UnauthorizedAccessException)
+        {
+            _state.Saved(false);
+            _state.Message = e.Message;
+        }
+    }
 
-                File.WriteAllBytes(file, bytes);
-                written++;
+    // The textures added to this file are also written as the game's own texture files, which is where Tears of the Kingdom (TexToGo, .txtg) and Ocarina of Time (Tex, .bntx.zs) look for textures by name: in the
+    // romfs the model is saved into, or next to the model when it is saved somewhere else. Breath of the Wild keeps its textures in the model's own files, so it has nothing more to write.
+    private (int Written, string? Folder) WriteGameTextures(string modelPath, ModelDocument document, string? modRoot)
+    {
+        if (_state.Game is not { } game || game == TextureGame.Botw) return (0, null);
+        AddTexture[] pending = [.. _added.Values.Where(t => document.Textures.Any(x => x.Name == t.Name))];
+        if (pending.Length == 0) return (0, null);
+        string folder = modRoot is null ? Path.GetDirectoryName(Path.GetFullPath(modelPath))! : Path.Combine(modRoot, game == TextureGame.Totk ? "TexToGo" : "Tex");
+        if (GameFolders.IsVanilla(Path.Combine(folder, "x"))) throw new InvalidOperationException("Textures are never written inside a game dump.");
+        Directory.CreateDirectory(folder);
+        string? romfs = _state.Settings.RomfsPaths.FirstOrDefault(ModelFiles.HasDictionaries) ?? ModelFiles.FindRomfs(document.Path);
+        using ZsDicSharp.ZsDic? dictionaries = game == TextureGame.Oot && romfs is not null ? ZsDicSharp.ZsDic.FromRomfs(romfs) : null;
+        foreach (AddTexture texture in pending)
+        {
+            byte[] bytes = TextureExport.Make(game, texture.Name, texture.Plan, texture.Rgba, texture.Width, texture.Height);
+            string file = Path.Combine(folder, TextureExport.FileName(game, texture.Name));
+            if (dictionaries is not null)
+            {
+                file += ".zs";
+                bytes = dictionaries.Compress(bytes, file);
             }
 
-            _state.Message = $"Wrote {written} texture file{(written == 1 ? "" : "s")} to {folder.Path}.";
+            File.WriteAllBytes(file, bytes);
         }
-        catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
-        {
-            _state.Message = $"{e.Message} ({written} written)";
-        }
+
+        return (pending.Length, folder);
     }
 
     // The game's materials are read once per romfs on a worker thread and kept in a file; until they are there the Add Material window says so.
@@ -249,9 +328,20 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     private void StartCatalogue()
     {
         if (_state.Document is not { } document) return;
-        string? romfs = ModelFiles.FindRomfs(document.Path) ?? _state.Settings.RomfsPaths.FirstOrDefault(ModelFiles.HasDictionaries);
-        if (romfs is null || romfs == _catalogueRomfs) return;
+        string? romfs = GameFolders.Find(document.Path) ?? _state.Settings.RomfsPaths.FirstOrDefault(GameFolders.Is);
+        if (romfs is null)
+        {
+            _catalogueRomfs = null;
+            _state.Catalogue = null;
+            _state.CatalogueGame = ShadedGame.Unknown;
+            _state.CatalogueRomfs = null;
+            return;
+        }
+
+        if (romfs == _catalogueRomfs) return;
         _catalogueRomfs = romfs;
+        _state.CatalogueGame = GameFolders.Of(romfs);
+        _state.CatalogueRomfs = romfs;
         _state.Catalogue = MaterialCatalogueBuilder.LoadSaved(romfs);
         if (_state.Catalogue is not null) return;
         _state.CatalogueStatus = "Reading the game's materials...";
@@ -262,6 +352,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
                 using BfShaderSharp.Assets.RomfsFiles files = new(romfs);
                 MaterialCatalogue built = MaterialCatalogueBuilder.Build(romfs, files.ExternalNames(), new Progress<string>(text => _state.CatalogueStatus = text));
                 if (built.Kinds.Count > 0) MaterialCatalogueBuilder.Save(romfs, built);
+                if (_catalogueRomfs != romfs) return;
                 _state.Catalogue = built;
                 _state.CatalogueStatus = built.Kinds.Count == 0 ? "No model files were found in this romfs." : null;
             }
@@ -276,8 +367,8 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     {
         DialogResult result = Dialog.FolderPicker(_state.Settings.RomfsPaths.FirstOrDefault(Directory.Exists));
         if (!result.IsOk) return;
-        if (ModelFiles.HasDictionaries(result.Path)) _state.Settings.AddRomfsPath(result.Path);
-        else _state.Message = "That folder has no Pack/ZsDic.pack.zs: pick the game's romfs folder.";
+        if (GameFolders.Is(result.Path)) _state.Settings.AddRomfsPath(result.Path);
+        else _state.Message = "That folder has no Pack/ZsDic.pack.zs or Pack/Bootup.pack: pick the game's romfs folder.";
     }
 
     private void OpenFile(string? path)
@@ -286,7 +377,8 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         try
         {
             _state.Open(BfresImporter.Load(path, _state.Settings.RomfsPaths));
-            _state.Message = $"Opened {Path.GetFileName(path)}";
+            _added.Clear();
+            _state.Message = $"Opened {Path.GetFileName(path)}" + (GameFolders.IsVanilla(path) ? ". This is a game file: it is never written, and saving asks for a mod folder." : "");
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -294,7 +386,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         }
 
         // Whether or not the file opened, a game folder above it is offered as a romfs path the user may not have added yet.
-        if (ModelFiles.FindRomfs(path) is { } romfs) _state.OfferRomfsPath(romfs);
+        if (GameFolders.Find(path) is { } romfs) _state.OfferRomfsPath(romfs);
     }
 
     // Like Blender, the pointer disappears while a drag moves the camera and comes back where it was; disabled mode also keeps the drag going past the screen's edge.

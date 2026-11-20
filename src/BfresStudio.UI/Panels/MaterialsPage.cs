@@ -13,7 +13,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
 {
     private FrameImage images => renderer.Images;
     private const float Thumb = 72f;
-    private readonly AddMaterialPicker _picker = new(state);
+    private readonly AddMaterialPicker _picker = new(state, renderer.Images);
 
     public void Draw()
     {
@@ -163,7 +163,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
             ImGui.SetNextItemWidth(-1);
             // The list is as wide as its longest name plus the room for the Tex folder tag, so the tag never sits on a name.
             float listWidth = (state.Document?.Textures.Select(t => ImGui.CalcTextSize(t.Name).X).DefaultIfEmpty(0f).Max() ?? 0f) + ImGui.CalcTextSize("Tex folder").X + 40f;
-            ImGui.SetNextWindowSizeConstraints(new Vector2(listWidth, 0f), new Vector2(float.MaxValue, 360f));
+            ImGui.SetNextWindowSizeConstraints(new Vector2(MathF.Min(listWidth, ImGui.GetIO().DisplaySize.X - 40f), 0f), new Vector2(float.MaxValue, 360f));
             if (ImGui.BeginCombo("##slot", texture.Texture))
             {
                 if (ImGui.Selectable("Show in Textures tab")) state.ShowTexture(texture.Texture);

@@ -62,49 +62,76 @@ public sealed class ShadedView : IShadedProvider, IDisposable
         Repack();
     }
 
+    public void ReleaseCache() => Repack();
+
+    // The Add Material window's pictures come from a second view of this kind that only it uses: the model is made on a worker, handed to the view on the next call and then drawn as a material preview.
+    private string? _catalogueKey;
+    private Task<(ModelDocument Document, string Material)>? _catalogueBuild;
+    private bool _catalogueAdopted;
+    private int _catalogueMaterial = -1;
+    private string _catalogueNote = "";
+
+    public string CatalogueNote => _catalogueNote;
+
+    public ShadedFrame? CataloguePreview(CataloguePreviewRequest request)
+    {
+        if (_catalogueKey != request.Key)
+        {
+            _catalogueKey = request.Key;
+            _catalogueAdopted = false;
+            IReadOnlyList<string> sources = _settings.RomfsPaths;
+            _catalogueBuild = Task.Run(() => Shaded.King.CataloguePreviewModel.Build(request, sources));
+        }
+
+        if (!_catalogueBuild!.IsCompleted)
+        {
+            _catalogueNote = "Preparing the preview...";
+            return null;
+        }
+
+        if (_catalogueBuild.IsFaulted)
+        {
+            _catalogueNote = $"Could not draw it: {_catalogueBuild.Exception!.GetBaseException().Message}";
+            return null;
+        }
+
+        if (!_catalogueAdopted)
+        {
+            (ModelDocument document, string material) = _catalogueBuild.Result;
+            _catalogueAdopted = true;
+            _catalogueMaterial = document.Models[0].Materials.ToList().FindIndex(m => m.Name == material);
+            DocumentChanged(document);
+        }
+
+        if (_catalogueMaterial < 0)
+        {
+            _catalogueNote = "The material is not in its model.";
+            return null;
+        }
+
+        ShadedFrame? frame = MaterialPreview(0, _catalogueMaterial, PreviewShape.Mesh);
+        _catalogueNote = frame is null ? (_status.Length > 0 ? _status : "Preparing the preview...") : "";
+        return frame;
+    }
+
     // The model is prepared again the next time something is drawn.
     private void Repack()
     {
         _pack = null;
         _packed = null;
+        _previews.Clear();
         _announced = false;
         DisposeScene();
         _frame = null;
     }
 
-    // What the prepared pack holds, by name, so an edit can be told apart: one the pack already covers (deleting or hiding things, bringing them back) only changes what is drawn, and
-    // one it does not (a new object, material, texture or skeleton, a rename) has the model prepared again from the file as it is now.
-    private sealed record Packed(Dictionary<string, (int Vertices, string Material)> Shapes, Dictionary<string, string> Materials, string Skeleton, HashSet<string> Textures)
-    {
-        public static Packed Of(ModelDocument document)
-        {
-            ModelData model = document.Models.Count > 0 ? document.Models[0] : new ModelData("", [], []);
-            return new Packed(
-                model.Shapes.GroupBy(s => s.Name).ToDictionary(g => g.Key, g => (g.First().VertexCount, MaterialName(model, g.First().MaterialIndex))),
-                model.Materials.GroupBy(m => m.Name).ToDictionary(g => g.Key, g => Signature(g.First())),
-                string.Join('|', model.Skeleton.Select(b => $"{b.Name}:{b.Parent}:{b.Position}:{b.RotationDegrees}:{b.Scale}")),
-                [.. document.Textures.Select(t => $"{t.Name}:{t.Width}x{t.Height}:{t.Format}")]);
-        }
-
-        private static string MaterialName(ModelData model, int index) => (uint)index < (uint)model.Materials.Count ? model.Materials[index].Name : "";
-
-        private static string Signature(MaterialData m) =>
-            $"{m.ShaderArchive}|{m.ShadingModel}|{string.Join(',', m.Options.Select(o => o.Key + "=" + o.Value))}|{string.Join(',', m.Textures.Select(t => t.Sampler + "=" + t.Texture))}|{m.ParameterCount}|{m.RenderInfoCount}";
-
-        /// <summary>True when everything in <paramref name="now"/> is in this pack.</summary>
-        public bool Covers(Packed now) =>
-            now.Skeleton == Skeleton && now.Textures.IsSubsetOf(Textures)
-            && now.Materials.All(m => Materials.TryGetValue(m.Key, out string? sig) && sig == m.Value)
-            && now.Shapes.All(s => Shapes.TryGetValue(s.Key, out var have) && have == s.Value);
-    }
-
-    private Packed? _packed;
+    private PreparedCoverage? _packed;
 
     public void DocumentEdited(ModelDocument document)
     {
         _document = document;
         if (_pack is null) return;
-        if (_packed is { } packed && !packed.Covers(Packed.Of(document)))
+        if (_packed is { } packed && !packed.Covers(PreparedCoverage.Of(document)))
         {
             Repack();
             return;
@@ -276,7 +303,7 @@ public sealed class ShadedView : IShadedProvider, IDisposable
             IReadOnlyList<string> sources = _settings.RomfsPaths;
             // A model with edits that are not saved is prepared from the file as it would be written; the pack then holds exactly what the document shows.
             byte[]? edited = _document.Editor is { Dirty: true } editor ? editor.Write() : null;
-            _packed = Packed.Of(_document);
+            _packed = PreparedCoverage.Of(_document);
             _status = "Preparing the model for the game's renderer";
             Progress<string> stage = new(step => _status = step);
             _pack = Task.Run(() => ShaderCache.PrepareModel(romfs, path, sources, stage, edited));

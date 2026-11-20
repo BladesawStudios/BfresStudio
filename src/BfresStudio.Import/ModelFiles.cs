@@ -1,12 +1,13 @@
+using Yaz0Sharp;
 using ZsDicSharp;
 
 namespace BfresStudio.Import;
 
-/// <summary>Reads a model file's bytes, undoing the game's zstd compression when the file has it.</summary>
+/// <summary>Reads a model file's bytes, undoing the game's compression when the file has it: zstd, the mesh codec, or Yaz0.</summary>
 /// <remarks>
 /// A compressed file (`.zs`) needs the dictionaries in a game's `Pack/ZsDic.pack.zs`. Each configured source folder is tried in turn and the first whose dictionaries decompress the file wins; a
 /// path that fails is skipped without an error. When none works, the folder above the file that holds the dictionaries is tried the same way, so a model opened from inside a dump still opens.
-/// Only when that also fails is an error raised. A plain file is returned as it is.
+/// Only when that also fails is an error raised. A Yaz0 file (Breath of the Wild's `.sbfres`) needs nothing. A plain file is returned as it is.
 /// </remarks>
 public static class ModelFiles
 {
@@ -14,6 +15,7 @@ public static class ModelFiles
     {
         byte[] data = File.ReadAllBytes(path);
         if (IsMeshCodec(path)) return UnpackMc(data, path);
+        if (Yaz0.IsCompressed(data)) return Yaz0.Decompress(data);
         if (!ZsDic.IsCompressed(data)) return data;
         HashSet<string> tried = new(StringComparer.OrdinalIgnoreCase);
         foreach (string source in sources.Concat(RomfsFoldersAbove(path)))
@@ -33,6 +35,7 @@ public static class ModelFiles
         string path = Path.Combine(romfs, relative);
         byte[] data = File.ReadAllBytes(path);
         if (IsMeshCodec(path)) return UnpackMc(data, path);
+        if (Yaz0.IsCompressed(data)) return Yaz0.Decompress(data);
         return ZsDic.IsCompressed(data) ? (dictionaries ?? throw new InvalidDataException("Decompressing needs the game's dictionaries.")).Decompress(data, path) : data;
     }
 

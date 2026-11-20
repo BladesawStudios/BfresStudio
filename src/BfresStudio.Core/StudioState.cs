@@ -32,6 +32,58 @@ public sealed class StudioState
     /// <summary>The materials whose visible bit is clear in the file, which are not drawn.</summary>
     public IReadOnlySet<MaterialSelection> HiddenMaterials => _hidden;
 
+    private readonly HashSet<ShapeSelection> _viewHiddenShapes = [];
+    private readonly HashSet<BoneSelection> _viewHiddenBones = [];
+
+    /// <summary>The shapes the user hid from the view with the eyes of the outliner. Only the view: nothing is written to the file and undo does not touch it.</summary>
+    public IReadOnlySet<ShapeSelection> ViewHiddenShapes => _viewHiddenShapes;
+
+    /// <summary>The bones the user hid from the view, each with the bones below it.</summary>
+    public IReadOnlySet<BoneSelection> ViewHiddenBones => _viewHiddenBones;
+
+    /// <summary>Raised when the shapes or bones hidden from the view changed.</summary>
+    public event Action? ViewVisibilityChanged;
+
+    /// <summary>True when the shape is drawn: not hidden from the view and its material's visible bit is set.</summary>
+    public bool IsShapeShown(int model, int shape) =>
+        !_viewHiddenShapes.Contains(new ShapeSelection(model, shape)) && !(Document is { } d && (uint)model < (uint)d.Models.Count && (uint)shape < (uint)d.Models[model].Shapes.Count && IsHidden(model, d.Models[model].Shapes[shape].MaterialIndex));
+
+    /// <summary>Hides or shows shapes in the view. Showing a shape whose material has its visible bit clear sets the bit again, so the shape actually appears.</summary>
+    public void SetShapesHidden(IEnumerable<ShapeSelection> shapes, bool hidden)
+    {
+        List<ModelEdit> unhide = [];
+        foreach (ShapeSelection shape in shapes)
+        {
+            if (hidden) _viewHiddenShapes.Add(shape);
+            else
+            {
+                _viewHiddenShapes.Remove(shape);
+                if (Document is { } d && (uint)shape.Model < (uint)d.Models.Count && (uint)shape.Shape < (uint)d.Models[shape.Model].Shapes.Count)
+                {
+                    int material = d.Models[shape.Model].Shapes[shape.Shape].MaterialIndex;
+                    if (IsHidden(shape.Model, material) && !unhide.Any(e => e is SetMaterialVisible v && v.Model == shape.Model && v.Material == material)) unhide.Add(new SetMaterialVisible(shape.Model, material, true));
+                }
+            }
+        }
+
+        if (unhide.Count > 0) Edit(unhide.Count == 1 ? unhide[0] : new Batch("Show Materials", unhide));
+        ViewVisibilityApplied();
+    }
+
+    /// <summary>Hides or shows bones of the view; the caller names a bone together with the bones below it when it means the branch.</summary>
+    public void SetBonesHidden(IEnumerable<BoneSelection> bones, bool hidden)
+    {
+        foreach (BoneSelection bone in bones)
+            if (hidden) _viewHiddenBones.Add(bone); else _viewHiddenBones.Remove(bone);
+        ViewVisibilityApplied();
+    }
+
+    private void ViewVisibilityApplied()
+    {
+        RefreshHidden();
+        ViewVisibilityChanged?.Invoke();
+    }
+
     public bool IsHidden(int model, int material) => _hidden.Contains(new MaterialSelection(model, material));
 
     /// <summary>Shows or hides every shape that uses the material by setting its visible bit, as an edit that undoes.</summary>
@@ -76,6 +128,9 @@ public sealed class StudioState
         // A material or bone that went (or came back) moves the ones after it, so a pick of either is dropped rather than left on the wrong one.
         if (!next.Models.Select(m => m.Materials.Count).SequenceEqual(previous.Models.Select(m => m.Materials.Count))) SelectedMaterial = null;
         if (!next.Models.Select(m => m.Skeleton.Count).SequenceEqual(previous.Models.Select(m => m.Skeleton.Count))) SelectedBone = null;
+        // The hidden shapes and bones are named by index, so an edit that moves the indices takes them back.
+        if (shapesChanged) _viewHiddenShapes.Clear();
+        if (!next.Models.Select(m => m.Skeleton.Count).SequenceEqual(previous.Models.Select(m => m.Skeleton.Count))) _viewHiddenBones.Clear();
         if (shapesChanged)
         {
             Selected = null;
@@ -95,7 +150,12 @@ public sealed class StudioState
             for (int m = 0; m < document.Models.Count; m++)
                 for (int i = 0; i < document.Models[m].Materials.Count; i++)
                     if (!document.Models[m].Materials[i].Visible) _hidden.Add(new MaterialSelection(m, i));
-        Shaded?.SetHiddenMaterials([.. _hidden.Where(h => h.Model == 0).Select(h => h.Material)]);
+        // The game's renderer hides by material: one is hidden there when its bit is clear or when every shape that uses it is hidden from the view.
+        List<int> shadedHidden = [.. _hidden.Where(h => h.Model == 0).Select(h => h.Material)];
+        if (Document is { Models.Count: > 0 } first)
+            foreach (var group in first.Shapes0().Where(s => s.Material >= 0).GroupBy(s => s.Material))
+                if (!shadedHidden.Contains(group.Key) && group.All(s => _viewHiddenShapes.Contains(new ShapeSelection(0, s.Shape)))) shadedHidden.Add(group.Key);
+        Shaded?.SetHiddenMaterials(shadedHidden);
     }
 
     /// <summary>Raised after an edit, with whether the shapes or materials changed (so the geometry has to be uploaded again).</summary>
@@ -197,21 +257,27 @@ public sealed class StudioState
     /// <summary>Every kind of material the game has, once its models have been read; null until then.</summary>
     public MaterialCatalogue? Catalogue { get; set; }
 
+    /// <summary>The game the catalogue was read from, for the Add Material window to name it.</summary>
+    public ShadedGame CatalogueGame { get; set; }
+
+    /// <summary>The romfs folder the catalogue was read from, for the Add Material window to find a material's model file.</summary>
+    public string? CatalogueRomfs { get; set; }
+
     /// <summary>What the catalogue is doing ("Reading materials: 250 of 7,896 models"), or null.</summary>
     public string? CatalogueStatus { get; set; }
 
     /// <summary>Raised when the user asks to add a texture from a picture file; the app asks which file and makes the edit.</summary>
     public event Action? AddTextureRequested;
 
-    /// <summary>Whether a new texture is made at higher quality than the game would have (BC7 for a colour the game kept in BC1, a smaller ASTC block).</summary>
-    public bool HighQualityTextures { get; set; }
+    /// <summary>Steps above (or below) the game's own habits that a new texture is made at: see <see cref="TextureQuality"/>.</summary>
+    public int TextureQualitySteps { get; set; }
 
     public void RequestAddTexture() => AddTextureRequested?.Invoke();
 
-    /// <summary>Raised when the user asks to turn pictures into texture files (TXTG or BNTX) in a folder, without touching the open file.</summary>
-    public event Action? ExportTexturesRequested;
+    /// <summary>Raised when the user asks to add textures from the game's own texture files (BNTX or TXTG) instead of from pictures.</summary>
+    public event Action? AddGameTexturesRequested;
 
-    public void RequestExportTextures() => ExportTexturesRequested?.Invoke();
+    public void RequestAddGameTextures() => AddGameTexturesRequested?.Invoke();
 
     /// <summary>Raised when the user asks to write the file's textures as image files into a folder: all of them or only the selected one, in the given kind.</summary>
     public event Action<bool, ImageFileKind>? ExportImagesRequested;
@@ -246,6 +312,15 @@ public sealed class StudioState
 
     public event Action? BrowseRomfsRequested;
 
+    /// <summary>Deletes the game cache: the renderer lets go of it first, and the open model is prepared again when it is next drawn.</summary>
+    public void ClearGameCache()
+    {
+        Shaded?.ReleaseCache();
+        int failed = GameCache.Clear();
+        Message = failed == 0 ? "Game cache deleted." : $"Game cache deleted except {failed} file(s) still in use.";
+        Shaded?.DocumentChanged(Document);
+    }
+
     /// <summary>Asks the app to let the user pick a folder to add to <see cref="StudioSettings.RomfsPaths"/>.</summary>
     public void RequestBrowseRomfs() => BrowseRomfsRequested?.Invoke();
 
@@ -275,6 +350,8 @@ public sealed class StudioState
     public void Open(ModelDocument document)
     {
         Document = document;
+        _viewHiddenShapes.Clear();
+        _viewHiddenBones.Clear();
         Selected = null;
         _selectedShapes.Clear();
         SelectedBone = null;

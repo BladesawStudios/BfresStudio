@@ -3,6 +3,15 @@ namespace BfresStudio;
 /// <summary>One rendered picture of the model by the game's own shaders: straight-alpha RGBA bytes, top row first, with the background transparent.</summary>
 public sealed record ShadedFrame(int Width, int Height, byte[] Rgba);
 
+/// <summary>What the Add Material window wants a picture of: a material of one of the game's models, either on that model as it is (<see cref="Target"/> null) or put on an object of the open model.</summary>
+/// <param name="Key">Names the picture: the same key is the same picture, so asking again every frame costs nothing and a different key replaces whatever has not started.</param>
+/// <param name="ModelPath">The game's model file the material is from (a full path).</param>
+/// <param name="Material">The material's name in that file.</param>
+/// <param name="Target">The open model, or null for the material on its own model.</param>
+/// <param name="TargetShape">The object of <paramref name="Target"/> that is drawn with the material.</param>
+/// <param name="Add">The edit that copies the material into the open model; the picture is made from a copy of the model with it applied, so the open model is never changed.</param>
+public sealed record CataloguePreviewRequest(string Key, string ModelPath, string Material, ModelDocument? Target, int TargetShape, AddMaterial? Add, int SkinCount = -1, IReadOnlyList<string>? Attributes = null);
+
 /// <summary>Whatever draws the Shaded render mode: the bridge to the game's renderer, which the app supplies.</summary>
 /// <remarks>
 /// It lives in Core so the renderer and the panels can use it without knowing the game libraries. <see cref="Render"/> returns the same <see cref="ShadedFrame"/> object while nothing
@@ -22,6 +31,9 @@ public interface IShadedProvider
     /// <summary>How far along the preparation is, from 0 to 1, or a negative number when it cannot say (the bar then just shows activity).</summary>
     float Progress { get; }
 
+    /// <summary>Lets go of everything the provider has open in the game cache folder, so the folder can be deleted. The model is prepared again the next time something is drawn.</summary>
+    void ReleaseCache();
+
     /// <summary>Tells the provider a different file was opened, or none.</summary>
     void DocumentChanged(ModelDocument? document);
 
@@ -39,4 +51,11 @@ public interface IShadedProvider
     /// preparation <see cref="Render"/> does, so it works while the viewport is in another render mode. The same <see cref="ShadedFrame"/> object comes back until the picture is redrawn.
     /// </remarks>
     ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape);
+
+    /// <summary>A picture of one model file of the game with only the named material drawn, for the Add Material window. It is made on a background thread of its own, so asking never waits: null comes back until the picture is there, and only the latest ask is kept, so quickly switching between materials costs nothing for the ones passed over.</summary>
+    /// <param name="modelPath">The model file (a full path in the game's romfs).</param>
+    ShadedFrame? CataloguePreview(CataloguePreviewRequest request);
+
+    /// <summary>What <see cref="CataloguePreview"/> is doing or why it has no picture ("Drawing...", "Not available for this game"), or an empty string.</summary>
+    string CatalogueNote { get; }
 }

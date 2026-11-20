@@ -32,21 +32,47 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
     private void AddRow(ModelDocument document)
     {
         ImGui.BeginDisabled(document.Editor is null);
-        if (ImGui.Button("Add Textures...")) state.RequestAddTexture();
+        if (Flow.Button("Add Textures...", first: true)) state.RequestAddTexture();
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Pick pictures to add to this file's textures, in the formats the game uses for their names.");
-        ImGui.SameLine();
-        if (ImGui.Button("Make Game Files...")) state.RequestExportTextures();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Turn picture files into the game's own texture files (TXTG or BNTX) in a folder.");
-        ImGui.SameLine();
-        bool high = state.HighQualityTextures;
-        if (ImGui.Checkbox("High quality", ref high)) state.HighQualityTextures = high;
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Make the texture in a better format than the game used for that kind of texture.");
+        ImGui.BeginDisabled(document.Editor is null);
+        if (Flow.Button("Add Game Files...")) state.RequestAddGameTextures();
+        ImGui.EndDisabled();
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Add textures from the game's own texture files (.bntx, .bntx.zs or .txtg), such as ones in its Tex or TexToGo folder. A BNTX is copied as it is; a TXTG is decoded and stored again in the format the game uses for its name.");
+        DeleteButton(document);
+        int quality = state.TextureQualitySteps;
+        // The slider and its label go beside the buttons when they fit, and take a line of their own when they do not; the bar shrinks to the room that is left after the label.
+        float label = ImGui.CalcTextSize("Quality").X + ImGui.GetStyle().ItemInnerSpacing.X;
+        Flow.Next(80f + label);
+        ImGui.SetNextItemWidth(MathF.Max(80f, MathF.Min(130f, ImGui.GetContentRegionAvail().X - label)));
+        if (ImGui.SliderInt("Quality", ref quality, TextureQuality.Lowest, TextureQuality.Highest, TextureQuality.Describe(quality))) state.TextureQualitySteps = TextureQuality.Clamp(quality);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("How the format of a new texture compares with the one the game uses for that kind of texture.\nHigher: a smaller ASTC block, BC7 for colour the game kept in BC1 or BC3 (sharper, bigger).\nLower: a larger ASTC block, BC1 for BC7 colour (smaller, blurrier).");
         ExportRow(document);
         ImGui.Dummy(new Vector2(0, 2));
     }
 
-    private static readonly string[] KindNames = ["PNG (as the game reads it)", "PNG (channels as stored)", "DDS (every mip, stored format)"];
+    // Removes the picked texture from the list and clears the material slots that name it. A texture of the game's Tex folder only loses its references here; the game's own files are never touched.
+    private void DeleteButton(ModelDocument document)
+    {
+        TextureInfo? picked = state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count ? document.Textures[state.SelectedTexture] : null;
+        int users = picked is null ? 0 : document.Models.SelectMany(m => m.Materials).Sum(m => m.Textures.Count(t => t.Texture == picked.Name));
+        string? why = document.Editor is null ? "This file cannot be edited." : picked is null ? "Pick a texture first." : null;
+        Flow.Next(Flow.ButtonWidth("Delete Selected"));
+        ImGui.BeginDisabled(why is not null);
+        if (ImGui.Button("Delete Selected") && picked is not null)
+        {
+            state.SelectedTexture = -1;
+            state.Edit(new DeleteTexture(picked.Name));
+        }
+
+        ImGui.EndDisabled();
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            ImGui.SetTooltip(why ?? (picked!.Shared
+                ? $"Remove {picked.Name} from the list and clear the {users} material slot{(users == 1 ? "" : "s")} that use it. The game's own file is not touched. Undo brings it back."
+                : $"Remove {picked.Name} from this file" + (users == 0 ? "." : $" and clear the {users} material slot{(users == 1 ? "" : "s")} that use it.") + " Undo brings it back."));
+    }
+
+    private bool _exportAll;
 
     // Writes this file's textures out as image files: the picked one or all of them.
     private void ExportRow(ModelDocument document)
@@ -54,17 +80,31 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         bool picked = state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count;
         bool carried = picked && !document.Textures[state.SelectedTexture].Shared;
         ImGui.BeginDisabled(document.Editor is null || !carried);
-        if (ImGui.Button("Export Selected...")) state.RequestExportImages(false);
+        if (Flow.Button("Export Selected...", first: true)) { _exportAll = false; ImGui.OpenPopup("export kind"); }
         ImGui.EndDisabled();
         if (picked && !carried && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This texture is in the game's Tex folder, not in this file; export it from there.");
-        ImGui.SameLine();
         ImGui.BeginDisabled(document.Editor is null || document.Textures.Count == 0);
-        if (ImGui.Button("Export All...")) state.RequestExportImages(true);
+        if (Flow.Button("Export All...")) { _exportAll = true; ImGui.OpenPopup("export kind"); }
         ImGui.EndDisabled();
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(220);
-        int kind = (int)state.ImageKind;
-        if (ImGui.Combo("##imagekind", ref kind, KindNames, KindNames.Length)) state.ImageKind = (ImageFileKind)kind;
+        ExportKinds();
+    }
+
+    // Which kind of image file to write, asked when an export button is pressed, with what each kind is for.
+    private void ExportKinds()
+    {
+        if (!PopupMenu.Begin("export kind", 320f)) return;
+        ImGui.TextDisabled(_exportAll ? "Export all textures as" : "Export the selected texture as");
+        ImGui.Separator();
+        if (PopupMenu.Item("PNG, as the game shows it", "An ordinary picture with the texture's channel selectors applied: open it in any image editor.")) Export(ImageFileKind.Png);
+        if (PopupMenu.Item("PNG, channels as stored", "The channels exactly as the file keeps them, so a packed map (roughness, occlusion and height in one) shows its raw channels.")) Export(ImageFileKind.PngStored);
+        if (PopupMenu.Item("DDS, every mip level", "Keeps the stored format and all mip levels, for tools that read DDS.")) Export(ImageFileKind.Dds);
+        PopupMenu.End();
+    }
+
+    private void Export(ImageFileKind kind)
+    {
+        state.ImageKind = kind;
+        state.RequestExportImages(_exportAll);
     }
 
     private void Grid(ModelDocument document)

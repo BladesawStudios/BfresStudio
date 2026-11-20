@@ -14,11 +14,13 @@ public static class ModelSaver
     public static void Save(ModelDocument document, string path, IEnumerable<string> romfsPaths)
     {
         if (document.Editor is not { } editor) throw new InvalidOperationException("This file cannot be written.");
+        if (GameFolders.IsVanilla(path)) throw new InvalidOperationException("That path is inside a game dump, which is never written. Save into a mod folder instead.");
         byte[] bytes = editor.Write();
         try { BfresFile.Read(bytes); }
         catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"The edited file could not be read back, so nothing was written: {e.Message}", e); }
         if (path.EndsWith(".zs", StringComparison.OrdinalIgnoreCase)) bytes = Compress(bytes, path, romfsPaths);
         else if (ModelFiles.IsMeshCodec(path)) bytes = PackMc(bytes, path);
+        else if (path.EndsWith(".sbfres", StringComparison.OrdinalIgnoreCase)) bytes = Yaz0Sharp.Yaz0.Compress(bytes);
 
         string backup = path + ".bak", temp = path + ".tmp";
         if (File.Exists(path) && !File.Exists(backup)) File.Copy(path, backup);

@@ -9,7 +9,7 @@ namespace BfresStudio.UI;
 /// When <see cref="StudioState.CustomTitleBar"/> is set the empty stretch between the menus and the window buttons is reported as the region that drags the window, and the buttons
 /// minimise, maximise or restore, and close it through the state.
 /// </remarks>
-public sealed class TopBar(StudioState state)
+public sealed class TopBar(StudioState state, uint logo)
 {
     private const string FileMenu = "file menu", EditMenu = "edit menu";
     private const float ButtonWidth = 46f;
@@ -29,10 +29,7 @@ public sealed class TopBar(StudioState state)
         ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);
         if (ImGui.Button("File")) ImGui.OpenPopup(FileMenu);
         ImGui.SetNextWindowPos(new Vector2(ImGui.GetItemRectMin().X, ImGui.GetItemRectMax().Y + 3f));
-        ImGui.SetNextWindowSizeConstraints(new Vector2(190, 0), new Vector2(float.MaxValue, float.MaxValue));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(4, 4));
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(6, 5));
-        if (ImGui.BeginPopup(FileMenu))
+        if (PopupMenu.Begin(FileMenu, 250f))
         {
             if (ImGui.MenuItem("Open...", "Ctrl+O")) state.RequestOpen();
             if (ImGui.MenuItem("Save", "Ctrl+S", false, state.Document?.Editor is not null && state.Dirty)) state.RequestSave();
@@ -45,27 +42,23 @@ public sealed class TopBar(StudioState state)
             if (ImGui.MenuItem("Preferences...", "Ctrl+,")) state.SettingsOpen = true;
             ImGui.Separator();
             if (ImGui.MenuItem("Quit", "Alt+F4")) quit = true;
-            ImGui.EndPopup();
+            PopupMenu.End();
         }
 
         ImGui.SameLine(0f, 2f);
         if (ImGui.Button("Edit")) ImGui.OpenPopup(EditMenu);
         float menuEnd = ImGui.GetItemRectMax().X - origin.X;
         ImGui.SetNextWindowPos(new Vector2(ImGui.GetItemRectMin().X, ImGui.GetItemRectMax().Y + 3f));
-        ImGui.SetNextWindowSizeConstraints(new Vector2(220, 0), new Vector2(float.MaxValue, float.MaxValue));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(4, 4));
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(6, 5));
-        if (ImGui.BeginPopup(EditMenu))
+        if (PopupMenu.Begin(EditMenu, 270f))
         {
             if (ImGui.MenuItem(state.UndoLabel is { } undo ? $"Undo {undo}" : "Undo", "Ctrl+Z", false, state.UndoLabel is not null)) state.Undo();
             if (ImGui.MenuItem(state.RedoLabel is { } redo ? $"Redo {redo}" : "Redo", "Ctrl+Shift+Z", false, state.RedoLabel is not null)) state.Redo();
             ImGui.Separator();
             string? target = DeleteSelection.Target(state);
             if (ImGui.MenuItem(target is null ? "Delete" : $"Delete {target}", "Delete", false, target is not null)) DeleteSelection.Run(state);
-            ImGui.EndPopup();
+            PopupMenu.End();
         }
 
-        ImGui.PopStyleVar(2);
         ImGui.PopStyleVar(2);
         ImGui.PopStyleColor();
         ImGui.PopStyleVar(2);
@@ -87,21 +80,12 @@ public sealed class TopBar(StudioState state)
         return quit;
     }
 
-    // A monogram: a bold white B on a rounded accent square, lit a little from the top left.
-    private static void Logo(ImDrawListPtr draw, Vector2 c)
+    // The application's icon, a little larger than the old badge so the cube reads.
+    private void Logo(ImDrawListPtr draw, Vector2 c)
     {
-        const float half = 10f;
-        Vector2 min = c - new Vector2(half), max = c + new Vector2(half);
-        draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.AccentActive), 5f);
-        draw.AddRectFilled(min, max - new Vector2(1f), ImGui.GetColorU32(Theme.Accent), 5f);
-        draw.AddRectFilledMultiColor(min + new Vector2(1f), max - new Vector2(2f), ImGui.GetColorU32(Theme.AccentHover with { W = 0.55f }), 0u, 0u, 0u);
-        ImFontPtr font = ImGui.GetFont();
-        const float size = 15f;
-        Vector2 text = font.CalcTextSizeA(size, float.MaxValue, 0f, "B"), at = c - text / 2f + new Vector2(0f, 0.5f);
-        uint white = ImGui.GetColorU32(Theme.TextBright);
-        // The face has one weight, so the letter is drawn twice, a little apart, to make it bold.
-        draw.AddText(font, size, at, white, "B");
-        draw.AddText(font, size, at + new Vector2(0.7f, 0f), white, "B");
+        const float half = 11f;
+        if (logo == 0) return;
+        draw.AddImage((IntPtr)logo, c - new Vector2(half), c + new Vector2(half));
     }
 
     private void CaptionButtons(ImDrawListPtr draw, Vector2 origin, float width, float height)

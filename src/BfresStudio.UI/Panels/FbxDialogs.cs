@@ -185,10 +185,10 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
 
     private void Settings()
     {
-        ImGui.SetNextItemWidth(220);
+        ImGui.SetNextItemWidth(Flow.Fit(220));
         ImGui.Combo("Turn", ref _turn, Turns, Turns.Length);
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(110);
+        ImGui.SetNextItemWidth(Flow.Fit(110));
         ImGui.InputFloat("Scale", ref _scale, 0f, 0f, "%.4g");
         if (_scale <= 0f) _scale = 1f;
         ImGui.SameLine();
@@ -226,7 +226,7 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
         if (_replace) ImGui.TextColored(new Vector4(1f, 0.8f, 0.4f, 1f), $"The model's {model.Shapes.Count} object(s) and {model.Skeleton.Count} bone(s) will be replaced by the file's {imported.Bones.Count} bone(s).");
         else if (!skin)
         {
-            ImGui.SetNextItemWidth(260);
+            ImGui.SetNextItemWidth(Flow.Fit(260));
             string[] bones = [.. model.Skeleton.Select(b => b.Name)];
             _rigidBone = Math.Clamp(_rigidBone, 0, Math.Max(bones.Length - 1, 0));
             ImGui.Combo("Meshes ride bone", ref _rigidBone, bones, bones.Length);
@@ -273,7 +273,7 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
         View("Current model", _before!, mode, tint, width, height, false);
         ImGui.SameLine(0f, gap);
         View("After import", _after!, mode, tint, width, height, true);
-        ImGui.SetNextItemWidth(170);
+        ImGui.SetNextItemWidth(Flow.Fit(170));
         ImGui.Combo("Show", ref _look, Looks, Looks.Length);
         ImGui.SameLine();
         ImGui.Checkbox("Bones", ref _showBones);
@@ -354,7 +354,7 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
             ImGui.SameLine();
             ImGui.Text(Props.Elide($"{mesh.Name}  ({mesh.Indices.Length / 3:N0} triangles)", 300f));
             ImGui.SameLine(380f);
-            ImGui.SetNextItemWidth(280);
+            ImGui.SetNextItemWidth(Flow.Fit(280));
             ImGui.Combo("##material", ref _material[i], materials, materials.Length);
             if (FbxImport.Problem(mesh, skin, model) is { } problem)
             {

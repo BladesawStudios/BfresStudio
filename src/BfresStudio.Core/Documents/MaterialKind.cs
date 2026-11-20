@@ -9,7 +9,8 @@ public sealed record MaterialKind(
     IReadOnlyDictionary<string, string> Options,
     IReadOnlyList<string> Samplers,
     IReadOnlyList<string> Attributes,
-    int Uses)
+    int Uses,
+    IReadOnlyDictionary<int, int> SkinCounts)
 {
     /// <summary>A line to find the kind by: its shading model and the options it sets.</summary>
     public string Summary => Options.Count == 0 ? ShadingModel : $"{ShadingModel}  ({string.Join(", ", Options.Select(o => $"{o.Key}={o.Value}").Take(4))}{(Options.Count > 4 ? ", ..." : "")})";
@@ -33,12 +34,17 @@ public sealed record MaterialCatalogue(IReadOnlyList<MaterialKind> Kinds, IReadO
         string name = Path.GetFileName(Files[entry.File]);
         foreach (string suffix in new[] { ".zs", ".mc" })
             if (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) name = name[..^suffix.Length];
+        if (name.EndsWith(".sbfres", StringComparison.OrdinalIgnoreCase)) return name[..^7];
         return name.EndsWith(".bfres", StringComparison.OrdinalIgnoreCase) ? name[..^6] : name;
     }
 }
 
 /// <summary>Points a texture slot of a material at the texture of that name.</summary>
 public sealed record SetMaterialTexture(int Model, int Material, int Slot, string Texture) : ModelEdit("Set Texture");
+
+/// <summary>Draws an object with another material of the same model.</summary>
+/// <remarks>SkinCount, when it is not -1, is the skin count the object is raised to for the material (<see cref="SkinFit"/>); Attributes are the vertex attributes the material reads, and those the object lacks and the studio can make (<see cref="VertexAttributes"/>) are added to it.</remarks>
+public sealed record SetShapeMaterial(int Model, int Shape, int Material, int SkinCount = -1, IReadOnlyList<string>? Attributes = null) : ModelEdit("Set Object Material");
 
 /// <summary>Adds a copy of a material of the game to a model: its shader, options, parameters, render state and texture names, under a new name.</summary>
 public sealed record AddMaterial(int Model, string File, string Key, string Name) : ModelEdit("Add Material");

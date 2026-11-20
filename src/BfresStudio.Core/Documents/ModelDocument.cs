@@ -38,7 +38,7 @@ public sealed record ModelData(string Name, IReadOnlyList<ShapeData> Shapes, IRe
 public sealed record BoneData(string Name, int Parent, Vector3 Position, Vector3 RotationDegrees, Vector3 Scale, Vector3 Head, bool Visible = true);
 
 /// <summary>One drawable piece: interleaved-free vertex arrays (three floats a position and a normal, two a uv) and triangle indices.</summary>
-public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, Vector3 Min, Vector3 Max, IReadOnlyList<string>? VertexAttributes = null, SkinData? Skin = null)
+public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, Vector3 Min, Vector3 Max, IReadOnlyList<string>? VertexAttributes = null, SkinData? Skin = null, int SkinCount = 0)
 {
     /// <summary>The names of the vertex attributes the shape carries (<c>_p0</c>, <c>_n0</c>, ...); empty when unknown.</summary>
     public IReadOnlyList<string> Attributes => VertexAttributes ?? [];
@@ -49,7 +49,10 @@ public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions
 /// <summary>What bones pull on a shape's vertices: <see cref="Influences"/> slots per vertex, each a skeleton bone index and a weight (unused slots weigh 0). A shape that rides one bone has one slot of weight 1.</summary>
 public sealed record SkinData(int Influences, int[] Bones, float[] Weights);
 
-public sealed record MaterialData(string Name, string ShaderArchive, string ShadingModel, IReadOnlyList<KeyValuePair<string, string>> Options, IReadOnlyList<MaterialTexture> Textures, int ParameterCount, int RenderInfoCount, bool Visible = true);
+public sealed record MaterialData(string Name, string ShaderArchive, string ShadingModel, IReadOnlyList<KeyValuePair<string, string>> Options, IReadOnlyList<MaterialTexture> Textures, int ParameterCount, int RenderInfoCount, bool Visible = true, AlphaClip? AlphaClip = null);
+
+/// <summary>A material's alpha test: a pixel is dropped unless its alpha passes <see cref="Function"/> (<c>never</c>, <c>less</c>, <c>equal</c>, <c>lequal</c>, <c>greater</c>, <c>notequal</c>, <c>gequal</c>, <c>always</c>) against <see cref="Reference"/>.</summary>
+public sealed record AlphaClip(string Function, float Reference);
 
 /// <summary>One texture a material uses: the shader's sampler name and the texture it is bound to.</summary>
 public sealed record MaterialTexture(string Sampler, string Texture);

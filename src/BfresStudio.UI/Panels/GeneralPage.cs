@@ -34,7 +34,7 @@ public sealed class GeneralPage(StudioState state)
         TextureGame? detected = GameProfiles.Detect(document);
         Props.Value("Game", state.Game is { } game ? $"{GameProfiles.Name(game)}{(state.Settings.GameOverride is null ? " (detected)" : " (set)")}" : "unknown");
         int choice = state.Settings.GameOverride is { } set ? (int)set + 1 : 0;
-        if (Props.Segmented("Game Profile", ref choice, ["Auto", "TotK", "OOT"])) state.Settings.GameOverride = choice == 0 ? null : (TextureGame)(choice - 1);
+        if (Props.Segmented("Game Profile", ref choice, ["Auto", "TotK", "OOT", "BotW"])) state.Settings.GameOverride = choice == 0 ? null : (TextureGame)(choice - 1);
         if (detected is null && state.Settings.GameOverride is null) Dim("Pick a game so new textures follow its habits.");
         Props.Value("Models", document.Models.Count.ToString());
         Props.Value("Shapes", document.ShapeCount.ToString());
@@ -62,6 +62,11 @@ public sealed class GeneralPage(StudioState state)
             Props.Value("Rotation", Triple(bone.RotationDegrees, "0.#"));
             Props.Value("Scale", Triple(bone.Scale, "0.###"));
             Props.Value("Head", Triple(bone.Head, "0.###"));
+            // The file's own bit, written on save and undone with Ctrl+Z; the eye of the outliner only hides the bone from the view.
+            bool visible = bone.Visible;
+            if (Props.Check("Visible", ref visible)) state.Edit(new SetBoneVisible(picked.Model, picked.Bone, visible));
+            bool inView = !state.ViewHiddenBones.Contains(picked);
+            if (Props.Check("Show In View", ref inView)) state.SetBonesHidden([picked], !inView);
         }
         else if (state.Selected is { } s)
         {
@@ -74,6 +79,15 @@ public sealed class GeneralPage(StudioState state)
             Props.Value("Triangles", (shape.Indices.Length / 3).ToString("N0"));
             Props.Value("Vertices", shape.VertexCount.ToString("N0"));
             Props.Value("Size", Triple(shape.Max - shape.Min, "0.##"));
+            // A shape has no visible bit of its own in the file: it is drawn when its material's bit is set, so this is the material's, and every shape that uses the material follows it.
+            if (shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count)
+            {
+                bool visible = model.Materials[shape.MaterialIndex].Visible;
+                if (Props.Check("Visible", ref visible)) state.SetMaterialHidden(s.Model, shape.MaterialIndex, !visible);
+            }
+
+            bool inView = !state.ViewHiddenShapes.Contains(s);
+            if (Props.Check("Show In View", ref inView)) state.SetShapesHidden([s], !inView);
         }
     }
 
@@ -118,7 +132,7 @@ public sealed class GeneralPage(StudioState state)
         if (Props.Slider("Occlusion", ref occlusion, 0f, 2f, "%.2f")) look.Occlusion = occlusion;
         if (Props.Slider("Skin Scatter", ref skin, 0f, 1f, "%.2f")) look.Subsurface = skin;
         ImGui.Dummy(new Vector2(0, 4));
-        ImGui.SetCursorPosX(Theme.LabelWidth + ImGui.GetCursorStartPos().X);
+        ImGui.SetCursorPosX(MathF.Min(Theme.LabelWidth, MathF.Max(0f, ImGui.GetContentRegionAvail().X - 90f - 8f)) + ImGui.GetCursorStartPos().X);
         if (ImGui.Button("Reset", new Vector2(90, 0))) look.Reset();
     }
 

@@ -23,7 +23,7 @@ public static class MaterialCatalogueBuilder
     {
         string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BfresStudio");
         string key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(romfs).ToLowerInvariant())))[..12];
-        return Path.Combine(folder, $"materials2-{key}.json");
+        return Path.Combine(folder, $"materials3-{key}.json");
     }
 
     /// <summary>The saved catalogue of this romfs, or null when there is none (or it cannot be read).</summary>
@@ -48,12 +48,25 @@ public static class MaterialCatalogueBuilder
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
+    /// <summary>The model files of a game's Model folder: Switch 2 models are zstd files, Tears of the Kingdom's are in the mesh codec and Breath of the Wild's are Yaz0 .sbfres files. Animation files and the texture files of a Breath of the Wild model carry no materials.</summary>
+    public static IEnumerable<string> ModelFilesOf(string folder) =>
+        Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly)
+            .Where(f =>
+            {
+                string name = Path.GetFileName(f);
+                if (name.Contains(".anim.", StringComparison.OrdinalIgnoreCase) || name.Contains(".Tex", StringComparison.Ordinal) && name.EndsWith(".sbfres", StringComparison.OrdinalIgnoreCase)) return false;
+                if (name.EndsWith("_Animation.sbfres", StringComparison.OrdinalIgnoreCase)) return false;
+                return name.EndsWith(".bfres.zs", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".bfres.mc", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".sbfres", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".bfres", StringComparison.OrdinalIgnoreCase);
+            })
+            .Order(StringComparer.Ordinal);
+
     private sealed class Tally
     {
         public string Archive = "", Model = "";
         public Dictionary<string, string> Options = [];
         public List<string> Samplers = [], Attributes = [];
         public int Uses;
+        public Dictionary<int, int> SkinCounts = [];
     }
 
     private readonly record struct Found(string Kind, string File, string Key, string Name);
@@ -63,9 +76,9 @@ public static class MaterialCatalogueBuilder
     {
         string folder = Path.Combine(romfs, ModelFolder);
         if (!Directory.Exists(folder)) return MaterialCatalogue.Empty;
-        // Switch 2 models are zstd files and Tears of the Kingdom's are in the mesh codec; animation files carry no materials.
-        string[] files = [.. Directory.GetFiles(folder, "*.bfres.*").Where(f => (f.EndsWith(".zs", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".mc", StringComparison.OrdinalIgnoreCase)) && !f.Contains(".anim.", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal)];
-        ZsDic dictionaries = ZsDic.FromRomfs(romfs);
+        string[] files = [.. ModelFilesOf(folder)];
+        // Only a game whose files are zstd (Ocarina of Time, Tears of the Kingdom's packs) has dictionaries; Breath of the Wild's models are Yaz0 or plain.
+        ZsDic? dictionaries = ModelFiles.HasDictionaries(romfs) ? ZsDic.FromRomfs(romfs) : null;
         ConcurrentDictionary<string, Tally> tallies = [];
         ConcurrentBag<Found> found = [];
         int done = 0;
@@ -76,13 +89,19 @@ public static class MaterialCatalogueBuilder
                 string relative = Path.GetRelativePath(romfs, path).Replace('\\', '/');
                 ResFile file = BfresFile.Read(ModelFiles.ReadModel(romfs, relative, dictionaries));
                 foreach (ResModel model in file.Models.Values)
-                    for (int i = 0; i < model.Materials.Count; i++) Collect(model.Materials.Keys[i], model.Materials.Values[i], relative, names, tallies, found);
+                {
+                    // The skin counts of the shapes drawn with each material: they say which shader variants the game has for its kind.
+                    List<int>[] skins = [.. Enumerable.Range(0, model.Materials.Count).Select(_ => new List<int>())];
+                    foreach (BfresSharp.Model.Geometry.Shape shape in model.Shapes.Values)
+                        if (shape.MaterialIndex >= 0 && shape.MaterialIndex < skins.Length) skins[shape.MaterialIndex].Add(shape.VertexSkinCount);
+                    for (int i = 0; i < model.Materials.Count; i++) Collect(model.Materials.Keys[i], model.Materials.Values[i], relative, names, tallies, found, skins[i]);
+                }
             }
             catch (Exception e) when (e is not OutOfMemoryException and not OperationCanceledException) { Interlocked.Increment(ref Skipped); }
             if (Interlocked.Increment(ref done) % 250 == 0) progress?.Report($"Reading materials: {done:N0} of {files.Length:N0} models");
         });
 
-        List<MaterialKind> kinds = [.. tallies.OrderBy(t => t.Value.Model, StringComparer.Ordinal).ThenBy(t => t.Key, StringComparer.Ordinal).Select(t => new MaterialKind(t.Key, t.Value.Archive, t.Value.Model, t.Value.Options, t.Value.Samplers, t.Value.Attributes, t.Value.Uses))];
+        List<MaterialKind> kinds = [.. tallies.OrderBy(t => t.Value.Model, StringComparer.Ordinal).ThenBy(t => t.Key, StringComparer.Ordinal).Select(t => new MaterialKind(t.Key, t.Value.Archive, t.Value.Model, t.Value.Options, t.Value.Samplers, t.Value.Attributes, t.Value.Uses, t.Value.SkinCounts))];
         Dictionary<string, int> kindIndex = kinds.Select((k, i) => (k.Id, i)).ToDictionary(k => k.Id, k => k.i);
         List<string> fileList = [.. files.Select(f => Path.GetRelativePath(romfs, f).Replace('\\', '/'))];
         Dictionary<string, int> fileIndex = fileList.Select((f, i) => (f, i)).ToDictionary(f => f.f, f => f.i);
@@ -90,7 +109,7 @@ public static class MaterialCatalogueBuilder
         return new MaterialCatalogue(kinds, fileList, entries);
     }
 
-    private static void Collect(string key, BfresSharp.Model.Material.Material material, string file, IReadOnlyDictionary<ulong, string>? names, ConcurrentDictionary<string, Tally> tallies, ConcurrentBag<Found> found)
+    private static void Collect(string key, BfresSharp.Model.Material.Material material, string file, IReadOnlyDictionary<ulong, string>? names, ConcurrentDictionary<string, Tally> tallies, ConcurrentBag<Found> found, List<int> skins)
     {
         BfresSharp.Model.Material.ShaderAssign assign = material.ShaderAssign;
         if (assign.ShaderArchiveName.Length == 0) return;
@@ -102,7 +121,11 @@ public static class MaterialCatalogueBuilder
         List<string> attributes = [.. assign.AttribAssigns.Keys.Select((k, i) => assign.AttribAssigns.Values[i] == BfresSharp.Model.Material.ShaderAssign.DefaultValue ? BfresImporter.Named(k, names) : assign.AttribAssigns.Values[i]).Distinct().Order(StringComparer.Ordinal)];
         string id = $"{assign.ShaderArchiveName}|{assign.ShadingModelName}|{string.Join(",", options.OrderBy(o => o.Key, StringComparer.Ordinal).Select(o => $"{o.Key}={o.Value}"))}|{string.Join(",", samplers)}|{string.Join(",", attributes)}";
         Tally tally = tallies.GetOrAdd(id, _ => new Tally { Archive = assign.ShaderArchiveName, Model = assign.ShadingModelName, Options = options, Samplers = samplers, Attributes = attributes });
-        lock (tally) tally.Uses++;
+        lock (tally)
+        {
+            tally.Uses++;
+            foreach (int skin in skins) tally.SkinCounts[skin] = tally.SkinCounts.GetValueOrDefault(skin) + 1;
+        }
         found.Add(new Found(id, file, key, BfresImporter.Named(material.Name, names)));
     }
 }
