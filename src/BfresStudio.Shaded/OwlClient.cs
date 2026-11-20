@@ -21,7 +21,7 @@ public sealed class OwlClient : IDisposable
     public static bool Available => File.Exists(Executable);
 
     /// <summary>Where the models and shader archives prepared from the user's romfs are kept.</summary>
-    public static string Cache => Path.Combine(GameCache.Folder, "owl");
+    public static string Cache => BfShaderSharp.RenderCache.Folder("owl");
 
     private static string F(float value) => value.ToString("R", CultureInfo.InvariantCulture);
 
