@@ -6,11 +6,15 @@ public sealed record ShadedFrame(int Width, int Height, byte[] Rgba);
 /// <summary>What the Add Material window wants a picture of: a material of one of the game's models, either on that model as it is (<see cref="Target"/> null) or put on an object of the open model.</summary>
 /// <param name="Key">Names the picture: the same key is the same picture, so asking again every frame costs nothing and a different key replaces whatever has not started.</param>
 /// <param name="ModelPath">The game's model file the material is from (a full path).</param>
-/// <param name="Material">The material's name in that file.</param>
+/// <param name="Material">The name of the material to see: in that file, or, with a target, in the copy of the open model once the edit is made.</param>
 /// <param name="Target">The open model, or null for the material on its own model.</param>
-/// <param name="TargetShape">The object of <paramref name="Target"/> that is drawn with the material.</param>
-/// <param name="Add">The edit that copies the material into the open model; the picture is made from a copy of the model with it applied, so the open model is never changed.</param>
-public sealed record CataloguePreviewRequest(string Key, string ModelPath, string Material, ModelDocument? Target, int TargetShape, AddMaterial? Add, int SkinCount = -1, IReadOnlyList<string>? Attributes = null);
+/// <param name="Placement">The edit that puts the material into the open model; the picture is made from a copy of the model with it applied, so the open model is never changed.</param>
+public sealed record CataloguePreviewRequest(string Key, string ModelPath, string Material, ModelDocument? Target = null, ModelEdit? Placement = null)
+{
+    /// <summary>The name a material added for a picture is given, which nothing in a model is called.</summary>
+    /// <remarks>A material that takes another's place keeps that one's name instead.</remarks>
+    public const string AddedName = "__preview";
+}
 
 /// <summary>Whatever draws the Shaded render mode: the bridge to the game's renderer, which the app supplies.</summary>
 /// <remarks>

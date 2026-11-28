@@ -14,7 +14,7 @@ namespace BfresStudio.Import;
 /// Dirty compares the top of the undo stack with the one that was there when the file was last written, so undoing back to the saved state is clean again and a new edit after an undo never looks clean.
 /// </para>
 /// </remarks>
-public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? readModel = null) : IModelEditor
+public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? readModel = null, IReadOnlyDictionary<ulong, string>? names = null) : IModelEditor
 {
     private sealed record Step(ModelEdit Edit, ModelDocument Before, ModelDocument After, Action Revert, Action Reapply);
 
@@ -80,6 +80,7 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
         AddGameTexture e => AddTextureTo(doc, e.Name, name => BntxSharp.BntxFile.Load(e.Bntx).Textures.FirstOrDefault(t => t.Name == name) ?? throw new InvalidOperationException($"\"{name}\" is not in that texture file.")),
         DeleteTexture e => DeleteTextureAt(doc, e),
         AddMaterial e => AddMaterialTo(doc, e),
+        ReplaceMaterialWith e => ReplaceMaterialOf(doc, e),
         SetMaterialTexture e => SetTexture(doc, e),
         SetShapeMaterial e => SetShapeMaterialOf(doc, e),
         Batch e => Several(doc, e),
@@ -317,76 +318,6 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
             if (key is null || external is null) return;
             if (emptied) file.ExternalFiles.Insert(Math.Min(at, file.ExternalFiles.Count), key, external, hash);
             external.Data = before;
-        }, reapply);
-    }
-
-    // The material is read from the game's model it was found in and put at the end of the model's materials under its new name. Its textures are named, not carried, so they resolve from the game as they did there.
-    private (ModelDocument, Action, Action) AddMaterialTo(ModelDocument doc, AddMaterial e)
-    {
-        ResModel model = ModelAt(e.Model);
-        string name = e.Name.Trim();
-        if (name.Length == 0) throw new InvalidOperationException("A material needs a name.");
-        if (model.Materials.ContainsKey(name)) throw new InvalidOperationException($"\"{name}\" is already used.");
-        byte[]? bytes = readModel?.Invoke(e.File) ?? throw new InvalidOperationException("The game's model files are needed to copy a material; add the romfs folder in Preferences.");
-        ResFile source = BfresFile.Read(bytes);
-        BfresSharp.Model.Material.Material? material = null;
-        foreach (ResModel candidate in source.Models.Values)
-            if (candidate.Materials.TryGetValue(e.Key, out BfresSharp.Model.Material.Material? found)) { material = found; break; }
-        if (material is null) throw new InvalidOperationException($"{e.Key} is no longer in {e.File}.");
-        material.Name = name;
-        material.Visible = true;
-        int index = model.Materials.Count;
-        if (_materialOrder.TryGetValue(e.Model, out List<int>? order)) order.Add(-1);
-        model.Materials.Insert(index, name, material);
-        return (With(doc, e.Model, m => m with { Materials = [.. m.Materials, BfresImporter.Material(material, null)] }), () =>
-        {
-            model.Materials.RemoveAt(index);
-            order?.RemoveAt(order.Count - 1);
-        }, () =>
-        {
-            model.Materials.Insert(index, name, material);
-            order?.Add(-1);
-        });
-    }
-
-    // The object is drawn with another material of the model; the file's shape holds the material by position.
-    private (ModelDocument, Action, Action) SetShapeMaterialOf(ModelDocument doc, SetShapeMaterial e)
-    {
-        ResModel model = ModelAt(e.Model);
-        if ((uint)e.Shape >= (uint)model.Shapes.Count) throw new InvalidOperationException("That object is not in the file.");
-        if ((uint)e.Material >= (uint)model.Materials.Count) throw new InvalidOperationException("That material is not in the file.");
-        BfresSharp.Model.Geometry.Shape shape = model.Shapes.Values[e.Shape];
-        int was = shape.MaterialIndex, now = e.Material;
-        if (was == now) throw new InvalidOperationException("The object already has that material.");
-        if (shape.VertexBufferIndex >= model.VertexBuffers.Count) throw new InvalidOperationException("The object has no vertex data.");
-        BfresSharp.Model.Geometry.VertexBuffer buffer = model.VertexBuffers[shape.VertexBufferIndex];
-        int skinWas = shape.VertexSkinCount, skinNow = e.SkinCount < 0 ? skinWas : e.SkinCount;
-        if (skinNow != skinWas && (skinNow < skinWas || skinNow > SkinFit.Ceiling(skinWas))) throw new InvalidOperationException($"An object with {skinWas} bones per vertex cannot be given {skinNow}.");
-        byte bufferSkinWas = buffer.VertexSkinCount;
-        List<(string Name, BfresSharp.Model.Geometry.VertexAttrib Attrib, BfresSharp.Model.Geometry.VertexStream Stream)> made = MakeAttributes(shape, buffer, e.Attributes ?? []);
-        Action reapply = () =>
-        {
-            shape.MaterialIndex = (ushort)now;
-            shape.VertexSkinCount = (byte)skinNow;
-            if (skinNow != skinWas) buffer.VertexSkinCount = (byte)skinNow;
-            foreach (var m in made)
-            {
-                buffer.Attributes.Add(m.Name, m.Attrib);
-                buffer.Streams.Add(m.Stream);
-            }
-        };
-        reapply();
-        string[] names = [.. buffer.Attributes.Keys];
-        return (With(doc, e.Model, m => m with { Shapes = [.. m.Shapes.Select((s, i) => i == e.Shape ? s with { MaterialIndex = now, SkinCount = skinNow, VertexAttributes = names } : s)] }), () =>
-        {
-            shape.MaterialIndex = (ushort)was;
-            shape.VertexSkinCount = (byte)skinWas;
-            buffer.VertexSkinCount = bufferSkinWas;
-            for (int i = made.Count - 1; i >= 0; i--)
-            {
-                buffer.Streams.Remove(made[i].Stream);
-                buffer.Attributes.Remove(made[i].Name);
-            }
         }, reapply);
     }
 

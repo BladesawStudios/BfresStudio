@@ -50,3 +50,7 @@ public sealed record SetShapeMaterial(int Model, int Shape, int Material, int Sk
 
 /// <summary>Adds a copy of a material of the game to a model: its shader, options, parameters, render state and texture names, under a new name.</summary>
 public sealed record AddMaterial(int Model, string File, string Key, string Name) : ModelEdit("Add Material");
+
+/// <summary>Puts a copy of a material of the game in the place of a model's material, under the name that one had.</summary>
+/// <remarks>The textures of the replaced material are bound to the samplers of the copy that take them (<see cref="TexturePort"/>). Every object that uses the material is given the vertex data in <see cref="Attributes"/> that it lacks, and raised to one of <see cref="SkinCounts"/> when its vertex layout allows (<see cref="SkinFit"/>).</remarks>
+public sealed record ReplaceMaterialWith(int Model, int Material, string File, string Key, IReadOnlyList<string>? Attributes = null, IReadOnlyList<int>? SkinCounts = null) : ModelEdit("Replace Material");

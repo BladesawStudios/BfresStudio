@@ -1,8 +1,58 @@
+using BfresSharp;
+using BfresSharp.Model;
+using BfresSharp.Model.Material;
+
 namespace BfresStudio.Import.Tests;
 
 public sealed class EditingTests
 {
     private static ModelDocument Quad() => BfresImporter.Read(BfresImporterTests.TexturedQuad(), "q.bfres");
+
+    // Another model's material, to copy from: it has a normal map of its own and an albedo sampler written without the underscore.
+    private static byte[] Source()
+    {
+        ResFile file = BfresFile.Read(BfresImporterTests.TexturedQuad());
+        Material material = new() { Name = "other", TextureRefs = ["other_normal", "other_albedo"] };
+        material.Samplers.Add("_n0", new Sampler());
+        material.Samplers.Add("a0", new Sampler());
+        file.Models.Values[0].Materials.Add("other", material);
+        return BfresFile.Write(file);
+    }
+
+    [Fact]
+    public void AReplacedMaterialKeepsItsNameAndTexturesAndUndoRestoresTheFileBytes()
+    {
+        ModelDocument document = BfresImporter.Read(BfresImporterTests.TexturedQuad(), "q.bfres", readExample: _ => Source());
+        IModelEditor editor = document.Editor!;
+        byte[] before = editor.Write();
+        ModelDocument replaced = editor.Apply(document, new ReplaceMaterialWith(0, 0, "o.bfres", "other", ["_p0", "_t0"]));
+        MaterialTexture[] ported = [new("_n0", "other_normal"), new("a0", "checker")];
+        MaterialData material = Assert.Single(replaced.Models[0].Materials);
+        Assert.Equal("mat", material.Name);
+        Assert.Equal(ported, material.Textures);
+        Assert.Contains("_t0", replaced.Models[0].Shapes[0].Attributes);
+        Assert.False(PreparedCoverage.Of(document).Covers(PreparedCoverage.Of(replaced)));
+        ModelDocument reread = BfresImporter.Read(editor.Write(), "q.bfres");
+        Assert.Equal("mat", reread.Models[0].Materials[0].Name);
+        Assert.Equal(ported, reread.Models[0].Materials[0].Textures);
+        Assert.Contains("_t0", reread.Models[0].Shapes[0].Attributes);
+        byte[] after = editor.Write();
+        Assert.Equal(document, editor.Undo());
+        Assert.Equal(before, editor.Write());
+        editor.Redo();
+        Assert.Equal(after, editor.Write());
+    }
+
+    [Fact]
+    public void AReplacementThatCannotBeReadChangesNothing()
+    {
+        ModelDocument document = BfresImporter.Read(BfresImporterTests.TexturedQuad(), "q.bfres", readExample: _ => Source());
+        byte[] before = document.Editor!.Write();
+        Assert.Throws<InvalidOperationException>(() => document.Editor!.Apply(document, new ReplaceMaterialWith(0, 0, "o.bfres", "missing")));
+        Assert.Throws<InvalidOperationException>(() => document.Editor!.Apply(document, new ReplaceMaterialWith(0, 3, "o.bfres", "other")));
+        Assert.Equal(before, document.Editor!.Write());
+        Assert.False(document.Editor!.Dirty);
+    }
 
     [Fact]
     public void HidingAMaterialAndABoneShowsInTheDocumentAndUndoesAndRedoes()

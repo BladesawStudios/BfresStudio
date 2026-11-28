@@ -91,11 +91,14 @@ public sealed class MaterialSearchTests
     {
         MaterialSearch search = new(Sample());
         // An object with no bones fits the kind the game has with none; one with three bones fits the kind that has two to four.
-        IReadOnlyList<MaterialMatch> rigid = search.Run("", 0, null, false);
+        IReadOnlyList<MaterialMatch> rigid = search.Run("", [0], null, false);
         Assert.Equal(3, rigid.Count);
         Assert.False(rigid[^1].Compatible);
-        Assert.Equal(2, search.Run("", 0, null, true).Count);
-        Assert.Equal([0], search.Run("", 3, null, true).Select(m => m.Entry));
-        Assert.Empty(search.Run("", 6, null, true));
+        Assert.Equal(2, search.Run("", [0], null, true).Count);
+        Assert.Equal([0], search.Run("", [3], null, true).Select(m => m.Entry));
+        Assert.Empty(search.Run("", [6], null, true));
+        // Meant for two objects, a material has to suit both.
+        Assert.Equal([0], search.Run("", [2, 3], null, true).Select(m => m.Entry));
+        Assert.Empty(search.Run("", [1, 3], null, true));
     }
 }

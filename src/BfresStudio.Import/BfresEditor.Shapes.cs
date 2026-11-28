@@ -203,6 +203,8 @@ public sealed partial class BfresEditor
     {
         List<(string, VertexAttrib, VertexStream)> made = [];
         int count = (int)buffer.VertexCount;
+        // An object with no vertices (the games keep some as placeholders) has nothing to give data to.
+        if (count == 0) return made;
         float[]? positions = null, normals = null, uvs = null, tangents = null;
         uint access = buffer.Streams.Count > 0 ? buffer.Streams[0].GpuAccessFlags : 0;
         void Load()

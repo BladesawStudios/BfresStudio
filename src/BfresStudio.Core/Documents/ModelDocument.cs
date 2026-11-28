@@ -49,7 +49,9 @@ public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions
 /// <summary>What bones pull on a shape's vertices: <see cref="Influences"/> slots per vertex, each a skeleton bone index and a weight (unused slots weigh 0). A shape that rides one bone has one slot of weight 1.</summary>
 public sealed record SkinData(int Influences, int[] Bones, float[] Weights);
 
-public sealed record MaterialData(string Name, string ShaderArchive, string ShadingModel, IReadOnlyList<KeyValuePair<string, string>> Options, IReadOnlyList<MaterialTexture> Textures, int ParameterCount, int RenderInfoCount, bool Visible = true, AlphaClip? AlphaClip = null);
+/// <summary>One material of a model: its shader, options and the textures bound to its samplers.</summary>
+/// <remarks><see cref="Source"/> names the game's material this one was copied from since the file was opened, and is null for the file's own, so that two materials alike in everything else listed here are still told apart.</remarks>
+public sealed record MaterialData(string Name, string ShaderArchive, string ShadingModel, IReadOnlyList<KeyValuePair<string, string>> Options, IReadOnlyList<MaterialTexture> Textures, int ParameterCount, int RenderInfoCount, bool Visible = true, AlphaClip? AlphaClip = null, string? Source = null);
 
 /// <summary>A material's alpha test: a pixel is dropped unless its alpha passes <see cref="Function"/> (<c>never</c>, <c>less</c>, <c>equal</c>, <c>lequal</c>, <c>greater</c>, <c>notequal</c>, <c>gequal</c>, <c>always</c>) against <see cref="Reference"/>.</summary>
 public sealed record AlphaClip(string Function, float Reference);

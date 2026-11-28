@@ -6,7 +6,7 @@ namespace BfresStudio.UI;
 
 /// <summary>The Materials tab: every material of the file as a grid of preview spheres to click, and the picked one's shader, options and textures.</summary>
 /// <remarks>
-/// Picking a shape in the outliner picks its material here. Each preview is a snapshot drawn with the game's shaders once and kept (a sphere, or the shapes that use the material), so it costs nothing per
+/// A right click on a thumbnail offers to replace the material. Picking a shape in the outliner picks its material here. Each preview is a snapshot drawn with the game's shaders once and kept (a sphere, or the shapes that use the material), so it costs nothing per
 /// frame. A texture row links to the Textures tab when the file carries a texture of that name.
 /// </remarks>
 public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
@@ -72,6 +72,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(side);
         bool clicked = ImGui.InvisibleButton($"##material{model}.{material}", new Vector2(side));
         bool hot = ImGui.IsItemHovered(), picked = state.SelectedMaterial is { } s && s.Model == model && s.Material == material;
+        Menu(model, material);
         draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Field), Theme.WidgetRounding);
         ShadedFrame? frame = state.Shaded?.MaterialPreview(model, material, state.PreviewShape);
         bool hidden = state.IsHidden(model, material);
@@ -87,6 +88,14 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         if (!clicked) return;
         if (onEye) state.SetMaterialHidden(model, material, !hidden);
         else state.SelectMaterial(new MaterialSelection(model, material));
+    }
+
+    // The menu of a right click on a thumbnail; the picker works on the first model of a file that can be edited, so the others have none.
+    private void Menu(int model, int material)
+    {
+        if (model != 0 || state.Document?.Editor is null || !PopupMenu.Begin($"materialMenu{material}", context: true)) return;
+        if (PopupMenu.Item("Replace...", "Put a material from the game in this one's place. Your textures stay on the samplers both have.")) _picker.OpenReplace(material);
+        PopupMenu.End();
     }
 
     private void Shader(MaterialData material)

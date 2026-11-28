@@ -11,7 +11,7 @@ public readonly record struct MaterialMatch(int Entry, int Score, bool Compatibl
 /// shader's description and the sampler names only. Materials a <see cref="SamplerFilter"/> does not accept are left out. Results are ordered compatible first, then by score, then by name; there is no limit on how many are returned.
 /// </para>
 /// <para>
-/// A material is compatible when the game has its kind with a skin count the object can be given (<see cref="SkinFit"/>: the same count or a higher one within the object's vertex layout), as Prism decides it. The vertex attributes its shader reads must be ones the object has or the studio can make for it (<see cref="VertexAttributes"/>). With nothing given nothing is known and every material counts as compatible.
+/// A material is compatible when, for every object it is meant for, the game has its kind with a skin count that object can be given (<see cref="SkinFit"/>: the same count or a higher one within the object's vertex layout), as Prism decides it. The vertex attributes its shader reads must be ones the objects all have or the studio can make (<see cref="VertexAttributes"/>). With nothing given nothing is known and every material counts as compatible.
 /// </para>
 /// </remarks>
 public sealed class MaterialSearch
@@ -49,13 +49,12 @@ public sealed class MaterialSearch
         }
     }
 
-    public IReadOnlyList<MaterialMatch> Run(string query, int? shapeSkin, IReadOnlyCollection<string>? shapeAttributes, bool onlyCompatible, SamplerFilter? textures = null)
+    public IReadOnlyList<MaterialMatch> Run(string query, IReadOnlyCollection<int>? shapeSkins, IReadOnlyCollection<string>? shapeAttributes, bool onlyCompatible, SamplerFilter? textures = null)
     {
         bool[]? accepted = textures is null or { IsEmpty: true } ? null : [.. _catalogue.SamplerSets.Select(textures.Accepts)];
         string[] words = query.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
         bool[] compatibleKind = new bool[_catalogue.Kinds.Count];
-        for (int k = 0; k < compatibleKind.Length; k++)
-            compatibleKind[k] = (shapeSkin is not { } skin || SkinFit.Target(_catalogue.Kinds[k].SkinCounts.Keys, skin) is not null) && (shapeAttributes is null || VertexAttributes.Satisfied(_catalogue.Kinds[k].Attributes, shapeAttributes));
+        for (int k = 0; k < compatibleKind.Length; k++) compatibleKind[k] = Compatible(_catalogue.Kinds[k], shapeSkins, shapeAttributes);
         List<MaterialMatch> found = [];
         for (int i = 0; i < _catalogue.Entries.Count; i++)
         {
@@ -75,6 +74,10 @@ public sealed class MaterialSearch
         });
         return found;
     }
+
+    /// <summary>Whether objects with these skin counts, all having these attributes, can be drawn with materials of a kind; what is null is not known and rules nothing out.</summary>
+    public static bool Compatible(MaterialKind kind, IReadOnlyCollection<int>? skins, IReadOnlyCollection<string>? attributes) =>
+        (skins is null || skins.All(skin => SkinFit.Target(kind.SkinCounts.Keys, skin) is not null)) && (attributes is null || VertexAttributes.Satisfied(kind.Attributes, attributes));
 
     /// <summary>The model names that match the words (those that begin with <c>@</c>, or any word against the model's name), with how many materials each has, for browsing by model.</summary>
     public IReadOnlyList<(string Model, int Materials)> Models(string query)

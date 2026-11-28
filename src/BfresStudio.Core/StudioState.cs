@@ -140,8 +140,12 @@ public sealed class StudioState
         Shaded?.DocumentEdited(next);
         RefreshHidden();
         Message = null;
-        DocumentEdited?.Invoke(shapesChanged || next.Textures.Count != previous.Textures.Count || !next.Models.Select(m => m.Materials.Count).SequenceEqual(previous.Models.Select(m => m.Materials.Count)));
+        // A material put in another's place changes no count, but what it draws with is new.
+        bool replaced = !Sources(next).SequenceEqual(Sources(previous));
+        DocumentEdited?.Invoke(shapesChanged || replaced || next.Textures.Count != previous.Textures.Count || !next.Models.Select(m => m.Materials.Count).SequenceEqual(previous.Models.Select(m => m.Materials.Count)));
     }
+
+    private static IEnumerable<string?> Sources(ModelDocument document) => document.Models.SelectMany(m => m.Materials).Select(m => m.Source);
 
     private void RefreshHidden()
     {
