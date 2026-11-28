@@ -38,8 +38,8 @@ public sealed record ModelData(string Name, IReadOnlyList<ShapeData> Shapes, IRe
 public sealed record BoneData(string Name, int Parent, Vector3 Position, Vector3 RotationDegrees, Vector3 Scale, Vector3 Head, bool Visible = true);
 
 /// <summary>One drawable piece: interleaved-free vertex arrays (three floats a position and a normal, two a uv) and triangle indices.</summary>
-/// <remarks><see cref="Uvs1"/> is the second set of texture coordinates, and null for a shape that has only the first.</remarks>
-public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, Vector3 Min, Vector3 Max, IReadOnlyList<string>? VertexAttributes = null, SkinData? Skin = null, int SkinCount = 0, float[]? Uvs1 = null)
+/// <remarks><see cref="Uvs1"/> is the second set of texture coordinates, and <see cref="Tangents"/> the xyz tangent vectors, both null when absent.</remarks>
+public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, Vector3 Min, Vector3 Max, IReadOnlyList<string>? VertexAttributes = null, SkinData? Skin = null, int SkinCount = 0, float[]? Uvs1 = null, float[]? Tangents = null)
 {
     /// <summary>The names of the vertex attributes the shape carries (<c>_p0</c>, <c>_n0</c>, ...); empty when unknown.</summary>
     public IReadOnlyList<string> Attributes => VertexAttributes ?? [];
@@ -53,10 +53,10 @@ public sealed record SkinData(int Influences, int[] Bones, float[] Weights);
 /// <summary>One material of a model: its shader, options and the textures bound to its samplers.</summary>
 /// <remarks>
 /// <see cref="Source"/> names the game's material this one was copied from since the file was opened, and is null for the file's own, so that two materials alike in everything else listed here are still told apart.
-/// <see cref="SamplerAssigns"/> pairs each of the shader's samplers with the material's sampler that fills it, and <see cref="Params"/> holds the material's one- and four-component float parameters, a single value in X, and its texture matrices as scale X, scale Y, shift X and shift Y.
+/// <see cref="SamplerAssigns"/> pairs each of the shader's samplers with the material's sampler that fills it, and <see cref="Params"/> holds the material's one- and four-component float parameters, a single value in X, and its texture matrices as scale X, scale Y, shift X and shift Y. <see cref="Turns"/> holds the turn of each texture matrix, in radians.
 /// </remarks>
 public sealed record MaterialData(string Name, string ShaderArchive, string ShadingModel, IReadOnlyList<KeyValuePair<string, string>> Options, IReadOnlyList<MaterialTexture> Textures, int ParameterCount, int RenderInfoCount, bool Visible = true, AlphaClip? AlphaClip = null, string? Source = null,
-    IReadOnlyList<KeyValuePair<string, string>>? SamplerAssigns = null, IReadOnlyList<KeyValuePair<string, Vector4>>? Params = null, MaterialBlend Blend = MaterialBlend.Opaque);
+    IReadOnlyList<KeyValuePair<string, string>>? SamplerAssigns = null, IReadOnlyList<KeyValuePair<string, Vector4>>? Params = null, MaterialBlend Blend = MaterialBlend.Opaque, IReadOnlyList<KeyValuePair<string, float>>? Turns = null);
 
 /// <summary>How a material's pixels are put over what is drawn behind them.</summary>
 /// <remarks><see cref="Alpha"/> mixes the two by the pixel's alpha, and <see cref="Additive"/> adds the pixel's light to what is there.</remarks>

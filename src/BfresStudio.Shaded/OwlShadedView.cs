@@ -153,7 +153,7 @@ public sealed class OwlShadedView : IShadedProvider, IDisposable
     {
         if (_document is null)
         {
-            _status = "Open a model to see it shaded.";
+            _status = "Open a model to see its decompiled view.";
             return false;
         }
 
@@ -167,7 +167,7 @@ public sealed class OwlShadedView : IShadedProvider, IDisposable
         ModelDocument document = _document!;
         if (Romfs() is not { } romfs)
         {
-            _status = "Add the game's romfs folder in Preferences > Game to use Shaded.";
+            _status = "Add the game's romfs folder in Preferences > Game to use the decompiled view.";
             return;
         }
 

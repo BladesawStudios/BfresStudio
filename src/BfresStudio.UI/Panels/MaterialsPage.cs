@@ -64,7 +64,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
             }
 
         if (state.Shaded is { Busy: true } shaded) GeneralPage.Dim(shaded.Activity);
-        else if (state.Shaded is null) GeneralPage.Dim("Shaded previews are not available.");
+        else if (state.Shaded is null) GeneralPage.Dim("Decompiled previews are not available.");
     }
 
     private void Tile(ImDrawListPtr draw, int model, int material, string name, float side)

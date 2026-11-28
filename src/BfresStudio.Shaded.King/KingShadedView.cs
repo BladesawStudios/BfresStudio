@@ -213,7 +213,7 @@ public sealed class KingShadedView : IShadedProvider, IDisposable
     {
         if (_document is null)
         {
-            _status = "Open a model to see it shaded.";
+            _status = "Open a model to see its decompiled view.";
             return false;
         }
 
@@ -228,7 +228,7 @@ public sealed class KingShadedView : IShadedProvider, IDisposable
         string? romfs = GameFolders.Find(document.Path) ?? _settings.RomfsPaths.FirstOrDefault(GameFolders.Is);
         if (romfs is null)
         {
-            _status = "Add the game's romfs folder in Preferences > Game to use Shaded.";
+            _status = "Add the game's romfs folder in Preferences > Game to use the decompiled view.";
             return;
         }
 

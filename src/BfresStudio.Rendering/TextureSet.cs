@@ -19,6 +19,9 @@ internal sealed unsafe class TextureSet(GL gl, ModelDocument document) : IDispos
     // The GL texture of the image with this name, or 0 when the set has none.
     public uint Handle(string name) => _byName.GetValueOrDefault(name);
 
+    // The decoded image behind a name, or null when the document has none.
+    public TextureImage? Image(string name) => _images.FirstOrDefault(i => i.Name == name);
+
     public bool Upload(TimeSpan budget)
     {
         long started = Stopwatch.GetTimestamp();

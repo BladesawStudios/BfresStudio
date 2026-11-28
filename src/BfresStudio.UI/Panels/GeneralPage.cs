@@ -117,7 +117,7 @@ public sealed class GeneralPage(StudioState state)
     private void Lighting()
     {
         ShadedSettings look = state.ShadedLook;
-        using Section section = Section.Begin("Shaded Lighting");
+        using Section section = Section.Begin("Decompiled Lighting");
         if (!section.Open) return;
         float azimuth = look.SunAzimuth, elevation = look.SunElevation, reflections = look.Reflections;
         float sun = look.SunStrength, key = look.KeyLight, exposure = look.Exposure, wet = look.Wetness, fog = look.FogDensity, occlusion = look.Occlusion, skin = look.Subsurface;

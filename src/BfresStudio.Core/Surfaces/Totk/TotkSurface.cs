@@ -4,100 +4,94 @@ namespace BfresStudio;
 
 /// <summary>Works out which texture and channel of a Tears of the Kingdom material feeds each part of its surface, from the shader options and sampler assignments the game goes by.</summary>
 /// <remarks>
-/// A colour option (<c>o_normal_color</c> and the like) from 0 to 7 names one of the shader's texture slots, and the material's sampler assignments say which of its samplers fills that slot. A channel option (10, 20, 30, 40) picks red, green, blue or alpha.
+/// A colour option (<c>o_normal_color</c> and the like) from 0 to 7 names one of the shader's texture slots, and a channel option picks a channel of it (<see cref="TotkSlots"/>).
 /// So a normal map's blue can be the specular mask of one material while an <c>_Spm</c> texture's red is that of another. A normal map is read for its red and green alone.
 /// A higher colour option is a value the shader computes; the reading then takes the sampler that usually holds that part (<c>_a0</c>, <c>_n0</c>, <c>_s0</c>, <c>_mt0</c>), or nothing.
-/// A material that emits glows with the texture its emission option names; a computed one glows with the <c>_e0</c> texture, tinted by <c>p_const_color0</c>, or by <c>p_const_color1</c> where the first is white or the value is 206. The values 201 to 203 are dark while <c>p_const_value0</c> is zero.
-/// A slot whose <c>o_textureN_texcoord</c> is 1 is laid on by the second texture coordinates. Only materials of the <c>material</c> shader archive are read.
+/// The material's own colours are read by <see cref="TotkColour"/>, its glow by <see cref="TotkGlow"/> and the spots of an eye by <see cref="TotkGlint"/>. Only materials of the <c>material</c> shader archive are read.
+/// A material whose <c>o_material_behave</c> is 100 is hair, one where it is 101 is skin, and one where it is 1 is metal all over unless <c>o_metal_color</c> says it has none.
+/// One that emits and whose <c>o_albedo_color</c> is 400, as the energy strings of constructs and the highlight layers of eyes are, shows what lies behind it, and is read as its glow alone, added to that.
+/// Where <c>o_enable_ao</c> is on and <c>o_ao_color</c> names a slot, that texture is the occlusion, which holds the lines painted into skin and cloth.
+/// Where <c>o_specular_hair</c> is 1 the shine has a grain, laid on the texture coordinates <c>o_texcoord_toon_spec_mapping</c> names (0 or 1) through the matrix <c>o_texcoord_toon_spec_srt</c> numbers.
 /// </remarks>
 public static class TotkSurface
 {
-    // The shader's texture slots in the order the colour options number them.
-    private static readonly string[] Slots = ["_a0", "_s0", "_n0", "_e0", "_t0", "_a1", "_s1", "_n1"];
-
     public static Surface? Read(MaterialData material)
     {
         if (material.ShaderArchive != "material") return null;
-        SurfaceMap? albedo = InSlot(material, material.Option("o_albedo_color", "0")) ?? (AlbedoPicker.Pick(material) is { } picked ? new SurfaceMap(picked) : null);
-        return new Surface(albedo, Normal(material), Specular(material), Metal(material), Opacity(material, albedo), Glow(material));
+        TotkSlots slots = new(material);
+        string code = material.Option("o_albedo_color", "0");
+        // 400 is what lies behind the surface, which only a glow can be laid over here.
+        if (code == "400" && TotkGlow.Emits(material))
+            return new Surface(null, null, null, null, null, TotkGlow.Read(material)) { Colour = Vector3.Zero, Blend = MaterialBlend.Additive };
+        SurfaceMap? texture = slots.Selected(code) ?? (AlbedoPicker.Pick(material) is { } picked ? new SurfaceMap(picked) : null);
+        bool allMetal = IsAllMetal(material);
+        // A colour that stands in for the albedo leaves the texture to the opacity alone.
+        Vector3? colour = TotkColour.Constant(material, code);
+        return new Surface(colour is null ? texture : null, Normal(material, slots), Specular(material, slots), allMetal ? null : Metal(material, slots), Opacity(material, slots, texture), TotkGlow.Read(material))
+        {
+            Colour = colour,
+            Dyes = TotkColour.Dyes(material, code),
+            AllMetal = allMetal,
+            Skin = IsSkin(material),
+            Hair = material.Option("o_material_behave", "0") == "100",
+            Grain = Grain(material),
+            Occlusion = Occlusion(material, slots),
+            Glint = TotkGlint.Read(material),
+        };
     }
 
-    private static SurfaceMap? Normal(MaterialData material)
+    internal static bool IsSkin(MaterialData material) => material.Option("o_material_behave", "0") == "101";
+
+    private static bool IsAllMetal(MaterialData material) => material.Option("o_material_behave", "0") == "1" && material.Option("o_metal_color", "402") is not ("0" or "402");
+
+    private static SurfaceMap? Normal(MaterialData material, TotkSlots slots)
     {
         if (material.Option("o_enable_normalmap", "1") is "0" or "False") return null;
         string code = material.Option("o_normal_color", "2");
-        return IsSlot(code) ? InSlot(material, code) : Bound(material, "_n0");
+        return TotkSlots.IsSlot(code) ? slots.Selected(code) : slots.Bound("_n0");
     }
 
-    private static SurfaceMap? Specular(MaterialData material)
+    private static SurfaceMap? Specular(MaterialData material, TotkSlots slots)
     {
         string code = material.Option("o_specmask_scaler", "0");
         if (code == "0") return null;
-        if (!IsSlot(code)) return Bound(material, "_s0");
-        return Channel(material.Option("o_specular_channel", "10")) is { } channel ? InSlot(material, code) is { } map ? map with { Channel = channel } : null : null;
+        if (!TotkSlots.IsSlot(code)) return slots.Bound("_s0");
+        return TotkSlots.Channel(material.Option("o_specular_channel", "10")) is { } channel && slots.Selected(code) is { } map ? map with { Channel = channel } : null;
+    }
+
+    // Read only where it is turned on and names a slot; the values the game computes for it are not.
+    private static SurfaceMap? Occlusion(MaterialData material, TotkSlots slots)
+    {
+        if (material.Option("o_enable_ao", "0") is not ("1" or "True")) return null;
+        return TotkSlots.Channel(material.Option("o_ao_channel", "10")) is { } channel && slots.Selected(material.Option("o_ao_color", "0")) is { } map ? map with { Channel = channel } : null;
+    }
+
+    // The other mappings take coordinates the game works out from the view, which are not drawn here.
+    private static SurfaceGrain? Grain(MaterialData material)
+    {
+        string mapping = material.Option("o_texcoord_toon_spec_mapping", "0"), matrix = $"p_tex_srt{material.Option("o_texcoord_toon_spec_srt", "")}";
+        if (material.Option("o_specular_hair", "0") != "1" || mapping is not ("0" or "1") || material.Param(matrix) is not { } value) return null;
+        // The game draws stripes, so only the matrix's first scale counts.
+        return new SurfaceGrain(mapping == "1" ? 1 : 0, value.X, material.Turn(matrix));
     }
 
     // 0 and 402 are constants. The game's programs for 3 sample no texture either, so it is treated like a computed value.
-    private static SurfaceMap? Metal(MaterialData material)
+    private static SurfaceMap? Metal(MaterialData material, TotkSlots slots)
     {
         string code = material.Option("o_metal_color", "402");
         if (code is "0" or "402") return null;
-        int? channel = Channel(material.Option("o_metal_channel", "10"));
-        if (code != "3" && IsSlot(code)) return channel is { } picked && InSlot(material, code) is { } map ? map with { Channel = picked } : null;
+        int? channel = TotkSlots.Channel(material.Option("o_metal_channel", "10"));
+        if (code != "3" && TotkSlots.IsSlot(code)) return channel is { } picked && slots.Selected(code) is { } map ? map with { Channel = picked } : null;
         // A computed metal reads a metal texture, or else the green of an _Spm where the material says the metal is in a green.
-        return Bound(material, "_mt0") ?? (channel == 1 && Bound(material, "_s0") is { } spm ? spm with { Channel = 1 } : null);
+        return slots.Bound("_mt0") ?? (channel == 1 && slots.Bound("_s0") is { } spm ? spm with { Channel = 1 } : null);
     }
 
-    // 402 is opaque; anything that does not name a bound slot is read from the albedo's alpha.
-    private static SurfaceMap? Opacity(MaterialData material, SurfaceMap? albedo)
+    // 402 is opaque; anything that does not name a bound slot is read from the albedo texture's alpha.
+    private static SurfaceMap? Opacity(MaterialData material, TotkSlots slots, SurfaceMap? albedo)
     {
         string code = material.Option("o_transparency_color", "0");
         if (code == "402") return null;
-        return InSlot(material, code) is { } map && Channel(material.Option("o_transparency_channel", "40")) is { } channel ? map with { Channel = channel } : albedo is null ? null : albedo with { Channel = 3 };
+        return slots.Selected(code) is { } map && TotkSlots.Channel(material.Option("o_transparency_channel", "40")) is { } channel ? map with { Channel = channel }
+            : albedo is null ? null : albedo with { Channel = 3 };
     }
-
-    // The formulas of the computed values differ between materials; nearly all of them tint the _e0 texture by one of the first two colours.
-    private static SurfaceGlow? Glow(MaterialData material)
-    {
-        if (material.Option("o_enable_emission", "0") is not ("1" or "True")) return null;
-        string code = material.Option("o_emission_color", "0");
-        if (IsSlot(code)) return InSlot(material, code) is { } direct ? new SurfaceGlow(direct, Vector3.One) : null;
-        // These three multiply their whole glow by the first value, which the game raises from zero while it plays.
-        if (code is "201" or "202" or "203" && material.Param("p_const_value0") is { X: 0 }) return null;
-        return Bound(material, "_e0") is { } map ? new SurfaceGlow(map, Tint(material, code)) : null;
-    }
-
-    // A tint brighter than white keeps its hue and is brought down to full strength.
-    private static Vector3 Tint(MaterialData material, string code)
-    {
-        Vector3 first = Color(material, "p_const_color0");
-        Vector3 tint = code == "206" || Vector3.Distance(first, Vector3.One) < 0.01f ? Color(material, "p_const_color1") : first;
-        return tint / MathF.Max(1, MathF.Max(tint.X, MathF.Max(tint.Y, tint.Z)));
-    }
-
-    private static Vector3 Color(MaterialData material, string name) => material.Param(name) is { } value ? new Vector3(value.X, value.Y, value.Z) : Vector3.One;
-
-    // 0 is what a channel option holds when nothing was chosen, and reads red.
-    private static int? Channel(string code) => code switch { "0" or "10" => 0, "20" => 1, "30" => 2, "40" => 3, _ => null };
-
-    private static bool IsSlot(string code) => code.Length == 1 && code[0] is >= '0' and <= '7';
-
-    private static SurfaceMap? InSlot(MaterialData material, string code)
-    {
-        if (!IsSlot(code)) return null;
-        int slot = code[0] - '0';
-        return material.TextureOf(Filling(material, slot)) is { } texture ? new SurfaceMap(texture, Uv: UvOf(material, slot)) : null;
-    }
-
-    // The texture of one of the material's samplers, laid on as the first slot it fills is.
-    private static SurfaceMap? Bound(MaterialData material, string sampler)
-    {
-        if (material.TextureOf(sampler) is not { } texture) return null;
-        int slot = Enumerable.Range(0, Slots.Length).FirstOrDefault(i => Filling(material, i) == sampler, -1);
-        return new SurfaceMap(texture, Uv: slot < 0 ? 0 : UvOf(material, slot));
-    }
-
-    private static string Filling(MaterialData material, int slot) => material.SamplerFor(Slots[slot]);
-
-    private static int UvOf(MaterialData material, int slot) => material.Option($"o_texture{slot}_texcoord", "0") == "1" ? 1 : 0;
 }

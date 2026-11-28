@@ -4,13 +4,13 @@ namespace BfresStudio.Rendering;
 
 /// <summary>The geometry of a document's shapes on the card: one vertex buffer and one index buffer holding them one after another.</summary>
 /// <remarks>
-/// A vertex is a position, a normal, a uv and a second uv, side by side, at attribute locations 0 to 3; a shape with one set of uvs has it twice. A shape's indices follow those of the shapes given before it and point at its own vertices.
+/// A vertex is a position, a normal, a uv, a second uv and a tangent, side by side, at attribute locations 0 to 4; a shape with one set of uvs has it twice, and one without tangents gets +X. A shape's indices follow those of the shapes given before it and point at its own vertices.
 /// It owns its buffers and is used from the GL thread only.
 /// </remarks>
 internal sealed unsafe class ModelMesh : IDisposable
 {
     // The floats of one vertex.
-    private const int Stride = 10;
+    private const int Stride = 13;
 
     private readonly GL _gl;
     private readonly uint _vao, _vbo, _ebo;
@@ -41,6 +41,7 @@ internal sealed unsafe class ModelMesh : IDisposable
         Attribute(1, 3, 3);
         Attribute(2, 2, 6);
         Attribute(3, 2, 8);
+        Attribute(4, 3, 10);
         gl.BindVertexArray(0);
     }
 
@@ -68,6 +69,8 @@ internal sealed unsafe class ModelMesh : IDisposable
             shape.Normals.AsSpan(v * 3, 3).CopyTo(one[3..]);
             shape.Uvs.AsSpan(v * 2, 2).CopyTo(one[6..]);
             (shape.Uvs1 ?? shape.Uvs).AsSpan(v * 2, 2).CopyTo(one[8..]);
+            if (shape.Tangents is { } tangents) tangents.AsSpan(v * 3, 3).CopyTo(one[10..]);
+            else (one[10], one[11], one[12]) = (1f, 0f, 0f);
         }
     }
 }

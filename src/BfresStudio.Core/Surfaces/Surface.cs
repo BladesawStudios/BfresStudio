@@ -20,6 +20,23 @@ public sealed record Surface(SurfaceMap? Albedo, SurfaceMap? Normal, SurfaceMap?
     // The colour of a surface with no albedo texture.
     public Vector3? Colour { get; init; }
 
+    // Colours the albedo is multiplied by, each laid over the ones before it.
+    public IReadOnlyList<SurfaceDye> Dyes { get; init; } = [];
+
+    // Metal all over, with no texture to say where.
+    public bool AllMetal { get; init; }
+
+    // Skin takes a tighter, fainter shine than other surfaces do.
+    public bool Skin { get; init; }
+
+    // Hair catches a highlight along its strands.
+    public bool Hair { get; init; }
+
+    // The fine grain the shine is broken into.
+    public SurfaceGrain? Grain { get; init; }
+
+    public SurfaceGlint? Glint { get; init; }
+
     public float? RoughnessValue { get; init; }
 
     public float? MetalValue { get; init; }
@@ -45,8 +62,35 @@ public sealed record SurfaceMap(string Texture, int Channel = 0, int Uv = 0)
 }
 
 /// <summary>What a surface gives off by itself: a texture and the colour it is multiplied by.</summary>
-/// <remarks>The tint holds linear values, none above 1.</remarks>
-public sealed record SurfaceGlow(SurfaceMap Map, Vector3 Tint);
+/// <remarks>The tint holds linear values, and where they are far above 1 the glow burns toward white. A mask, read from its channel, says where the glow is.</remarks>
+public sealed record SurfaceGlow(SurfaceMap Map, Vector3 Tint)
+{
+    public SurfaceMap? Mask { get; init; }
+}
+
+/// <summary>A colour the albedo is multiplied by where a mask says so, as a garment takes its dye.</summary>
+/// <remarks>With no mask the colour covers the whole surface. The mask is read from its channel, and the colour holds linear values, none above 1.</remarks>
+public sealed record SurfaceDye(Vector3 Colour, SurfaceMap? Mask = null);
+
+/// <summary>The fine grain that breaks a surface's shine into strokes, as pencil lines break up a wash: thin parallel stripes repeated across the shape.</summary>
+/// <remarks>
+/// <see cref="Uv"/> names the texture coordinates the stripes are laid on, as a <see cref="SurfaceMap"/>'s does. <see cref="Count"/> is how many of them lie across one unit of those coordinates, measured in the
+/// direction <see cref="Turn"/> points, in radians from their first axis toward their second.
+/// </remarks>
+public sealed record SurfaceGrain(int Uv, float Count, float Turn);
+
+/// <summary>The white spots an eye catches the light in.</summary>
+/// <remarks>
+/// The spots are measured on the first texture coordinates, taken from their middle, turned by <see cref="Turn"/> radians as a <see cref="SurfaceGrain"/> is and multiplied by twice <see cref="Spread"/>.
+/// <see cref="Strength"/> says how bright they are.
+/// </remarks>
+public sealed record SurfaceGlint(Vector2 Spread, float Turn, float Strength, SurfaceSpot First, SurfaceSpot? Second = null);
+
+/// <summary>One spot of a <see cref="SurfaceGlint"/>.</summary>
+/// <remarks>
+/// The larger <see cref="Scale"/> is, the smaller the spot. <see cref="Offset"/> divided by it is how far from the middle the spot lies: on the sun's side and above where positive, the other way where negative.
+/// </remarks>
+public sealed record SurfaceSpot(float Scale, float Offset);
 
 /// <summary>A second colour texture that covers the albedo where a mask says so, as an iris covers the white of an eye.</summary>
 /// <remarks>The mask is read from its channel.</remarks>

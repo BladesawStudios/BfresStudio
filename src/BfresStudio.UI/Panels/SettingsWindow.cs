@@ -136,7 +136,7 @@ public sealed class SettingsWindow(StudioState state)
         if (!section.Open) return;
         GeneralPage.Dim("Your game dumps: the romfs folder of each game you work with.");
         GeneralPage.Dim("Compressed files (.zs) are opened with their ZSTD dictionaries, tried path by path. A romfs found above an opened file is offered to you.");
-        GeneralPage.Dim("Shaded reads the game's shaders and textures from these folders. Nothing from the game is copied or shared.");
+        GeneralPage.Dim("The decompiled view reads the game's shaders and textures from these folders. Nothing from the game is copied or shared.");
         ImGui.Dummy(new Vector2(0, 4));
         string? remove = null;
         IReadOnlyList<string> sources = settings.RomfsPaths;
@@ -164,7 +164,7 @@ public sealed class SettingsWindow(StudioState state)
         ImGui.Dummy(new Vector2(0, 10));
         using Section cache = Section.Begin("Game Cache");
         if (!cache.Open) return;
-        GeneralPage.Dim("What Shaded prepares from your game files (shader archives, model packs, shared assets) is kept so a model opens faster the next time. It is made again whenever it is needed.");
+        GeneralPage.Dim("What the decompiled view prepares from your game files (shader archives, model packs, shared assets) is kept so a model opens faster the next time. It is made again whenever it is needed.");
         ImGui.Dummy(new Vector2(0, 4));
         GeneralPage.Dim($"Using {GameCache.Size() / 1048576.0:N1} MB in {GameCache.Folder}");
         ImGui.Dummy(new Vector2(0, 4));

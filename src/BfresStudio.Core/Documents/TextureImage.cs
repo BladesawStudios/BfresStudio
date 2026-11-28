@@ -21,4 +21,11 @@ public enum PixelEncoding
 
 /// <summary>A texture ready to upload: its size, encoding, every mip level from the largest down, and the four channel sources it was stored with.</summary>
 /// <remarks>Channels are packed one byte each, red's source in the low byte, numbered as BNTX numbers them: zero 0, one 1, red 2, green 3, blue 4, alpha 5.</remarks>
-public sealed record TextureImage(string Name, int Width, int Height, PixelEncoding Encoding, IReadOnlyList<byte[]> Levels, uint Channels);
+public sealed record TextureImage(string Name, int Width, int Height, PixelEncoding Encoding, IReadOnlyList<byte[]> Levels, uint Channels)
+{
+    // Set for a texture stored in one or two channels. Those have no sRGB form, so a colour read from one is in linear values.
+    public bool Linear { get; init; }
+
+    // Set where blue was worked out from red and green, as for a normal map: the 0 or 1 the file itself gives blue, which is what a colour read from the texture has.
+    public float? RebuiltBlue { get; init; }
+}

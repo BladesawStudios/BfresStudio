@@ -68,6 +68,17 @@ public sealed class TextureFormatTests
         }
     }
 
+    [Theory]
+    [InlineData("Mt_A_Nrm", "BC5", true, 1f)]
+    [InlineData("Mt_A_Spm", "BC5", true, null)]
+    [InlineData("Mt_A_Alb", "BC1", false, null)]
+    public void ASharedTextureSaysWhetherItsValuesAreLinearAndItsBlueRebuilt(string name, string family, bool linear, float? blue)
+    {
+        byte[] file = TextureExport.Txtg(Picked(TextureGame.Totk, name, new StoredFormat(family, false)), Ramp(Side), Side, Side);
+        TextureImage image = Assert.Single(TextureLoader.Load(new BfresSharp.Model.ResFile(), new HashSet<string> { name }, _ => file).Images);
+        Assert.Equal((linear, blue), (image.Linear, image.RebuiltBlue));
+    }
+
     private static (IModelEditor Editor, ModelDocument Added) WithTexture(string name)
     {
         ModelDocument document = BfresImporter.Read(BfresImporterTests.Triangle(default), "t.bfres");

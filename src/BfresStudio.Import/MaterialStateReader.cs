@@ -4,13 +4,17 @@ using BfresSharp.Model.Material;
 namespace BfresStudio.Import;
 
 /// <summary>Reads what a material says besides its textures and options: its shader parameters, and from its render info the alpha test and the blending.</summary>
-/// <remarks>Of the parameters the one- and four-component floats and the texture matrices are read. Only Switch files are read, so the values are little endian.</remarks>
+/// <remarks>Of the parameters the one- and four-component floats and the texture matrices are read, and of those matrices their turns apart. Only Switch files are read, so the values are little endian.</remarks>
 internal static class MaterialStateReader
 {
-    // A texture matrix is stored as its mode, scale X and Y, a rotation, and shift X and Y; the mode and the rotation are left out.
+    // A texture matrix is stored as its mode, scale X and Y, a rotation, and shift X and Y; the mode is left out, and the rotation is read by TurnsOf.
     public static List<KeyValuePair<string, Vector4>> ParamsOf(Material material, IReadOnlyDictionary<ulong, string>? names) =>
         [.. material.ShaderParams.Values.Where(p => p.Type is ShaderParamType.Float or ShaderParamType.Float4 or ShaderParamType.TexSrt or ShaderParamType.TexSrtEx)
             .Select(p => new KeyValuePair<string, Vector4>(BfresImporter.Named(p.Name, names), Packed(p.Type, ShaderParamValues.ReadFloats(material, p, bigEndian: false))))];
+
+    public static List<KeyValuePair<string, float>> TurnsOf(Material material, IReadOnlyDictionary<ulong, string>? names) =>
+        [.. material.ShaderParams.Values.Where(p => p.Type is ShaderParamType.TexSrt or ShaderParamType.TexSrtEx)
+            .Select(p => new KeyValuePair<string, float>(BfresImporter.Named(p.Name, names), ShaderParamValues.ReadFloats(material, p, bigEndian: false) is [_, _, _, var turn, ..] ? turn : 0))];
 
     // The material's alpha test from its render info (gsys_alpha_test_enable, _func and _value), or null when it has none turned on.
     public static AlphaClip? AlphaClipOf(Material material, IReadOnlyDictionary<ulong, string>? names)

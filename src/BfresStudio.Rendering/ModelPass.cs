@@ -10,8 +10,9 @@ namespace BfresStudio.Rendering;
 /// sides since the importer does not know a file's winding. Textured draws each material's picked albedo texture and falls back to clay colour for a material without one. Wireframe draws the
 /// edges of every triangle in one colour, with nothing hidden behind a face.
 /// In the textured mode a material of a game that has a shader of its own is drawn by <see cref="GameShading"/> instead, and one that shader finds see-through is drawn after all the others, over them.
+/// Where that shader has a sun that casts shadows, the <see cref="ShadowPass"/> first draws from it what is solid and shown.
 /// </remarks>
-public sealed unsafe class ModelPass : IDisposable
+public sealed class ModelPass : IDisposable
 {
     internal const string Vertex = """
         #version 430 core
@@ -19,70 +20,29 @@ public sealed unsafe class ModelPass : IDisposable
         layout(location = 1) in vec3 normal;
         layout(location = 2) in vec2 uv;
         layout(location = 3) in vec2 uv1;
+        layout(location = 4) in vec3 tangent;
         uniform mat4 viewProjection;
         out vec3 worldNormal;
         out vec3 worldPosition;
         out vec2 texCoord;
         out vec2 secondCoord;
+        out vec3 worldTangent;
         void main()
         {
             worldNormal = normal;
             worldPosition = position;
             texCoord = uv;
             secondCoord = uv1;
+            worldTangent = tangent;
             gl_Position = viewProjection * vec4(position, 1.0);
-        }
-        """;
-
-    private const string Fragment = """
-        in vec3 worldNormal;
-        in vec3 worldPosition;
-        in vec2 texCoord;
-        uniform vec3 eye;
-        uniform vec3 tint;
-        uniform float tintAmount;
-        uniform int mode;
-        uniform float hasTexture;
-        uniform int alphaFunction;
-        uniform float alphaReference;
-        uniform sampler2D albedo;
-        out vec4 color;
-        void main()
-        {
-            if (mode == 3)
-            {
-                color = vec4(1.0);
-                return;
-            }
-
-            if (mode == 2)
-            {
-                color = vec4(mix(vec3(0.80), tint, tintAmount), 1.0);
-                return;
-            }
-
-            vec3 n = normalize(worldNormal);
-            vec3 toEye = normalize(eye - worldPosition);
-            if (dot(n, toEye) < 0.0) n = -n;
-            float headlight = max(dot(n, toEye), 0.0);
-            float sky = n.y * 0.5 + 0.5;
-            vec3 ambient = mix(vec3(0.16, 0.15, 0.15), vec3(0.34, 0.35, 0.37), sky);
-            vec3 baseColor = clayColor;
-            if (mode == 1 && hasTexture > 0.5)
-            {
-                vec4 sampled = texture(albedo, texCoord);
-                baseColor = sampled.rgb;
-                if (!alphaPass(sampled.a, alphaFunction, alphaReference)) discard;
-            }
-            vec3 lit = baseColor * (ambient + headlight * 0.62);
-            color = vec4(mix(lit, tint * (0.35 + headlight * 0.75), tintAmount), 1.0);
         }
         """;
 
     private readonly GL _gl;
     private readonly ShaderProgram _program;
-    private readonly List<Piece> _pieces = [];
+    private readonly List<ModelPiece> _pieces = [];
     private readonly GameShading _shading;
+    private readonly ShadowPass _shadows;
     private TextureSet? _textures;
     private ModelMesh? _mesh;
     private TextureGame? _detected;
@@ -90,11 +50,10 @@ public sealed unsafe class ModelPass : IDisposable
     public ModelPass(GL gl)
     {
         _gl = gl;
-        _program = new ShaderProgram(gl, "model", Vertex, ShaderSource.Fragment(Fragment));
+        _program = new ShaderProgram(gl, "model", Vertex, ShaderSource.Fragment(ShaderSource.Read("Model.frag")));
         _shading = new GameShading(gl);
+        _shadows = new ShadowPass(gl);
     }
-
-    private readonly record struct Piece(int Model, int Shape, int Material, MaterialData? Data, int FirstIndex, int IndexCount, uint Texture, int AlphaFunction, float AlphaReference);
 
     public void Load(ModelDocument? document) => Load(document, null);
 
@@ -116,7 +75,7 @@ public sealed unsafe class ModelPass : IDisposable
             ModelData model = document.Models[m];
             MaterialData? material = shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count ? model.Materials[shape.MaterialIndex] : null;
             uint albedo = material is not null && AlbedoPicker.Pick(material) is { } name ? TextureHandle(name) : 0;
-            _pieces.Add(new Piece(m, s, shape.MaterialIndex, material, index, shape.Indices.Length, albedo, AlphaFunctionNumber(material?.AlphaClip), material?.AlphaClip?.Reference ?? 0f));
+            _pieces.Add(new ModelPiece(m, s, shape.MaterialIndex, material, index, shape.Indices.Length, shape.Min, shape.Max, albedo, AlphaFunctionNumber(material?.AlphaClip), material?.AlphaClip?.Reference ?? 0f));
             index += shape.Indices.Length;
         }
     }
@@ -136,27 +95,29 @@ public sealed unsafe class ModelPass : IDisposable
         _gl.DepthMask(true);
         _gl.Disable(EnableCap.CullFace);
         if (mode == RenderMode.Wireframe) _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Line);
-        _gl.ActiveTexture(TextureUnit.Texture0);
         _mesh!.Bind();
-        List<(Piece Piece, MaterialBlend Blend)> over = [];
-        foreach (Piece piece in _pieces)
+        TextureGame? followed = game ?? _detected;
+        ModelPiece[] shown = [.. _pieces.Where(p => IsShown(p, hidden, hiddenShapes))];
+        ShadowMap? shadow = mode == RenderMode.Textured ? Cast(shown, followed, materialTint) : null;
+        _program.Use();
+        _gl.ActiveTexture(TextureUnit.Texture0);
+        List<(ModelPiece Piece, MaterialBlend Blend)> over = [];
+        foreach (ModelPiece piece in shown)
         {
-            if (hidden.Contains(new MaterialSelection(piece.Model, piece.Material))) continue;
-            if (hiddenShapes is not null && hiddenShapes.Contains(new ShapeSelection(piece.Model, piece.Shape))) continue;
             bool isSelected = selected.Contains(new ShapeSelection(piece.Model, piece.Shape));
             Vector3? tint = mode == RenderMode.Wireframe ? null : materialTint?.Invoke(piece.Material);
             if (mode == RenderMode.Textured && tint is null && piece.Data is { } data)
             {
-                MaterialBlend blend = _shading.BlendOf(game ?? _detected, data, _textures!);
+                MaterialBlend blend = _shading.BindingOf(followed, data, _textures!)?.Blend ?? MaterialBlend.Opaque;
                 if (blend != MaterialBlend.Opaque)
                 {
                     over.Add((piece, blend));
                     continue;
                 }
 
-                if (_shading.Use(game ?? _detected, data, _textures!, viewProjection, eye, piece.AlphaFunction, piece.AlphaReference))
+                if (_shading.Use(followed, piece, _textures!, viewProjection, eye, shadow))
                 {
-                    DrawPiece(piece);
+                    piece.Draw(_gl);
                     continue;
                 }
             }
@@ -168,10 +129,10 @@ public sealed unsafe class ModelPass : IDisposable
             _program.Set("alphaFunction", piece.AlphaFunction);
             _program.Set("alphaReference", piece.AlphaReference);
             if (piece.Texture != 0) _gl.BindTexture(TextureTarget.Texture2D, piece.Texture);
-            DrawPiece(piece);
+            piece.Draw(_gl);
         }
 
-        DrawOver(over, game ?? _detected, viewProjection, eye);
+        DrawOver(over, followed, viewProjection, eye, shadow);
         _gl.BindVertexArray(0);
         _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
     }
@@ -186,9 +147,9 @@ public sealed unsafe class ModelPass : IDisposable
         _gl.Disable(EnableCap.DepthTest);
         _gl.Disable(EnableCap.CullFace);
         _mesh!.Bind();
-        foreach (Piece piece in _pieces)
-            if (selected.Contains(new ShapeSelection(piece.Model, piece.Shape)) && !hidden.Contains(new MaterialSelection(piece.Model, piece.Material)) && hiddenShapes?.Contains(new ShapeSelection(piece.Model, piece.Shape)) != true)
-                DrawPiece(piece);
+        foreach (ModelPiece piece in _pieces)
+            if (selected.Contains(new ShapeSelection(piece.Model, piece.Shape)) && IsShown(piece, hidden, hiddenShapes))
+                piece.Draw(_gl);
         _gl.BindVertexArray(0);
         _gl.Enable(EnableCap.DepthTest);
     }
@@ -200,11 +161,12 @@ public sealed unsafe class ModelPass : IDisposable
     {
         Release();
         _shading.Dispose();
+        _shadows.Dispose();
         _program.Dispose();
     }
 
     // See-through pieces hide nothing that is drawn after them, and leave the view's own alpha as it was.
-    private void DrawOver(IReadOnlyList<(Piece Piece, MaterialBlend Blend)> pieces, TextureGame? game, in Matrix4x4 viewProjection, Vector3 eye)
+    private void DrawOver(IReadOnlyList<(ModelPiece Piece, MaterialBlend Blend)> pieces, TextureGame? game, in Matrix4x4 viewProjection, Vector3 eye, ShadowMap? shadow)
     {
         if (pieces.Count == 0) return;
         _gl.Enable(EnableCap.Blend);
@@ -213,14 +175,31 @@ public sealed unsafe class ModelPass : IDisposable
         {
             BlendingFactor behind = blend == MaterialBlend.Additive ? BlendingFactor.One : BlendingFactor.OneMinusSrcAlpha;
             _gl.BlendFuncSeparate(BlendingFactor.SrcAlpha, behind, BlendingFactor.Zero, BlendingFactor.One);
-            if (_shading.Use(game, piece.Data!, _textures!, viewProjection, eye, piece.AlphaFunction, piece.AlphaReference)) DrawPiece(piece);
+            if (_shading.Use(game, piece, _textures!, viewProjection, eye, shadow)) piece.Draw(_gl);
         }
 
         _gl.DepthMask(true);
         _gl.Disable(EnableCap.Blend);
     }
 
-    private void DrawPiece(in Piece piece) => _gl.DrawElements(PrimitiveType.Triangles, (uint)piece.IndexCount, DrawElementsType.UnsignedInt, (void*)(piece.FirstIndex * sizeof(uint)));
+    private static bool IsShown(in ModelPiece piece, IReadOnlySet<MaterialSelection> hidden, IReadOnlySet<ShapeSelection>? hiddenShapes) =>
+        !hidden.Contains(new MaterialSelection(piece.Model, piece.Material)) && hiddenShapes?.Contains(new ShapeSelection(piece.Model, piece.Shape)) != true;
+
+    // The sun's picture of the solid pieces, where one of the pieces about to be drawn is shaded with shadows.
+    private ShadowMap? Cast(IReadOnlyList<ModelPiece> pieces, TextureGame? game, Func<int, Vector3?>? materialTint)
+    {
+        Vector3? sun = null;
+        List<ShadowCaster> casters = [];
+        foreach (ModelPiece piece in pieces)
+        {
+            if (piece.Data is not { } data || materialTint?.Invoke(piece.Material) is not null) continue;
+            if (_shading.BindingOf(game, data, _textures!) is not { Sun: { } toSun } binding) continue;
+            sun = toSun;
+            if (binding.Blend == MaterialBlend.Opaque) casters.Add(new ShadowCaster(piece, binding.Textures.FirstOrDefault(t => t.Part == "opacity")));
+        }
+
+        return sun is { } found ? _shadows.Draw(found, casters) : null;
+    }
 
     // 0 for a material with no alpha test; otherwise 1 to 8 for never, less, equal, lequal, greater, notequal, gequal, always.
     private static int AlphaFunctionNumber(AlphaClip? clip) => clip is null ? 0 : clip.Function switch

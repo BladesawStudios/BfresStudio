@@ -15,16 +15,17 @@ internal sealed class GameShading(GL gl) : IDisposable
 
     private readonly record struct Shader(string File, Func<Surface, TextureSet, ShadingBinding> Bind);
 
-    public bool Use(TextureGame? game, MaterialData material, TextureSet textures, in Matrix4x4 viewProjection, Vector3 eye, int alphaFunction, float alphaReference)
+    public bool Use(TextureGame? game, in ModelPiece piece, TextureSet textures, in Matrix4x4 viewProjection, Vector3 eye, ShadowMap? shadow)
     {
-        if (game is not { } known || Find(known, material, textures) is not { } binding || ShaderOf(known) is not { } shader) return false;
+        if (game is not { } known || piece.Data is not { } material || Find(known, material, textures) is not { } binding || ShaderOf(known) is not { } shader) return false;
         if (!_programs.TryGetValue(known, out ShaderProgram? program)) _programs[known] = program = new ShaderProgram(gl, shader.File, ModelPass.Vertex, ShaderSource.Fragment(ShaderSource.Read(shader.File)));
         program.Use();
         program.Set("viewProjection", viewProjection);
         program.Set("eye", eye);
-        program.Set("alphaFunction", alphaFunction);
-        program.Set("alphaReference", alphaReference);
+        program.Set("alphaFunction", piece.AlphaFunction);
+        program.Set("alphaReference", piece.AlphaReference);
         binding.Values(program);
+        if (binding.Sun is not null && shadow is { } cast) Shade(program, cast, binding.Textures.Count);
         // The last unit first, which leaves the first one active for the passes that follow.
         for (int unit = binding.Textures.Count - 1; unit >= 0; unit--)
         {
@@ -39,9 +40,8 @@ internal sealed class GameShading(GL gl) : IDisposable
         return true;
     }
 
-    // How the material goes over what is behind it when this draws it; opaque for one it does not draw.
-    public MaterialBlend BlendOf(TextureGame? game, MaterialData material, TextureSet textures) =>
-        game is { } known ? Find(known, material, textures)?.Blend ?? MaterialBlend.Opaque : MaterialBlend.Opaque;
+    // What this draws the material with, or null for a material or a game it does not draw.
+    public ShadingBinding? BindingOf(TextureGame? game, MaterialData material, TextureSet textures) => game is { } known ? Find(known, material, textures) : null;
 
     // The materials and textures read so far belong to the document that is being let go of.
     public void Forget() => _bindings.Clear();
@@ -51,6 +51,18 @@ internal sealed class GameShading(GL gl) : IDisposable
         Forget();
         foreach (ShaderProgram program in _programs.Values) program.Dispose();
         _programs.Clear();
+    }
+
+    // The shadow's picture takes the unit after the material's own.
+    private void Shade(ShaderProgram program, in ShadowMap shadow, int unit)
+    {
+        program.Set("toSun", shadow.ToSun);
+        program.Set("shadowFromWorld", shadow.FromWorld);
+        program.Set("shadowReach", shadow.Reach);
+        program.Set("shadowMap", unit);
+        gl.ActiveTexture(TextureUnit.Texture0 + unit);
+        gl.BindTexture(TextureTarget.Texture2D, shadow.Texture);
+        gl.ActiveTexture(TextureUnit.Texture0);
     }
 
     private static Shader? ShaderOf(TextureGame game) => game switch

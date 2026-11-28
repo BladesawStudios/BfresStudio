@@ -25,4 +25,7 @@ internal static class MaterialReading
         material.Textures.FirstOrDefault(t => t.Sampler == sampler && t.Texture.Length > 0 && !t.Texture.Equals("dummy", StringComparison.OrdinalIgnoreCase))?.Texture;
 
     public static Vector4? Param(this MaterialData material, string name) => material.Params?.Where(p => p.Key == name).Select(p => (Vector4?)p.Value).FirstOrDefault();
+
+    // The turn of a texture matrix in radians, none where the file says nothing of it.
+    public static float Turn(this MaterialData material, string name) => material.Turns?.FirstOrDefault(p => p.Key == name).Value ?? 0;
 }

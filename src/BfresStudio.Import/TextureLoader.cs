@@ -2,6 +2,7 @@ using BfShaderSharp.Errors;
 using BfShaderSharp.Pack.Records;
 using BfresSharp.Model;
 using BntxSharp;
+using TexSharp;
 using TxtgSharp;
 using OwlRenderingSharp.Content.Textures;
 
@@ -86,7 +87,14 @@ public static class TextureLoader
             for (int mip = 0; mip < file.MipCount; mip++) levels.Add(file.Render(0, mip));
             // Red, green, blue and alpha in the channel types the decoder gives an ordinary texture; the swizzle is already applied in the pixels.
             uint channels = 2u | 3u << 8 | 4u << 16 | 5u << 24;
-            return (info, new TextureImage(name, file.Width, file.Height, file.Format.IsSrgb() ? PixelEncoding.Rgba8Srgb : PixelEncoding.Rgba8, levels, channels));
+            ChannelMap map = file.GetChannelMap();
+            TextureImage image = new(name, file.Width, file.Height, file.Format.IsSrgb() ? PixelEncoding.Rgba8Srgb : PixelEncoding.Rgba8, levels, channels)
+            {
+                Linear = file.Format is TxtgFormat.Bc4Unorm or TxtgFormat.Bc5Unorm,
+                // The decoder rebuilds blue for exactly these.
+                RebuiltBlue = file.Format == TxtgFormat.Bc5Unorm && map.IsTangentNormal ? map.Blue == ChannelSource.One ? 1 : 0 : null,
+            };
+            return (info, image);
         }
         catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException or InvalidOperationException)
         {
@@ -112,7 +120,9 @@ public static class TextureLoader
             for (int i = 0; i < 4; i++) channels |= (uint)((byte)(texture.ChannelTypes.Length > i ? texture.ChannelTypes[i] : (ChannelType)(2 + i)) & 0xFF) << (8 * i);
             TextureRecord record = new(default, 0, (uint)texture.Format, texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount, TextureStorage.Linear, sizes, channels);
             DecodedTexture decoded = TextureDecoding.Decode(record, levels.GetBuffer().AsSpan(0, (int)levels.Length));
-            return new TextureImage(texture.Name, decoded.Width, decoded.Height, Enum.Parse<PixelEncoding>(decoded.Encoding.ToString()), decoded.Levels, decoded.Channels);
+            PixelEncoding encoding = Enum.Parse<PixelEncoding>(decoded.Encoding.ToString());
+            bool linear = encoding is PixelEncoding.Bc4 or PixelEncoding.Bc4Snorm or PixelEncoding.Bc5 or PixelEncoding.Bc5Snorm;
+            return new TextureImage(texture.Name, decoded.Width, decoded.Height, encoding, decoded.Levels, decoded.Channels) { Linear = linear };
         }
         catch (Exception e) when (e is BfShaderUnsupportedException or BfShaderFormatException or ArgumentException or InvalidDataException or IndexOutOfRangeException or NotSupportedException)
         {

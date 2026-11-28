@@ -195,8 +195,9 @@ public static class BfresImporter
         var positions = new float[count * 3];
         var normals = new float[count * 3];
         var uvs = new float[count * 2];
-        Attribute? second = Find(buffer, "_u1");
+        Attribute? second = Find(buffer, "_u1"), tangentAttr = Find(buffer, "_t0");
         float[]? uvs1 = second is null ? null : new float[count * 2];
+        float[]? tangents = tangentAttr is null ? null : new float[count * 3];
         Attribute? position = Find(buffer, "_p0"), normal = Find(buffer, "_n0"), uv = Find(buffer, "_u0"), index = Find(buffer, "_i0");
         Span<uint> words = stackalloc uint[4];
         Matrix4x4 own = shape.BoneIndex < world.Length ? world[shape.BoneIndex] : Matrix4x4.Identity;
@@ -206,6 +207,7 @@ public static class BfresImporter
             if (normal is { } n) { n.Read(v, words); Store(normals, v, 3, words); }
             if (uv is { } u) { u.Read(v, words); Store(uvs, v, 2, words); }
             if (second is { } u1) { u1.Read(v, words); Store(uvs1!, v, 2, words); }
+            if (tangentAttr is { } t) { t.Read(v, words); Store(tangents!, v, 3, words); }
             if (shape.VertexSkinCount > 1) continue;
             Matrix4x4 matrix = own;
             if (shape.VertexSkinCount == 1)
@@ -226,11 +228,17 @@ public static class BfresImporter
             if (turned != Vector3.Zero) turned = Vector3.Normalize(turned);
             (positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]) = (moved.X, moved.Y, moved.Z);
             (normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]) = (turned.X, turned.Y, turned.Z);
+            if (tangents is not null)
+            {
+                Vector3 tan = Vector3.TransformNormal(new Vector3(tangents[v * 3], tangents[v * 3 + 1], tangents[v * 3 + 2]), matrix);
+                if (tan != Vector3.Zero) tan = Vector3.Normalize(tan);
+                (tangents[v * 3], tangents[v * 3 + 1], tangents[v * 3 + 2]) = (tan.X, tan.Y, tan.Z);
+            }
         }
 
         uint[] indices = Indices(shape, count);
         (Vector3 min, Vector3 max) = Bounds(positions, indices);
-        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount, uvs1);
+        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount, uvs1, tangents);
     }
 
     // Smooth skin names up to four slots of the shape's bone list per vertex with weights; rigid skin one slot; an unskinned shape rides its own bone.
@@ -384,7 +392,7 @@ public static class BfresImporter
         for (int i = 0; i < material.TextureRefs.Count; i++)
             textures.Add(new MaterialTexture(i < material.Samplers.Count ? Named(material.Samplers.Keys[i], names) : $"#{i}", material.TextureRefs[i]));
         var assigns = assign.SamplerAssigns.Keys.Select(k => new KeyValuePair<string, string>(Named(k, names), Named(assign.SamplerAssigns[k], names))).ToList();
-        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count, material.Visible, MaterialStateReader.AlphaClipOf(material, names), SamplerAssigns: assigns, Params: MaterialStateReader.ParamsOf(material, names), Blend: MaterialStateReader.BlendOf(material, names));
+        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count, material.Visible, MaterialStateReader.AlphaClipOf(material, names), SamplerAssigns: assigns, Params: MaterialStateReader.ParamsOf(material, names), Blend: MaterialStateReader.BlendOf(material, names), Turns: MaterialStateReader.TurnsOf(material, names));
     }
 
     /// <summary>A name the file stores as a hash (0x and sixteen hex digits) shown by its name from the game's ExternalBinaryString table; any other name, or a hash the table lacks, is returned as it is.</summary>

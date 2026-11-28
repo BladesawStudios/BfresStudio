@@ -44,8 +44,8 @@ public sealed class ViewportHeader(StudioState state)
     {
         RenderMode.Wireframe => "Wireframe",
         RenderMode.Clay => "Clay: grey and lit",
-        RenderMode.Textured => "Textured (approximate): the material's textures under simple lighting",
-        _ => "Shaded: the game's own shaders",
+        RenderMode.Textured => "Approximated: the game's look, light on the graphics card",
+        _ => "Decompiled: the game's own shaders, the more accurate view and an expensive one",
     };
 
     // An icon button with a chevron that opens the overlay toggles under it.

@@ -47,6 +47,12 @@ public sealed class ShaderProgram : IDisposable
         if (at >= 0) _gl.Uniform3(at, value.X, value.Y, value.Z);
     }
 
+    public void Set(string name, Vector2 value)
+    {
+        int at = Location(name);
+        if (at >= 0) _gl.Uniform2(at, value.X, value.Y);
+    }
+
     public void Set(string name, int value)
     {
         int at = Location(name);
