@@ -10,7 +10,7 @@ namespace BfresStudio.Rendering;
 /// sides since the importer does not know a file's winding. Textured draws each material's picked albedo texture and falls back to clay colour for a material without one. Wireframe draws the
 /// edges of every triangle in one colour, with nothing hidden behind a face.
 /// In the textured mode a material of a game that has a shader of its own is drawn by <see cref="GameShading"/> instead, and one that shader finds see-through is drawn after all the others, over them.
-/// Where that shader has a sun that casts shadows, the <see cref="ShadowPass"/> first draws from it what is solid and shown.
+/// Where that shader has a sun, <see cref="SunPasses"/> first draws its view of what is solid and shown.
 /// </remarks>
 public sealed class ModelPass : IDisposable
 {
@@ -42,7 +42,7 @@ public sealed class ModelPass : IDisposable
     private readonly ShaderProgram _program;
     private readonly List<ModelPiece> _pieces = [];
     private readonly GameShading _shading;
-    private readonly ShadowPass _shadows;
+    private readonly SunPasses _sun;
     private TextureSet? _textures;
     private ModelMesh? _mesh;
     private TextureGame? _detected;
@@ -52,7 +52,7 @@ public sealed class ModelPass : IDisposable
         _gl = gl;
         _program = new ShaderProgram(gl, "model", Vertex, ShaderSource.Fragment(ShaderSource.Read("Model.frag")));
         _shading = new GameShading(gl);
-        _shadows = new ShadowPass(gl);
+        _sun = new SunPasses(gl);
     }
 
     public void Load(ModelDocument? document) => Load(document, null);
@@ -98,7 +98,9 @@ public sealed class ModelPass : IDisposable
         _mesh!.Bind();
         TextureGame? followed = game ?? _detected;
         ModelPiece[] shown = [.. _pieces.Where(p => IsShown(p, hidden, hiddenShapes))];
-        ShadowMap? shadow = mode == RenderMode.Textured ? Cast(shown, followed, materialTint) : null;
+        SunView? sun = mode == RenderMode.Textured ? LightFrom(shown, followed, materialTint, viewProjection, eye) : null;
+        // The sun's passes draw with vertices and a program of their own.
+        _mesh.Bind();
         _program.Use();
         _gl.ActiveTexture(TextureUnit.Texture0);
         List<(ModelPiece Piece, MaterialBlend Blend)> over = [];
@@ -115,7 +117,7 @@ public sealed class ModelPass : IDisposable
                     continue;
                 }
 
-                if (_shading.Use(followed, piece, _textures!, viewProjection, eye, shadow))
+                if (_shading.Use(followed, piece, _textures!, viewProjection, eye, sun))
                 {
                     piece.Draw(_gl);
                     continue;
@@ -132,7 +134,7 @@ public sealed class ModelPass : IDisposable
             piece.Draw(_gl);
         }
 
-        DrawOver(over, followed, viewProjection, eye, shadow);
+        DrawOver(over, followed, viewProjection, eye, sun);
         _gl.BindVertexArray(0);
         _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
     }
@@ -161,12 +163,12 @@ public sealed class ModelPass : IDisposable
     {
         Release();
         _shading.Dispose();
-        _shadows.Dispose();
+        _sun.Dispose();
         _program.Dispose();
     }
 
     // See-through pieces hide nothing that is drawn after them, and leave the view's own alpha as it was.
-    private void DrawOver(IReadOnlyList<(ModelPiece Piece, MaterialBlend Blend)> pieces, TextureGame? game, in Matrix4x4 viewProjection, Vector3 eye, ShadowMap? shadow)
+    private void DrawOver(IReadOnlyList<(ModelPiece Piece, MaterialBlend Blend)> pieces, TextureGame? game, in Matrix4x4 viewProjection, Vector3 eye, SunView? sun)
     {
         if (pieces.Count == 0) return;
         _gl.Enable(EnableCap.Blend);
@@ -175,7 +177,7 @@ public sealed class ModelPass : IDisposable
         {
             BlendingFactor behind = blend == MaterialBlend.Additive ? BlendingFactor.One : BlendingFactor.OneMinusSrcAlpha;
             _gl.BlendFuncSeparate(BlendingFactor.SrcAlpha, behind, BlendingFactor.Zero, BlendingFactor.One);
-            if (_shading.Use(game, piece, _textures!, viewProjection, eye, shadow)) piece.Draw(_gl);
+            if (_shading.Use(game, piece, _textures!, viewProjection, eye, sun)) piece.Draw(_gl);
         }
 
         _gl.DepthMask(true);
@@ -185,8 +187,8 @@ public sealed class ModelPass : IDisposable
     private static bool IsShown(in ModelPiece piece, IReadOnlySet<MaterialSelection> hidden, IReadOnlySet<ShapeSelection>? hiddenShapes) =>
         !hidden.Contains(new MaterialSelection(piece.Model, piece.Material)) && hiddenShapes?.Contains(new ShapeSelection(piece.Model, piece.Shape)) != true;
 
-    // The sun's picture of the solid pieces, where one of the pieces about to be drawn is shaded with shadows.
-    private ShadowMap? Cast(IReadOnlyList<ModelPiece> pieces, TextureGame? game, Func<int, Vector3?>? materialTint)
+    // The sun's view of the solid pieces, where one of the pieces about to be drawn is shaded by a sun.
+    private SunView? LightFrom(IReadOnlyList<ModelPiece> pieces, TextureGame? game, Func<int, Vector3?>? materialTint, in Matrix4x4 viewProjection, Vector3 eye)
     {
         Vector3? sun = null;
         List<ShadowCaster> casters = [];
@@ -198,7 +200,7 @@ public sealed class ModelPass : IDisposable
             if (binding.Blend == MaterialBlend.Opaque) casters.Add(new ShadowCaster(piece, binding.Textures.FirstOrDefault(t => t.Part == "opacity")));
         }
 
-        return sun is { } found ? _shadows.Draw(found, casters) : null;
+        return sun is { } found ? _sun.Draw(found, casters, viewProjection, eye) : null;
     }
 
     // 0 for a material with no alpha test; otherwise 1 to 8 for never, less, equal, lequal, greater, notequal, gequal, always.

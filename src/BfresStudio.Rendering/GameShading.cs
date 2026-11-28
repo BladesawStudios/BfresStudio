@@ -15,7 +15,7 @@ internal sealed class GameShading(GL gl) : IDisposable
 
     private readonly record struct Shader(string File, Func<Surface, TextureSet, ShadingBinding> Bind);
 
-    public bool Use(TextureGame? game, in ModelPiece piece, TextureSet textures, in Matrix4x4 viewProjection, Vector3 eye, ShadowMap? shadow)
+    public bool Use(TextureGame? game, in ModelPiece piece, TextureSet textures, in Matrix4x4 viewProjection, Vector3 eye, SunView? sun)
     {
         if (game is not { } known || piece.Data is not { } material || Find(known, material, textures) is not { } binding || ShaderOf(known) is not { } shader) return false;
         if (!_programs.TryGetValue(known, out ShaderProgram? program)) _programs[known] = program = new ShaderProgram(gl, shader.File, ModelPass.Vertex, ShaderSource.Fragment(ShaderSource.Read(shader.File)));
@@ -25,7 +25,7 @@ internal sealed class GameShading(GL gl) : IDisposable
         program.Set("alphaFunction", piece.AlphaFunction);
         program.Set("alphaReference", piece.AlphaReference);
         binding.Values(program);
-        if (binding.Sun is not null && shadow is { } cast) Shade(program, cast, binding.Textures.Count);
+        if (binding.Sun is not null && sun is { } view) Light(program, view, binding.Textures.Count);
         // The last unit first, which leaves the first one active for the passes that follow.
         for (int unit = binding.Textures.Count - 1; unit >= 0; unit--)
         {
@@ -53,15 +53,16 @@ internal sealed class GameShading(GL gl) : IDisposable
         _programs.Clear();
     }
 
-    // The shadow's picture takes the unit after the material's own.
-    private void Shade(ShaderProgram program, in ShadowMap shadow, int unit)
+    // The sun's two pictures take the units after the material's own.
+    private void Light(ShaderProgram program, in SunView sun, int unit)
     {
-        program.Set("toSun", shadow.ToSun);
-        program.Set("shadowFromWorld", shadow.FromWorld);
-        program.Set("shadowReach", shadow.Reach);
-        program.Set("shadowMap", unit);
+        program.Set("toSun", sun.ToSun);
+        program.Set("seenPositions", unit);
+        program.Set("sunLight", unit + 1);
         gl.ActiveTexture(TextureUnit.Texture0 + unit);
-        gl.BindTexture(TextureTarget.Texture2D, shadow.Texture);
+        gl.BindTexture(TextureTarget.Texture2D, sun.Positions);
+        gl.ActiveTexture(TextureUnit.Texture0 + unit + 1);
+        gl.BindTexture(TextureTarget.Texture2D, sun.Light);
         gl.ActiveTexture(TextureUnit.Texture0);
     }
 

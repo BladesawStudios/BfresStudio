@@ -9,10 +9,28 @@ internal readonly record struct ShadowMap(uint Texture, Vector3 ToSun, Matrix4x4
 
 /// <summary>A piece that casts a shadow, and the texture that says where it is see-through.</summary>
 /// <remarks>An opacity with no texture on the card leaves the piece solid.</remarks>
-internal readonly record struct ShadowCaster(ModelPiece Piece, ShadingTexture Opacity);
+internal readonly record struct ShadowCaster(ModelPiece Piece, ShadingTexture Opacity)
+{
+    // With a program in use that takes the opacity and the alpha test; leaves the first texture unit active.
+    public static void Draw(GL gl, ShaderProgram program, IReadOnlyList<ShadowCaster> casters)
+    {
+        program.Set("opacityMap", 0);
+        gl.ActiveTexture(TextureUnit.Texture0);
+        foreach (var (piece, opacity) in casters)
+        {
+            program.Set("opacityUv", opacity.Uv);
+            program.Set("opacityMask", opacity.Mask);
+            program.Set("opacityBase", opacity.Texture != 0 ? 0f : 1f);
+            program.Set("alphaFunction", piece.AlphaFunction);
+            program.Set("alphaReference", piece.AlphaReference);
+            gl.BindTexture(TextureTarget.Texture2D, opacity.Texture);
+            piece.Draw(gl);
+        }
+    }
+}
 
 /// <summary>Draws the <see cref="ShadowMap"/> of the pieces it is given, seen from the sun and fitted to the box around them.</summary>
-/// <remarks>The mesh of the pieces must be bound. <see cref="Draw"/> leaves the framebuffer and viewport as it found them, and the first texture unit active. It is used from the GL thread only.</remarks>
+/// <remarks>The mesh of the pieces must be bound. <see cref="Draw"/> leaves its own framebuffer bound, with the viewport its size, and the first texture unit active. It is used from the GL thread only.</remarks>
 internal sealed class ShadowPass(GL gl) : IDisposable
 {
     private const uint Side = 4096;
@@ -22,9 +40,6 @@ internal sealed class ShadowPass(GL gl) : IDisposable
     public ShadowMap Draw(Vector3 toSun, IReadOnlyList<ShadowCaster> casters)
     {
         _program ??= new ShaderProgram(gl, "shadow", ModelPass.Vertex, ShaderSource.Fragment(ShaderSource.Read("Shadow.frag")));
-        Span<int> view = stackalloc int[4];
-        gl.GetInteger(GLEnum.Viewport, view);
-        gl.GetInteger(GLEnum.DrawFramebufferBinding, out int before);
         if (_fbo == 0) Create();
         gl.BindFramebuffer(FramebufferTarget.Framebuffer, _fbo);
         gl.Viewport(0, 0, Side, Side);
@@ -33,21 +48,7 @@ internal sealed class ShadowPass(GL gl) : IDisposable
         var (fromWorld, radius) = Fit(toSun, casters);
         _program.Use();
         _program.Set("viewProjection", fromWorld);
-        _program.Set("opacityMap", 0);
-        gl.ActiveTexture(TextureUnit.Texture0);
-        foreach (var (piece, opacity) in casters)
-        {
-            _program.Set("opacityUv", opacity.Uv);
-            _program.Set("opacityMask", opacity.Mask);
-            _program.Set("opacityBase", opacity.Texture != 0 ? 0f : 1f);
-            _program.Set("alphaFunction", piece.AlphaFunction);
-            _program.Set("alphaReference", piece.AlphaReference);
-            gl.BindTexture(TextureTarget.Texture2D, opacity.Texture);
-            piece.Draw(gl);
-        }
-
-        gl.BindFramebuffer(FramebufferTarget.Framebuffer, (uint)before);
-        gl.Viewport(view[0], view[1], (uint)view[2], (uint)view[3]);
+        ShadowCaster.Draw(gl, _program, casters);
         return new ShadowMap(_texture, toSun, fromWorld, 4 * radius / Side);
     }
 

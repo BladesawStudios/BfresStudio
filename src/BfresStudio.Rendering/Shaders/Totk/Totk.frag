@@ -1,6 +1,6 @@
 // Tears of the Kingdom, approximated with the game's own sums: a still sun cut from shade where the shadows the model casts on itself say, ambient that changes down the screen, highlights in steps that follow the shine
-// mask and its grain, hair, metal and eyes each lit their own way, the lines painted into the occlusion, glow and the spots an eye catches the light in, all exposed far past white and rolled back into range the way the
-// game's picture is. The pale rim the game draws along outlines is left out.
+// mask and its grain, hair, metal and eyes each lit their own way, the lines painted into the occlusion, the dark edges and pale rims found by how the surfaces seen nearby step back, glow and the spots an eye catches
+// the light in, all exposed far past white and rolled back into range the way the game's picture is.
 
 in vec3 worldNormal;
 in vec3 worldPosition;
@@ -25,11 +25,10 @@ uniform sampler2D dye0Map;
 uniform sampler2D dye1Map;
 uniform sampler2D dye2Map;
 
-// The sun, and what it sees of the model.
+// The sun, where the surface seen in each pixel of the view is, and how much of the sun reaches it.
 uniform vec3 toSun;
-uniform sampler2DShadow shadowMap;
-uniform mat4 shadowFromWorld;
-uniform float shadowReach;
+uniform sampler2D seenPositions;
+uniform sampler2D sunLight;
 
 // 0 or 1: which set of uvs each texture is laid on by.
 uniform float albedoUv;
@@ -101,7 +100,7 @@ uniform vec2 glintSecond;
 out vec4 color;
 
 // The light as the game adds it up: the sun against an ambient that runs from the top of the screen to its bottom, and what the sum is multiplied by to be exposed.
-const float sunLight = 5.0;
+const float sunStrength = 5.0;
 const vec3 topAmbient = vec3(0.35);
 const vec3 bottomAmbient = vec3(0.3758, 0.3923, 0.3851);
 const float exposure = 4.72 / 5.5;
@@ -111,12 +110,8 @@ const float clayShare = 0.4;
 const float midSaturation = 1.17;
 const float endSaturation = 0.99;
 const float gradeSaturation = 1.175;
-// Where round a point the looks into the shadow map land, as shares of how far they reach.
-const vec2 shadowDisc[16] = vec2[16](
-    vec2(-0.942, -0.399), vec2(0.946, -0.769), vec2(-0.094, -0.929), vec2(0.345, 0.294), vec2(-0.916, 0.458), vec2(-0.815, -0.879), vec2(-0.383, 0.277), vec2(0.975, 0.756),
-    vec2(0.443, -0.975), vec2(0.537, -0.474), vec2(-0.265, -0.419), vec2(0.792, 0.191), vec2(-0.242, 0.997), vec2(-0.814, 0.914), vec2(0.200, 0.786), vec2(0.144, -0.141));
-// Where in a pixel the grain is looked at, so that stripes finer than the pixels average out as they do in the game's larger picture.
-const vec2 grainLooks[4] = vec2[4](vec2(-0.125, -0.375), vec2(0.375, -0.125), vec2(-0.375, 0.125), vec2(0.125, 0.375));
+// Where in a pixel the grain and the sun are looked at, so that what is finer than a pixel averages out as it does in the game's larger picture.
+const vec2 pixelLooks[4] = vec2[4](vec2(-0.125, -0.375), vec2(0.375, -0.125), vec2(-0.375, 0.125), vec2(0.125, 0.375));
 
 vec2 on(float set)
 {
@@ -181,27 +176,81 @@ float cut(float value, float at)
     return clamp((value - at) / max(fwidth(value), 0.00001) + 0.5, 0.0, 1.0);
 }
 
-// How much of the sun reaches the point past the other parts of the model: 1 where nothing stands between. The point is moved off the surface by a texel of the shadow map, further the more the sun grazes it, and looked
-// for at a disc of places three texels wide, spread over the few pixels round this one, which is what the game's smoothed picture of its shadows comes to.
-float sunReaches(vec3 position, vec3 normal)
+// The pixel of the view's pictures that shows this point's surface: this one, or, where an outline leaves it to another surface there, the neighbour whose surface is nearest.
+ivec2 seenAt(vec3 position)
 {
-    float texel = 0.5 * shadowReach;
-    float facing = dot(normal, toSun);
-    float grazing = 2.8 * pow(1.0 - clamp(abs(facing), 0.0, 1.0), 2.0);
-    vec3 moved = position + normal * texel + (normal - toSun * facing) * (texel * grazing) + toSun * 0.0015;
-    vec3 right = dFdx(position), down = dFdy(position);
-    vec2 reach = 3.0 / vec2(textureSize(shadowMap, 0));
-    float open = 0.0;
-    for (int i = 0; i < 32; i++)
-    {
-        float turn = float(i) * 2.39996;
-        vec2 beside = sqrt((float(i) + 0.5) / 32.0) * 3.0 * vec2(cos(turn), sin(turn));
-        vec3 at = (shadowFromWorld * vec4(moved + right * beside.x + down * beside.y, 1.0)).xyz * 0.5 + 0.5;
-        // The second sixteen looks take the disc turned half round.
-        vec2 disc = shadowDisc[i % 16] * (i < 16 ? 1.0 : -1.0);
-        open += texture(shadowMap, vec3(at.xy + disc * reach, at.z));
-    }
-    return open / 32.0;
+    ivec2 at = ivec2(gl_FragCoord.xy), best = at;
+    vec4 seen = texelFetch(seenPositions, at, 0);
+    float nearest = seen.w > 0.0 ? distance(seen.xyz, position) : 1e30;
+    if (nearest > 2.0 * length(fwidth(position)))
+        for (int i = 0; i < 4; i++)
+        {
+            ivec2 off = i < 2 ? ivec2(i * 2 - 1, 0) : ivec2(0, i * 2 - 5);
+            ivec2 beside = clamp(at + off, ivec2(0), textureSize(seenPositions, 0) - 1);
+            vec4 other = texelFetch(seenPositions, beside, 0);
+            if (other.w > 0.0 && distance(other.xyz, position) < nearest)
+            {
+                nearest = distance(other.xyz, position);
+                best = beside;
+            }
+        }
+    return best;
+}
+
+// 1 in the sun and 0 in shade, in one hard step. The view's picture of the sun is smooth, so the step is taken at four places in the pixel, which keeps its edge clean.
+float sunCut(ivec2 seen)
+{
+    vec2 size = vec2(textureSize(sunLight, 0));
+    vec2 centre = seen == ivec2(gl_FragCoord.xy) ? gl_FragCoord.xy : vec2(seen) + 0.5;
+    float sun = 0.0;
+    for (int i = 0; i < 4; i++) sun += 0.25 * clamp((texture(sunLight, (centre + pixelLooks[i]) / size).r - 0.35) * 8.0, 0.0, 1.0);
+    return sun;
+}
+
+// How steeply the surface seen some pixels away steps back from the one seen at a pixel, as the distance it lies further along the view for each unit it lies to the side. Nothing seen there is endlessly far back.
+// Both points come from the view's picture: at the edge of a triangle the shaded point itself can lie off the surface.
+float stepsBack(ivec2 from, vec3 toEye, vec2 away)
+{
+    // A look that goes anywhere at all lands at least a pixel off: the game's pictures are twice as fine.
+    vec2 reached = away / clamp(length(away), 0.000001, 1.0);
+    ivec2 at = clamp(from + ivec2(floor(reached + 0.5)), ivec2(0), textureSize(seenPositions, 0) - 1);
+    vec4 start = texelFetch(seenPositions, from, 0), seen = texelFetch(seenPositions, at, 0);
+    // A see-through or hair-thin piece may have no surface of its own in the picture to measure from.
+    if (start.w == 0.0) return 0.0;
+    if (seen.w == 0.0) return 1e6;
+    vec3 apart = seen.xyz - start.xyz;
+    float along = dot(apart, -toEye);
+    return along / max(length(apart + toEye * along), 0.000001);
+}
+
+// What the game reads from the surfaces round a point: whether it is held out of the dark edge, how much of the direct light it keeps, how much it is given back along an outline against the sun, and two pale rims,
+// one on the side toward the sun and a fainter one on the far side when looked at against the light.
+struct Outline { float held; float direct; float lift; float rim; float back; };
+
+// Distances across the view are in the game's pixels, nine hundred to its height.
+Outline outlines(ivec2 from, vec3 n, vec3 toEye, vec3 right, vec3 up, float nearness, float level, float reach)
+{
+    float pixel = float(textureSize(seenPositions, 0).y) / 900.0;
+    vec2 outward = vec2(dot(n, right), dot(n, up));
+    outward /= max(length(outward), 0.000001);
+    vec2 sunward = vec2(dot(toSun, right), dot(toSun, up));
+    sunward /= max(length(sunward), 0.000001);
+    float facing = clamp(dot(n, toEye), 0.0, 1.0);
+    float backlit = clamp(dot(-toEye, toSun), 0.0, 1.0);
+    float close = clamp(stepsBack(from, toEye, outward * (clamp(reach, 0.0, 1.0) * 2.0 * pixel)) * 0.083776, 0.0, 1.0);
+    float held = max(pow(facing, 0.2), 1.0 - close * close);
+    float struck = clamp(dot(n, toSun), 0.0, 1.0) + 0.3 * held - 0.4;
+    Outline o;
+    o.held = clamp((held - 0.75) * 16.0, 0.0, 1.0);
+    o.direct = clamp(o.held + clamp(struck * min(75.0 + 7.5 * nearness, 1.0 / max(fwidth(struck), 0.000001)), 0.0, 1.0), 0.0, 1.0);
+    float wide = clamp(stepsBack(from, toEye, outward * vec2(6.0, 1.2) * (min(reach, 2.0) * pixel)) * 0.01, 0.0, 1.0);
+    float against = clamp(dot(n, normalize(0.8 * toSun - toEye)) + 1.0, 0.0, 1.0);
+    o.lift = clamp(4.0 * reach, 0.0, 1.0) * clamp((against * wide * backlit - 0.4) * 75.0, 0.0, 1.0);
+    float lit = clamp(struck * 75.0, 0.0, 1.0) * clamp(5.0 * (1.0 - dot(toEye, toSun)), 0.0, 1.0);
+    o.rim = clamp(((1.0 - facing) * close * lit - 0.4) * 75.0, 0.0, 1.0) * clamp(level * 6.0, 0.0, 1.0);
+    float far = clamp(stepsBack(from, toEye, -sunward * (clamp(level, 0.0, 1.0) * 3.0 * pixel)) * 0.083776, 0.0, 1.0);
+    o.back = clamp(clamp((far - 0.5) * 40.0, 0.0, 1.0) * (1.0 - facing) * backlit * 8.0, 0.0, 1.0) * clamp(level * 2.0, 0.0, 1.0);
+    return o;
 }
 
 // The share of the sun the occlusion lets through: none up to half, all from about three quarters, in the game's few steps between. Each step is mixed over the one pixel it crosses.
@@ -222,11 +271,11 @@ float grained(float mask, float across)
 }
 
 // Off metal, the shine times a broad highlight and a glancing sheen is weakened with distance and cut into a faint step and a stronger one inside it, so strokes painted into the mask come out as lines.
-float shineSteps(vec3 n, vec3 toEye, float shine, float level)
+float shineSteps(vec3 n, vec3 toEye, float shine, float level, float held)
 {
     float facing = clamp(dot(n, toEye), 0.0, 1.0);
     float broad = max(dot(n, normalize(toSun + 0.3 * toEye)), 0.0);
-    float wide = min(pow(broad, shineSpread) + pow(facing, 8.0), 1.0);
+    float wide = min(pow(broad, shineSpread) + held * pow(facing, 8.0), 1.0);
     float soft = shine * shine * clamp(level * 1.2, 0.0, 1.0) * pow(1.0 - facing, shineFall) * wide;
     return 0.05 * clamp((soft - 0.01) * 50.0, 0.0, 1.0) + 0.12 * clamp((soft - 0.05) * 20.0, 0.0, 1.0);
 }
@@ -244,12 +293,12 @@ float strandHighlight(vec3 n, vec3 toEye)
 }
 
 // Hair takes two hard steps: a broad one that colours of any depth take, and one along the strands that fades out on pale colours.
-float hairSteps(vec3 n, vec3 toEye, vec3 base, float shine, float strands, float level)
+float hairSteps(vec3 n, vec3 toEye, vec3 base, float shine, float strands, float level, float held)
 {
     float facing = clamp(dot(n, toEye), 0.0, 1.0);
     float broad = max(dot(n, normalize(toSun + 0.3 * toEye)), 0.0);
     float near = clamp(level * 6.0, 0.0, 1.0);
-    float s = near * shine * shine * min(pow(broad, 6.0) + pow(facing, 8.0), 1.0);
+    float s = near * shine * shine * min(pow(broad, 6.0) + held * pow(facing, 8.0), 1.0);
     float high = max(base.r, max(base.g, base.b));
     float low = min(base.r, min(base.g, base.b));
     float pale = high > 0.0 ? low / high : 0.0;
@@ -312,6 +361,10 @@ void main()
     float nearness = length(upRow) * gl_FragCoord.w;
     float level = shineReach * nearness;
 
+    ivec2 seen = seenAt(worldPosition);
+    // An eyeball's edges are looked for much closer by.
+    Outline edge = outlines(seen, n, toEye, right, normalize(upRow), nearness, level, eyeball > 0.5 ? 0.25 * level : level);
+
     // Each look at the grain is cut into its own steps, and the steps are what is averaged.
     float across = dot(on(grainUv), grainAxis.xy) + grainAxis.z;
     vec2 slope = vec2(dFdx(across), dFdy(across));
@@ -319,25 +372,30 @@ void main()
     float spread = 0.0, gleam = 0.0;
     for (int i = 0; i < 4; i++)
     {
-        float shine = grained(mask, across + dot(slope, grainLooks[i]));
-        spread += 0.25 * (hair > 0.5 ? hairSteps(n, toEye, base, shine, strands, level) : shineSteps(n, toEye, shine, level));
+        float shine = grained(mask, across + dot(slope, pixelLooks[i]));
+        spread += 0.25 * (hair > 0.5 ? hairSteps(n, toEye, base, shine, strands, level, edge.held) : shineSteps(n, toEye, shine, level, edge.held));
         gleam += 0.25 * metalShine(n, toEye, right, normalize(upRow), shine);
     }
 
-    // Only the shadows the model casts tell sun from shade, in one hard step.
-    float sun = clamp((sunReaches(worldPosition, n) - 0.35) * 8.0, 0.0, 1.0);
+    // The pale rims brighten as a highlight does, and the fainter one joins a metal's gleam.
+    spread = clamp(clamp(spread + 0.4 * edge.rim, 0.0, 1.0) + 0.25 * edge.back, 0.0, 1.0);
+    gleam = clamp(gleam + 0.25 * edge.back, 0.0, 1.0);
+
+    // Only the shadows the model casts tell sun from shade.
+    float sun = sunCut(seen);
     float open = painted(dot(texture(occlusionMap, on(occlusionUv)), occlusionMask) + occlusionBase);
     vec4 placed = viewProjection * vec4(worldPosition, 1.0);
     vec3 ambient = mix(topAmbient, bottomAmbient, 0.5 - 0.5 * placed.y / placed.w);
     // Looking toward the sun, what is closed in takes a little less ambient.
     float against = clamp(5.0 * dot(-toEye, toSun), 0.0, 1.0);
     vec3 shade = ambient * (1.0 - against * (1.0 - min(open + 0.8, 1.0)));
-    vec3 direct = 0.8 * ambient + sun * (sunLight - 0.8 * ambient);
-    vec3 dielectric = brightened(base, spread) * (shade + open * direct);
-    vec3 metallic = base * (shade + (open + 3.0 * gleam) * direct);
+    vec3 direct = 0.8 * ambient + sun * (sunStrength - 0.8 * ambient);
+    float lifted = open * mix(edge.direct, 1.0, edge.lift);
+    vec3 dielectric = brightened(base, spread) * (shade + lifted * direct);
+    vec3 metallic = base * (shade + (open * edge.direct + 3.0 * gleam) * direct);
     vec3 lit = mix(dielectric, metallic, metal);
     // An eyeball is lit less the farther off it is, and takes nearly twice the ambient.
-    if (eyeball > 0.5) lit = base * (clamp(0.15 * nearness, 0.0, 1.0) * 0.6 + 0.4) * (1.8 * shade + open * direct);
+    if (eyeball > 0.5) lit = base * (clamp(0.15 * nearness, 0.0, 1.0) * 0.6 + 0.4) * (1.8 * shade + lifted * direct);
     vec3 total = lit * exposure + glow * glowTint;
 
     // Dropped last: the cel steps above take screen derivatives too.
