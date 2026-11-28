@@ -231,8 +231,9 @@ public sealed class TotkSurfaceTests
     [InlineData("o_specular_hair=402 o_texcoord_toon_spec_srt=3", null)]
     public void TheShineHasAGrainWhereItsCoordinatesAreTheShapesOwn(string options, int? uv)
     {
-        MaterialData material = Material("_a0=A_Alb", options: options) with { Params = [new("p_tex_srt3", new Vector4(180, 90, 0, 0))], Turns = [new("p_tex_srt3", 0.5f)] };
-        Assert.Equal(uv is { } set ? new SurfaceGrain(set, 180, 0.5f) : null, TotkSurface.Read(material)!.Grain);
+        MaterialData material = Material("_a0=A_Alb", options: options) with { Params = [new("p_tex_srt3", new Vector4(180, 90, 0.25f, 0))], Turns = [new("p_tex_srt3", 0.5f)] };
+        float start = 180 * (0.5f - 0.5f * MathF.Cos(0.5f) - 0.5f * MathF.Sin(0.5f) - 0.25f);
+        Assert.Equal(uv is { } set ? new SurfaceGrain(set, 180, 0.5f, start) : null, TotkSurface.Read(material)!.Grain);
     }
 
     // A person's eye has two spots, an animal's one.
@@ -264,6 +265,17 @@ public sealed class TotkSurfaceTests
     [InlineData("o_material_behave=100", true)]
     [InlineData("o_material_behave=2", false)]
     public void HairIsToldByItsBehaviour(string options, bool hair) => Assert.Equal(hair, TotkSurface.Read(Material("_a0=A_Alb", options: options))!.Hair);
+
+    [Theory]
+    [InlineData("o_material_behave=104", true)]
+    [InlineData("o_material_behave=2", false)]
+    public void AnEyeballIsToldByItsBehaviour(string options, bool eyeball) => Assert.Equal(eyeball, TotkSurface.Read(Material("_a0=A_Alb", options: options))!.Eyeball);
+
+    [Theory]
+    [InlineData("o_chara_size=3", 2f)]
+    [InlineData("o_chara_size=2", 1f)]
+    [InlineData("o_material_behave=2", 1f)]
+    public void TheShineReachesFurtherTheLargerTheCharacterSize(string options, float reach) => Assert.Equal(reach, TotkSurface.Read(Material("_a0=A_Alb", options: options))!.ShineReach);
 
     // Occlusion is read only where it is turned on and comes from a slot.
     [Theory]

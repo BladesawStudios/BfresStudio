@@ -31,7 +31,7 @@ internal static class TotkShading
         return new ShadingBinding([albedo, normal, specular, metal, opacity, glow, glowMask, occlusion, .. dyes], program =>
         {
             program.Set("hasAlbedo", albedo.Texture != 0 ? 1f : 0f);
-            program.Set("albedoGamma", colour is { Linear: true } ? 1f : 2.2f);
+            program.Set("albedoCurved", colour is { Linear: true } ? 0f : 1f);
             program.Set("albedoBlue", Blue(colour));
             program.Set("glowBlue", Blue(light));
             // Below zero says there is no colour, and the shader then shows clay.
@@ -50,6 +50,8 @@ internal static class TotkShading
             program.Set("shineSpread", surface.Skin ? 20f : 12f);
             program.Set("shineFall", surface.Skin ? 1f : 0.4f);
             program.Set("hair", surface.Hair ? 1f : 0f);
+            program.Set("eyeball", surface.Eyeball ? 1f : 0f);
+            program.Set("shineReach", surface.ShineReach);
             Grain(program, surface.Grain);
             Glint(program, surface.Glint);
             program.Set("glowTint", tint);
@@ -65,7 +67,8 @@ internal static class TotkShading
     private static void Grain(ShaderProgram program, SurfaceGrain? grain)
     {
         var (sin, cos) = MathF.SinCos(grain?.Turn ?? 0);
-        program.Set("grainAxis", new Vector3(cos, sin, 0) * (grain?.Count ?? 0));
+        float count = grain?.Count ?? 0;
+        program.Set("grainAxis", new Vector3(cos * count, sin * count, grain?.Start ?? 0));
         program.Set("grainUv", (float)(grain?.Uv ?? 0));
         program.Set("grainAmount", grain is null ? 0f : 1f);
     }

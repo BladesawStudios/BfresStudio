@@ -32,6 +32,12 @@ public sealed record Surface(SurfaceMap? Albedo, SurfaceMap? Normal, SurfaceMap?
     // Hair catches a highlight along its strands.
     public bool Hair { get; init; }
 
+    // An eyeball takes its light flatter than other surfaces, and dimmer from afar.
+    public bool Eyeball { get; init; }
+
+    // How far off the shine still shows, 1 being what most surfaces have.
+    public float ShineReach { get; init; } = 1;
+
     // The fine grain the shine is broken into.
     public SurfaceGrain? Grain { get; init; }
 
@@ -75,9 +81,9 @@ public sealed record SurfaceDye(Vector3 Colour, SurfaceMap? Mask = null);
 /// <summary>The fine grain that breaks a surface's shine into strokes, as pencil lines break up a wash: thin parallel stripes repeated across the shape.</summary>
 /// <remarks>
 /// <see cref="Uv"/> names the texture coordinates the stripes are laid on, as a <see cref="SurfaceMap"/>'s does. <see cref="Count"/> is how many of them lie across one unit of those coordinates, measured in the
-/// direction <see cref="Turn"/> points, in radians from their first axis toward their second.
+/// direction <see cref="Turn"/> points, in radians from their first axis toward their second. <see cref="Start"/> is how many stripes along the coordinates' origin lies.
 /// </remarks>
-public sealed record SurfaceGrain(int Uv, float Count, float Turn);
+public sealed record SurfaceGrain(int Uv, float Count, float Turn, float Start = 0);
 
 /// <summary>The white spots an eye catches the light in.</summary>
 /// <remarks>

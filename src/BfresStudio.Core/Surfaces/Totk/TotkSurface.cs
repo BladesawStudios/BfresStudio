@@ -8,10 +8,11 @@ namespace BfresStudio;
 /// So a normal map's blue can be the specular mask of one material while an <c>_Spm</c> texture's red is that of another. A normal map is read for its red and green alone.
 /// A higher colour option is a value the shader computes; the reading then takes the sampler that usually holds that part (<c>_a0</c>, <c>_n0</c>, <c>_s0</c>, <c>_mt0</c>), or nothing.
 /// The material's own colours are read by <see cref="TotkColour"/>, its glow by <see cref="TotkGlow"/> and the spots of an eye by <see cref="TotkGlint"/>. Only materials of the <c>material</c> shader archive are read.
-/// A material whose <c>o_material_behave</c> is 100 is hair, one where it is 101 is skin, and one where it is 1 is metal all over unless <c>o_metal_color</c> says it has none.
+/// A material whose <c>o_material_behave</c> is 100 is hair, one where it is 101 is skin, one where it is 104 is an eyeball, and one where it is 1 is metal all over unless <c>o_metal_color</c> says it has none.
+/// Each step of <c>o_chara_size</c> above 2 doubles how far off the shine shows, and each step below halves it.
 /// One that emits and whose <c>o_albedo_color</c> is 400, as the energy strings of constructs and the highlight layers of eyes are, shows what lies behind it, and is read as its glow alone, added to that.
 /// Where <c>o_enable_ao</c> is on and <c>o_ao_color</c> names a slot, that texture is the occlusion, which holds the lines painted into skin and cloth.
-/// Where <c>o_specular_hair</c> is 1 the shine has a grain, laid on the texture coordinates <c>o_texcoord_toon_spec_mapping</c> names (0 or 1) through the matrix <c>o_texcoord_toon_spec_srt</c> numbers.
+/// Where <c>o_specular_hair</c> is 1 the shine has a grain, laid on the texture coordinates <c>o_texcoord_toon_spec_mapping</c> names (0 or 1) through the matrix <c>o_texcoord_toon_spec_srt</c> numbers, of which the first scale, the turn and the first shift place the stripes.
 /// </remarks>
 public static class TotkSurface
 {
@@ -34,6 +35,8 @@ public static class TotkSurface
             AllMetal = allMetal,
             Skin = IsSkin(material),
             Hair = material.Option("o_material_behave", "0") == "100",
+            Eyeball = material.Option("o_material_behave", "0") == "104",
+            ShineReach = ShineReach(material),
             Grain = Grain(material),
             Occlusion = Occlusion(material, slots),
             Glint = TotkGlint.Read(material),
@@ -41,6 +44,9 @@ public static class TotkSurface
     }
 
     internal static bool IsSkin(MaterialData material) => material.Option("o_material_behave", "0") == "101";
+
+    // Each step of the character size doubles it, from the 2 of materials that say nothing.
+    private static float ShineReach(MaterialData material) => int.TryParse(material.Option("o_chara_size", "2"), out int size) ? MathF.Pow(2, size - 2) : 1;
 
     private static bool IsAllMetal(MaterialData material) => material.Option("o_material_behave", "0") == "1" && material.Option("o_metal_color", "402") is not ("0" or "402");
 
@@ -71,8 +77,9 @@ public static class TotkSurface
     {
         string mapping = material.Option("o_texcoord_toon_spec_mapping", "0"), matrix = $"p_tex_srt{material.Option("o_texcoord_toon_spec_srt", "")}";
         if (material.Option("o_specular_hair", "0") != "1" || mapping is not ("0" or "1") || material.Param(matrix) is not { } value) return null;
-        // The game draws stripes, so only the matrix's first scale counts.
-        return new SurfaceGrain(mapping == "1" ? 1 : 0, value.X, material.Turn(matrix));
+        // The game draws stripes, so only the first row of the matrix counts: its scale and shift, about the middle of the coordinates.
+        var (sin, cos) = MathF.SinCos(material.Turn(matrix));
+        return new SurfaceGrain(mapping == "1" ? 1 : 0, value.X, material.Turn(matrix), value.X * (0.5f - 0.5f * cos - 0.5f * sin - value.Z));
     }
 
     // 0 and 402 are constants. The game's programs for 3 sample no texture either, so it is treated like a computed value.

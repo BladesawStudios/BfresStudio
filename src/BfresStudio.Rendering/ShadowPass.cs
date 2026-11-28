@@ -35,9 +35,6 @@ internal sealed class ShadowPass(GL gl) : IDisposable
         _program.Set("viewProjection", fromWorld);
         _program.Set("opacityMap", 0);
         gl.ActiveTexture(TextureUnit.Texture0);
-        // Depths are pushed back by more the steeper a face stands to the sun, so that a grazed face does not shade itself in teeth.
-        gl.Enable(EnableCap.PolygonOffsetFill);
-        gl.PolygonOffset(4f, 4f);
         foreach (var (piece, opacity) in casters)
         {
             _program.Set("opacityUv", opacity.Uv);
@@ -49,7 +46,6 @@ internal sealed class ShadowPass(GL gl) : IDisposable
             piece.Draw(gl);
         }
 
-        gl.Disable(EnableCap.PolygonOffsetFill);
         gl.BindFramebuffer(FramebufferTarget.Framebuffer, (uint)before);
         gl.Viewport(view[0], view[1], (uint)view[2], (uint)view[3]);
         return new ShadowMap(_texture, toSun, fromWorld, 4 * radius / Side);
