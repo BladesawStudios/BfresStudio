@@ -52,20 +52,33 @@ public static class Icons
         draw.AddLine(c + new Vector2(0, 2f), c + new Vector2(3.5f, -1.5f), color, 1.3f);
     }
 
-    /// <summary>An eye: open when shown, struck through when hidden.</summary>
+    /// <summary>An eye (Lucide-style): open when shown, broken with a diagonal slash when hidden.</summary>
     public static void Eye(ImDrawListPtr draw, Vector2 c, bool shown, uint color)
     {
-        const int Steps = 12;
-        for (int i = 0; i < Steps; i++)
+        const float s = 16f / 24f;
+        Vector2 P(float x, float y) => c + new Vector2((x - 12f) * s, (y - 12f) * s);
+
+        if (shown)
         {
-            float a = -1f + 2f * i / Steps, b = -1f + 2f * (i + 1) / Steps;
-            float ya = 4f * (1f - a * a) * 0.5f, yb = 4f * (1f - b * b) * 0.5f;
-            draw.AddLine(c + new Vector2(a * 6.5f, -ya), c + new Vector2(b * 6.5f, -yb), color, 1.3f);
-            draw.AddLine(c + new Vector2(a * 6.5f, ya), c + new Vector2(b * 6.5f, yb), color, 1.3f);
+            draw.AddBezierCubic(P(2f, 12f), P(5.6f, 5.2f), P(18.4f, 5.2f), P(22f, 12f), color, 1.35f, 16);
+            draw.AddBezierCubic(P(2f, 12f), P(5.6f, 18.8f), P(18.4f, 18.8f), P(22f, 12f), color, 1.35f, 16);
+            draw.AddCircle(c, 3f * s, color, 16, 1.35f);
+            return;
         }
 
-        if (shown) draw.AddCircleFilled(c, 2f, color, 10);
-        else draw.AddLine(c + new Vector2(-6f, 5f), c + new Vector2(6f, -5f), color, 1.6f);
+        draw.AddBezierCubic(P(10.7f, 5.1f), P(15.6f, 4.6f), P(19.6f, 7.6f), P(22f, 12f), color, 1.35f, 12);
+        draw.AddBezierCubic(P(22f, 12f), P(21.5f, 13.0f), P(21.0f, 14.0f), P(20.5f, 14.8f), color, 1.35f, 6);
+        draw.AddBezierCubic(P(2f, 12f), P(3.2f, 9.7f), P(4.8f, 7.9f), P(6.5f, 6.8f), color, 1.35f, 8);
+        draw.AddBezierCubic(P(2f, 12f), P(5.5f, 18.5f), P(12.2f, 20.4f), P(17.5f, 17.5f), color, 1.35f, 14);
+        Vector2[] arc = new Vector2[9];
+        for (int i = 0; i < arc.Length; i++)
+        {
+            float a = MathF.PI * (0.25f + i / (float)(arc.Length - 1));
+            arc[i] = c + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (3f * s);
+        }
+
+        draw.AddPolyline(ref arc[0], arc.Length, color, ImDrawFlags.None, 1.35f);
+        draw.AddLine(P(3f, 3f), P(21f, 21f), color, 1.45f);
     }
 
     /// <summary>The disclosure triangle of a tree row: pointing down when open, right when closed.</summary>

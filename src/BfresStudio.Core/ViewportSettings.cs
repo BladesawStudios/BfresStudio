@@ -4,12 +4,12 @@ namespace BfresStudio;
 /// <remarks>Plain switches the viewport panel edits and the renderer reads each frame.</remarks>
 public sealed class ViewportSettings
 {
-    public RenderMode Mode { get; set; } = RenderMode.Clay;
+    public RenderMode Mode { get; set; } = RenderMode.Textured;
 
     public bool ShowGrid { get; set; } = true;
 
     public bool ShowAxes { get; set; } = true;
 
     /// <summary>Draws the skeleton's bones as a wireframe over the model.</summary>
-    public bool ShowSkeleton { get; set; } = true;
+    public bool ShowSkeleton { get; set; } = false;
 }

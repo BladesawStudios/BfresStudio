@@ -204,7 +204,7 @@ public sealed class OutlinerPanel(StudioState state)
                 string id = key + "/skeleton";
                 int skeletonEye = BonesEye(m, Enumerable.Range(0, bones.Count));
                 Row(depth, id, Glyph.Bone, "Skeleton", Filtering ? $"{bones.Count(b => Matches(b.Name))} of {bones.Count}" : bones.Count.ToString(), Expandable(id, true), false, null, out bool toggled, eye: skeletonEye);
-                if (_eyeHit) state.SetBonesHidden(Enumerable.Range(0, bones.Count).Select(b => new BoneSelection(m, b)), skeletonEye != 0);
+                if (_eyeHit) ToggleBonesEye(Enumerable.Range(0, bones.Count).Select(b => new BoneSelection(m, b)), skeletonEye != 0);
                 else if (toggled) Toggle(id);
                 if (IsOpen(id, true)) matched += Bones(m, bones, show, id, depth + 1);
             }
@@ -249,7 +249,7 @@ public sealed class OutlinerPanel(StudioState state)
             else
             {
                 bool clicked = Row(level, id, Glyph.Bone, bone.Name, parent ? kids.Count.ToString() : null, parent ? Expandable(id, level - depth < OpenDepth) : null, picked, BoneTip(bone), out bool toggled, selectable: true, eye: BranchEye(model, bones, i));
-                if (_eyeHit) state.SetBonesHidden(ViewVisibility.Branch(bones, i).Select(b => new BoneSelection(model, b)), BranchEye(model, bones, i) != 0);
+                if (_eyeHit) ToggleBonesEye(ViewVisibility.Branch(bones, i).Select(b => new BoneSelection(model, b)), BranchEye(model, bones, i) != 0);
                 else if (toggled) Toggle(id);
                 else if (clicked) state.SelectBone(picked ? null : new BoneSelection(model, i));
                 if (picked && ImGui.IsKeyPressed(ImGuiKey.F2, false) && !ImGui.GetIO().WantTextInput) StartRename(id, bone.Name);
@@ -279,15 +279,28 @@ public sealed class OutlinerPanel(StudioState state)
 
     private int ShapesEye(int model, IEnumerable<int> shapes) => Combine(shapes.Select(s => state.IsShapeShown(model, s)));
 
-    private int BonesEye(int model, IEnumerable<int> bones) => Combine(bones.Select(b => !state.ViewHiddenBones.Contains(new BoneSelection(model, b))));
+    private int BonesEye(int model, IEnumerable<int> bones) =>
+        !state.Viewport.ShowSkeleton ? 0 : Combine(bones.Select(b => !state.ViewHiddenBones.Contains(new BoneSelection(model, b))));
 
-    // A bone's eye follows its whole branch: closed when the bone itself is hidden, half when something below it is.
+    // A bone's eye follows its whole branch: closed when the skeleton or the bone itself is hidden, half when something below it is.
     private int BranchEye(int model, IReadOnlyList<BoneData> bones, int bone) =>
-        state.ViewHiddenBones.Contains(new BoneSelection(model, bone)) ? 0 : BonesEye(model, ViewVisibility.Branch(bones, bone)) == 1 ? 1 : 2;
+        !state.Viewport.ShowSkeleton || state.ViewHiddenBones.Contains(new BoneSelection(model, bone)) ? 0 : BonesEye(model, ViewVisibility.Branch(bones, bone)) == 1 ? 1 : 2;
 
-    // Models drawn: every shape and every bone of them.
+    private void ToggleBonesEye(IEnumerable<BoneSelection> bones, bool hide)
+    {
+        if (!hide) state.Viewport.ShowSkeleton = true;
+        state.SetBonesHidden(bones, hide);
+    }
+
+    // Models drawn: every shape and, when the skeleton overlay is on, every bone of them.
     private int ModelsEye(ModelDocument document, IEnumerable<int> models) =>
-        Combine(models.SelectMany(m => new[] { ShapesEye(m, Enumerable.Range(0, document.Models[m].Shapes.Count)), BonesEye(m, Enumerable.Range(0, document.Models[m].Skeleton.Count)) }).Select(e => e == 1));
+        Combine(models.SelectMany(m =>
+        {
+            int shapes = ShapesEye(m, Enumerable.Range(0, document.Models[m].Shapes.Count));
+            return state.Viewport.ShowSkeleton
+                ? new[] { shapes, BonesEye(m, Enumerable.Range(0, document.Models[m].Skeleton.Count)) }
+                : [shapes];
+        }).Select(e => e == 1));
 
     private void HideModels(ModelDocument document, IEnumerable<int> models, bool hide)
     {
