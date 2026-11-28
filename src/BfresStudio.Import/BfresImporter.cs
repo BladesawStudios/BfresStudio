@@ -195,6 +195,8 @@ public static class BfresImporter
         var positions = new float[count * 3];
         var normals = new float[count * 3];
         var uvs = new float[count * 2];
+        Attribute? second = Find(buffer, "_u1");
+        float[]? uvs1 = second is null ? null : new float[count * 2];
         Attribute? position = Find(buffer, "_p0"), normal = Find(buffer, "_n0"), uv = Find(buffer, "_u0"), index = Find(buffer, "_i0");
         Span<uint> words = stackalloc uint[4];
         Matrix4x4 own = shape.BoneIndex < world.Length ? world[shape.BoneIndex] : Matrix4x4.Identity;
@@ -203,6 +205,7 @@ public static class BfresImporter
             if (position is { } p) { p.Read(v, words); Store(positions, v, 3, words); }
             if (normal is { } n) { n.Read(v, words); Store(normals, v, 3, words); }
             if (uv is { } u) { u.Read(v, words); Store(uvs, v, 2, words); }
+            if (second is { } u1) { u1.Read(v, words); Store(uvs1!, v, 2, words); }
             if (shape.VertexSkinCount > 1) continue;
             Matrix4x4 matrix = own;
             if (shape.VertexSkinCount == 1)
@@ -227,7 +230,7 @@ public static class BfresImporter
 
         uint[] indices = Indices(shape, count);
         (Vector3 min, Vector3 max) = Bounds(positions, indices);
-        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount);
+        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount, uvs1);
     }
 
     // Smooth skin names up to four slots of the shape's bone list per vertex with weights; rigid skin one slot; an unskinned shape rides its own bone.
@@ -380,8 +383,16 @@ public static class BfresImporter
         var textures = new List<MaterialTexture>();
         for (int i = 0; i < material.TextureRefs.Count; i++)
             textures.Add(new MaterialTexture(i < material.Samplers.Count ? Named(material.Samplers.Keys[i], names) : $"#{i}", material.TextureRefs[i]));
-        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count, material.Visible, AlphaClipOf(material, names));
+        var assigns = assign.SamplerAssigns.Keys.Select(k => new KeyValuePair<string, string>(Named(k, names), Named(assign.SamplerAssigns[k], names))).ToList();
+        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count, material.Visible, AlphaClipOf(material, names), SamplerAssigns: assigns, Params: ParamsOf(material, names));
     }
+
+    // Only Switch files are read, so the values are little endian.
+    private static List<KeyValuePair<string, Vector4>> ParamsOf(BfresSharp.Model.Material.Material material, IReadOnlyDictionary<ulong, string>? names) =>
+        [.. material.ShaderParams.Values.Where(p => p.Type is BfresSharp.Model.Material.ShaderParamType.Float or BfresSharp.Model.Material.ShaderParamType.Float4)
+            .Select(p => new KeyValuePair<string, Vector4>(Named(p.Name, names), Padded(BfresSharp.Model.Material.ShaderParamValues.ReadFloats(material, p, bigEndian: false))))];
+
+    private static Vector4 Padded(float[] values) => values is [var x, var y, var z, var w] ? new Vector4(x, y, z, w) : new Vector4(values[0], 0, 0, 0);
 
     // The material's alpha test from its render info (gsys_alpha_test_enable, _func and _value), or null when it has none turned on.
     private static AlphaClip? AlphaClipOf(BfresSharp.Model.Material.Material material, IReadOnlyDictionary<ulong, string>? names)

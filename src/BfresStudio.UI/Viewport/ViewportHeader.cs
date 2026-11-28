@@ -44,7 +44,7 @@ public sealed class ViewportHeader(StudioState state)
     {
         RenderMode.Wireframe => "Wireframe",
         RenderMode.Clay => "Clay: grey and lit",
-        RenderMode.Textured => "Textured (approximate): albedo textures",
+        RenderMode.Textured => "Textured (approximate): the material's textures under simple lighting",
         _ => "Shaded: the game's own shaders",
     };
 

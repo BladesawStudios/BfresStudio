@@ -5,33 +5,36 @@ namespace BfresStudio.Rendering;
 
 /// <summary>Draws the opened model's shapes in the chosen <see cref="RenderMode"/>, with the selected shape in the wireframe colour (the other modes mark it with the outline pass).</summary>
 /// <remarks>
-/// <see cref="Load(ModelDocument?)"/> uploads every shape of every model of a document as one interleaved vertex buffer (position, normal, uv) and one index buffer, puts the document's decoded textures on
+/// <see cref="Load(ModelDocument?)"/> uploads every shape of every model of a document as one <see cref="ModelMesh"/>, puts the document's decoded textures on
 /// the card as a <see cref="TextureSet"/> (or takes one that is already there), and drops what was uploaded before. Clay and textured shading use a headlight with a sky-and-ground ambient term, so the form reads from any side without a light rig; faces are drawn from both
 /// sides since the importer does not know a file's winding. Textured draws each material's picked albedo texture and falls back to clay colour for a material without one. Wireframe draws the
 /// edges of every triangle in one colour, with nothing hidden behind a face.
+/// In the textured mode a material of a game that has a shader of its own is drawn by <see cref="GameShading"/> instead.
 /// </remarks>
 public sealed unsafe class ModelPass : IDisposable
 {
-    private const string Vertex = """
+    internal const string Vertex = """
         #version 430 core
         layout(location = 0) in vec3 position;
         layout(location = 1) in vec3 normal;
         layout(location = 2) in vec2 uv;
+        layout(location = 3) in vec2 uv1;
         uniform mat4 viewProjection;
         out vec3 worldNormal;
         out vec3 worldPosition;
         out vec2 texCoord;
+        out vec2 secondCoord;
         void main()
         {
             worldNormal = normal;
             worldPosition = position;
             texCoord = uv;
+            secondCoord = uv1;
             gl_Position = viewProjection * vec4(position, 1.0);
         }
         """;
 
     private const string Fragment = """
-        #version 430 core
         in vec3 worldNormal;
         in vec3 worldPosition;
         in vec2 texCoord;
@@ -64,38 +67,34 @@ public sealed unsafe class ModelPass : IDisposable
             float headlight = max(dot(n, toEye), 0.0);
             float sky = n.y * 0.5 + 0.5;
             vec3 ambient = mix(vec3(0.16, 0.15, 0.15), vec3(0.34, 0.35, 0.37), sky);
-            vec3 baseColor = vec3(0.70, 0.69, 0.67);
+            vec3 baseColor = clayColor;
             if (mode == 1 && hasTexture > 0.5)
             {
                 vec4 sampled = texture(albedo, texCoord);
                 baseColor = sampled.rgb;
-                // The material's alpha test: the function numbers are never, less, equal, lequal, greater, notequal, gequal, always (0 is no test).
-                float a = sampled.a, r = alphaReference;
-                bool pass = alphaFunction == 0 || (alphaFunction == 1 && false) || (alphaFunction == 2 && a < r) || (alphaFunction == 3 && abs(a - r) < 0.002)
-                    || (alphaFunction == 4 && a <= r) || (alphaFunction == 5 && a > r) || (alphaFunction == 6 && abs(a - r) >= 0.002) || (alphaFunction == 7 && a >= r) || alphaFunction == 8;
-                if (!pass) discard;
+                if (!alphaPass(sampled.a, alphaFunction, alphaReference)) discard;
             }
             vec3 lit = baseColor * (ambient + headlight * 0.62);
             color = vec4(mix(lit, tint * (0.35 + headlight * 0.75), tintAmount), 1.0);
         }
         """;
 
-    // The floats of one vertex.
-    private const int Stride = 8;
-
     private readonly GL _gl;
     private readonly ShaderProgram _program;
     private readonly List<Piece> _pieces = [];
+    private readonly GameShading _shading;
     private TextureSet? _textures;
-    private uint _vao, _vbo, _ebo;
+    private ModelMesh? _mesh;
+    private TextureGame? _detected;
 
     public ModelPass(GL gl)
     {
         _gl = gl;
-        _program = new ShaderProgram(gl, "model", Vertex, Fragment);
+        _program = new ShaderProgram(gl, "model", Vertex, ShaderSource.Fragment(Fragment));
+        _shading = new GameShading(gl);
     }
 
-    private readonly record struct Piece(int Model, int Shape, int Material, int FirstIndex, int IndexCount, uint Texture, int AlphaFunction, float AlphaReference);
+    private readonly record struct Piece(int Model, int Shape, int Material, MaterialData? Data, int FirstIndex, int IndexCount, uint Texture, int AlphaFunction, float AlphaReference);
 
     public void Load(ModelDocument? document) => Load(document, null);
 
@@ -107,57 +106,23 @@ public sealed unsafe class ModelPass : IDisposable
         if (document is null) return;
         _textures = textures ?? new TextureSet(_gl, document);
         _textures.Upload(TimeSpan.MaxValue);
+        _detected = GameProfiles.Detect(document);
         (int Model, int Index, ShapeData Data)[] shapes = [.. document.Models.SelectMany((model, m) => model.Shapes.Select((shape, s) => (m, s, shape))).Where(s => s.shape.Indices.Length > 0)];
         if (shapes.Length == 0) return;
-        float[] vertices = new float[shapes.Sum(s => s.Data.VertexCount) * Stride];
-        uint[] indices = new uint[shapes.Sum(s => s.Data.Indices.Length)];
-        int vertex = 0, index = 0;
+        _mesh = new ModelMesh(_gl, [.. shapes.Select(s => s.Data)]);
+        int index = 0;
         foreach (var (m, s, shape) in shapes)
         {
-            Interleave(shape, vertices.AsSpan(vertex * Stride));
-            for (int i = 0; i < shape.Indices.Length; i++) indices[index + i] = shape.Indices[i] + (uint)vertex;
-            AlphaClip? clip = shape.MaterialIndex >= 0 && shape.MaterialIndex < document.Models[m].Materials.Count ? document.Models[m].Materials[shape.MaterialIndex].AlphaClip : null;
-            _pieces.Add(new Piece(m, s, shape.MaterialIndex, index, shape.Indices.Length, AlbedoOf(document.Models[m], shape), AlphaFunctionNumber(clip), clip?.Reference ?? 0f));
-            vertex += shape.VertexCount;
+            ModelData model = document.Models[m];
+            MaterialData? material = shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count ? model.Materials[shape.MaterialIndex] : null;
+            uint albedo = material is not null && AlbedoPicker.Pick(material) is { } name ? TextureHandle(name) : 0;
+            _pieces.Add(new Piece(m, s, shape.MaterialIndex, material, index, shape.Indices.Length, albedo, AlphaFunctionNumber(material?.AlphaClip), material?.AlphaClip?.Reference ?? 0f));
             index += shape.Indices.Length;
         }
-
-        CreateBuffers(vertices, indices);
     }
 
-    // Position, normal and uv of each vertex, side by side.
-    private static void Interleave(ShapeData shape, Span<float> into)
-    {
-        for (int v = 0; v < shape.VertexCount; v++)
-        {
-            Span<float> one = into.Slice(v * Stride, Stride);
-            shape.Positions.AsSpan(v * 3, 3).CopyTo(one);
-            shape.Normals.AsSpan(v * 3, 3).CopyTo(one[3..]);
-            shape.Uvs.AsSpan(v * 2, 2).CopyTo(one[6..]);
-        }
-    }
-
-    private void CreateBuffers(float[] vertices, uint[] indices)
-    {
-        _vao = _gl.GenVertexArray();
-        _vbo = _gl.GenBuffer();
-        _ebo = _gl.GenBuffer();
-        _gl.BindVertexArray(_vao);
-        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
-        _gl.BufferData<float>(BufferTargetARB.ArrayBuffer, vertices, BufferUsageARB.StaticDraw);
-        _gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);
-        _gl.BufferData<uint>(BufferTargetARB.ElementArrayBuffer, indices, BufferUsageARB.StaticDraw);
-        _gl.EnableVertexAttribArray(0);
-        _gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, Stride * sizeof(float), (void*)0);
-        _gl.EnableVertexAttribArray(1);
-        _gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, Stride * sizeof(float), (void*)(3 * sizeof(float)));
-        _gl.EnableVertexAttribArray(2);
-        _gl.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, Stride * sizeof(float), (void*)(6 * sizeof(float)));
-        _gl.BindVertexArray(0);
-    }
-
-    /// <param name="materialTint">Gives a colour to draw the shapes of a material in (lit like clay), or null for the mode's own look; the import window uses it to show which material each object was given.</param>
-    public void Draw(in Matrix4x4 viewProjection, Vector3 eye, RenderMode mode, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden, Vector3 selectionColor, Func<int, Vector3?>? materialTint = null, IReadOnlySet<ShapeSelection>? hiddenShapes = null)
+    // materialTint gives a colour to draw the shapes of a material in (lit like clay), or null for the mode's own look. A game given here is followed instead of the one the document was detected as.
+    public void Draw(in Matrix4x4 viewProjection, Vector3 eye, RenderMode mode, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden, Vector3 selectionColor, Func<int, Vector3?>? materialTint = null, IReadOnlySet<ShapeSelection>? hiddenShapes = null, TextureGame? game = null)
     {
         if (_pieces.Count == 0) return;
         _program.Use();
@@ -172,20 +137,27 @@ public sealed unsafe class ModelPass : IDisposable
         _gl.Disable(EnableCap.CullFace);
         if (mode == RenderMode.Wireframe) _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Line);
         _gl.ActiveTexture(TextureUnit.Texture0);
-        _gl.BindVertexArray(_vao);
+        _mesh!.Bind();
         foreach (Piece piece in _pieces)
         {
             if (hidden.Contains(new MaterialSelection(piece.Model, piece.Material))) continue;
             if (hiddenShapes is not null && hiddenShapes.Contains(new ShapeSelection(piece.Model, piece.Shape))) continue;
             bool isSelected = selected.Contains(new ShapeSelection(piece.Model, piece.Shape));
             Vector3? tint = mode == RenderMode.Wireframe ? null : materialTint?.Invoke(piece.Material);
+            if (mode == RenderMode.Textured && tint is null && piece.Data is { } data && _shading.Use(game ?? _detected, data, _textures!, viewProjection, eye, piece.AlphaFunction, piece.AlphaReference))
+            {
+                DrawPiece(piece);
+                continue;
+            }
+
+            _program.Use();
             _program.Set("tint", tint ?? selectionColor);
             _program.Set("tintAmount", tint is not null ? 0.85f : isSelected && mode == RenderMode.Wireframe ? 1f : 0f);
             _program.Set("hasTexture", tint is null && mode == RenderMode.Textured && piece.Texture != 0 ? 1f : 0f);
             _program.Set("alphaFunction", piece.AlphaFunction);
             _program.Set("alphaReference", piece.AlphaReference);
             if (piece.Texture != 0) _gl.BindTexture(TextureTarget.Texture2D, piece.Texture);
-            _gl.DrawElements(PrimitiveType.Triangles, (uint)piece.IndexCount, DrawElementsType.UnsignedInt, (void*)(piece.FirstIndex * sizeof(uint)));
+            DrawPiece(piece);
         }
 
         _gl.BindVertexArray(0);
@@ -201,10 +173,10 @@ public sealed unsafe class ModelPass : IDisposable
         _program.Set("mode", 3);
         _gl.Disable(EnableCap.DepthTest);
         _gl.Disable(EnableCap.CullFace);
-        _gl.BindVertexArray(_vao);
+        _mesh!.Bind();
         foreach (Piece piece in _pieces)
             if (selected.Contains(new ShapeSelection(piece.Model, piece.Shape)) && !hidden.Contains(new MaterialSelection(piece.Model, piece.Material)) && hiddenShapes?.Contains(new ShapeSelection(piece.Model, piece.Shape)) != true)
-                _gl.DrawElements(PrimitiveType.Triangles, (uint)piece.IndexCount, DrawElementsType.UnsignedInt, (void*)(piece.FirstIndex * sizeof(uint)));
+                DrawPiece(piece);
         _gl.BindVertexArray(0);
         _gl.Enable(EnableCap.DepthTest);
     }
@@ -215,8 +187,11 @@ public sealed unsafe class ModelPass : IDisposable
     public void Dispose()
     {
         Release();
+        _shading.Dispose();
         _program.Dispose();
     }
+
+    private void DrawPiece(in Piece piece) => _gl.DrawElements(PrimitiveType.Triangles, (uint)piece.IndexCount, DrawElementsType.UnsignedInt, (void*)(piece.FirstIndex * sizeof(uint)));
 
     // 0 for a material with no alpha test; otherwise 1 to 8 for never, less, equal, lequal, greater, notequal, gequal, always.
     private static int AlphaFunctionNumber(AlphaClip? clip) => clip is null ? 0 : clip.Function switch
@@ -224,20 +199,12 @@ public sealed unsafe class ModelPass : IDisposable
         "never" => 1, "less" => 2, "equal" => 3, "lequal" => 4, "greater" => 5, "notequal" => 6, "gequal" => 7, "always" => 8, _ => 7,
     };
 
-    private uint AlbedoOf(ModelData model, ShapeData shape)
-    {
-        if (shape.MaterialIndex < 0 || shape.MaterialIndex >= model.Materials.Count) return 0;
-        return AlbedoPicker.Pick(model.Materials[shape.MaterialIndex]) is { } name ? TextureHandle(name) : 0;
-    }
-
     private void Release()
     {
         _textures?.Dispose();
         _textures = null;
-        if (_vao == 0) return;
-        _gl.DeleteVertexArray(_vao);
-        _gl.DeleteBuffer(_vbo);
-        _gl.DeleteBuffer(_ebo);
-        _vao = _vbo = _ebo = 0;
+        _mesh?.Dispose();
+        _mesh = null;
+        _shading.Forget();
     }
 }

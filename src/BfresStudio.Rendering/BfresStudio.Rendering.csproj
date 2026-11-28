@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\logo.png" LogicalName="logo.png" />
+    <EmbeddedResource Include="Shaders\**\*.glsl;Shaders\**\*.frag" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

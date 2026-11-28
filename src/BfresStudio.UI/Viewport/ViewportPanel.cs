@@ -22,7 +22,7 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
 
         Vector2 origin = ImGui.GetWindowPos() + new Vector2(0, Theme.HeaderHeight + 1f);
         Vector2 size = new(rect.Width, rect.Height - Theme.HeaderHeight - 1f);
-        uint texture = renderer.Render(state.Camera, state.Viewport, state.SelectedShapes, state.HiddenMaterials, state.SelectedBone, state.Shaded, (int)size.X, (int)size.Y, state.ViewHiddenShapes);
+        uint texture = renderer.Render(state.Camera, state.Viewport, state.SelectedShapes, state.HiddenMaterials, state.SelectedBone, state.Shaded, (int)size.X, (int)size.Y, state.ViewHiddenShapes, state.Game);
 
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         draw.AddImageRounded((IntPtr)texture, origin, origin + size, new Vector2(0, 1), new Vector2(1, 0), 0xFFFFFFFF, Theme.AreaRounding, ImDrawFlags.RoundCornersBottom);
