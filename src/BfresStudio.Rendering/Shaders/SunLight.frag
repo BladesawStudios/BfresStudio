@@ -1,5 +1,5 @@
-#version 430 core
-// How much of the sun reaches the surface seen in each pixel. With no step it looks into the shadow map; with one it smooths the picture before it along that step, over pixels of the same surface.
+// The picture of the sun, half as fine as the surfaces seen, as the game's is: in red how much of the sun reaches each, and in green less than 1 where the surface steps back steeply the way it faces on screen.
+// With no step it works both out; with one it smooths the picture before it along that step, leaving out pixels far in front or behind.
 
 uniform sampler2D positions;
 uniform sampler2D normals;
@@ -8,6 +8,8 @@ uniform sampler2D previous;
 uniform mat4 shadowFromWorld;
 uniform float shadowReach;
 uniform vec3 toSun;
+uniform mat4 viewProjection;
+uniform vec3 eye;
 uniform int acrossStep;
 uniform int downStep;
 
@@ -32,18 +34,47 @@ float sunReaches(vec3 position, vec3 normal)
     return open / 16.0;
 }
 
-// A pixel and its two neighbours along the step, each neighbour counting less the further it lies off the pixel's surface, measured against how far apart the two are.
-float smoothed(ivec2 at, ivec2 along, vec3 position, vec3 normal)
+// The pixel of the seen surfaces that a pixel of this picture stands for.
+ivec2 own(ivec2 at)
 {
-    float sum = 2.0 * texelFetch(previous, at, 0).r, weight = 2.0;
+    return clamp(at * 2, ivec2(0), textureSize(positions, 0) - 1);
+}
+
+// How far along the view the surface a pixel stands for lies, and endlessly far where nothing is seen.
+float depthAt(ivec2 at)
+{
+    vec4 position = texelFetch(positions, own(at), 0);
+    return position.w == 0.0 ? 1e30 : (viewProjection * vec4(position.xyz, 1.0)).w;
+}
+
+// Looks one or two pixels of the seen surfaces to the side, closer by the farther off the surface is.
+float grazed(ivec2 from, vec3 position, vec3 normal)
+{
+    // The first two rows of the view's matrix point to the viewer's right and up.
+    vec3 right = normalize(vec3(viewProjection[0][0], viewProjection[1][0], viewProjection[2][0]));
+    vec3 upRow = vec3(viewProjection[0][1], viewProjection[1][1], viewProjection[2][1]);
+    vec2 away = vec2(dot(normal, right), dot(normal, normalize(upRow)));
+    away /= max(length(away), 0.000001);
+    float nearness = length(upRow) / (viewProjection * vec4(position, 1.0)).w;
+    ivec2 at = clamp(from + ivec2(floor(away * (2.0 * clamp(nearness, 0.0, 1.0)) + 0.5)), ivec2(0), textureSize(positions, 0) - 1);
+    vec4 seen = texelFetch(positions, at, 0);
+    if (seen.w == 0.0) return 0.0;
+    float steep = clamp(steepness(position, seen.xyz, normalize(eye - position)) * stepShare, 0.0, 1.0);
+    return 1.0 - steep * steep;
+}
+
+// The game's smoothing: a pixel and, between the texels beside it along the step, its two neighbours.
+vec2 smoothed(ivec2 at, ivec2 along)
+{
+    vec2 size = vec2(textureSize(previous, 0));
+    float here = depthAt(at);
+    float weight = 5.0 / 17.0;
+    vec2 sum = weight * texelFetch(previous, at, 0).rg;
     for (int side = -1; side <= 1; side += 2)
     {
-        ivec2 beside = clamp(at + along * side, ivec2(0), textureSize(previous, 0) - 1);
-        vec4 other = texelFetch(positions, beside, 0);
-        vec3 apart = other.xyz - position;
-        float share = other.w * clamp(1.0 - 2.0 * abs(dot(apart, normal)) / max(length(apart), 0.000001), 0.0, 1.0);
-        sum += share * texelFetch(previous, beside, 0).r;
-        weight += share;
+        if (abs(depthAt(at + along * side) - here) > 0.08 * here) continue;
+        sum += 6.0 / 17.0 * texture(previous, (vec2(at) + 0.5 + vec2(along * side) * 1.3636) / size).rg;
+        weight += 6.0 / 17.0;
     }
     return sum / weight;
 }
@@ -51,8 +82,14 @@ float smoothed(ivec2 at, ivec2 along, vec3 position, vec3 normal)
 void main()
 {
     ivec2 at = ivec2(gl_FragCoord.xy), along = ivec2(acrossStep, downStep);
-    vec4 position = texelFetch(positions, at, 0);
-    vec3 normal = texelFetch(normals, at, 0).xyz;
-    float light = position.w == 0.0 ? 1.0 : along == ivec2(0) ? sunReaches(position.xyz, normal) : smoothed(at, along, position.xyz, normal);
-    color = vec4(light);
+    if (along != ivec2(0))
+    {
+        color = vec4(smoothed(at, along), 0.0, 1.0);
+        return;
+    }
+
+    ivec2 from = own(at);
+    vec4 position = texelFetch(positions, from, 0);
+    vec3 normal = texelFetch(normals, from, 0).xyz;
+    color = position.w == 0.0 ? vec4(1.0) : vec4(sunReaches(position.xyz, normal), grazed(from, position.xyz, normal), 0.0, 1.0);
 }

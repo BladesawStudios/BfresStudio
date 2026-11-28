@@ -1,18 +1,20 @@
+using System.Numerics;
 using Silk.NET.OpenGL;
 
 namespace BfresStudio.Rendering;
 
-/// <summary>Works out how much of the sun reaches the surface seen in each pixel, from the <see cref="ShadowMap"/>, and smooths that along surfaces so a shadow's edge is clean once it is cut hard.</summary>
+/// <summary>Works out, half as fine as the surfaces seen, how much of the sun reaches each from the <see cref="ShadowMap"/> and where they step back steeply, and smooths both so their edges are clean once cut hard.</summary>
 /// <remarks><see cref="Draw"/> leaves its own framebuffer bound, the depth test on and the first texture unit active. It is used from the GL thread only.</remarks>
-internal sealed class SunLightPass(GL gl) : FullscreenPass(gl, "sun light", ShaderSource.Read("SunLight.frag"))
+internal sealed class SunLightPass(GL gl) : FullscreenPass(gl, "sun light", ShaderSource.Fragment(ShaderSource.Read("SunLight.frag")))
 {
     private readonly GL _gl = gl;
     private PictureTarget? _first, _second;
 
-    public uint Draw(in ShadowMap shadow, in SeenSurfaces seen)
+    public uint Draw(in ShadowMap shadow, in SeenSurfaces seen, in Matrix4x4 viewProjection, Vector3 eye)
     {
-        Resize(seen.Width, seen.Height);
-        Program.Use();
+        Resize(Math.Max(seen.Width / 2, 1), Math.Max(seen.Height / 2, 1));
+        Bind(viewProjection);
+        Program.Set("eye", eye);
         Program.Set("positions", 0);
         Program.Set("normals", 1);
         Program.Set("shadowMap", 2);
@@ -24,7 +26,7 @@ internal sealed class SunLightPass(GL gl) : FullscreenPass(gl, "sun light", Shad
         Bind(1, seen.Normals);
         Bind(2, shadow.Texture);
         _gl.Disable(EnableCap.DepthTest);
-        // The first drawing looks into the shadow map; the four after it smooth across and down, twice over.
+        // The first drawing works both pictures out; the four after it smooth across and down, twice over.
         Into(_first!, 0, 0, 0);
         for (int i = 0; i < 2; i++)
         {
@@ -66,7 +68,7 @@ internal sealed class SunLightPass(GL gl) : FullscreenPass(gl, "sun light", Shad
         if (_first is not null && _first.Width == width && _first.Height == height) return;
         _first?.Dispose();
         _second?.Dispose();
-        _first = new PictureTarget(_gl, "sun light", width, height, depth: false, InternalFormat.R16f);
-        _second = new PictureTarget(_gl, "sun light smoothing", width, height, depth: false, InternalFormat.R16f);
+        _first = new PictureTarget(_gl, "sun light", width, height, depth: false, InternalFormat.RG16f);
+        _second = new PictureTarget(_gl, "sun light smoothing", width, height, depth: false, InternalFormat.RG16f);
     }
 }

@@ -5,8 +5,8 @@ namespace BfresStudio.Rendering;
 
 /// <summary>What a shader with a sun reads of the whole view: where the surface seen in each pixel is, and how much of the sun reaches it.</summary>
 /// <remarks>
-/// Both pictures are as large as the view. <see cref="Positions"/> holds each pixel's point in the model's units with 1 beside it, and zero where nothing is seen. <see cref="Light"/> is 1 where nothing
-/// stands between the surface and the sun and 0 deep in a shadow, smoothed along surfaces.
+/// <see cref="Positions"/> is as large as the picture being drawn and holds each pixel's point in the model's units with 1 beside it, and zero where nothing is seen. <see cref="Light"/> is half that large:
+/// in red 1 where nothing stands between the surface and the sun and 0 deep in a shadow, in green less than 1 where the surface steps back steeply, both smoothed along surfaces.
 /// </remarks>
 internal readonly record struct SunView(Vector3 ToSun, uint Positions, uint Light);
 
@@ -29,7 +29,7 @@ internal sealed class SunPasses(GL gl) : IDisposable
         ShadowMap shadow = _shadows.Draw(toSun, casters);
         SeenSurfaces seen = _seen.Draw(casters, viewProjection, eye, view[2], view[3]);
         _light ??= new SunLightPass(gl);
-        uint light = _light.Draw(shadow, seen);
+        uint light = _light.Draw(shadow, seen, viewProjection, eye);
         gl.BindFramebuffer(FramebufferTarget.Framebuffer, (uint)before);
         gl.Viewport(view[0], view[1], (uint)view[2], (uint)view[3]);
         return new SunView(toSun, seen.Positions, light);
