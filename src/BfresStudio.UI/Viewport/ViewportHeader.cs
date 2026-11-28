@@ -7,7 +7,7 @@ namespace BfresStudio.UI;
 /// <remarks>It edits the camera and the viewport settings in the state, and the view entries show the numpad key that does the same. The lens is a checked entry of the View menu, as in Blender.</remarks>
 public sealed class ViewportHeader(StudioState state)
 {
-    private const float OverlaysWidth = 46f, ShadingWidth = 32f * 4f, Gap = 8f;
+    private const float OverlaysWidth = 46f, ShadingWidth = 32f * 4f, HelpWidth = 22f, Gap = 8f, HelpGap = 6f;
 
     public void Draw(float areaWidth)
     {
@@ -28,14 +28,16 @@ public sealed class ViewportHeader(StudioState state)
             HeaderMenu.End();
         }
 
-        // The right-hand group, as in Blender: the overlays popover, then the shading styles as one row of icons.
-        ImGui.SameLine(Math.Max(ImGui.GetCursorPosX() + 12f, areaWidth - OverlaysWidth - ShadingWidth - Gap - 12f));
+        // The right-hand group, as in Blender: the overlays popover, then the shading styles as one row of icons, and a help icon beside them.
+        ImGui.SameLine(Math.Max(ImGui.GetCursorPosX() + 12f, areaWidth - OverlaysWidth - Gap - ShadingWidth - HelpGap - HelpWidth - 12f));
         OverlaysButton();
         ImGui.SameLine(0, Gap);
         RenderMode mode = state.Viewport.Mode;
         ImGui.PushID("shading");
         if (Props.ShadingStrip(ref mode)) state.Viewport.Mode = mode;
         ImGui.PopID();
+        ImGui.SameLine(0, HelpGap);
+        ShadingHelpButton();
 
         Area.EndHeader();
     }
@@ -43,10 +45,42 @@ public sealed class ViewportHeader(StudioState state)
     internal static string Label(RenderMode mode) => mode switch
     {
         RenderMode.Wireframe => "Wireframe",
-        RenderMode.Clay => "Clay: grey and lit",
-        RenderMode.Textured => "Approximated: the game's look, light on the graphics card",
-        _ => "Decompiled: the game's own shaders, the more accurate view and an expensive one",
+        RenderMode.Clay => "Clay",
+        RenderMode.Textured => "Approximated",
+        _ => "Decompiled",
     };
+
+    private static void ShadingHelpButton()
+    {
+        Vector2 min = ImGui.GetCursorScreenPos(), size = new(HelpWidth, ImGui.GetFrameHeight());
+        ImGui.InvisibleButton("##shading_help", size);
+        bool hot = ImGui.IsItemHovered();
+        ImDrawListPtr draw = ImGui.GetWindowDrawList();
+        Vector2 center = min + size / 2f;
+        float radius = MathF.Min(size.X, size.Y) * 0.42f;
+        draw.AddCircleFilled(center, radius, ImGui.GetColorU32(hot ? Theme.ButtonHover : Theme.Button), 20);
+        draw.AddCircle(center, radius, ImGui.GetColorU32(Theme.Outline), 20, 1f);
+        Vector2 glyph = ImGui.CalcTextSize("?");
+        draw.AddText(center - glyph / 2f, ImGui.GetColorU32(hot ? Theme.TextBright : Theme.TextDim), "?");
+        if (hot) ShadingHelpTooltip();
+    }
+
+    private static void ShadingHelpTooltip()
+    {
+        Tooltip.Begin();
+        ShadingHelpLine(RenderMode.Wireframe, "Draws triangle edges only.");
+        ShadingHelpLine(RenderMode.Clay, "Grey and lit, ignoring materials.");
+        ShadingHelpLine(RenderMode.Textured, "The game's look, light on the graphics card.");
+        ShadingHelpLine(RenderMode.Shaded, "The game's own shaders, the more accurate view and an expensive one.");
+        Tooltip.End();
+    }
+
+    private static void ShadingHelpLine(RenderMode mode, string description)
+    {
+        ImGui.TextColored(Theme.TextBright, Label(mode));
+        ImGui.SameLine(0, 0);
+        ImGui.TextColored(Theme.Text, ": " + description);
+    }
 
     // An icon button with a chevron that opens the overlay toggles under it.
     private void OverlaysButton()
@@ -55,7 +89,7 @@ public sealed class ViewportHeader(StudioState state)
         bool open = ImGui.IsPopupOpen("overlays");
         if (ImGui.InvisibleButton("##overlays", size)) ImGui.OpenPopup("overlays");
         bool hot = ImGui.IsItemHovered();
-        if (hot && !open) ImGui.SetTooltip("Overlays");
+        if (hot && !open) Tooltip.Show("Overlays");
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         draw.AddRectFilled(min, min + size, ImGui.GetColorU32(open ? Theme.ButtonActive : hot ? Theme.ButtonHover : Theme.Button), Theme.WidgetRounding);
         Icons.Overlays(draw, min + new Vector2(17f, size.Y / 2f), ImGui.GetColorU32(Theme.Text));

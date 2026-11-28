@@ -152,7 +152,7 @@ public static class Props
             }
 
             bool on = mode == modes[i], hot = ImGui.IsItemHovered();
-            if (hot) ImGui.SetTooltip(ViewportHeader.Label(modes[i]));
+            if (hot) Tooltip.Show(ViewportHeader.Label(modes[i]));
             ImDrawFlags corners = i == 0 ? ImDrawFlags.RoundCornersLeft : i == modes.Length - 1 ? ImDrawFlags.RoundCornersRight : ImDrawFlags.RoundCornersNone;
             draw.AddRectFilled(min, max, ImGui.GetColorU32(on ? Theme.Accent : hot ? Theme.ButtonHover : Theme.Button), Theme.WidgetRounding, corners);
             if (i > 0) draw.AddLine(min, new Vector2(min.X, max.Y), ImGui.GetColorU32(Theme.Outline));
