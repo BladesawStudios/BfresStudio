@@ -15,8 +15,8 @@ namespace BfresStudio;
 
 /// <summary>The application: creates the window and the OpenGL context, starts ImGui and runs the frame loop.</summary>
 /// <remarks>
-/// Each frame updates ImGui, lets the shell lay out and draw the interface (which renders the viewport into its own image), then clears the window and has ImGui draw. The window is
-/// created on an OpenGL 4.5 core context with vertical sync. Everything is released when the window closes.
+/// Each frame carries on a file that is being opened (<see cref="ModelOpener"/>), updates ImGui, lets the shell lay out and draw the interface (which renders the viewport into its own image), then clears the window and has ImGui draw.
+/// The window is created on an OpenGL 4.5 core context with vertical sync. However the window is asked to close, unsaved changes are asked about first; the process then ends, which releases everything.
 /// </remarks>
 internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupMode)
 {
@@ -28,6 +28,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     private ViewportRenderer _renderer = null!;
     private StudioShell _shell = null!;
     private GameShadedView _shaded = null!;
+    private ModelOpener _opener = null!;
 
     public void Run()
     {
@@ -42,8 +43,16 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _window = Window.Create(options);
         _window.Load += Load;
         _window.Render += Render;
-        _window.FileDrop += paths => OpenFile(paths.FirstOrDefault());
-        _window.Closing += Close;
+        _window.FileDrop += paths =>
+        {
+            if (paths.Length > 0) _opener.Start(paths[0]);
+        };
+        // The system's close (Alt+F4, the taskbar) is refused here, and Quit ends the process once there is nothing left to ask.
+        _window.Closing += () =>
+        {
+            _window.IsClosing = false;
+            Quit();
+        };
         _window.Run();
         _window.Dispose();
     }
@@ -58,7 +67,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             {
                 case WindowCommand.Minimize: _window.WindowState = WindowState.Minimized; break;
                 case WindowCommand.ToggleMaximize: _window.WindowState = _window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; break;
-                default: _window.Close(); break;
+                default: Quit(); break;
             }
         };
         _gl = _window.CreateOpenGL();
@@ -72,6 +81,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         });
         Theme.Apply();
         _renderer = new ViewportRenderer(_gl);
+        _opener = new ModelOpener(_state, _renderer);
         _shell = new StudioShell(_state, _renderer, _gl.GetStringS(StringName.Renderer));
 
         SettingsStore.Load(_state.Settings, SettingsStore.DefaultPath);
@@ -93,16 +103,17 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.ExportImagesRequested += ExportImages;
         _state.ImportFbxRequested += PickFbx;
         _state.ExportFbxRequested += ExportFbx;
-        _state.DocumentChanged += StartCatalogue;
+        _state.DocumentChanged += new CatalogueReader(_state).Follow;
+        _state.DocumentChanged += _added.Clear;
         if (startupMode is { } mode) _state.Viewport.Mode = mode;
-        if (startupFile is not null) OpenFile(startupFile);
+        if (startupFile is not null) _opener.Start(startupFile);
     }
 
     // The dialog blocks until it closes; the frame loop resumes afterwards.
     private void PickFile()
     {
         DialogResult result = Dialog.FileOpen("bfres,sbfres,zs,mc", _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path));
-        if (result.IsOk) OpenFile(result.Path);
+        if (result.IsOk) _opener.Start(result.Path);
     }
 
     private static string[] Pictures(string? folder)
@@ -265,8 +276,14 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     {
         string romfs = GameFolders.Find(document.Path)!;
         DialogResult folder = Dialog.FolderPicker(_modFolder ?? Path.GetDirectoryName(romfs));
-        if (!folder.IsOk) return;
-        if (GameFolders.IsVanilla(Path.Combine(folder.Path, "x"))) { _state.Message = "That folder is inside a game dump, which is never written. Pick or make a mod folder."; return; }
+        bool inGame = folder.IsOk && GameFolders.IsVanilla(Path.Combine(folder.Path, "x"));
+        if (!folder.IsOk || inGame)
+        {
+            if (inGame) _state.Message = "That folder is inside a game dump, which is never written. Pick or make a mod folder.";
+            _state.Saved(false);
+            return;
+        }
+
         _modFolder = folder.Path;
         Save(Path.Combine(folder.Path, Path.GetRelativePath(romfs, document.Path)), folder.Path);
     }
@@ -322,71 +339,12 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         return (pending.Length, folder);
     }
 
-    // The game's materials are read once per romfs on a worker thread and kept in a file; until they are there the Add Material window says so.
-    private string? _catalogueRomfs;
-
-    private void StartCatalogue()
-    {
-        if (_state.Document is not { } document) return;
-        string? romfs = GameFolders.Find(document.Path) ?? _state.Settings.RomfsPaths.FirstOrDefault(GameFolders.Is);
-        if (romfs is null)
-        {
-            _catalogueRomfs = null;
-            _state.Catalogue = null;
-            _state.CatalogueGame = ShadedGame.Unknown;
-            _state.CatalogueRomfs = null;
-            return;
-        }
-
-        if (romfs == _catalogueRomfs) return;
-        _catalogueRomfs = romfs;
-        _state.CatalogueGame = GameFolders.Of(romfs);
-        _state.CatalogueRomfs = romfs;
-        _state.Catalogue = MaterialCatalogueBuilder.LoadSaved(romfs);
-        if (_state.Catalogue is not null) return;
-        _state.CatalogueStatus = "Reading the game's materials...";
-        Task.Run(() =>
-        {
-            try
-            {
-                using BfShaderSharp.Assets.RomfsFiles files = new(romfs);
-                MaterialCatalogue built = MaterialCatalogueBuilder.Build(romfs, files.ExternalNames(), new Progress<string>(text => _state.CatalogueStatus = text));
-                if (built.Kinds.Count > 0) MaterialCatalogueBuilder.Save(romfs, built);
-                if (_catalogueRomfs != romfs) return;
-                _state.Catalogue = built;
-                _state.CatalogueStatus = built.Kinds.Count == 0 ? "No model files were found in this romfs." : null;
-            }
-            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
-            {
-                _state.CatalogueStatus = $"The game's materials could not be read: {e.Message}";
-            }
-        });
-    }
-
     private void PickRomfs()
     {
         DialogResult result = Dialog.FolderPicker(_state.Settings.RomfsPaths.FirstOrDefault(Directory.Exists));
         if (!result.IsOk) return;
         if (GameFolders.Is(result.Path)) _state.Settings.AddRomfsPath(result.Path);
         else _state.Message = "That folder has no Pack/ZsDic.pack.zs or Pack/Bootup.pack: pick the game's romfs folder.";
-    }
-
-    private void OpenFile(string? path)
-    {
-        if (path is null) return;
-        try
-        {
-            _state.Open(BfresImporter.Load(path, _state.Settings.RomfsPaths));
-            _added.Clear();
-            _state.Message = $"Opened {Path.GetFileName(path)}" + (GameFolders.IsVanilla(path) ? ". This is a game file: it is never written, and saving asks for a mod folder." : "");
-        }
-        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            _state.Message = e.Message;
-        }
-
-        // Whether or not the file opened, a game folder above it is offered as a romfs path the user may not have added yet.
-        if (GameFolders.Find(path) is { } romfs) _state.OfferRomfsPath(romfs);
     }
 
     // Like Blender, the pointer disappears while a drag moves the camera and comes back where it was; disabled mode also keeps the drag going past the screen's edge.
@@ -400,9 +358,10 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
 
     private void Render(double delta)
     {
+        _opener.Advance();
         _imgui.Update((float)delta);
         _state.WindowMaximized = _window.WindowState == WindowState.Maximized;
-        if (_shell.Draw(ImGui.GetIO().DisplaySize)) _window.Close();
+        if (_shell.Draw(ImGui.GetIO().DisplaySize)) Quit();
         HidePointerWhileDragging();
 
         _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
@@ -413,9 +372,21 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _imgui.Render();
     }
 
+    // Every way of closing comes here. A minimised window is brought back so that the question about unsaved changes can be seen.
+    private void Quit()
+    {
+        if (_state.Dirty)
+        {
+            if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
+            _window.Focus();
+        }
+
+        _state.GuardUnsaved(Exit);
+    }
+
     // The window goes at once and the process ends without releasing the GPU objects one by one: the game renderer holds thousands of them, tearing them down and letting the collector finalize them
     // took seconds, and the operating system and the driver reclaim all of it when the process exits. Preferences are saved as they change, so nothing is lost.
-    private void Close()
+    private void Exit()
     {
         _window.IsVisible = false;
         Environment.Exit(0);

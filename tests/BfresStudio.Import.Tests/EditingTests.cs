@@ -239,7 +239,42 @@ public sealed class EditingTests
         state.GuardUnsaved(() => ran = true);
         state.AnswerUnsaved(UnsavedAnswer.Discard);
         Assert.True(ran);
-        Assert.False(state.Dirty);
+        Assert.True(state.Dirty);
+        state.Undo();
+        Assert.False(state.IsHidden(0, 0));
+    }
+
+    [Fact]
+    public void AFileWithoutChangesIsNotAskedAbout()
+    {
+        StudioState state = new();
+        state.Open(Quad());
+        int ran = 0;
+        state.GuardUnsaved(() => ran++);
+        // Hiding in the view changes nothing in the file, a refused edit changes nothing, and an edit that is undone leaves nothing.
+        state.SetShapesHidden([new ShapeSelection(0, 0)], true);
+        state.Edit(new RenameShape(0, 0, state.Document!.Models[0].Shapes[0].Name));
+        state.GuardUnsaved(() => ran++);
+        state.SetMaterialHidden(0, 0, true);
+        state.Undo();
+        state.GuardUnsaved(() => ran++);
+        Assert.Equal(3, ran);
+        Assert.Null(state.PendingAfterUnsaved);
+    }
+
+    [Fact]
+    public void NothingIsEditedWhileAnotherFileIsOpening()
+    {
+        StudioState state = new();
+        state.Open(Quad());
+        state.SetMaterialHidden(0, 0, true);
+        state.Opening = "next.bfres";
+        state.Undo();
+        state.Edit(new DeleteShape(0, 0));
+        Assert.True(state.IsHidden(0, 0));
+        Assert.Single(state.Document!.Models[0].Shapes);
+        Assert.Contains("next.bfres", state.Message);
+        state.Opening = null;
         state.Undo();
         Assert.False(state.IsHidden(0, 0));
     }

@@ -6,7 +6,8 @@ namespace BfresStudio.Rendering;
 /// <summary>Draws the viewport's scene into an image of the requested size and returns the texture the UI shows.</summary>
 /// <remarks>
 /// A frame is the background gradient, the model, then the floor grid, so the floor is hidden by the model where it should be. In the Shaded mode the model is the game renderer's picture, drawn last over the grid. It owns its target and passes and is used from the GL thread only. After <see cref="Render"/> the default
-/// framebuffer is bound again, so the UI's own drawing continues unaffected.
+/// framebuffer is bound again, so the UI's own drawing continues unaffected. A document that is about to be shown can be sent ahead with <see cref="Prepare"/>, a slice of a frame at a time, while the one
+/// on screen is still drawn.
 /// </remarks>
 public sealed class ViewportRenderer : IDisposable
 {
@@ -46,9 +47,35 @@ public sealed class ViewportRenderer : IDisposable
     /// <summary>A scene of its own for a window that shows some other model than the opened one; the caller disposes it.</summary>
     public PreviewPanel NewPreviewPanel() => new(_gl);
 
+    // How long a frame spends putting a coming document's textures on the card, which leaves the rest of it for drawing.
+    private static readonly TimeSpan UploadSlice = TimeSpan.FromMilliseconds(8);
+
+    private TextureSet? _coming;
+
+    // Puts more of the textures of a document that is not shown yet on the card, and returns true once all of them are there.
+    public bool Prepare(ModelDocument next)
+    {
+        if (!ReferenceEquals(_coming?.Document, next))
+        {
+            DropPrepared();
+            _coming = new TextureSet(_gl, next);
+        }
+
+        return _coming.Upload(UploadSlice);
+    }
+
+    // Lets go of what was prepared for a document that will not be shown.
+    public void DropPrepared()
+    {
+        _coming?.Dispose();
+        _coming = null;
+    }
+
     public void SetDocument(ModelDocument? document, IReadOnlySet<BoneSelection>? hiddenBones = null)
     {
-        _model.Load(document);
+        if (!ReferenceEquals(_coming?.Document, document)) DropPrepared();
+        _model.Load(document, _coming);
+        _coming = null;
         _skeleton.Load(document, hiddenBones);
     }
 
@@ -92,6 +119,7 @@ public sealed class ViewportRenderer : IDisposable
         _outline.Dispose();
         _skeleton.Dispose();
         _shadedImage.Dispose();
+        DropPrepared();
         _model.Dispose();
         _grid.Dispose();
         _background.Dispose();

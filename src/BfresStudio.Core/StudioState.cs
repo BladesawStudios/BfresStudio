@@ -3,7 +3,7 @@ namespace BfresStudio;
 /// <summary>Everything the panels show and edit: the viewport camera, what the viewport draws, the opened file and what is selected in it.</summary>
 /// <remarks>
 /// Panels hold no state of their own beyond what is on screen. The state is created once by the app and passed to every panel. <see cref="Open"/> replaces the document and resets the
-/// selection; <see cref="DocumentChanged"/> tells the app to upload the new geometry and frame it.
+/// selection; <see cref="DocumentChanged"/> tells the app to upload the new geometry and frame it. While <see cref="Opening"/> names a file that is being read, edits, undo and redo are refused.
 /// </remarks>
 public sealed class StudioState
 {
@@ -16,6 +16,9 @@ public sealed class StudioState
     public ShadedSettings ShadedLook { get; } = new();
 
     public ModelDocument? Document { get; private set; }
+
+    // The name of the file being read, or null. The one on screen stays up until it arrives, and takes no edits because they would go with it.
+    public string? Opening { get; set; }
 
     /// <summary>The bridge that draws the Shaded mode, or null when the app has none.</summary>
     public IShadedProvider? Shaded { get; set; }
@@ -100,6 +103,12 @@ public sealed class StudioState
     /// <summary>Makes an edit to the open file; a refused one (a taken name) leaves the file as it was and says why in <see cref="Message"/>.</summary>
     public void Edit(ModelEdit edit)
     {
+        if (Opening is { } coming)
+        {
+            Message = $"Nothing can be edited while {coming} is opening.";
+            return;
+        }
+
         if (Document is not { Editor: { } editor } document)
         {
             Message = "This file cannot be edited.";
@@ -112,12 +121,12 @@ public sealed class StudioState
 
     public void Undo()
     {
-        if (Document is { Editor: { UndoLabel: not null } editor } document) Replace(editor.Undo(), document);
+        if (Opening is null && Document is { Editor: { UndoLabel: not null } editor } document) Replace(editor.Undo(), document);
     }
 
     public void Redo()
     {
-        if (Document is { Editor: { RedoLabel: not null } editor } document) Replace(editor.Redo(), document);
+        if (Opening is null && Document is { Editor: { RedoLabel: not null } editor } document) Replace(editor.Redo(), document);
     }
 
     // Swaps in the edited document: what changed in the geometry is uploaded again, a selection that named a shape that moved is dropped, and the hidden materials are read from the new document.
@@ -185,7 +194,7 @@ public sealed class StudioState
         else PendingAfterUnsaved = proceed;
     }
 
-    /// <summary>The answer to the unsaved changes question: save first, throw the changes away, or cancel. Saving runs the action after the write, which the app reports through <see cref="Saved"/>.</summary>
+    /// <summary>The answer to the unsaved changes question: save first, go on without saving, or cancel. Saving runs the action after the write, which the app reports through <see cref="Saved"/>. Going on without saving leaves the file marked unsaved until the action replaces it.</summary>
     public void AnswerUnsaved(UnsavedAnswer answer)
     {
         Action? proceed = PendingAfterUnsaved;
@@ -193,7 +202,6 @@ public sealed class StudioState
         if (proceed is null || answer == UnsavedAnswer.Cancel) return;
         if (answer == UnsavedAnswer.Discard)
         {
-            Document?.Editor?.MarkSaved();
             proceed();
             return;
         }

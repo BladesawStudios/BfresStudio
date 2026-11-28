@@ -27,13 +27,14 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         draw.AddImageRounded((IntPtr)texture, origin, origin + size, new Vector2(0, 1), new Vector2(1, 0), 0xFFFFFFFF, Theme.AreaRounding, ImDrawFlags.RoundCornersBottom);
 
-        if (state.Viewport.Mode == RenderMode.Shaded && state.Shaded is { Busy: true } shaded)
-            BusyCard.Draw(draw, new Rect(origin.X, origin.Y, size.X, size.Y), shaded.Activity, shaded.Status, shaded.Progress);
+        Rect scene = new(origin.X, origin.Y, size.X, size.Y);
+        if (state.Opening is { } file) BusyCard.Draw(draw, scene, "Opening model", file, -1f);
+        else if (state.Viewport.Mode == RenderMode.Shaded && state.Shaded is { Busy: true } shaded) BusyCard.Draw(draw, scene, shaded.Activity, shaded.Status, shaded.Progress);
 
         ImGui.SetCursorScreenPos(origin);
         ImGui.InvisibleButton("##scene", size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonMiddle | ImGuiButtonFlags.MouseButtonRight);
         bool hovered = ImGui.IsItemHovered(), dragging = ImGui.IsItemActive();
-        bool overGizmo = _gizmo.Draw(draw, new Rect(origin.X, origin.Y, size.X, size.Y), state.Camera);
+        bool overGizmo = _gizmo.Draw(draw, scene, state.Camera);
         _navigation.Update(hovered && !overGizmo, dragging, size.Y);
         ClickToPick(origin, size, hovered && !overGizmo);
         if (dragging && ImGui.IsMouseDown(ImGuiMouseButton.Right) && state.Settings.Navigation == NavigationStyle.Unity && !ImGui.GetIO().KeyAlt)

@@ -88,6 +88,7 @@ public sealed class FbxDialogs(StudioState state, ViewportRenderer renderer) : I
 
             ImGui.EndPopup();
         }
+        else if (!ImGui.IsPopupOpen(ExportTitle)) state.FbxExportOpen = false;
 
         ImGui.PopStyleVar();
     }

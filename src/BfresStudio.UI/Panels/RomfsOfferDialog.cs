@@ -4,7 +4,7 @@ using ImGuiNET;
 namespace BfresStudio.UI;
 
 /// <summary>The question shown when a game folder with ZSTD dictionaries is found above an opened file: add it to the romfs paths or not.</summary>
-/// <remarks>It is a modal popup, so nothing underneath reacts until it is answered. Escape means not now; a no is remembered for the session by the state so the same folder is not asked again.</remarks>
+/// <remarks>It is a modal popup, so nothing underneath reacts until it is answered. Escape means not now; a no is remembered for the session by the state so the same folder is not asked again. While unsaved changes are being asked about it stays away, and comes back afterwards.</remarks>
 public sealed class RomfsOfferDialog(StudioState state)
 {
     private const string Title = "Add Romfs Path";
@@ -12,7 +12,7 @@ public sealed class RomfsOfferDialog(StudioState state)
 
     public void Draw(Vector2 window)
     {
-        if (state.RomfsOffer is not { } folder)
+        if (state.RomfsOffer is not { } folder || state.PendingAfterUnsaved is not null)
         {
             _opened = false;
             return;

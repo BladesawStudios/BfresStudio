@@ -5,8 +5,8 @@ namespace BfresStudio.Rendering;
 
 /// <summary>Draws the opened model's shapes in the chosen <see cref="RenderMode"/>, with the selected shape in the wireframe colour (the other modes mark it with the outline pass).</summary>
 /// <remarks>
-/// <see cref="Load"/> uploads every shape of every model of a document as one interleaved vertex buffer (position, normal, uv) and one index buffer, uploads the document's decoded textures, and
-/// drops what was uploaded before. Clay and textured shading use a headlight with a sky-and-ground ambient term, so the form reads from any side without a light rig; faces are drawn from both
+/// <see cref="Load(ModelDocument?)"/> uploads every shape of every model of a document as one interleaved vertex buffer (position, normal, uv) and one index buffer, puts the document's decoded textures on
+/// the card as a <see cref="TextureSet"/> (or takes one that is already there), and drops what was uploaded before. Clay and textured shading use a headlight with a sky-and-ground ambient term, so the form reads from any side without a light rig; faces are drawn from both
 /// sides since the importer does not know a file's winding. Textured draws each material's picked albedo texture and falls back to clay colour for a material without one. Wireframe draws the
 /// edges of every triangle in one colour, with nothing hidden behind a face.
 /// </remarks>
@@ -80,11 +80,13 @@ public sealed unsafe class ModelPass : IDisposable
         }
         """;
 
+    // The floats of one vertex.
+    private const int Stride = 8;
+
     private readonly GL _gl;
     private readonly ShaderProgram _program;
     private readonly List<Piece> _pieces = [];
-    private readonly List<uint> _textures = [];
-    private readonly Dictionary<string, uint> _byName = [];
+    private TextureSet? _textures;
     private uint _vao, _vbo, _ebo;
 
     public ModelPass(GL gl)
@@ -95,48 +97,62 @@ public sealed unsafe class ModelPass : IDisposable
 
     private readonly record struct Piece(int Model, int Shape, int Material, int FirstIndex, int IndexCount, uint Texture, int AlphaFunction, float AlphaReference);
 
-    public void Load(ModelDocument? document)
+    public void Load(ModelDocument? document) => Load(document, null);
+
+    // A set handed in is this document's and becomes the pass's; whatever of it is not on the card yet goes up now.
+    internal void Load(ModelDocument? document, TextureSet? textures)
     {
         Release();
         _pieces.Clear();
         if (document is null) return;
-        Dictionary<string, uint> textures = UploadTextures(document);
-        foreach (var (name, handle) in textures) _byName[name] = handle;
-        var vertices = new List<float>();
-        var indices = new List<uint>();
-        for (int m = 0; m < document.Models.Count; m++)
-            for (int s = 0; s < document.Models[m].Shapes.Count; s++)
-            {
-                ShapeData shape = document.Models[m].Shapes[s];
-                if (shape.Indices.Length == 0) continue;
-                uint baseVertex = (uint)(vertices.Count / 8);
-                for (int v = 0; v < shape.VertexCount; v++)
-                {
-                    vertices.AddRange(shape.Positions.AsSpan(v * 3, 3).ToArray());
-                    vertices.AddRange(shape.Normals.AsSpan(v * 3, 3).ToArray());
-                    vertices.AddRange([shape.Uvs[v * 2], shape.Uvs[v * 2 + 1]]);
-                }
+        _textures = textures ?? new TextureSet(_gl, document);
+        _textures.Upload(TimeSpan.MaxValue);
+        (int Model, int Index, ShapeData Data)[] shapes = [.. document.Models.SelectMany((model, m) => model.Shapes.Select((shape, s) => (m, s, shape))).Where(s => s.shape.Indices.Length > 0)];
+        if (shapes.Length == 0) return;
+        float[] vertices = new float[shapes.Sum(s => s.Data.VertexCount) * Stride];
+        uint[] indices = new uint[shapes.Sum(s => s.Data.Indices.Length)];
+        int vertex = 0, index = 0;
+        foreach (var (m, s, shape) in shapes)
+        {
+            Interleave(shape, vertices.AsSpan(vertex * Stride));
+            for (int i = 0; i < shape.Indices.Length; i++) indices[index + i] = shape.Indices[i] + (uint)vertex;
+            AlphaClip? clip = shape.MaterialIndex >= 0 && shape.MaterialIndex < document.Models[m].Materials.Count ? document.Models[m].Materials[shape.MaterialIndex].AlphaClip : null;
+            _pieces.Add(new Piece(m, s, shape.MaterialIndex, index, shape.Indices.Length, AlbedoOf(document.Models[m], shape), AlphaFunctionNumber(clip), clip?.Reference ?? 0f));
+            vertex += shape.VertexCount;
+            index += shape.Indices.Length;
+        }
 
-                AlphaClip? clip = shape.MaterialIndex >= 0 && shape.MaterialIndex < document.Models[m].Materials.Count ? document.Models[m].Materials[shape.MaterialIndex].AlphaClip : null;
-                _pieces.Add(new Piece(m, s, shape.MaterialIndex, indices.Count, shape.Indices.Length, AlbedoOf(document.Models[m], shape, textures), AlphaFunctionNumber(clip), clip?.Reference ?? 0f));
-                indices.AddRange(shape.Indices.Select(i => i + baseVertex));
-            }
+        CreateBuffers(vertices, indices);
+    }
 
-        if (_pieces.Count == 0) return;
+    // Position, normal and uv of each vertex, side by side.
+    private static void Interleave(ShapeData shape, Span<float> into)
+    {
+        for (int v = 0; v < shape.VertexCount; v++)
+        {
+            Span<float> one = into.Slice(v * Stride, Stride);
+            shape.Positions.AsSpan(v * 3, 3).CopyTo(one);
+            shape.Normals.AsSpan(v * 3, 3).CopyTo(one[3..]);
+            shape.Uvs.AsSpan(v * 2, 2).CopyTo(one[6..]);
+        }
+    }
+
+    private void CreateBuffers(float[] vertices, uint[] indices)
+    {
         _vao = _gl.GenVertexArray();
         _vbo = _gl.GenBuffer();
         _ebo = _gl.GenBuffer();
         _gl.BindVertexArray(_vao);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
-        _gl.BufferData<float>(BufferTargetARB.ArrayBuffer, [.. vertices], BufferUsageARB.StaticDraw);
+        _gl.BufferData<float>(BufferTargetARB.ArrayBuffer, vertices, BufferUsageARB.StaticDraw);
         _gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);
-        _gl.BufferData<uint>(BufferTargetARB.ElementArrayBuffer, [.. indices], BufferUsageARB.StaticDraw);
+        _gl.BufferData<uint>(BufferTargetARB.ElementArrayBuffer, indices, BufferUsageARB.StaticDraw);
         _gl.EnableVertexAttribArray(0);
-        _gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 8 * sizeof(float), (void*)0);
+        _gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, Stride * sizeof(float), (void*)0);
         _gl.EnableVertexAttribArray(1);
-        _gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 8 * sizeof(float), (void*)(3 * sizeof(float)));
+        _gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, Stride * sizeof(float), (void*)(3 * sizeof(float)));
         _gl.EnableVertexAttribArray(2);
-        _gl.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, 8 * sizeof(float), (void*)(6 * sizeof(float)));
+        _gl.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, Stride * sizeof(float), (void*)(6 * sizeof(float)));
         _gl.BindVertexArray(0);
     }
 
@@ -194,7 +210,7 @@ public sealed unsafe class ModelPass : IDisposable
     }
 
     /// <summary>The GL texture of the decoded image with this name, with its channel sources applied, or 0 when the file's texture could not be decoded.</summary>
-    public uint TextureHandle(string name) => _byName.GetValueOrDefault(name);
+    public uint TextureHandle(string name) => _textures?.Handle(name) ?? 0;
 
     public void Dispose()
     {
@@ -208,77 +224,16 @@ public sealed unsafe class ModelPass : IDisposable
         "never" => 1, "less" => 2, "equal" => 3, "lequal" => 4, "greater" => 5, "notequal" => 6, "gequal" => 7, "always" => 8, _ => 7,
     };
 
-    private static uint AlbedoOf(ModelData model, ShapeData shape, Dictionary<string, uint> textures)
+    private uint AlbedoOf(ModelData model, ShapeData shape)
     {
         if (shape.MaterialIndex < 0 || shape.MaterialIndex >= model.Materials.Count) return 0;
-        string? name = AlbedoPicker.Pick(model.Materials[shape.MaterialIndex]);
-        return name is not null && textures.TryGetValue(name, out uint handle) ? handle : 0;
+        return AlbedoPicker.Pick(model.Materials[shape.MaterialIndex]) is { } name ? TextureHandle(name) : 0;
     }
-
-    private Dictionary<string, uint> UploadTextures(ModelDocument document)
-    {
-        Dictionary<string, uint> handles = [];
-        foreach (TextureImage image in document.Images ?? [])
-        {
-            uint texture = _gl.GenTexture();
-            _gl.BindTexture(TextureTarget.Texture2D, texture);
-            for (int level = 0; level < image.Levels.Count; level++)
-            {
-                uint width = (uint)Math.Max(1, image.Width >> level), height = (uint)Math.Max(1, image.Height >> level);
-                byte[] bytes = image.Levels[level];
-                fixed (byte* data = bytes)
-                {
-                    if (image.Encoding is PixelEncoding.Rgba8 or PixelEncoding.Rgba8Srgb) _gl.TexImage2D(TextureTarget.Texture2D, level, InternalFormat.Rgba8, width, height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, data);
-                    else _gl.CompressedTexImage2D(TextureTarget.Texture2D, level, Compressed(image.Encoding), width, height, 0, (uint)bytes.Length, data);
-                }
-            }
-
-            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMaxLevel, image.Levels.Count - 1);
-            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)(image.Levels.Count > 1 ? TextureMinFilter.LinearMipmapLinear : TextureMinFilter.Linear));
-            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
-            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.Repeat);
-            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.Repeat);
-            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleR, Source(image.Channels, 0));
-            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleG, Source(image.Channels, 1));
-            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleB, Source(image.Channels, 2));
-            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleA, Source(image.Channels, 3));
-            _textures.Add(texture);
-            handles[image.Name] = texture;
-        }
-
-        _gl.BindTexture(TextureTarget.Texture2D, 0);
-        return handles;
-    }
-
-    // The stored value is always shown as it is, so the sRGB variants upload as plain unorm: the view has no gamma stage to undo the conversion.
-    private static InternalFormat Compressed(PixelEncoding encoding) => encoding switch
-    {
-        PixelEncoding.Bc1 or PixelEncoding.Bc1Srgb => (InternalFormat)0x83F1,
-        PixelEncoding.Bc2 or PixelEncoding.Bc2Srgb => (InternalFormat)0x83F2,
-        PixelEncoding.Bc3 or PixelEncoding.Bc3Srgb => (InternalFormat)0x83F3,
-        PixelEncoding.Bc4 => (InternalFormat)0x8DBB,
-        PixelEncoding.Bc4Snorm => (InternalFormat)0x8DBC,
-        PixelEncoding.Bc5 => (InternalFormat)0x8DBD,
-        PixelEncoding.Bc5Snorm => (InternalFormat)0x8DBE,
-        _ => (InternalFormat)0x8E8C,
-    };
-
-    // BNTX numbers a channel's source zero 0, one 1, red 2, green 3, blue 4, alpha 5; GL's swizzle takes the matching enum.
-    private static int Source(uint channels, int channel) => (int)((channels >> (8 * channel)) & 0xFF) switch
-    {
-        0 => 0,
-        1 => 1,
-        3 => (int)GLEnum.Green,
-        4 => (int)GLEnum.Blue,
-        5 => (int)GLEnum.Alpha,
-        _ => (int)GLEnum.Red,
-    };
 
     private void Release()
     {
-        foreach (uint texture in _textures) _gl.DeleteTexture(texture);
-        _textures.Clear();
-        _byName.Clear();
+        _textures?.Dispose();
+        _textures = null;
         if (_vao == 0) return;
         _gl.DeleteVertexArray(_vao);
         _gl.DeleteBuffer(_vbo);
