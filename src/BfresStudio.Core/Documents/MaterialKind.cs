@@ -1,13 +1,12 @@
 namespace BfresStudio;
 
-/// <summary>One kind of material the game has: a shader, a shading model and the options, samplers and vertex attributes that set it apart.</summary>
-/// <remarks>Two materials that differ only in their colours and textures are one kind.</remarks>
+/// <summary>One kind of material the game has: a shader, a shading model and the options, shader samplers and vertex attributes that set it apart.</summary>
+/// <remarks>Two materials that differ only in their colours and textures are one kind. The textures a material takes are its own and are listed per material (<see cref="MaterialCatalogue.SamplersOf"/>).</remarks>
 public sealed record MaterialKind(
     string Id,
     string Archive,
     string ShadingModel,
     IReadOnlyDictionary<string, string> Options,
-    IReadOnlyList<string> Samplers,
     IReadOnlyList<string> Attributes,
     int Uses,
     IReadOnlyDictionary<int, int> SkinCounts)
@@ -16,14 +15,17 @@ public sealed record MaterialKind(
     public string Summary => Options.Count == 0 ? ShadingModel : $"{ShadingModel}  ({string.Join(", ", Options.Select(o => $"{o.Key}={o.Value}").Take(4))}{(Options.Count > 4 ? ", ..." : "")})";
 }
 
-/// <summary>One material of one of the game's models: which kind it is, the model file it is in (an index into <see cref="MaterialCatalogue.Files"/>), the key it has there and its name.</summary>
-public sealed record MaterialEntry(int Kind, int File, string Key, string Name);
+/// <summary>One material of one of the game's models: which kind it is, the model file it is in (an index into <see cref="MaterialCatalogue.Files"/>), the key it has there, its name and the samplers it has (an index into <see cref="MaterialCatalogue.SamplerSets"/>).</summary>
+public sealed record MaterialEntry(int Kind, int File, string Key, string Name, int Samplers);
 
 /// <summary>Every material of every model of a game, grouped into kinds.</summary>
-/// <remarks>Each material is listed, not only one example per kind, so one can be found by the model it belongs to and a whole family of materials seen together.</remarks>
-public sealed record MaterialCatalogue(IReadOnlyList<MaterialKind> Kinds, IReadOnlyList<string> Files, IReadOnlyList<MaterialEntry> Entries)
+/// <remarks>Each material is listed, not only one example per kind, so one can be found by the model it belongs to and a whole family of materials seen together. Many materials have the same sampler names, so each list of them is held once.</remarks>
+public sealed record MaterialCatalogue(IReadOnlyList<MaterialKind> Kinds, IReadOnlyList<string> Files, IReadOnlyList<MaterialEntry> Entries, IReadOnlyList<IReadOnlyList<string>> SamplerSets)
 {
-    public static MaterialCatalogue Empty { get; } = new([], [], []);
+    public static MaterialCatalogue Empty { get; } = new([], [], [], []);
+
+    /// <summary>The names of a material's samplers, one for each texture it takes.</summary>
+    public IReadOnlyList<string> SamplersOf(MaterialEntry entry) => SamplerSets[entry.Samplers];
 
     /// <summary>The model file (a path in the romfs) an entry was found in.</summary>
     public string FileOf(MaterialEntry entry) => Files[entry.File];

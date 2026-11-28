@@ -8,8 +8,8 @@ namespace BfresStudio.Import;
 
 /// <summary>Finds every kind of material in a game's Model folder, and keeps the answer so the next start does not have to read the models again.</summary>
 /// <remarks>
-/// A kind is the shader archive, the shading model, the shader options and the samplers that are fed. Reading the models is slow (thousands of compressed files), so it runs on every core and the result is
-/// saved as JSON next to the settings, keyed by the romfs folder; a saved catalogue is used as it is.
+/// A kind is the shader archive, the shading model, the shader options, the shader's samplers and the vertex attributes. Each material also keeps the names of its own samplers, which say what textures it takes.
+/// Reading the models is slow (thousands of compressed files), so it runs on every core and the result is saved as JSON next to the settings, keyed by the romfs folder; a saved catalogue is used as it is.
 /// </remarks>
 public static class MaterialCatalogueBuilder
 {
@@ -23,7 +23,7 @@ public static class MaterialCatalogueBuilder
     {
         string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BfresStudio");
         string key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(romfs).ToLowerInvariant())))[..12];
-        return Path.Combine(folder, $"materials3-{key}.json");
+        return Path.Combine(folder, $"materials4-{key}.json");
     }
 
     /// <summary>The saved catalogue of this romfs, or null when there is none (or it cannot be read).</summary>
@@ -64,12 +64,13 @@ public static class MaterialCatalogueBuilder
     {
         public string Archive = "", Model = "";
         public Dictionary<string, string> Options = [];
-        public List<string> Samplers = [], Attributes = [];
+        public List<string> Attributes = [];
         public int Uses;
         public Dictionary<int, int> SkinCounts = [];
     }
 
-    private readonly record struct Found(string Kind, string File, string Key, string Name);
+    // Samplers is the material's sampler names joined by spaces, so equal lists are one string to look up.
+    private readonly record struct Found(string Kind, string File, string Key, string Name, string Samplers);
 
     /// <param name="names">The game's table of hashed names, so options and materials read by their names.</param>
     public static MaterialCatalogue Build(string romfs, IReadOnlyDictionary<ulong, string>? names, IProgress<string>? progress = null, CancellationToken cancel = default)
@@ -101,12 +102,14 @@ public static class MaterialCatalogueBuilder
             if (Interlocked.Increment(ref done) % 250 == 0) progress?.Report($"Reading materials: {done:N0} of {files.Length:N0} models");
         });
 
-        List<MaterialKind> kinds = [.. tallies.OrderBy(t => t.Value.Model, StringComparer.Ordinal).ThenBy(t => t.Key, StringComparer.Ordinal).Select(t => new MaterialKind(t.Key, t.Value.Archive, t.Value.Model, t.Value.Options, t.Value.Samplers, t.Value.Attributes, t.Value.Uses, t.Value.SkinCounts))];
+        List<MaterialKind> kinds = [.. tallies.OrderBy(t => t.Value.Model, StringComparer.Ordinal).ThenBy(t => t.Key, StringComparer.Ordinal).Select(t => new MaterialKind(t.Key, t.Value.Archive, t.Value.Model, t.Value.Options, t.Value.Attributes, t.Value.Uses, t.Value.SkinCounts))];
         Dictionary<string, int> kindIndex = kinds.Select((k, i) => (k.Id, i)).ToDictionary(k => k.Id, k => k.i);
         List<string> fileList = [.. files.Select(f => Path.GetRelativePath(romfs, f).Replace('\\', '/'))];
         Dictionary<string, int> fileIndex = fileList.Select((f, i) => (f, i)).ToDictionary(f => f.f, f => f.i);
-        List<MaterialEntry> entries = [.. found.OrderBy(f => f.File, StringComparer.Ordinal).ThenBy(f => f.Name, StringComparer.Ordinal).ThenBy(f => f.Key, StringComparer.Ordinal).Select(f => new MaterialEntry(kindIndex[f.Kind], fileIndex[f.File], f.Key, f.Name))];
-        return new MaterialCatalogue(kinds, fileList, entries);
+        List<string> sets = [.. found.Select(f => f.Samplers).Distinct().Order(StringComparer.Ordinal)];
+        Dictionary<string, int> setIndex = sets.Select((s, i) => (s, i)).ToDictionary(s => s.s, s => s.i);
+        List<MaterialEntry> entries = [.. found.OrderBy(f => f.File, StringComparer.Ordinal).ThenBy(f => f.Name, StringComparer.Ordinal).ThenBy(f => f.Key, StringComparer.Ordinal).Select(f => new MaterialEntry(kindIndex[f.Kind], fileIndex[f.File], f.Key, f.Name, setIndex[f.Samplers]))];
+        return new MaterialCatalogue(kinds, fileList, entries, [.. sets.Select(s => (IReadOnlyList<string>)s.Split(' ', StringSplitOptions.RemoveEmptyEntries))]);
     }
 
     private static void Collect(string key, BfresSharp.Model.Material.Material material, string file, IReadOnlyDictionary<ulong, string>? names, ConcurrentDictionary<string, Tally> tallies, ConcurrentBag<Found> found, List<int> skins)
@@ -116,16 +119,17 @@ public static class MaterialCatalogueBuilder
         Dictionary<string, string> options = [];
         for (int i = 0; i < assign.ShaderOptions.Count; i++)
             if (assign.ShaderOptions.Values[i] != BfresSharp.Model.Material.ShaderAssign.DefaultValue) options[BfresImporter.Named(assign.ShaderOptions.Keys[i], names)] = assign.ShaderOptions.Values[i];
-        List<string> samplers = [.. assign.SamplerAssigns.Keys.Select(k => BfresImporter.Named(k, names)).Order(StringComparer.Ordinal)];
+        List<string> shaderSamplers = [.. assign.SamplerAssigns.Keys.Select(k => BfresImporter.Named(k, names)).Order(StringComparer.Ordinal)];
+        string samplers = string.Join(' ', material.Samplers.Keys.Select(k => BfresImporter.Named(k, names)).Order(StringComparer.Ordinal));
         // What the shader reads from a vertex: the attribute it is assigned, or the one it is named after when the assignment is the default.
         List<string> attributes = [.. assign.AttribAssigns.Keys.Select((k, i) => assign.AttribAssigns.Values[i] == BfresSharp.Model.Material.ShaderAssign.DefaultValue ? BfresImporter.Named(k, names) : assign.AttribAssigns.Values[i]).Distinct().Order(StringComparer.Ordinal)];
-        string id = $"{assign.ShaderArchiveName}|{assign.ShadingModelName}|{string.Join(",", options.OrderBy(o => o.Key, StringComparer.Ordinal).Select(o => $"{o.Key}={o.Value}"))}|{string.Join(",", samplers)}|{string.Join(",", attributes)}";
-        Tally tally = tallies.GetOrAdd(id, _ => new Tally { Archive = assign.ShaderArchiveName, Model = assign.ShadingModelName, Options = options, Samplers = samplers, Attributes = attributes });
+        string id = $"{assign.ShaderArchiveName}|{assign.ShadingModelName}|{string.Join(",", options.OrderBy(o => o.Key, StringComparer.Ordinal).Select(o => $"{o.Key}={o.Value}"))}|{string.Join(",", shaderSamplers)}|{string.Join(",", attributes)}";
+        Tally tally = tallies.GetOrAdd(id, _ => new Tally { Archive = assign.ShaderArchiveName, Model = assign.ShadingModelName, Options = options, Attributes = attributes });
         lock (tally)
         {
             tally.Uses++;
             foreach (int skin in skins) tally.SkinCounts[skin] = tally.SkinCounts.GetValueOrDefault(skin) + 1;
         }
-        found.Add(new Found(id, file, key, BfresImporter.Named(material.Name, names)));
+        found.Add(new Found(id, file, key, BfresImporter.Named(material.Name, names), samplers));
     }
 }

@@ -3,12 +3,12 @@ namespace BfresStudio;
 /// <summary>One material that matched a search: its position in the catalogue's entries, how well it matched, and whether the model's vertex data can feed it.</summary>
 public readonly record struct MaterialMatch(int Entry, int Score, bool Compatible);
 
-/// <summary>Finds materials of the game's catalogue by what is typed: the material's name, the model it comes from, and its shader, options and samplers.</summary>
+/// <summary>Finds materials of the game's catalogue by what is typed (the material's name, the model it comes from, and its shader, options and samplers) and by the textures it is wanted to take.</summary>
 /// <remarks>
 /// <para>
 /// Every word typed must match something, so each word narrows the list. A word matches the material's name or the model's name best when it is a whole part of it (parts are split at underscores, dots and
 /// changes of case), a little less when it starts a part, and least when it is only inside one. A word that begins with <c>@</c> looks in the model's name only (<c>@Link</c>), one that begins with <c>#</c> in the
-/// shader's description only. Results are ordered compatible first, then by score, then by name; there is no limit on how many are returned.
+/// shader's description and the sampler names only. Materials a <see cref="SamplerFilter"/> does not accept are left out. Results are ordered compatible first, then by score, then by name; there is no limit on how many are returned.
 /// </para>
 /// <para>
 /// A material is compatible when the game has its kind with a skin count the object can be given (<see cref="SkinFit"/>: the same count or a higher one within the object's vertex layout), as Prism decides it. The vertex attributes its shader reads must be ones the object has or the studio can make for it (<see cref="VertexAttributes"/>). With nothing given nothing is known and every material counts as compatible.
@@ -18,7 +18,7 @@ public sealed class MaterialSearch
 {
     private readonly MaterialCatalogue _catalogue;
     private readonly string[][] _nameParts, _modelParts;
-    private readonly string[] _name, _model, _kind;
+    private readonly string[] _name, _model, _kind, _samplers;
 
     public MaterialSearch(MaterialCatalogue catalogue)
     {
@@ -28,7 +28,8 @@ public sealed class MaterialSearch
         _model = new string[count];
         _nameParts = new string[count][];
         _modelParts = new string[count][];
-        _kind = [.. catalogue.Kinds.Select(k => $"{k.ShadingModel} {k.Archive} {string.Join(' ', k.Options.Select(o => o.Key + "=" + o.Value))} {string.Join(' ', k.Samplers)}".ToLowerInvariant())];
+        _kind = [.. catalogue.Kinds.Select(k => $"{k.ShadingModel} {k.Archive} {string.Join(' ', k.Options.Select(o => o.Key + "=" + o.Value))}".ToLowerInvariant())];
+        _samplers = [.. catalogue.SamplerSets.Select(s => string.Join(' ', s).ToLowerInvariant())];
         Dictionary<int, string> models = [];
         Dictionary<int, string[]> modelParts = [];
         for (int i = 0; i < count; i++)
@@ -48,8 +49,9 @@ public sealed class MaterialSearch
         }
     }
 
-    public IReadOnlyList<MaterialMatch> Run(string query, int? shapeSkin, IReadOnlyCollection<string>? shapeAttributes, bool onlyCompatible)
+    public IReadOnlyList<MaterialMatch> Run(string query, int? shapeSkin, IReadOnlyCollection<string>? shapeAttributes, bool onlyCompatible, SamplerFilter? textures = null)
     {
+        bool[]? accepted = textures is null or { IsEmpty: true } ? null : [.. _catalogue.SamplerSets.Select(textures.Accepts)];
         string[] words = query.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
         bool[] compatibleKind = new bool[_catalogue.Kinds.Count];
         for (int k = 0; k < compatibleKind.Length; k++)
@@ -59,6 +61,7 @@ public sealed class MaterialSearch
         {
             bool compatible = compatibleKind[_catalogue.Entries[i].Kind];
             if (onlyCompatible && !compatible) continue;
+            if (accepted is not null && !accepted[_catalogue.Entries[i].Samplers]) continue;
             int score = Score(i, words);
             if (score >= 0) found.Add(new MaterialMatch(i, score, compatible));
         }
@@ -97,11 +100,11 @@ public sealed class MaterialSearch
             string word = raw.ToLowerInvariant();
             int best;
             if (word.StartsWith('@')) best = Field(word[1..], _model[i], _modelParts[i], 60);
-            else if (word.StartsWith('#')) best = _kind[_catalogue.Entries[i].Kind].Contains(word[1..], StringComparison.Ordinal) ? 30 : -1;
+            else if (word.StartsWith('#')) best = Described(i, word[1..]) ? 30 : -1;
             else
             {
                 best = Math.Max(Field(word, _name[i], _nameParts[i], 100), Field(word, _model[i], _modelParts[i], 60));
-                if (_kind[_catalogue.Entries[i].Kind].Contains(word, StringComparison.Ordinal)) best = Math.Max(best, 20);
+                if (Described(i, word)) best = Math.Max(best, 20);
             }
 
             if (best < 0) return -1;
@@ -110,6 +113,8 @@ public sealed class MaterialSearch
 
         return total;
     }
+
+    private bool Described(int i, string word) => _kind[_catalogue.Entries[i].Kind].Contains(word, StringComparison.Ordinal) || _samplers[_catalogue.Entries[i].Samplers].Contains(word, StringComparison.Ordinal);
 
     // A whole part of the name is worth the full weight, a part's start 70% of it, and anywhere else 40%.
     private static int Field(string word, string whole, string[] parts, int weight)
