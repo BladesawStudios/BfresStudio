@@ -104,7 +104,6 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.ImportFbxRequested += PickFbx;
         _state.ExportFbxRequested += ExportFbx;
         _state.DocumentChanged += new CatalogueReader(_state).Follow;
-        _state.DocumentChanged += _added.Clear;
         if (startupMode is { } mode) _state.Viewport.Mode = mode;
         if (startupFile is not null) _opener.Start(startupFile);
     }
@@ -151,7 +150,6 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             }
 
             _state.Edit(edits.Count == 1 ? edits[0] : new Batch($"Add {edits.Count} Textures", edits));
-            foreach (AddTexture added in edits.OfType<AddTexture>()) _added[added.Name] = added;
             if (_state.Message is null) _state.Message = $"Added {edits.Count} texture{(edits.Count == 1 ? "" : "s")} as {GameProfiles.Name(game)} would store them. Plug them into materials on the Materials tab.";
         }
         catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
@@ -161,7 +159,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     }
 
     // Asks for the game's own texture files and adds their textures as one edit. A BNTX is copied as it is; a TXTG is decoded and encoded again as the rules say. A name the file already has is skipped.
-    // These are not written out again on save: they came from the game's files, which are left as they are.
+    // These are not written out again on save unless their format is changed: they came from the game's files, which are left as they are.
     private void AddGameTextures()
     {
         if (_state.Document is not { Editor: not null } document) return;
@@ -180,7 +178,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
                 foreach ((string name, LoadedPicture picture) in pictures)
                 {
                     if (_state.Game is not { } game) throw new InvalidOperationException("The game of this file is not known; pick one under General > File > Game Profile.");
-                    if (taken.Add(name)) edits.Add(new AddTexture(name, picture.Width, picture.Height, picture.Rgba, PlanFor(game, name, picture))); else skipped++;
+                    if (taken.Add(name)) edits.Add(new AddTexture(name, picture.Width, picture.Height, picture.Rgba, PlanFor(game, name, picture), WriteGameFile: false)); else skipped++;
                 }
             }
 
@@ -255,9 +253,6 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         }
     }
 
-    // The textures added to the open file, by name, with the pictures they were made from; they are written as the game's own texture files when the model is saved.
-    private readonly Dictionary<string, AddTexture> _added = [];
-
     // Writes the open file back to where it came from, or to a path the user picks. A file of a game dump is read-only: it is saved into a mod folder the user picks, in the same place relative to it.
     private void SaveAs()
     {
@@ -311,21 +306,22 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         }
     }
 
-    // The textures added to this file are also written as the game's own texture files, which is where Tears of the Kingdom (TexToGo, .txtg) and Ocarina of Time (Tex, .bntx.zs) look for textures by name: in the
+    // The textures added to this file, and those whose format was changed, are also written as the game's own texture files, which is where Tears of the Kingdom (TexToGo, .txtg) and Ocarina of Time (Tex, .bntx.zs) look for textures by name: in the
     // romfs the model is saved into, or next to the model when it is saved somewhere else. Breath of the Wild keeps its textures in the model's own files, so it has nothing more to write.
     private (int Written, string? Folder) WriteGameTextures(string modelPath, ModelDocument document, string? modRoot)
     {
         if (_state.Game is not { } game || game == TextureGame.Botw) return (0, null);
-        AddTexture[] pending = [.. _added.Values.Where(t => document.Textures.Any(x => x.Name == t.Name))];
+        TextureInfo[] pending = [.. document.Textures.Where(t => t.Source is { WriteGameFile: true })];
         if (pending.Length == 0) return (0, null);
         string folder = modRoot is null ? Path.GetDirectoryName(Path.GetFullPath(modelPath))! : Path.Combine(modRoot, game == TextureGame.Totk ? "TexToGo" : "Tex");
         if (GameFolders.IsVanilla(Path.Combine(folder, "x"))) throw new InvalidOperationException("Textures are never written inside a game dump.");
         Directory.CreateDirectory(folder);
         string? romfs = _state.Settings.RomfsPaths.FirstOrDefault(ModelFiles.HasDictionaries) ?? ModelFiles.FindRomfs(document.Path);
         using ZsDicSharp.ZsDic? dictionaries = game == TextureGame.Oot && romfs is not null ? ZsDicSharp.ZsDic.FromRomfs(romfs) : null;
-        foreach (AddTexture texture in pending)
+        foreach (TextureInfo texture in pending)
         {
-            byte[] bytes = TextureExport.Make(game, texture.Name, texture.Plan, texture.Rgba, texture.Width, texture.Height);
+            TextureSource source = texture.Source!;
+            byte[] bytes = TextureExport.Make(game, texture.Name, source.Plan, source.Rgba, source.Width, source.Height);
             string file = Path.Combine(folder, TextureExport.FileName(game, texture.Name));
             if (dictionaries is not null)
             {

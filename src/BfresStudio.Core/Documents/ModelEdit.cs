@@ -27,8 +27,11 @@ public sealed record DeleteShape(int Model, int Shape) : ModelEdit("Delete Objec
 /// <summary>Removes a material that no shape uses; the shapes after it keep pointing at the materials they had.</summary>
 public sealed record DeleteMaterial(int Model, int Material) : ModelEdit("Delete Material");
 
-/// <summary>Adds a texture to the BNTX the file carries, made from a picture as <paramref name="Plan"/> says (format, selectors, size, mips).</summary>
-public sealed record AddTexture(string Name, int Width, int Height, byte[] Rgba, TexturePlan Plan) : ModelEdit("Add Texture");
+/// <summary>Adds a texture to the BNTX the file carries, made from a picture as <paramref name="Plan"/> says (format, selectors, size, mips). With <paramref name="WriteGameFile"/> it is also written as a game texture file when the model is saved.</summary>
+public sealed record AddTexture(string Name, int Width, int Height, byte[] Rgba, TexturePlan Plan, bool WriteGameFile = true) : ModelEdit("Add Texture");
+
+/// <summary>Stores a texture the file carries in the format picked for it, or in the rules' own choice when <paramref name="Format"/> is null. It is encoded again from the picture it was added from where there is one, else from what it holds.</summary>
+public sealed record SetTextureFormat(string Name, StoredFormat? Format) : ModelEdit("Change Texture Format");
 
 /// <summary>Adds a texture that already exists as a BNTX (a game's Tex file, or another model's): <paramref name="Bntx"/> is the whole BNTX and <paramref name="Name"/> picks the texture in it. It is copied as it is, not re-encoded.</summary>
 public sealed record AddGameTexture(string Name, byte[] Bntx) : ModelEdit("Add Texture");

@@ -62,15 +62,35 @@ public static class TextureBaker
 
     public static BntxTexture Bake(string name, TexturePlan plan, byte[] rgba, int width, int height)
     {
-        (TextureFormat format, DdsImage dds) = Encode(plan, rgba, width, height);
-        BntxTexture texture = new()
-        {
-            Name = name,
-            Format = (SurfaceFormat)BntxFormats.ToBntx(format, plan.Target.Srgb),
-            ChannelTypes = [.. plan.Swizzle.Select(Channel)],
-        };
-        texture.ReplaceFromDds(dds);
+        BntxTexture texture = new() { Name = name };
+        BakeInto(texture, plan, rgba, width, height);
         return texture;
+    }
+
+    // Stores the picture in a texture as the plan says, keeping whatever else the texture carries.
+    public static void BakeInto(BntxTexture texture, TexturePlan plan, byte[] rgba, int width, int height)
+    {
+        (TextureFormat format, DdsImage dds) = Encode(plan, rgba, width, height);
+        texture.Format = (SurfaceFormat)BntxFormats.ToBntx(format, plan.Target.Srgb);
+        texture.ChannelTypes = [.. plan.Swizzle.Select(Channel)];
+        texture.ReplaceFromDds(dds);
+    }
+
+    // The format a texture can be changed from, or null when it cannot be: an array, a volume, a linear layout, or data an 8-bit picture does not hold (signed, floating-point or deeper).
+    public static StoredFormat? StoredFormatOf(BntxTexture texture)
+    {
+        if (texture.ArrayLength != 1 || texture.Depth != 1 || texture.TileMode != TileMode.Default) return null;
+        if (!BntxFormats.TryFromBntx((uint)texture.Format, out TextureFormat format, out bool srgb, out bool snorm) || snorm) return null;
+        if (format is not (<= TextureFormat.Bgr5A1 and not TextureFormat.Rgb10A2 or >= TextureFormat.Bc1 and not TextureFormat.Bc6)) return null;
+        string family = FormatChoices.Plain.Concat(FormatChoices.Astc).FirstOrDefault(f => FormatOf(f) == format) ?? format.ToString().ToUpperInvariant();
+        return new StoredFormat(family, srgb);
+    }
+
+    // What a texture that is already in a file is made from: its own channels, decoded.
+    public static TextureSource SourceOf(BntxTexture texture, StoredFormat stored)
+    {
+        string swizzle = string.Concat(Enumerable.Range(0, 4).Select(i => i < texture.ChannelTypes.Length ? Letter(texture.ChannelTypes[i]) : "RGBA"[i]));
+        return TextureSource.FromStored(texture.Name, stored, swizzle, texture.Width, texture.Height, texture.MipCount, texture.ToRgba8());
     }
 
     /// <summary>The picture packed, scaled and encoded as the plan says: every mip level in the plan's format.</summary>
@@ -131,5 +151,15 @@ public static class TextureBaker
         'A' => ChannelType.Alpha,
         '1' => ChannelType.One,
         _ => ChannelType.Zero,
+    };
+
+    private static char Letter(ChannelType channel) => channel switch
+    {
+        ChannelType.Red => 'R',
+        ChannelType.Green => 'G',
+        ChannelType.Blue => 'B',
+        ChannelType.Alpha => 'A',
+        ChannelType.One => '1',
+        _ => '0',
     };
 }

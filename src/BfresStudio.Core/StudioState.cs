@@ -149,8 +149,8 @@ public sealed class StudioState
         Shaded?.DocumentEdited(next);
         RefreshHidden();
         Message = null;
-        // A material put in another's place changes no count, but what it draws with is new.
-        bool replaced = !Sources(next).SequenceEqual(Sources(previous));
+        // A material put in another's place, or a texture stored another way, changes no count, but what is drawn with is new.
+        bool replaced = !Sources(next).SequenceEqual(Sources(previous)) || !(next.Images ?? []).SequenceEqual(previous.Images ?? []);
         DocumentEdited?.Invoke(shapesChanged || replaced || next.Textures.Count != previous.Textures.Count || !next.Models.Select(m => m.Materials.Count).SequenceEqual(previous.Models.Select(m => m.Materials.Count)));
     }
 

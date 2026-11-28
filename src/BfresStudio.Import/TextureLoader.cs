@@ -26,7 +26,7 @@ public static class TextureLoader
             catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { continue; }
             foreach (BntxTexture texture in bntx.Textures)
             {
-                infos.Add(new TextureInfo(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount));
+                infos.Add(Describe(texture));
                 if (wanted.Contains(texture.Name) && images.All(i => i.Name != texture.Name) && Decode(texture) is { } image) images.Add(image);
             }
         }
@@ -52,7 +52,7 @@ public static class TextureLoader
                 {
                     foreach (BntxTexture texture in BntxFile.Load(data).Textures.Where(t => t.Name == name || wanted.Contains(t.Name)))
                     {
-                        infos.Add(new TextureInfo(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount, Shared: true));
+                        infos.Add(Describe(texture, shared: true));
                         if (images.All(i => i.Name != texture.Name) && Decode(texture) is { } image) images.Add(image);
                     }
                 }
@@ -61,6 +61,10 @@ public static class TextureLoader
 
         return (infos, images);
     }
+
+    // A texture of the game's Tex folder is not in the file, so its format cannot be changed from here.
+    internal static TextureInfo Describe(BntxTexture texture, bool shared = false) =>
+        new(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount, shared, shared ? null : TextureBaker.StoredFormatOf(texture));
 
     // A TXTG file as an image and its description, or null when the bytes are not a TXTG the decoder reads (an array or a cube is described by the file but has no image here).
     private static (TextureInfo Info, TextureImage Image)? DecodeTxtg(string name, byte[] data)

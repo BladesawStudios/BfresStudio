@@ -7,7 +7,7 @@ namespace BfresStudio.UI;
 /// <summary>The Textures tab: every texture the file carries as a grid of thumbnails to click, and the picked one at a larger size with its format, size and mip count.</summary>
 /// <remarks>
 /// The thumbnails are the images the viewport already uploaded, drawn with the channel sources the texture was stored with, so a map reads the way the game reads it. A texture that could not be
-/// decoded (an array, a cube, a format without a decoder) shows its format in place of a picture. Selecting a texture from a material's texture link lands here too.
+/// decoded (an array, a cube, a format without a decoder) shows its format in place of a picture. Selecting a texture from a material's texture link lands here too, and a right click on one opens <see cref="TextureFormatMenu"/>.
 /// </remarks>
 public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
 {
@@ -122,25 +122,31 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         int columns = Math.Max(1, (int)((width + gap) / (Thumb + gap)));
         float side = MathF.Floor((width - gap * (columns - 1)) / columns);
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
+        ModelEdit? chosen = null;
         for (int i = 0; i < document.Textures.Count; i++)
         {
             if (i % columns != 0) ImGui.SameLine(0f, gap);
-            Tile(draw, document.Textures[i], i, side);
+            chosen = Tile(draw, document.Textures[i], i, side) ?? chosen;
         }
+
+        if (chosen is not null) state.Edit(chosen);
     }
 
-    private void Tile(ImDrawListPtr draw, TextureInfo texture, int index, float side)
+    private ModelEdit? Tile(ImDrawListPtr draw, TextureInfo texture, int index, float side)
     {
         Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(side);
         bool clicked = ImGui.InvisibleButton($"##texture{index}", new Vector2(side));
         bool hot = ImGui.IsItemHovered(), picked = index == state.SelectedTexture;
+        if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) state.SelectedTexture = index;
+        ModelEdit? chosen = TextureFormatMenu.Draw(state, texture, index);
         draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Field), Theme.WidgetRounding);
         Image(draw, texture, min, max, 4f);
         if (picked) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Accent), Theme.WidgetRounding, ImDrawFlags.None, 2f);
         else if (hot) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Hex(0x6a6a6a)), Theme.WidgetRounding, ImDrawFlags.None, 1f);
         if (texture.Shared) draw.AddText(min + new Vector2(5f, 3f), ImGui.GetColorU32(Theme.TextDim), "Tex folder");
-        if (hot) ImGui.SetTooltip($"{texture.Name}\n{texture.Width} x {texture.Height}  {texture.Format}" + (texture.Shared ? "\nIn the game's Tex folder" : ""));
+        if (hot) ImGui.SetTooltip($"{texture.Name}\n{texture.Width} x {texture.Height}  {texture.Format}" + (texture.Shared ? "\nIn the game's Tex folder" : texture.Stored is null ? "" : "\nRight-click to change the format"));
         if (clicked) state.SelectedTexture = picked ? -1 : index;
+        return chosen;
     }
 
     // The picture fitted into the box with its aspect kept; a texture with no decoded image shows its format instead.
@@ -186,6 +192,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
             ImGui.PopStyleColor();
         }
         Props.Value("Format", texture.Format);
+        if (texture.Source is { } source) Props.Value("Chosen", source.HasAutomatic && source.Plan == source.Base ? "automatically" : "by hand");
         Props.Value("Size", $"{texture.Width} x {texture.Height}");
         if (texture.Depth > 1) Props.Value("Depth", texture.Depth.ToString());
         if (texture.ArrayLength > 1) Props.Value("Array Length", texture.ArrayLength.ToString());

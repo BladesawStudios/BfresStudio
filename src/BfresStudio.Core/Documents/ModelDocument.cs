@@ -59,4 +59,6 @@ public sealed record AlphaClip(string Function, float Reference);
 /// <summary>One texture a material uses: the shader's sampler name and the texture it is bound to.</summary>
 public sealed record MaterialTexture(string Sampler, string Texture);
 
-public sealed record TextureInfo(string Name, string Format, int Width, int Height, int Depth, int ArrayLength, int MipCount, bool Shared = false);
+/// <summary>One texture a file uses, as the panels list it.</summary>
+/// <remarks><see cref="Stored"/> is the format it can be changed from, and null when it cannot be changed here. <see cref="Source"/> is held for a texture added or changed since the file was opened.</remarks>
+public sealed record TextureInfo(string Name, string Format, int Width, int Height, int Depth, int ArrayLength, int MipCount, bool Shared = false, StoredFormat? Stored = null, TextureSource? Source = null);

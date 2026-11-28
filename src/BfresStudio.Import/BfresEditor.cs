@@ -76,9 +76,10 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
         ReplaceSkeleton e => ReplaceSkeletonOf(doc, e),
         DeleteMaterial e => DeleteMaterialAt(doc, e),
         DeleteBone e => DeleteBoneAt(doc, e),
-        AddTexture e => AddTextureTo(doc, e.Name, name => TextureBaker.Bake(name, e.Plan, e.Rgba, e.Width, e.Height)),
+        AddTexture e => AddTextureTo(doc, e.Name, name => TextureBaker.Bake(name, e.Plan, e.Rgba, e.Width, e.Height), new TextureSource(e.Width, e.Height, e.Rgba, e.Plan, e.Plan, true, e.WriteGameFile)),
         AddGameTexture e => AddTextureTo(doc, e.Name, name => BntxSharp.BntxFile.Load(e.Bntx).Textures.FirstOrDefault(t => t.Name == name) ?? throw new InvalidOperationException($"\"{name}\" is not in that texture file.")),
         DeleteTexture e => DeleteTextureAt(doc, e),
+        SetTextureFormat e => SetFormatOf(doc, e),
         AddMaterial e => AddMaterialTo(doc, e),
         ReplaceMaterialWith e => ReplaceMaterialOf(doc, e),
         SetMaterialTexture e => SetTexture(doc, e),
@@ -208,7 +209,7 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
     }
 
     // The texture goes into the first BNTX the file carries. A file that carries none keeps its textures in the game's Tex folder, which an edit of this file cannot add to.
-    private (ModelDocument, Action, Action) AddTextureTo(ModelDocument doc, string wanted, Func<string, BntxSharp.BntxTexture> make)
+    private (ModelDocument, Action, Action) AddTextureTo(ModelDocument doc, string wanted, Func<string, BntxSharp.BntxTexture> make, TextureSource? source = null)
     {
         string name = wanted.Trim();
         if (name.Length == 0) throw new InvalidOperationException("A texture needs a name.");
@@ -235,7 +236,7 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
         TextureImage? image = TextureLoader.Decode(texture);
         ModelDocument next = doc with
         {
-            Textures = [.. doc.Textures, new TextureInfo(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount)],
+            Textures = [.. doc.Textures, TextureLoader.Describe(texture) with { Source = source }],
             Images = image is null ? doc.Images : [.. doc.Images ?? [], image],
         };
         return (next, () =>
@@ -266,20 +267,7 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
             }
         }
 
-        string? key = null;
-        BntxSharp.BntxFile? bntx = null;
-        if (!info.Shared)
-        {
-            foreach (string candidate in file.ExternalFiles.Keys)
-            {
-                ReadOnlyMemory<byte> data = file.ExternalFiles[candidate].Data;
-                if (!BntxSharp.BntxFile.IsBntx(data.Span)) continue;
-                BntxSharp.BntxFile loaded = BntxSharp.BntxFile.Load(data.Span);
-                if (loaded.Textures.Any(t => t.Name == e.Name)) { (key, bntx) = (candidate, loaded); break; }
-            }
-
-            if (key is null || bntx is null) throw new InvalidOperationException($"\"{e.Name}\" could not be found in this file's textures.");
-        }
+        (string? key, BntxSharp.BntxFile? bntx) = info.Shared ? default : Carrying(e.Name);
 
         BfresSharp.Model.ExternalFile? external = key is null ? null : file.ExternalFiles[key];
         int at = key is null ? -1 : file.ExternalFiles.IndexOf(key);

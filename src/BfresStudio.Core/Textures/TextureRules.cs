@@ -78,7 +78,8 @@ public static partial class TextureRules
     /// <summary>The family <see cref="Choose"/> gives for a kind of texture the game has none (or too few) of to learn from.</summary>
     public const string UnlearntFamily = "?";
 
-    private static readonly string[] AstcLadder = ["12x12", "10x10", "10x8", "8x8", "8x6", "8x5", "6x6", "6x5", "5x5", "5x4", "4x4"];
+    // The ASTC block sizes from the smallest file to the largest.
+    internal static readonly string[] AstcLadder = ["12x12", "10x10", "10x8", "8x8", "8x6", "8x5", "6x6", "6x5", "5x5", "5x4", "4x4"];
 
     /// <summary>The format the game would have made a texture of this name and size in, ignoring its picture.</summary>
     public static StoredFormat Choose(TextureGame game, string name, int width, int height, PictureTraits picture = default) =>
@@ -162,16 +163,22 @@ public static partial class TextureRules
             }
         }
 
-        TexturePacking packing = PackingOf(target.Family, swizzle, picture);
+        TexturePacking packing = PackingOf(target.Family, swizzle);
         // A picture with alpha keeps it even where the slot's usual selectors would have set alpha to one.
         if (packing == TexturePacking.Colour && picture.HasAlpha && swizzle == "RGB1") swizzle = "RGBA";
-        bool normal = packing == TexturePacking.Colour && (picture.LooksLikeNormalMap || role == "Nrm");
-        bool linear = packing == TexturePacking.Colour && !normal && (target.Srgb || role == "Alb");
+        (bool linear, bool normal) = Averaging(packing, target, role, picture);
         return new TexturePlan(target, swizzle, w, h, Math.Min(mips, FullChain(w, h)), packing, why, linear, normal);
     }
 
+    // How smaller levels of a colour are averaged: in linear light, as the vectors of a normal map, or neither.
+    internal static (bool LinearLight, bool IsNormalMap) Averaging(TexturePacking packing, StoredFormat target, string role, PictureTraits picture)
+    {
+        bool normal = packing == TexturePacking.Colour && (picture.LooksLikeNormalMap || role == "Nrm");
+        return (packing == TexturePacking.Colour && !normal && (target.Srgb || role == "Alb"), normal);
+    }
+
     // A single channel, a two-channel normal or a colour, from what the format and swizzle hold.
-    private static TexturePacking PackingOf(string family, string swizzle, PictureTraits picture)
+    internal static TexturePacking PackingOf(string family, string swizzle)
     {
         if (family is "BC4" or "R8" or "R16" || swizzle is "RRRR" or "RRR1" or "R000") return TexturePacking.Luminance;
         if (swizzle == "RA01") return TexturePacking.NormalXA;
