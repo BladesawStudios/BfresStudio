@@ -7,6 +7,7 @@ public static class GameSurfaces
     public static Surface? Read(TextureGame? game, MaterialData material) => game switch
     {
         TextureGame.Totk => TotkSurface.Read(material),
+        TextureGame.Oot => OotSurface.Read(material),
         _ => null,
     };
 }

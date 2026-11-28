@@ -53,10 +53,19 @@ public sealed record SkinData(int Influences, int[] Bones, float[] Weights);
 /// <summary>One material of a model: its shader, options and the textures bound to its samplers.</summary>
 /// <remarks>
 /// <see cref="Source"/> names the game's material this one was copied from since the file was opened, and is null for the file's own, so that two materials alike in everything else listed here are still told apart.
-/// <see cref="SamplerAssigns"/> pairs each of the shader's samplers with the material's sampler that fills it, and <see cref="Params"/> holds the material's one- and four-component float parameters, a single value in X.
+/// <see cref="SamplerAssigns"/> pairs each of the shader's samplers with the material's sampler that fills it, and <see cref="Params"/> holds the material's one- and four-component float parameters, a single value in X, and its texture matrices as scale X, scale Y, shift X and shift Y.
 /// </remarks>
 public sealed record MaterialData(string Name, string ShaderArchive, string ShadingModel, IReadOnlyList<KeyValuePair<string, string>> Options, IReadOnlyList<MaterialTexture> Textures, int ParameterCount, int RenderInfoCount, bool Visible = true, AlphaClip? AlphaClip = null, string? Source = null,
-    IReadOnlyList<KeyValuePair<string, string>>? SamplerAssigns = null, IReadOnlyList<KeyValuePair<string, Vector4>>? Params = null);
+    IReadOnlyList<KeyValuePair<string, string>>? SamplerAssigns = null, IReadOnlyList<KeyValuePair<string, Vector4>>? Params = null, MaterialBlend Blend = MaterialBlend.Opaque);
+
+/// <summary>How a material's pixels are put over what is drawn behind them.</summary>
+/// <remarks><see cref="Alpha"/> mixes the two by the pixel's alpha, and <see cref="Additive"/> adds the pixel's light to what is there.</remarks>
+public enum MaterialBlend
+{
+    Opaque,
+    Alpha,
+    Additive,
+}
 
 /// <summary>A material's alpha test: a pixel is dropped unless its alpha passes <see cref="Function"/> (<c>never</c>, <c>less</c>, <c>equal</c>, <c>lequal</c>, <c>greater</c>, <c>notequal</c>, <c>gequal</c>, <c>always</c>) against <see cref="Reference"/>.</summary>
 public sealed record AlphaClip(string Function, float Reference);

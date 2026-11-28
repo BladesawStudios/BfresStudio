@@ -11,6 +11,7 @@ namespace BfresStudio.Import;
 /// <remarks>
 /// Every texture is described, but only those named in <c>wanted</c> are deswizzled and decoded, since that is the slow part. Decoding is Owl's <see cref="TextureDecoding"/>: block-compressed
 /// formats the GPU reads are passed through and the rest become RGBA8. A texture that cannot be read (an array, a cube, an unknown format) is described but has no image.
+/// A resolved file holding one texture of another name is the stand-in the game keeps for the name asked for, as Ocarina of Time does for its duplicates, and is listed by that name.
 /// </remarks>
 public static class TextureLoader
 {
@@ -47,19 +48,26 @@ public static class TextureLoader
                     continue;
                 }
 
-                if (!BntxFile.IsBntx(data)) continue;
-                try
-                {
-                    foreach (BntxTexture texture in BntxFile.Load(data).Textures.Where(t => t.Name == name || wanted.Contains(t.Name)))
-                    {
-                        infos.Add(Describe(texture, shared: true));
-                        if (images.All(i => i.Name != texture.Name) && Decode(texture) is { } image) images.Add(image);
-                    }
-                }
-                catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
+                if (BntxFile.IsBntx(data)) AddShared(name, data, wanted, infos, images);
             }
 
         return (infos, images);
+    }
+
+    // The textures a file of the Tex folder gives: the one asked for, which a file of a single texture may hold under its stand-in's name, and any other that is wanted.
+    private static void AddShared(string name, byte[] data, IReadOnlySet<string> wanted, List<TextureInfo> infos, List<TextureImage> images)
+    {
+        try
+        {
+            IReadOnlyList<BntxTexture> held = [.. BntxFile.Load(data).Textures];
+            foreach (BntxTexture texture in held.Where(t => held.Count == 1 || t.Name == name || wanted.Contains(t.Name)))
+            {
+                string listed = held.Count == 1 ? name : texture.Name;
+                infos.Add(Describe(texture, shared: true) with { Name = listed });
+                if (images.All(i => i.Name != listed) && Decode(texture) is { } image) images.Add(image with { Name = listed });
+            }
+        }
+        catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
     }
 
     // A texture of the game's Tex folder is not in the file, so its format cannot be changed from here.

@@ -9,7 +9,7 @@ namespace BfresStudio.Rendering;
 /// the card as a <see cref="TextureSet"/> (or takes one that is already there), and drops what was uploaded before. Clay and textured shading use a headlight with a sky-and-ground ambient term, so the form reads from any side without a light rig; faces are drawn from both
 /// sides since the importer does not know a file's winding. Textured draws each material's picked albedo texture and falls back to clay colour for a material without one. Wireframe draws the
 /// edges of every triangle in one colour, with nothing hidden behind a face.
-/// In the textured mode a material of a game that has a shader of its own is drawn by <see cref="GameShading"/> instead.
+/// In the textured mode a material of a game that has a shader of its own is drawn by <see cref="GameShading"/> instead, and one that shader finds see-through is drawn after all the others, over them.
 /// </remarks>
 public sealed unsafe class ModelPass : IDisposable
 {
@@ -138,16 +138,27 @@ public sealed unsafe class ModelPass : IDisposable
         if (mode == RenderMode.Wireframe) _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Line);
         _gl.ActiveTexture(TextureUnit.Texture0);
         _mesh!.Bind();
+        List<(Piece Piece, MaterialBlend Blend)> over = [];
         foreach (Piece piece in _pieces)
         {
             if (hidden.Contains(new MaterialSelection(piece.Model, piece.Material))) continue;
             if (hiddenShapes is not null && hiddenShapes.Contains(new ShapeSelection(piece.Model, piece.Shape))) continue;
             bool isSelected = selected.Contains(new ShapeSelection(piece.Model, piece.Shape));
             Vector3? tint = mode == RenderMode.Wireframe ? null : materialTint?.Invoke(piece.Material);
-            if (mode == RenderMode.Textured && tint is null && piece.Data is { } data && _shading.Use(game ?? _detected, data, _textures!, viewProjection, eye, piece.AlphaFunction, piece.AlphaReference))
+            if (mode == RenderMode.Textured && tint is null && piece.Data is { } data)
             {
-                DrawPiece(piece);
-                continue;
+                MaterialBlend blend = _shading.BlendOf(game ?? _detected, data, _textures!);
+                if (blend != MaterialBlend.Opaque)
+                {
+                    over.Add((piece, blend));
+                    continue;
+                }
+
+                if (_shading.Use(game ?? _detected, data, _textures!, viewProjection, eye, piece.AlphaFunction, piece.AlphaReference))
+                {
+                    DrawPiece(piece);
+                    continue;
+                }
             }
 
             _program.Use();
@@ -160,6 +171,7 @@ public sealed unsafe class ModelPass : IDisposable
             DrawPiece(piece);
         }
 
+        DrawOver(over, game ?? _detected, viewProjection, eye);
         _gl.BindVertexArray(0);
         _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
     }
@@ -189,6 +201,23 @@ public sealed unsafe class ModelPass : IDisposable
         Release();
         _shading.Dispose();
         _program.Dispose();
+    }
+
+    // See-through pieces hide nothing that is drawn after them, and leave the view's own alpha as it was.
+    private void DrawOver(IReadOnlyList<(Piece Piece, MaterialBlend Blend)> pieces, TextureGame? game, in Matrix4x4 viewProjection, Vector3 eye)
+    {
+        if (pieces.Count == 0) return;
+        _gl.Enable(EnableCap.Blend);
+        _gl.DepthMask(false);
+        foreach (var (piece, blend) in pieces)
+        {
+            BlendingFactor behind = blend == MaterialBlend.Additive ? BlendingFactor.One : BlendingFactor.OneMinusSrcAlpha;
+            _gl.BlendFuncSeparate(BlendingFactor.SrcAlpha, behind, BlendingFactor.Zero, BlendingFactor.One);
+            if (_shading.Use(game, piece.Data!, _textures!, viewProjection, eye, piece.AlphaFunction, piece.AlphaReference)) DrawPiece(piece);
+        }
+
+        _gl.DepthMask(true);
+        _gl.Disable(EnableCap.Blend);
     }
 
     private void DrawPiece(in Piece piece) => _gl.DrawElements(PrimitiveType.Triangles, (uint)piece.IndexCount, DrawElementsType.UnsignedInt, (void*)(piece.FirstIndex * sizeof(uint)));

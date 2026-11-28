@@ -137,16 +137,32 @@ public sealed class BfresImporterTests
         model.Materials.Add("mat", material);
         file.Models.Add("quad", model);
 
+        file.ExternalFiles.Add("textures.bntx", new ExternalFile { Data = Checker("checker") });
+        return BfresFile.Write(file);
+    }
+
+    // A texture file holding that picture under a name.
+    private static byte[] Checker(string name)
+    {
         var bntx = new BntxFile();
-        var texture = new BntxTexture { Name = "checker", Width = 64, Height = 64, Format = SurfaceFormat.R8_G8_B8_A8_UNORM, MipOffsets = { 0 } };
+        var texture = new BntxTexture { Name = name, Width = 64, Height = 64, Format = SurfaceFormat.R8_G8_B8_A8_UNORM, MipOffsets = { 0 } };
         texture.Data = new byte[texture.MipTiledSize(0)];
         byte[] linear = new byte[64 * 64 * 4];
         for (int y = 0; y < 64; y++)
             for (int x = 0; x < 64; x++) (linear[(y * 64 + x) * 4], linear[(y * 64 + x) * 4 + 1], linear[(y * 64 + x) * 4 + 3]) = ((byte)(x * 4), (byte)(y * 4), 255);
         texture.SetDeswizzledData(linear);
         bntx.Textures.Add(texture);
-        file.ExternalFiles.Add("textures.bntx", new ExternalFile { Data = bntx.Save() });
-        return BfresFile.Write(file);
+        return bntx.Save();
+    }
+
+    // Ocarina of Time drops the files of near-identical textures and keeps one to stand for them.
+    [Fact]
+    public void ATextureFileUnderAStandInsNameIsListedByTheNameAskedFor()
+    {
+        ModelDocument document = BfresImporter.Read(TexturedQuad("absent"), "q.bfres", name => name == "absent" ? Checker("standIn") : null);
+        Assert.Contains(document.Images!, i => i.Name == "absent");
+        Assert.True(Assert.Single(document.Textures, i => i.Name == "absent").Shared);
+        Assert.DoesNotContain(document.Textures, i => i.Name == "standIn");
     }
 
     [Fact]
