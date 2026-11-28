@@ -244,7 +244,7 @@ public sealed class OwlShadedView : IShadedProvider, IDisposable
 
     private void Post(OrbitCamera camera, int width, int height, bool cheap)
     {
-        OrbitCamera copy = new() { Target = camera.Target, Distance = camera.Distance, Yaw = camera.Yaw, Pitch = camera.Pitch, FovDegrees = camera.FovDegrees, NearPlane = camera.NearPlane, FarPlane = camera.FarPlane };
+        OrbitCamera copy = camera.PerspectiveCopy();
         (string[] hidden, string[] shapes) = Visibility();
         string look = OwlClient.LookLine(_look);
         int w = cheap ? Math.Max(16, width / 2) : width, h = cheap ? Math.Max(16, height / 2) : height, generation = _generation;
@@ -252,7 +252,7 @@ public sealed class OwlShadedView : IShadedProvider, IDisposable
         {
             _client.Look(look);
             _client.Hide(hidden, shapes);
-            ShadedFrame frame = _client.Render(copy, w, h, cheap ? 1 : 2);
+            ShadedFrame frame = _client.Render(copy, w, h, cheap ? 1 : 2) with { Camera = copy };
             if (generation != _generation) return;
             _frame = frame;
             _frameIsFine = !cheap;

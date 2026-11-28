@@ -90,7 +90,9 @@ public sealed class ViewportRenderer : IDisposable
     {
         // The game renderer draws first, in targets of its own, and resets the GL state it changed before the studio's passes run.
         ShadedFrame? frame = settings.Mode == RenderMode.Shaded ? shaded?.Render(camera, Math.Max(width, 1), Math.Max(height, 1)) : null;
-        Matrix4x4 viewProjection = camera.View * camera.Projection(Math.Max(width, 1) / (float)Math.Max(height, 1));
+        // A shaded picture trails a moving view, so everything else is drawn from where it was taken and stays on the model.
+        OrbitCamera seen = frame?.Camera ?? camera;
+        Matrix4x4 viewProjection = seen.View * seen.Projection(frame is null ? Math.Max(width, 1) / (float)Math.Max(height, 1) : frame.Width / (float)frame.Height);
         bool outlined = selected.Count > 0 && settings.Mode != RenderMode.Wireframe;
         if (outlined)
         {
@@ -104,7 +106,7 @@ public sealed class ViewportRenderer : IDisposable
         _background.Draw();
         // Until the shaded picture exists the model shows as clay, so the view is never empty.
         if (frame is null) _model.Draw(viewProjection, camera.Eye, settings.Mode == RenderMode.Shaded ? RenderMode.Clay : settings.Mode, selected, hidden, SelectionColor, null, hiddenShapes, game);
-        _grid.Draw(camera, viewProjection, settings);
+        _grid.Draw(seen, viewProjection, settings);
         if (frame is not null) _shadedImage.Draw(frame);
         if (outlined) _outline.Draw(Orange);
         _skeleton.Draw(viewProjection, settings, selectedBone);

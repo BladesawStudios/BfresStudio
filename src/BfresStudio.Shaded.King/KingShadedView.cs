@@ -266,13 +266,13 @@ public sealed class KingShadedView : IShadedProvider, IDisposable
         if (key != _asked)
         {
             _asked = key;
-            OrbitCamera copy = new() { Target = camera.Target, Distance = camera.Distance, Yaw = camera.Yaw, Pitch = camera.Pitch, FovDegrees = camera.FovDegrees, NearPlane = camera.NearPlane, FarPlane = camera.FarPlane };
+            OrbitCamera copy = camera.PerspectiveCopy();
             string[] hidden = _hidden;
             int generation = _generation;
             _worker.Post(() =>
             {
                 _client.Hide(hidden);
-                ShadedFrame frame = _client.Render(copy, width, height);
+                ShadedFrame frame = _client.Render(copy, width, height) with { Camera = copy };
                 if (generation == _generation) _frame = frame;
             }, "render");
         }

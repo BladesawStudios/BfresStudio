@@ -39,6 +39,9 @@ public sealed class OrbitCamera
 
     public Matrix4x4 View => Matrix4x4.CreateLookAt(Eye, Target, Up);
 
+    // The view as it is now through a perspective lens, as a camera of its own that later moves leave alone: what a game renderer draws from.
+    public OrbitCamera PerspectiveCopy() => new() { Target = Target, Distance = Distance, Yaw = Yaw, Pitch = Pitch, FovDegrees = FovDegrees, NearPlane = NearPlane, FarPlane = FarPlane };
+
     public Matrix4x4 Projection(float aspect)
     {
         float fov = FovDegrees * MathF.PI / 180f;

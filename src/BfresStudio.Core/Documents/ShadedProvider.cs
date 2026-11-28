@@ -1,7 +1,12 @@
 namespace BfresStudio;
 
 /// <summary>One rendered picture of the model by the game's own shaders: straight-alpha RGBA bytes, top row first, with the background transparent.</summary>
-public sealed record ShadedFrame(int Width, int Height, byte[] Rgba);
+/// <remarks>A picture of the viewport is made in the background and shown after the view may have moved on, so it carries the camera it was taken with.</remarks>
+public sealed record ShadedFrame(int Width, int Height, byte[] Rgba)
+{
+    // Null for a picture that is not of the viewport.
+    public OrbitCamera? Camera { get; init; }
+}
 
 /// <summary>What the Add Material window wants a picture of: a material of one of the game's models, either on that model as it is (<see cref="Target"/> null) or put on an object of the open model.</summary>
 /// <param name="Key">Names the picture: the same key is the same picture, so asking again every frame costs nothing and a different key replaces whatever has not started.</param>
