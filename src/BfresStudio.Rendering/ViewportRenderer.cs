@@ -51,6 +51,9 @@ public sealed class ViewportRenderer : IDisposable
     private static readonly TimeSpan UploadSlice = TimeSpan.FromMilliseconds(8);
 
     private TextureSet? _coming;
+    private ModelDocument? _document;
+    private IReadOnlySet<BoneSelection>? _hiddenBones;
+    private PosedFrame? _pose;
 
     // Puts more of the textures of a document that is not shown yet on the card, and returns true once all of them are there.
     public bool Prepare(ModelDocument next)
@@ -76,13 +79,30 @@ public sealed class ViewportRenderer : IDisposable
         if (!ReferenceEquals(_coming?.Document, document)) DropPrepared();
         _model.Load(document, _coming);
         _coming = null;
-        _skeleton.Load(document, hiddenBones);
+        Rest(document, hiddenBones);
     }
 
     /// <summary>Takes in an edited document: the skeleton is always drawn again, the geometry only when shapes or materials changed.</summary>
     public void Edited(ModelDocument? document, bool geometryChanged, IReadOnlySet<BoneSelection>? hiddenBones = null)
     {
         if (geometryChanged) _model.Load(document);
+        Rest(document, hiddenBones);
+    }
+
+    /// <summary>Draws the model and its bones in this pose from now on, or as the file has them for null.</summary>
+    public void Pose(PosedFrame? frame)
+    {
+        if (ReferenceEquals(frame, _pose)) return;
+        _pose = frame;
+        _model.Pose(frame);
+        _skeleton.Load(frame is null || _document is null ? _document : PosedDocument.Bones(_document, frame), _hiddenBones);
+    }
+
+    // A document taken in is drawn as its file has it until a pose is given again.
+    private void Rest(ModelDocument? document, IReadOnlySet<BoneSelection>? hiddenBones)
+    {
+        (_document, _hiddenBones, _pose) = (document, hiddenBones, null);
+        _model.Pose(null);
         _skeleton.Load(document, hiddenBones);
     }
 
