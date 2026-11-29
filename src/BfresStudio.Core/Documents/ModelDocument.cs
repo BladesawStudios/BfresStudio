@@ -29,13 +29,17 @@ public sealed record ModelDocument(string Path, string Platform, string Version,
     }
 }
 
-public sealed record ModelData(string Name, IReadOnlyList<ShapeData> Shapes, IReadOnlyList<MaterialData> Materials, IReadOnlyList<BoneData>? Bones = null)
+public sealed record ModelData(string Name, IReadOnlyList<ShapeData> Shapes, IReadOnlyList<MaterialData> Materials, IReadOnlyList<BoneData>? Bones = null, BoneScaling Scaling = BoneScaling.Standard)
 {
     public IReadOnlyList<BoneData> Skeleton => Bones ?? [];
 }
 
-/// <summary>One bone of a model's skeleton: its place in the hierarchy (the index of its parent, or -1 for a root), its local transform (the rotation as degrees about X, Y and Z) and where its joint sits in model space in the bind pose.</summary>
-public sealed record BoneData(string Name, int Parent, Vector3 Position, Vector3 RotationDegrees, Vector3 Scale, Vector3 Head, bool Visible = true);
+/// <summary>One bone of a model's skeleton: its place in the hierarchy (the index of its parent, or -1 for a root), its local transform and where its joint sits in model space in the bind pose.</summary>
+/// <remarks><see cref="Compensate"/> is the bone's segment scale compensation, which only some of a skeleton's scaling modes heed.</remarks>
+public sealed record BoneData(string Name, int Parent, Vector3 Position, BoneRotation Rotation, Vector3 Scale, Vector3 Head, bool Visible = true, bool Compensate = false)
+{
+    public Vector3 RotationDegrees => Rotation.Degrees;
+}
 
 /// <summary>One drawable piece: interleaved-free vertex arrays (three floats a position and a normal, two a uv) and triangle indices.</summary>
 /// <remarks><see cref="Uvs1"/> is the second set of texture coordinates, and <see cref="Tangents"/> the xyz tangent vectors, both null when absent.</remarks>

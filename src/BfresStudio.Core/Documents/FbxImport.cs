@@ -97,12 +97,7 @@ public static class FbxImport
         }
 
         IReadOnlyList<BoneData> bones = replace
-            ? [.. imported.Bones.Select(b =>
-            {
-                Matrix4x4 local = Matrix4x4.CreateFromQuaternion(b.Rotation);
-                Vector3 degrees = BoneMath.EulerXyz(local) * (180f / MathF.PI);
-                return new BoneData(b.Name, b.ParentIndex, b.Position, degrees, b.Scale, b.BindWorld.Translation);
-            })]
+            ? [.. imported.Bones.Select(b => new BoneData(b.Name, b.ParentIndex, b.Position, BoneRotation.Of(b.Rotation), b.Scale, b.BindWorld.Translation))]
             : model.Skeleton;
         ModelData after = model with { Shapes = shapes, Bones = bones };
         return document with { Models = [after, .. document.Models.Skip(1)], Images = withImages ? document.Images : null, Editor = null };
