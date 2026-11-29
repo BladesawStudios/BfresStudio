@@ -9,7 +9,7 @@ namespace BfresStudio;
 /// </remarks>
 public static class SettingsStore
 {
-    private sealed record Stored(string? Navigation, float? OrbitSensitivity, float? ZoomSpeed, float? FlySpeed, bool? InvertZoom, string[]? RomfsPaths, bool? FastShadedPreview = null, string[]? DictionarySources = null, string? RomfsPath = null, string? GameOverride = null);
+    private sealed record Stored(string? Navigation, float? OrbitSensitivity, float? ZoomSpeed, float? FlySpeed, bool? InvertZoom, string[]? RomfsPaths, bool? FastShadedPreview = null, string[]? DictionarySources = null, string? RomfsPath = null, string? GameOverride = null, bool? Supersampling = null, bool? FieldHaze = null);
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
 
@@ -28,6 +28,8 @@ public static class SettingsStore
             if (stored.FlySpeed is { } fly) settings.FlySpeed = fly;
             if (stored.InvertZoom is { } invert) settings.InvertZoom = invert;
             if (stored.FastShadedPreview is { } fast) settings.FastShadedPreview = fast;
+            if (stored.Supersampling is { } supersampling) settings.Supersampling = supersampling;
+            if (stored.FieldHaze is { } haze) settings.FieldHaze = haze;
             settings.GameOverride = Enum.TryParse(stored.GameOverride, out TextureGame game) ? game : null;
             foreach (string source in (stored.RomfsPaths ?? []).Concat(stored.DictionarySources ?? [])) settings.AddRomfsPath(source); // DictionarySources: the name an earlier version used
             if (stored.RomfsPath is { } romfs) settings.AddRomfsPath(romfs); // written by an earlier version, which kept one game folder
@@ -43,7 +45,7 @@ public static class SettingsStore
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            Stored stored = new(settings.Navigation.ToString(), settings.OrbitSensitivity, settings.ZoomSpeed, settings.FlySpeed, settings.InvertZoom, [.. settings.RomfsPaths], settings.FastShadedPreview, GameOverride: settings.GameOverride?.ToString());
+            Stored stored = new(settings.Navigation.ToString(), settings.OrbitSensitivity, settings.ZoomSpeed, settings.FlySpeed, settings.InvertZoom, [.. settings.RomfsPaths], settings.FastShadedPreview, GameOverride: settings.GameOverride?.ToString(), Supersampling: settings.Supersampling, FieldHaze: settings.FieldHaze);
             File.WriteAllText(path, JsonSerializer.Serialize(stored, Options));
             return true;
         }

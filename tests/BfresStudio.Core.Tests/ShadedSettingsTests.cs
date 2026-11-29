@@ -56,4 +56,29 @@ public class ShadedSettingsTests
     {
         Assert.False(new StudioSettings().FastShadedPreview);
     }
+
+    [Fact]
+    public void SupersamplingAndFieldHazeAreOffUntilTheUserTurnsThemOn()
+    {
+        Assert.False(new StudioSettings().Supersampling);
+        Assert.False(new StudioSettings().FieldHaze);
+    }
+
+    [Fact]
+    public void SupersamplingAndFieldHazeAreSaved()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"bfresstudio-{Guid.NewGuid():N}.json");
+        try
+        {
+            Assert.True(SettingsStore.Save(new StudioSettings { Supersampling = true, FieldHaze = true }, path));
+            StudioSettings loaded = new();
+            SettingsStore.Load(loaded, path);
+            Assert.True(loaded.Supersampling);
+            Assert.True(loaded.FieldHaze);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }

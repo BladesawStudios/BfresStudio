@@ -1,4 +1,5 @@
 using BfresStudio.Import;
+using BfresStudio.Rendering;
 using BfresStudio.Shaded.King;
 
 namespace BfresStudio.Shaded;
@@ -15,11 +16,11 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
     private readonly KingShadedView _king;
     private IShadedProvider _active;
 
-    public GameShadedView(StudioSettings settings, ShadedSettings look)
+    public GameShadedView(StudioSettings settings, ShadedSettings look, ISharedContexts contexts)
     {
         _settings = settings;
-        _owl = new OwlShadedView(settings, look);
-        _king = new KingShadedView(settings);
+        _owl = new OwlShadedView(settings, look, contexts);
+        _king = new KingShadedView(settings, contexts);
         _active = _owl;
     }
 
@@ -62,7 +63,7 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
 
     public ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape) => _active.MaterialPreview(model, material, shape);
 
-    // Each game's own renderer draws the pictures of its materials; the Switch 2 game's view keeps a second process for the Add Material window.
+    // Each game's own renderer draws the pictures of its materials, on a thread apart from the viewport's.
     private ShadedGame _catalogueGame;
 
     public ShadedFrame? CataloguePreview(CataloguePreviewRequest request)

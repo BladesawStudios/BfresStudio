@@ -31,7 +31,7 @@
 - Only `Rendering` calls GL. `UI` asks it for what is on the card; `App` creates the context and hands it over.
 - Only `UI` calls ImGui. Windowing, input devices and the operating system belong to `App`.
 - Format libraries (BfresSharp and what it reads) are referenced only by `Import`, which turns a file into plain `Core` data, and not by `Core`, `Rendering` or `UI`.
-- `Shaded.King` talks to KingRenderingSharp's snapshot server (Tears of the Kingdom, Breath of the Wild) over pipes, because its shader libraries cannot share a process with Owl's; the server is built into `king\` beside the app. `Shaded` routes each file to Owl or King by its romfs.
+- `Shaded.King` draws Tears of the Kingdom and Breath of the Wild with KingRenderingSharp and holds what both renderers share: the render threads and the base of a view. `Shaded` routes each file to Owl or King by its romfs. Each draws on a thread with its own GL context, which `App` makes, and hands finished pictures to the window as shared textures. The model preparers are processes of their own, built beside the app.
 - Owl and the game's own files are referenced only by `Shaded` and `Shaded.King`. Nothing from a game is written into the repository or shipped.
 - A new project is added in the same commit as the first thing that belongs in it, and an empty project is not created.
 

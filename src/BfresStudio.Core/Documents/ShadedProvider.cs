@@ -1,9 +1,15 @@
 namespace BfresStudio;
 
-/// <summary>One rendered picture of the model by the game's own shaders: straight-alpha RGBA bytes, top row first, with the background transparent.</summary>
-/// <remarks>A picture of the viewport is made in the background and shown after the view may have moved on, so it carries the camera it was taken with.</remarks>
+/// <summary>One rendered picture of the model by the game's own shaders: straight-alpha RGBA, top row first, with the background transparent.</summary>
+/// <remarks>
+/// A picture is either bytes in <see cref="Rgba"/> or a texture on the card, with <see cref="Rgba"/> empty. A picture of the viewport is made in the background and shown after the view may
+/// have moved on, so it carries the camera it was taken with.
+/// </remarks>
 public sealed record ShadedFrame(int Width, int Height, byte[] Rgba)
 {
+    // The GL texture holding a picture that stays on the card; zero for one in bytes.
+    public uint Texture { get; init; }
+
     // Null for a picture that is not of the viewport.
     public OrbitCamera? Camera { get; init; }
 }

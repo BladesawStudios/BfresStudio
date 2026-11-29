@@ -104,12 +104,17 @@ public sealed class GeneralPage(StudioState state)
         if (Props.Check("Axes", ref axes)) state.Viewport.ShowAxes = axes;
         bool skeleton = state.Viewport.ShowSkeleton;
         if (Props.Check("Skeleton", ref skeleton)) state.Viewport.ShowSkeleton = skeleton;
+        if (state.Viewport.Mode != RenderMode.Shaded || state.Game != TextureGame.Totk) return;
+        bool haze = state.Settings.FieldHaze;
+        if (Props.Check("Field Haze", ref haze)) state.Settings.FieldHaze = haze;
     }
 
     private void Performance()
     {
         using Section section = Section.Begin("Performance");
         if (!section.Open) return;
+        bool supersampling = state.Settings.Supersampling;
+        if (Props.Check("Supersampling", ref supersampling)) state.Settings.Supersampling = supersampling;
         bool fast = state.Settings.FastShadedPreview;
         if (Props.Check("Fast Preview While Moving", ref fast)) state.Settings.FastShadedPreview = fast;
     }

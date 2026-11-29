@@ -8,6 +8,9 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <ApplicationIcon>Assets\BfresStudio.ico</ApplicationIcon>
     <Description>A viewer and editor for Nintendo BFRES model files.</Description>
+    <!-- The model preparers are always optimised: preparing shaders is several times slower without. -->
+    <KrsPreparationConfiguration>Release</KrsPreparationConfiguration>
+    <OwlPreparationConfiguration>Release</OwlPreparationConfiguration>
   </PropertyGroup>
 
   <!-- The icon's sizes, for the window to hand the shell as its own: the executable's icon resource is not what the taskbar shows of a window that sets none. -->
@@ -32,20 +35,8 @@
     <ProjectReference Include="..\BfresStudio.UI\BfresStudio.UI.csproj" />
   </ItemGroup>
 
-  <!-- The game renderer for Tears of the Kingdom and Breath of the Wild, built by the Shaded.King project, runs beside the studio. -->
-  <Target Name="CopyKingRenderer" AfterTargets="Build">
-    <ItemGroup>
-      <_KingRendererFiles Include="$(MSBuildThisFileDirectory)..\BfresStudio.Shaded.King\bin\$(Configuration)\$(TargetFramework)\king\**\*" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_KingRendererFiles)" DestinationFiles="@(_KingRendererFiles->'$(OutDir)king\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-  </Target>
-
-  <!-- So does the game renderer for Ocarina of Time, built by the Shaded project. -->
-  <Target Name="CopyOwlRenderer" AfterTargets="Build">
-    <ItemGroup>
-      <_OwlRendererFiles Include="$(MSBuildThisFileDirectory)..\BfresStudio.Shaded\bin\$(Configuration)\$(TargetFramework)\owl\**\*" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_OwlRendererFiles)" DestinationFiles="@(_OwlRendererFiles->'$(OutDir)owl\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-  </Target>
+  <!-- The game renderers' model preparers, built into krs-pack\ and owl-pack\ beside the studio. -->
+  <Import Project="$(AlberoLibRoot)\KingRenderingSharp\build\KingRenderingSharp.targets" />
+  <Import Project="$(AlberoLibRoot)\OwlRenderingSharp\build\OwlRenderingSharp.targets" />
 
 </Project>

@@ -86,7 +86,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _shell = new StudioShell(_state, _renderer, _gl.GetStringS(StringName.Renderer));
 
         SettingsStore.Load(_state.Settings, SettingsStore.DefaultPath);
-        _shaded = new GameShadedView(_state.Settings, _state.ShadedLook);
+        _shaded = new GameShadedView(_state.Settings, _state.ShadedLook, new SharedContexts(_window, _gl));
         _state.Shaded = _shaded;
         _state.BrowseRomfsRequested += PickRomfs;
         _state.Settings.Changed += () =>
@@ -382,11 +382,12 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.GuardUnsaved(Exit);
     }
 
-    // The window goes at once and the process ends without releasing the GPU objects one by one: the game renderer holds thousands of them, tearing them down and letting the collector finalize them
-    // took seconds, and the operating system and the driver reclaim all of it when the process exits. Preferences are saved as they change, so nothing is lost.
+    // The window goes at once and the process ends without releasing the GPU objects one by one: the game renderers hold thousands of them, and the operating system and the driver reclaim all of it
+    // when the process exits. The render threads are stopped first, so none is ended inside the driver. Preferences are saved as they change, so nothing is lost.
     private void Exit()
     {
         _window.IsVisible = false;
+        _shaded.Dispose();
         Environment.Exit(0);
     }
 }

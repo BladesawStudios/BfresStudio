@@ -2,32 +2,15 @@
 
   <PropertyGroup>
     <RootNamespace>BfresStudio.Shaded</RootNamespace>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
+  <!-- OwlRenderingSharp draws Ocarina of Time. Its model preparer is a process of its own, which the app builds beside itself. -->
   <ItemGroup>
     <ProjectReference Include="..\BfresStudio.Core\BfresStudio.Core.csproj" />
     <ProjectReference Include="..\BfresStudio.Import\BfresStudio.Import.csproj" />
+    <ProjectReference Include="..\BfresStudio.Rendering\BfresStudio.Rendering.csproj" />
     <ProjectReference Include="..\BfresStudio.Shaded.King\BfresStudio.Shaded.King.csproj" />
+    <ProjectReference Include="$(AlberoLibRoot)\OwlRenderingSharp\src\OwlRenderingSharp.Games.Oot\OwlRenderingSharp.Games.Oot.csproj" />
   </ItemGroup>
-
-  <!--
-    OwlRenderingSharp draws Ocarina of Time in a process of its own, as KingRenderingSharp does the other games, so neither renderer's shader libraries meet the studio's. It is built from the Owl
-    checkout in Albero, always as a Release build (preparing shaders is several times slower unoptimised), and copied to owl\ beside the studio, with its model preparer in owl\owl-pack. Only the
-    Windows x64 runtime files are copied, not other platforms' or debug symbols. This project talks to it over standard input and output and references none of it.
-  -->
-  <ItemGroup>
-    <ProjectReference Include="$(AlberoLibRoot)\OwlRenderingSharp\src\OwlRenderingSharp.Server\OwlRenderingSharp.Server.csproj" ReferenceOutputAssembly="false" Private="false" SetConfiguration="Configuration=Release" />
-  </ItemGroup>
-
-  <Target Name="CopyOwlServer" AfterTargets="Build">
-    <PropertyGroup>
-      <_OwlOut>$(AlberoLibRoot)\OwlRenderingSharp\src\OwlRenderingSharp.Server\bin\Release\$(TargetFramework)\</_OwlOut>
-    </PropertyGroup>
-    <ItemGroup>
-      <_OwlFiles Include="$(_OwlOut)**\*" Exclude="$(_OwlOut)**\runtimes\osx*\**;$(_OwlOut)**\runtimes\linux*\**;$(_OwlOut)**\runtimes\win-x86\**;$(_OwlOut)**\runtimes\win-arm64\**;$(_OwlOut)**\*.pdb" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_OwlFiles)" DestinationFiles="@(_OwlFiles->'$(OutDir)owl\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-  </Target>
 
 </Project>
