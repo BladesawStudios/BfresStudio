@@ -1,0 +1,11 @@
+<Project>
+
+  <!--
+    The libraries are optimised in Debug builds too. They draw and translate shaders inside the studio, and unoptimised they open a model several times slower and, for
+    Ocarina of Time, draw a third as many pictures. To step through library code, build with -p:OptimiseLibraries=false.
+  -->
+  <PropertyGroup Condition="'$(OptimiseLibraries)' != 'false' And $(MSBuildProjectDirectory.StartsWith('$(AlberoLibRoot)'))">
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+</Project>

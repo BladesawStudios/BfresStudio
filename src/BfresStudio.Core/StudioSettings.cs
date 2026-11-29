@@ -6,7 +6,7 @@ public sealed class StudioSettings
 {
     private NavigationStyle _navigation;
     private float _orbitSensitivity = 1f, _zoomSpeed = 1f, _flySpeed = 1f;
-    private bool _fastShadedPreview, _invertZoom;
+    private bool _fastShadedPreview, _supersampling, _fieldHaze, _invertZoom;
     private readonly List<string> _romfsPaths = [];
 
     public event Action? Changed;
@@ -60,6 +60,20 @@ public sealed class StudioSettings
     {
         get => _fastShadedPreview;
         set => Set(ref _fastShadedPreview, value);
+    }
+
+    // The Shaded view draws at twice the size on each side and averages down, in place of the cheaper edge smoothing.
+    public bool Supersampling
+    {
+        get => _supersampling;
+        set => Set(ref _supersampling, value);
+    }
+
+    // Tears of the Kingdom's veil of outdoor haze in the Shaded view.
+    public bool FieldHaze
+    {
+        get => _fieldHaze;
+        set => Set(ref _fieldHaze, value);
     }
 
     /// <summary>The user's game romfs folders. Their Pack/ZsDic.pack.zs dictionaries are tried, in order, on a compressed file; a snapshot, so it is safe to hand to a background task.</summary>

@@ -4,7 +4,7 @@ using Silk.NET.OpenGL;
 namespace BfresStudio.Rendering;
 
 /// <summary>Draws a <see cref="ShadedFrame"/> over the whole view, blended by its alpha, so the floor grid shows around the model and the model covers it.</summary>
-/// <remarks>The frame is uploaded only when a different frame object arrives. Its rows are top first, so the shader flips them.</remarks>
+/// <remarks>A frame already on the card is drawn from its own texture; one in bytes is uploaded when a different frame object arrives. Its rows are top first, so the shader flips them.</remarks>
 public sealed unsafe class ShadedImagePass : FullscreenPass
 {
     private const string Fragment = """
@@ -26,11 +26,11 @@ public sealed unsafe class ShadedImagePass : FullscreenPass
 
     public void Draw(ShadedFrame frame)
     {
-        if (!ReferenceEquals(frame, _uploaded)) Upload(frame);
+        if (frame.Texture == 0 && !ReferenceEquals(frame, _uploaded)) Upload(frame);
         Bind(Matrix4x4.Identity);
         Program.Set("image", 0);
         _gl.ActiveTexture(TextureUnit.Texture0);
-        _gl.BindTexture(TextureTarget.Texture2D, _texture);
+        _gl.BindTexture(TextureTarget.Texture2D, frame.Texture != 0 ? frame.Texture : _texture);
         _gl.Disable(EnableCap.DepthTest);
         _gl.Enable(EnableCap.Blend);
         _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);

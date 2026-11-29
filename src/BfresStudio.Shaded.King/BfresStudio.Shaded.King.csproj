@@ -9,27 +9,12 @@
     <InternalsVisibleTo Include="BfresStudio.Shaded" />
   </ItemGroup>
 
+  <!-- KingRenderingSharp draws Tears of the Kingdom and Breath of the Wild. Its model preparer is a process of its own, which the app builds beside itself. -->
   <ItemGroup>
     <ProjectReference Include="..\BfresStudio.Core\BfresStudio.Core.csproj" />
     <ProjectReference Include="..\BfresStudio.Import\BfresStudio.Import.csproj" />
+    <ProjectReference Include="..\BfresStudio.Rendering\BfresStudio.Rendering.csproj" />
+    <ProjectReference Include="$(AlberoLibRoot)\KingRenderingSharp\src\KingRenderingSharp\KingRenderingSharp.csproj" />
   </ItemGroup>
-
-  <!--
-    KingRenderingSharp draws Tears of the Kingdom and Breath of the Wild in a process of its own, so its shader libraries never meet the studio's. It is built from the King checkout in
-    Albero and copied to king\ beside the studio, always as a Release build, because preparing shaders is several times slower unoptimised. Only the Windows x64 runtime files are copied, not other platforms' or debug symbols. This project talks to it over standard input and output and references none of it.
-  -->
-  <ItemGroup>
-    <ProjectReference Include="$(AlberoLibRoot)\KingRenderingSharp\src\KingRenderingSharp.Snapshot\KingRenderingSharp.Snapshot.csproj" ReferenceOutputAssembly="false" Private="false" SetConfiguration="Configuration=Release" />
-  </ItemGroup>
-
-  <Target Name="CopyKingSnapshot" AfterTargets="Build">
-    <PropertyGroup>
-      <_KingOut>$(AlberoLibRoot)\KingRenderingSharp\src\KingRenderingSharp.Snapshot\bin\Release\$(TargetFramework)\</_KingOut>
-    </PropertyGroup>
-    <ItemGroup>
-      <_KingFiles Include="$(_KingOut)**\*" Exclude="$(_KingOut)**\runtimes\osx*\**;$(_KingOut)**\runtimes\linux*\**;$(_KingOut)**\runtimes\win-x86\**;$(_KingOut)**\runtimes\win-arm64\**;$(_KingOut)**\*.pdb" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_KingFiles)" DestinationFiles="@(_KingFiles->'$(OutDir)king\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-  </Target>
 
 </Project>
