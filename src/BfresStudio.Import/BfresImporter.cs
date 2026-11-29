@@ -42,7 +42,7 @@ public static class BfresImporter
         return Read(bytes, path, name =>
         {
             if (own.Value.TryGetValue(name, out byte[]? embedded)) return embedded;
-            if (mod is not null && ModTextureFile(mod, name) is { } modded) return ModelFiles.ReadBytes(modded, [romfs]);
+            if (mod is not null && ModTextureFile(mod, name) is { } modded) return ModelFiles.ReadBytes(modded, [romfs, .. folders]);
             string? file = TextureFile(romfs, files, name) ?? (unify.TargetOf(name) is { } target ? TextureFile(romfs, files, target) : null);
             return file is null ? null : files.Read(file);
         }, files.ExternalNames(), ReadModel(romfs));

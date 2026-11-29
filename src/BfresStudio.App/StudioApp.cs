@@ -318,7 +318,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         string folder = modRoot is null ? Path.GetDirectoryName(Path.GetFullPath(modelPath))! : Path.Combine(modRoot, game == TextureGame.Totk ? "TexToGo" : "Tex");
         if (GameFolders.IsVanilla(Path.Combine(folder, "x"))) throw new InvalidOperationException("Textures are never written inside a game dump.");
         Directory.CreateDirectory(folder);
-        string? romfs = _state.Settings.RomfsPaths.FirstOrDefault(ModelFiles.HasDictionaries) ?? ModelFiles.FindRomfs(document.Path);
+        string? romfs = GameFolders.DictionariesFor(game, document.Path, _state.Settings.RomfsPaths);
         using ZsDicSharp.ZsDic? dictionaries = game == TextureGame.Oot && romfs is not null ? ZsDicSharp.ZsDic.FromRomfs(romfs) : null;
         foreach (TextureInfo texture in pending)
         {

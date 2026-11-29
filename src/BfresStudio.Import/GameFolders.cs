@@ -19,6 +19,18 @@ public static class GameFolders
         return null;
     }
 
+    // The romfs whose dictionaries compress a file saved for a document: the dump the document is in, else the first configured one of its game. Dictionaries of another game give a file the game cannot read.
+    public static string? DictionariesFor(TextureGame? game, string documentPath, IEnumerable<string> romfsPaths) =>
+        ModelFiles.FindRomfs(documentPath) ?? romfsPaths.FirstOrDefault(r => ModelFiles.HasDictionaries(r) && IsOf(r, game));
+
+    // True of every folder when the game is not known.
+    private static bool IsOf(string romfs, TextureGame? game) => game is null || Of(romfs) == game switch
+    {
+        TextureGame.Totk => ShadedGame.Totk,
+        TextureGame.Botw => ShadedGame.Botw,
+        _ => ShadedGame.Oot,
+    };
+
     /// <summary>True when the path is inside a game dump (a romfs with the game's ZsDic pack, or Bootup.pack for Breath of the Wild). Those files are the game's own and are never written; a mod is saved into a folder of its own.</summary>
     public static bool IsVanilla(string path) => Find(path) is not null;
 
