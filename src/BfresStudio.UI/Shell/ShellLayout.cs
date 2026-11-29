@@ -3,7 +3,7 @@ using ImGuiNET;
 
 namespace BfresStudio.UI;
 
-/// <summary>Divides the window into the top bar, the status bar and, between them, the outliner, the viewport and the properties editor, with a draggable gap between the areas.</summary>
+/// <summary>Divides the window into the top bar, the status bar and, between them, the outliner, the viewport (with the timeline under it while there is one) and the properties editor, with a draggable gap between the areas.</summary>
 /// <remarks>
 /// The side widths are the only layout state; the viewport takes whatever is left. <see cref="Place"/> returns the rectangles for the window size and moves a width when its gap is
 /// dragged, with the cursor changing over a gap. Widths are clamped so no area collapses and the viewport keeps a usable size on a small window.
@@ -25,7 +25,9 @@ public sealed class ShellLayout
 
     public Rect Right { get; private set; }
 
-    public void Place(Vector2 window)
+    public Rect Timeline { get; private set; }
+
+    public void Place(Vector2 window, bool timeline)
     {
         float gap = Theme.GapSize, top = Theme.TopBarHeight, bottom = window.Y - Theme.StatusHeight;
         float height = bottom - top - gap, available = window.X - gap * 4f;
@@ -42,7 +44,9 @@ public sealed class ShellLayout
         TopBar = new Rect(0, 0, window.X, top);
         StatusBar = new Rect(0, bottom, window.X, Theme.StatusHeight);
         Left = new Rect(gap, top, left, height);
-        Viewport = new Rect(gap * 2f + left, top, viewport, height);
+        float under = timeline ? Theme.TimelineHeight + gap : 0f;
+        Viewport = new Rect(gap * 2f + left, top, viewport, height - under);
+        Timeline = new Rect(Viewport.X, top + height - Theme.TimelineHeight, viewport, Theme.TimelineHeight);
         Right = new Rect(gap * 3f + left + viewport, top, right, height);
         // Dragging moves from the width the area has now, so a squeezed side follows the pointer instead of jumping back to its chosen width.
         if (Drag(Left, ref left, 1f)) _left = left;

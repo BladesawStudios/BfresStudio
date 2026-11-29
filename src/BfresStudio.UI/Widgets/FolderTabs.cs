@@ -38,8 +38,9 @@ public static class FolderTabs
                 bool hovered = !active && ImGui.IsMouseHoveringRect(min, max) && ImGui.IsWindowHovered();
                 Vector4 fill = active ? Theme.TabBody : hovered ? Theme.TabIdleHover : Theme.TabIdle;
                 draw.AddRectFilled(min, max, ImGui.GetColorU32(fill), Rounding, ImDrawFlags.RoundCornersTop);
-                Vector2 text = ImGui.CalcTextSize(names[i]);
-                draw.AddText(min + new Vector2((each - text.X) / 2f, (TabHeight - text.Y) / 2f), ImGui.GetColorU32(active ? Theme.TextBright : Theme.TextDim), names[i]);
+                string name = Props.Elide(names[i], each - 4f);
+                Vector2 text = ImGui.CalcTextSize(name);
+                draw.AddText(min + new Vector2((each - text.X) / 2f, (TabHeight - text.Y) / 2f), ImGui.GetColorU32(active ? Theme.TextBright : Theme.TextDim), name);
             }
 
         ImGui.SetCursorScreenPos(new Vector2(origin.X - Inset, origin.Y + TabHeight));

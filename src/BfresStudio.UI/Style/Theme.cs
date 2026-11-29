@@ -15,10 +15,10 @@ public static class Theme
     public static readonly Vector4 Field = Hex(0x1b1b1b), FieldHover = Hex(0x2e2e2e), Button = Hex(0x393939), ButtonHover = Hex(0x484848), ButtonActive = Hex(0x555555);
     public static readonly Vector4 Accent = Hex(0x4772b3), AccentHover = Hex(0x5580c4), AccentActive = Hex(0x3a62a0);
     public static readonly Vector4 Text = Hex(0xd4d4d4), TextDim = Hex(0x8c8c8c), TextBright = Hex(0xf2f2f2), Outline = Hex(0x0f0f0f), Separator = Hex(0x1a1a1a);
-    public static readonly Vector4 Good = Hex(0x8fcf9a), Bad = Hex(0xe58b8b);
+    public static readonly Vector4 Good = Hex(0x8fcf9a), Bad = Hex(0xe58b8b), KeyMark = Hex(0xd8a64a);
 
     public const float AreaRounding = 7f, WidgetRounding = 4f, ListRounding = 1f, GapSize = 3f;
-    public const float HeaderHeight = 30f, StatusHeight = 24f, TopBarHeight = 30f, RowHeight = 22f, LabelWidth = 118f;
+    public const float HeaderHeight = 30f, StatusHeight = 24f, TopBarHeight = 30f, RowHeight = 22f, LabelWidth = 118f, TimelineHeight = 90f;
 
     public static Vector4 Hex(int rgb, float alpha = 1f) => new(((rgb >> 16) & 0xff) / 255f, ((rgb >> 8) & 0xff) / 255f, (rgb & 0xff) / 255f, alpha);
 

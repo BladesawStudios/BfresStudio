@@ -46,6 +46,48 @@ public static class Icons
         draw.AddCircle(c + new Vector2(3.5f, 0), 6f, color, 20, 1.3f);
     }
 
+    // The triangle that says whether a row's contents are shown under it.
+    public static void Disclosure(ImDrawListPtr draw, Vector2 c, bool open, uint color)
+    {
+        if (open) draw.AddTriangleFilled(c + new Vector2(-4, -2), c + new Vector2(4, -2), c + new Vector2(0, 3), color);
+        else draw.AddTriangleFilled(c + new Vector2(-2, -4), c + new Vector2(-2, 4), c + new Vector2(3, 0), color);
+    }
+
+    public static void PlayPause(ImDrawListPtr draw, Vector2 c, bool playing, uint color)
+    {
+        if (!playing)
+        {
+            draw.AddTriangleFilled(c + new Vector2(-3.5f, -5.5f), c + new Vector2(-3.5f, 5.5f), c + new Vector2(5.5f, 0), color);
+            return;
+        }
+
+        draw.AddRectFilled(c + new Vector2(-4.5f, -5f), c + new Vector2(-1.5f, 5f), color);
+        draw.AddRectFilled(c + new Vector2(1.5f, -5f), c + new Vector2(4.5f, 5f), color);
+    }
+
+    // A triangle against a bar, pointing back (-1) or on (1).
+    public static void Step(ImDrawListPtr draw, Vector2 c, int direction, uint color)
+    {
+        float d = direction;
+        draw.AddTriangleFilled(c + new Vector2(-4f * d, -4.5f), c + new Vector2(-4f * d, 4.5f), c + new Vector2(2.5f * d, 0), color);
+        draw.AddLine(c + new Vector2(4f * d, -4.5f), c + new Vector2(4f * d, 4.5f), color, 1.8f);
+    }
+
+    // Most of a ring with an arrow head at its open end.
+    public static void Loop(ImDrawListPtr draw, Vector2 c, uint color)
+    {
+        draw.PathArcTo(c, 5.5f, 0.5f, MathF.Tau - 0.5f, 20);
+        draw.PathStroke(color, ImDrawFlags.None, 1.4f);
+        Vector2 end = c + new Vector2(MathF.Cos(-0.5f), MathF.Sin(-0.5f)) * 5.5f;
+        draw.AddTriangleFilled(end + new Vector2(-3f, 0.5f), end + new Vector2(2.5f, -2.5f), end + new Vector2(2f, 3f), color);
+    }
+
+    public static void Cross(ImDrawListPtr draw, Vector2 c, uint color)
+    {
+        draw.AddLine(c + new Vector2(-4f, -4f), c + new Vector2(4f, 4f), color, 1.4f);
+        draw.AddLine(c + new Vector2(-4f, 4f), c + new Vector2(4f, -4f), color, 1.4f);
+    }
+
     public static void Chevron(ImDrawListPtr draw, Vector2 c, uint color)
     {
         draw.AddLine(c + new Vector2(-3.5f, -1.5f), c + new Vector2(0, 2f), color, 1.3f);
