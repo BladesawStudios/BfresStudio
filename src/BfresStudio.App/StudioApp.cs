@@ -29,6 +29,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     private StudioShell _shell = null!;
     private GameShadedView _shaded = null!;
     private ModelOpener _opener = null!;
+    private AnimationLoader _animations = null!;
 
     public void Run()
     {
@@ -82,7 +83,8 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         });
         Theme.Apply();
         _renderer = new ViewportRenderer(_gl);
-        _opener = new ModelOpener(_state, _renderer);
+        _animations = new AnimationLoader(_state);
+        _opener = new ModelOpener(_state, _renderer, _animations);
         _shell = new StudioShell(_state, _renderer, _gl.GetStringS(StringName.Renderer));
 
         SettingsStore.Load(_state.Settings, SettingsStore.DefaultPath);
@@ -105,6 +107,9 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.ImportFbxRequested += PickFbx;
         _state.ExportFbxRequested += ExportFbx;
         _state.DocumentChanged += new CatalogueReader(_state).Follow;
+        _state.DocumentChanged += new AnimationListReader(_state).Follow;
+        _state.Animations.ClipRequested += _animations.Play;
+        _state.Animations.OpenFileRequested += PickAnimations;
         if (startupMode is { } mode) _state.Viewport.Mode = mode;
         if (startupFile is not null) _opener.Start(startupFile);
         _window.IsVisible = true;
@@ -115,6 +120,13 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     {
         DialogResult result = Dialog.FileOpen("bfres,sbfres,zs,mc", _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path));
         if (result.IsOk) _opener.Start(result.Path);
+    }
+
+    private void PickAnimations()
+    {
+        DialogResult result = Dialog.FileOpenMultiple("bfres,sbfres,zs", _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path));
+        if (!result.IsOk) return;
+        foreach (string path in result.Paths) _animations.Add(path);
     }
 
     private static string[] Pictures(string? folder)
@@ -357,6 +369,9 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     private void Render(double delta)
     {
         _opener.Advance();
+        _animations.Advance();
+        // A frame held up, by a dialog for one, moves the playing clip no further than a slow frame would.
+        _state.Animations.Playback.Advance(Math.Min((float)delta, 0.1f));
         _imgui.Update((float)delta);
         _state.WindowMaximized = _window.WindowState == WindowState.Maximized;
         if (_shell.Draw(ImGui.GetIO().DisplaySize)) Quit();
