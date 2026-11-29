@@ -57,16 +57,18 @@ public static class BfresImporter
         catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"{Path.GetFileName(path)} is not a BFRES model file: {e.Message}", e); }
         if (file.Platform == BfresPlatform.WiiU) throw new InvalidDataException("Wii U BFRES files are not supported yet; only the Switch layout is read.");
         List<ModelData> models = [.. file.Models.Select(m => Model(m.Value, names))];
-        // Every texture the file carries is decoded so the Textures tab can show it; the albedo of a material that lives in the game's Tex folder is fetched too.
-        // Every texture a material names is wanted: the ones the file does not carry come from the game's Tex folder and are listed as shared.
-        var wanted = models.SelectMany(m => m.Materials).SelectMany(m => m.Textures).Select(t => t.Texture).Where(t => t.Length > 0 && !t.Equals("dummy", StringComparison.OrdinalIgnoreCase)).ToHashSet();
+        List<AnimationClip> clips = AnimationReader.Clips(file, names);
+        // Every texture the file carries is decoded so the Textures tab can show it. Every texture a material names or one of the file's animations swaps to is wanted: the ones the file does not carry come
+        // from the game's folders and are listed as shared.
+        var wanted = models.SelectMany(m => m.Materials).SelectMany(m => m.Textures).Select(t => t.Texture).Concat(clips.OfType<MaterialClip>().SelectMany(c => c.Textures))
+            .Where(t => t.Length > 0 && !t.Equals("dummy", StringComparison.OrdinalIgnoreCase)).ToHashSet();
         foreach (string albedo in models.SelectMany(m => m.Materials).Select(AlbedoPicker.Pick).OfType<string>()) wanted.Add(albedo);
         foreach (var embedded in file.ExternalFiles)
             if (BntxFile.IsBntx(embedded.Value.Data.Span))
                 try { foreach (BntxTexture texture in BntxFile.Load(embedded.Value.Data.Span).Textures) wanted.Add(texture.Name); }
                 catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
         var (infos, images) = TextureLoader.Load(file, wanted, external);
-        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images, new BfresEditor(file, readExample, names), AnimationReader.Clips(file));
+        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images, new BfresEditor(file, readExample, names), clips);
     }
 
     private static ModelData Model(ResModel model, IReadOnlyDictionary<ulong, string>? names)
@@ -142,7 +144,7 @@ public static class BfresImporter
 
         uint[] indices = Indices(shape, count);
         (Vector3 min, Vector3 max) = Bounds(positions, indices);
-        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount, uvs1, tangents);
+        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount, uvs1, tangents, shape.BoneIndex < model.Skeleton.Bones.Count ? shape.BoneIndex : -1);
     }
 
     // Smooth skin names up to four slots of the shape's bone list per vertex with weights; rigid skin one slot; an unskinned shape rides its own bone.

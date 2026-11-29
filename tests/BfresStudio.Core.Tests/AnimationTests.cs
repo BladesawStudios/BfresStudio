@@ -101,7 +101,7 @@ public sealed class AnimationTests
     [Fact]
     public void SearchListsWhatFitsAndWhateverWasOpened()
     {
-        AnimationEntry Entry(string path, string bone) => AnimationEntry.Of(path, 0, 0, [("clip", 10, false, new[] { bone })]);
+        AnimationEntry Entry(string path, string bone) => AnimationEntry.Of(path, 0, 0, [("clip", 10, false, ClipKind.Skeletal, new[] { bone })]);
         AnimationEntry[] entries = [Entry("Crate_Animation.bfres", "root"), Entry("Player_Animation.bfres", "arm"), Entry("Fish.bfres", "fin")];
         var found = AnimationSearch.Find(entries, Document(), "", true);
         Assert.Equal(["Player_Animation.bfres", "Crate_Animation.bfres"], found.Select(f => f.Entry.Path));

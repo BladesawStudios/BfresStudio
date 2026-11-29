@@ -34,6 +34,10 @@ public sealed record BoneTrack(string Bone, bool Quaternion, bool Compensate, Ve
 /// <remarks>A clip belongs to no one model. It plays on any skeleton that has bones of the names its tracks give, and leaves the others in their bind pose.</remarks>
 public sealed record SkeletalClip(string Name, int FrameCount, bool Loop, IReadOnlyList<BoneTrack> Tracks) : AnimationClip(Name, FrameCount, Loop)
 {
+    public override ClipKind Kind => ClipKind.Skeletal;
+
+    public override IEnumerable<string> Targets => Tracks.Select(t => t.Bone);
+
     protected override IEnumerable<float> Keyed() =>
         Tracks.SelectMany(t => t.Channels.SelectMany(c => c.Curve.Keys.Select(k => k.Frame)).Concat(t.Turn?.Keys.Select(k => k.Frame) ?? []));
 }

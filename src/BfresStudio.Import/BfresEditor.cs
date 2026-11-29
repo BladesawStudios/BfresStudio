@@ -395,6 +395,7 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
         return (With(doc, e.Model, m => m with
         {
             Bones = [.. m.Skeleton.Where((_, i) => i != e.Bone).Select(b => b.Parent > e.Bone ? b with { Parent = b.Parent - 1 } : b)],
+            Shapes = [.. m.Shapes.Select(s => s.Bone > e.Bone ? s with { Bone = s.Bone - 1 } : s)],
         }), () =>
         {
             foreach (BfresSharp.Model.Skeleton.Bone other in skeleton.Bones.Values)

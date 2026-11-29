@@ -30,6 +30,11 @@ public readonly record struct CurveKey(float Frame, float Value, float Arrive, f
 /// <remarks>Every animation of a single number is one of these, whatever way its file stored it, so that it can be sampled, shown and edited in one way.</remarks>
 public sealed record Curve(CurveShape Shape, IReadOnlyList<CurveKey> Keys, CurveWrap Before = CurveWrap.Clamp, CurveWrap After = CurveWrap.Clamp)
 {
+    public static Curve Constant(float value) => new(CurveShape.Step, [CurveKey.Smooth(0f, value)]);
+
+    // For a curve of yes and no, which holds 1 and 0.
+    public bool IsOn(float frame) => At(frame) >= 0.5f;
+
     public float At(float frame)
     {
         if (Keys.Count == 0) return 0f;
