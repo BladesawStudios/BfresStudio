@@ -14,7 +14,7 @@ internal sealed class CatalogueReader(StudioState state)
     public void Follow()
     {
         if (state.Document is not { } document) return;
-        string? romfs = GameFolders.Find(document.Path) ?? state.Settings.RomfsPaths.FirstOrDefault(GameFolders.Is);
+        string? romfs = GameFolders.For(document, state.Settings.RomfsPaths);
         if (romfs == _romfs) return;
         _romfs = romfs;
         state.Catalogue = null;

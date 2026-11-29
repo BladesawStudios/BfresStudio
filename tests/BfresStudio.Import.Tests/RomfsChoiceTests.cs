@@ -39,6 +39,16 @@ public sealed class RomfsChoiceTests : IDisposable
         return root;
     }
 
+    // A BFRES header of the Switch layout and nothing after it; the version is what tells the two consoles apart.
+    private static byte[] Header(uint version)
+    {
+        byte[] bytes = new byte[0x20];
+        Encoding.ASCII.GetBytes("FRES    ", bytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0x08), version);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0x0C), 0xFEFF);
+        return bytes;
+    }
+
     // An archive (SARC) of one file, with only the fields a reader follows.
     private static byte[] Archive(string name, byte[] file)
     {
@@ -88,4 +98,22 @@ public sealed class RomfsChoiceTests : IDisposable
         Assert.Null(GameFolders.DictionariesFor(TextureGame.Oot, mod, [_totk]));
         Assert.Equal(_oot, GameFolders.DictionariesFor(TextureGame.Oot, Path.Combine(_oot, "Model", "a.bfres.zs"), [_totk]));
     }
+
+    [Fact]
+    public void AModsGameIsLookedUpInThatGamesRomfsWhateverIsListedFirst()
+    {
+        string botw = Path.Combine(_folder, "botw"), mod = Path.Combine(_folder, "mod", "Model");
+        Directory.CreateDirectory(Path.Combine(botw, "Pack"));
+        File.WriteAllBytes(Path.Combine(botw, "Pack", "Bootup.pack"), [0]);
+        string[] listed = [botw, _totk, _oot];
+        Assert.Equal(_oot, GameFolders.For(Path.Combine(mod, "a.bfres.zs"), Header(0x000A0400), listed));
+        Assert.Equal(_totk, GameFolders.For(Path.Combine(mod, "a.bfres.mc"), Header(0x000A0000), [_oot, botw, _totk]));
+        Assert.Equal(botw, GameFolders.For(Path.Combine(mod, "a.sbfres"), Header(0x00050003), [_oot, _totk, botw]));
+        // With none of the model's game listed, the first is still better than none.
+        Assert.Equal(_totk, GameFolders.For(Path.Combine(mod, "a.bfres.zs"), Header(0x000A0400), [_totk, botw]));
+    }
+
+    [Fact]
+    public void AFileInsideADumpBelongsToThatDump() =>
+        Assert.Equal(_totk, GameFolders.For(Path.Combine(_totk, "Model", "a.bfres.zs"), Header(0x000A0400), [_oot]));
 }

@@ -30,7 +30,7 @@ public static class BfresImporter
     public static ModelDocument LoadBytes(byte[] bytes, string path, IEnumerable<string> romfsPaths)
     {
         IReadOnlyList<string> folders = [.. romfsPaths];
-        string? romfs = GameFolders.Find(path) ?? folders.FirstOrDefault(GameFolders.Is);
+        string? romfs = GameFolders.For(path, bytes, folders);
         if (romfs is null) return Read(bytes, path);
         // Textures the file does not carry are looked up by name in the game's Tex folder, as the game does.
         using BfShaderSharp.Assets.RomfsFiles files = new(romfs);

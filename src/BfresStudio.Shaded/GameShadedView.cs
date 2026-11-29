@@ -6,7 +6,7 @@ namespace BfresStudio.Shaded;
 
 /// <summary>Draws the Shaded render mode with whichever game renderer reads the opened model's game: Owl for the Switch 2 game, KingRenderingSharp for Tears of the Kingdom and Breath of the Wild.</summary>
 /// <remarks>
-/// The game is told from the romfs folder the file sits in, else the first game folder in Preferences. Every call goes to the renderer chosen when the document last changed, and both stay
+/// The game is told from the romfs folder the file sits in, else the first in Preferences of the model's own game, else the first there. Every call goes to the renderer chosen when the document last changed, and both stay
 /// created, so switching between games' files is only a change of who is asked. A file in no game's folder goes to Owl, whose status says the romfs is missing.
 /// </remarks>
 public sealed class GameShadedView : IShadedProvider, IDisposable
@@ -45,7 +45,7 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
     private ShadedGame GameOf(ModelDocument? document)
     {
         if (document is null) return ShadedGame.Unknown;
-        string? romfs = GameFolders.Find(document.Path) ?? _settings.RomfsPaths.FirstOrDefault(GameFolders.Is);
+        string? romfs = GameFolders.For(document, _settings.RomfsPaths);
         return romfs is null ? ShadedGame.Unknown : GameFolders.Of(romfs);
     }
 

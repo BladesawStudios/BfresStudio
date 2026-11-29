@@ -66,8 +66,6 @@ internal abstract class RendererView : IShadedProvider, IDisposable
     // Changes when a setting of the subclass's own changes the picture.
     protected virtual int LookVersion => 0;
 
-    protected virtual string? RomfsFor(string path) => GameFolders.Find(path) ?? Settings.RomfsPaths.FirstOrDefault(GameFolders.Is);
-
     // Reads what it needs of the document now and returns the job that opens the model on the render thread.
     protected abstract Action Opening(ModelDocument document, string romfs);
 
@@ -154,7 +152,7 @@ internal abstract class RendererView : IShadedProvider, IDisposable
 
     private void Open(ModelDocument document)
     {
-        if (RomfsFor(document.Path) is not { } romfs)
+        if (GameFolders.For(document, Settings.RomfsPaths) is not { } romfs)
         {
             _status = "Add the game's romfs folder in Preferences > Game to use the decompiled view.";
             return;

@@ -1,3 +1,5 @@
+using BfresSharp.Container;
+
 namespace BfresStudio.Import;
 
 /// <summary>Finds the romfs folder of a game dump a model file sits in and tells which game it is.</summary>
@@ -18,6 +20,15 @@ public static class GameFolders
             if (Is(dir.FullName)) return dir.FullName;
         return null;
     }
+
+    // The game dump a document's file belongs to: the one above it, else the first configured one of its game, and failing that the first configured one.
+    public static string? For(ModelDocument document, IEnumerable<string> romfsPaths) => For(document.Path, GameProfiles.Detect(document), romfsPaths);
+
+    // The same for a model that is not read yet, whose game its name and BFRES header tell.
+    public static string? For(string path, ReadOnlyMemory<byte> model, IEnumerable<string> romfsPaths) =>
+        For(path, GameProfiles.Detect(path, BfresHeaderReader.TryRead(model, out BfresHeader header) ? header.Platform.ToString() : ""), romfsPaths);
+
+    private static string? For(string path, TextureGame? game, IEnumerable<string> romfsPaths) => Find(path) ?? romfsPaths.Where(Is).OrderByDescending(r => IsOf(r, game)).FirstOrDefault();
 
     // The romfs whose dictionaries compress a file saved for a document: the dump the document is in, else the first configured one of its game. Dictionaries of another game give a file the game cannot read.
     public static string? DictionariesFor(TextureGame? game, string documentPath, IEnumerable<string> romfsPaths) =>
