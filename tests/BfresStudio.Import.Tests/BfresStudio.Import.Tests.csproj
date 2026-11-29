@@ -17,8 +17,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\BfresStudio.Import\BfresStudio.Import.csproj" />
-    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\lib\vendor\BfresSharp\src\BfresSharp\BfresSharp.csproj" />
-    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\lib\vendor\BfresSharp\lib\vendor\Yaz0Sharp\src\Yaz0Sharp\Yaz0Sharp.csproj" />
+    <ProjectReference Include="$(AlberoLibRoot)\BfresSharp\src\BfresSharp\BfresSharp.csproj" />
+    <ProjectReference Include="$(AlberoLibRoot)\Yaz0Sharp\src\Yaz0Sharp\Yaz0Sharp.csproj" />
   </ItemGroup>
 
 </Project>

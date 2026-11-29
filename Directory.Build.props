@@ -1,5 +1,14 @@
 <Project>
 
+  <!--
+    Every library, one copy of each, from the Albero submodule. $(AlberoLibRoot) is the folder that holds them. After cloning, check out the
+    submodule and then its own, not recursively: the commands are in https://github.com/BladesawStudios/Albero
+  -->
+  <PropertyGroup>
+    <AlberoDir Condition="'$(AlberoDir)' == ''">$(MSBuildThisFileDirectory)vendor\albero</AlberoDir>
+  </PropertyGroup>
+  <Import Project="$(AlberoDir)\Albero.props" />
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>

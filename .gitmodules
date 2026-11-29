@@ -1,9 +1,3 @@
-[submodule "vendor/BfresSharp"]
-	path = vendor/BfresSharp
-	url = https://github.com/BladesawStudios/BfresSharp
-[submodule "vendor/OwlRenderingSharp"]
-	path = vendor/OwlRenderingSharp
-	url = https://github.com/BladesawStudios/OwlRenderingSharp
-[submodule "vendor/KingRenderingSharp"]
-	path = vendor/KingRenderingSharp
-	url = git@github.com:BladesawStudios/KingRenderingSharp
+[submodule "vendor/albero"]
+	path = vendor/albero
+	url = https://github.com/BladesawStudios/Albero

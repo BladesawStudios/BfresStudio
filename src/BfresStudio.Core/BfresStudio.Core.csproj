@@ -12,7 +12,7 @@
     <!-- The FBX reader is game-neutral and has no dependencies; the editor's import dialog reads files through it. -->
     <ProjectReference Include="..\BfresStudio.Fbx\BfresStudio.Fbx.csproj" />
     <!-- The render cache folder every Bladesaw renderer shares: a small project that does not depend on the game libraries. -->
-    <ProjectReference Include="..\..\vendor\OwlRenderingSharp\vendor\BfShaderSharp\src\BfShaderSharp\BfShaderSharp.csproj" />
+    <ProjectReference Include="$(AlberoLibRoot)\BfShaderSharp\src\BfShaderSharp\BfShaderSharp.csproj" />
   </ItemGroup>
 
 </Project>
