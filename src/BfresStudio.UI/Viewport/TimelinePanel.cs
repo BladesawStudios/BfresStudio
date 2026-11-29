@@ -4,7 +4,7 @@ using ImGuiNET;
 namespace BfresStudio.UI;
 
 /// <summary>The area under the viewport while a clip is loaded: the transport buttons, the looping and speed, the frame, and the <see cref="Scrubber"/>.</summary>
-/// <remarks>It edits the playback in the state. The tooltips name the keys that do the same.</remarks>
+/// <remarks>It edits the playback in the state, and shows the frames of the clip the timeline runs by. The tooltips name the keys that do the same.</remarks>
 public sealed class TimelinePanel(StudioState state)
 {
     private const float ButtonWidth = 28f, SpeedWidth = 70f;
@@ -47,9 +47,10 @@ public sealed class TimelinePanel(StudioState state)
         ImGui.TextUnformatted($"{playback.Frame:0.0} / {clip.FrameCount}");
         ImGui.SameLine(0, 14f);
         float room = width - ImGui.GetCursorPosX() - ButtonWidth - 16f;
-        if (room > 40f) ImGui.TextColored(Theme.TextDim, Props.Elide(clip.Name, room));
+        string others = playback.Layers.Count > 1 ? $"  (+{playback.Layers.Count - 1})" : "";
+        if (room > 40f) ImGui.TextColored(Theme.TextDim, Props.Elide(clip.Name + others, room));
         ImGui.SameLine(width - ButtonWidth - 6f);
-        if (Button("close", "Back to the bind pose", false, Icons.Cross)) state.Animations.Close();
+        if (Button("close", "Stop all animations", false, Icons.Cross)) state.Animations.Close();
         Area.EndHeader();
     }
 

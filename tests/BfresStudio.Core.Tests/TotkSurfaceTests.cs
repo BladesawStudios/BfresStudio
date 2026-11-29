@@ -23,6 +23,14 @@ public sealed class TotkSurfaceTests
         Assert.Equal(expected, surface);
     }
 
+    [Fact]
+    public void AnAlbedoPickedForAComputedColourIsLaidOnAsItsSlotIs()
+    {
+        MaterialData material = Material("_a0=A_Alb", options: "o_albedo_color=207 o_texture0_texcoord=1 o_texcoord1_srt=0") with { Params = [new("p_tex_srt0", new Vector4(2, 2, 0, 0))] };
+        SurfaceMap? albedo = TotkSurface.Read(material)!.Albedo;
+        Assert.Equal(new SurfaceMap("A_Alb", Uv: 1) { Transform = TextureMatrix.Of(0, new Vector2(2, 2), 0, Vector2.Zero) }, albedo);
+    }
+
     // The yellow normal maps: the second slot is filled by the material's normal sampler, and its blue is the shine mask.
     [Fact]
     public void ANormalMapInTheSecondSlotCanHoldTheShineInItsBlue()

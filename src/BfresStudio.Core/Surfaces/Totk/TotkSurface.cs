@@ -24,7 +24,7 @@ public static class TotkSurface
         // 400 is what lies behind the surface, which only a glow can be laid over here.
         if (code == "400" && TotkGlow.Emits(material))
             return new Surface(null, null, null, null, null, TotkGlow.Read(material)) { Colour = Vector3.Zero, Blend = MaterialBlend.Additive };
-        SurfaceMap? texture = slots.Selected(code) ?? (AlbedoPicker.Pick(material) is { } picked ? new SurfaceMap(picked) : null);
+        SurfaceMap? texture = slots.Selected(code) ?? (AlbedoPicker.Pick(material) is { } picked ? slots.Holding(picked) : null);
         bool allMetal = IsAllMetal(material);
         // A colour that stands in for the albedo leaves the texture to the opacity alone.
         Vector3? colour = TotkColour.Constant(material, code);

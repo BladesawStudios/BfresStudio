@@ -5,6 +5,7 @@ in vec2 secondCoord;
 
 uniform sampler2D opacityMap;
 uniform float opacityUv;
+uniform mat3x2 opacityTransform;
 uniform vec4 opacityMask;
 uniform float opacityBase;
 uniform int alphaFunction;
@@ -12,6 +13,6 @@ uniform float alphaReference;
 
 void main()
 {
-    float opacity = dot(texture(opacityMap, mix(texCoord, secondCoord, opacityUv)), opacityMask) + opacityBase;
+    float opacity = dot(texture(opacityMap, laidOn(mix(texCoord, secondCoord, opacityUv), opacityTransform)), opacityMask) + opacityBase;
     if (!alphaPass(opacity, alphaFunction, alphaReference)) discard;
 }

@@ -35,6 +35,13 @@ public sealed class ShaderProgram : IDisposable
         if (at >= 0) _gl.UniformMatrix4(at, 1, false, MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in value.M11), 16));
     }
 
+    // For a mat3x2, which takes a point and a 1 to a point.
+    public void Set(string name, in Matrix3x2 value)
+    {
+        int at = Location(name);
+        if (at >= 0) _gl.UniformMatrix3x2(at, 1, false, MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in value.M11), 6));
+    }
+
     public void Set(string name, Vector4 value)
     {
         int at = Location(name);

@@ -31,7 +31,7 @@ public static class OotSurface
         string code = material.Option("ns_albedo_select", "0");
         if (OotRelief.Constant(material, code) is { } flat) return surface with { Colour = Rgb(flat) };
         if (slots.Selected(code) is { } direct) return surface with { Albedo = direct };
-        if (code.Length == 1) return surface with { Albedo = AlbedoPicker.Pick(material) is { } picked ? new SurfaceMap(picked) : null };
+        if (code.Length == 1) return surface with { Albedo = AlbedoPicker.Pick(material) is { } picked ? slots.Holding(picked) : null };
         string behaviour = material.Option("o_special_material_behave", "0");
         if (behaviour == Eye && Iris(material, slots) is var (white, iris)) return surface with { Albedo = white, Overlay = iris };
         if (behaviour == Hair) return surface with { Colour = Vector3.Lerp(Color(material, 2), Color(material, 3), 0.5f) };
@@ -40,14 +40,14 @@ public static class OotSurface
         return slots.OfKind("Alb").FirstOrDefault() is { } first ? surface with { Albedo = first } : surface with { Colour = Color(material, 0) };
     }
 
-    // The iris and its mask are each sized about the middle of the shape's texture coordinates.
+    // The iris and its mask are each laid on as their slot is and then sized about the middle of the texture.
     private static (SurfaceMap White, SurfaceOverlay Iris)? Iris(MaterialData material, OotSlots slots)
     {
         if (slots[0] is not { } iris || slots[5] is not { } white || slots[6] is not { } mask) return null;
         float outer = material.Param("ns_param_scalar3")?.X ?? 1;
         float inner = (material.Param("ns_param_scalar2")?.X ?? 0) + outer;
-        static Vector4 About(float scale) => new(scale, scale, 0.5f - 0.5f * scale, 0.5f - 0.5f * scale);
-        return (white, new SurfaceOverlay(iris with { Tiling = About(inner) }, mask with { Tiling = About(outer) }));
+        static Matrix3x2 About(float scale) => Matrix3x2.CreateScale(scale, new Vector2(0.5f));
+        return (white, new SurfaceOverlay(iris with { Transform = iris.Transform * About(inner) }, mask with { Transform = mask.Transform * About(outer) }));
     }
 
     // A computed opacity is read from the colour texture: its alpha, or for a see-through surface the channel the material names.

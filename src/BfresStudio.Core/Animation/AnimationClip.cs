@@ -9,6 +9,11 @@ public abstract record AnimationClip(string Name, int FrameCount, bool Loop)
 {
     public int Unread { get; init; }
 
+    public abstract ClipKind Kind { get; }
+
+    // The names of the bones or materials the clip moves.
+    public abstract IEnumerable<string> Targets { get; }
+
     // The frames anything in the clip is keyed at, each once and in order.
     public IReadOnlyList<float> KeyFrames => [.. Keyed().Distinct().Order()];
 

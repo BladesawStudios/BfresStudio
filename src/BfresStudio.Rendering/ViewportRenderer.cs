@@ -93,10 +93,14 @@ public sealed class ViewportRenderer : IDisposable
     public void Pose(PosedFrame? frame)
     {
         if (ReferenceEquals(frame, _pose)) return;
+        // The bones are drawn again only where a pose moves them, or one before it did.
+        bool bones = Moves(frame) || Moves(_pose);
         _pose = frame;
         _model.Pose(frame);
-        _skeleton.Load(frame is null || _document is null ? _document : PosedDocument.Bones(_document, frame), _hiddenBones);
+        if (bones) _skeleton.Load(Moves(frame) && _document is not null ? PosedDocument.Bones(_document, frame!) : _document, _hiddenBones);
     }
+
+    private static bool Moves(PosedFrame? frame) => frame?.Models.Any(m => m is not null) == true;
 
     // A document taken in is drawn as its file has it until a pose is given again.
     private void Rest(ModelDocument? document, IReadOnlySet<BoneSelection>? hiddenBones)
@@ -113,6 +117,8 @@ public sealed class ViewportRenderer : IDisposable
         // A shaded picture trails a moving view, so everything else is drawn from where it was taken and stays on the model.
         OrbitCamera seen = frame?.Camera ?? camera;
         Matrix4x4 viewProjection = seen.View * seen.Projection(frame is null ? Math.Max(width, 1) / (float)Math.Max(height, 1) : frame.Width / (float)frame.Height);
+        // What the pose puts out of sight, or brings into it.
+        if (_pose is not null) (hidden, hiddenShapes) = (_pose.HiddenMaterials(hidden), _pose.HiddenShapes(hiddenShapes));
         bool outlined = selected.Count > 0 && settings.Mode != RenderMode.Wireframe;
         if (outlined)
         {

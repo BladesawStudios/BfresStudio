@@ -32,49 +32,10 @@ public static class BfresImporter
         IReadOnlyList<string> folders = [.. romfsPaths];
         string? romfs = GameFolders.For(path, bytes, folders);
         if (romfs is null) return Read(bytes, path);
-        // Textures the file does not carry are looked up by name in the game's Tex folder, as the game does.
-        using BfShaderSharp.Assets.RomfsFiles files = new(romfs);
-        BfShaderSharp.Assets.UnifyTex unify = BfShaderSharp.Assets.UnifyTex.Load(files);
-        // A Breath of the Wild model keeps its own textures as BNTX files inside its Tex.sbfres, Tex1.sbfres and so on beside it in the Model folder.
-        Lazy<Dictionary<string, byte[]>> own = new(() => OwnTextures(romfs, BfShaderSharp.Assets.RomfsFiles.StemOf(path)));
-        // A mod's own textures come before the game's: the model's mod root (from where the file is) is looked in first, so each mod sees its own version of a texture.
-        string? mod = GameFolders.ModRoot(path);
-        return Read(bytes, path, name =>
-        {
-            if (own.Value.TryGetValue(name, out byte[]? embedded)) return embedded;
-            if (mod is not null && ModTextureFile(mod, name) is { } modded) return ModelFiles.ReadBytes(modded, [romfs, .. folders]);
-            string? file = TextureFile(romfs, files, name) ?? (unify.TargetOf(name) is { } target ? TextureFile(romfs, files, target) : null);
-            return file is null ? null : files.Read(file);
-        }, files.ExternalNames(), ReadModel(romfs));
+        // Textures the file does not carry are looked up by name where the game keeps them.
+        using TextureSources sources = new(path, romfs, folders);
+        return Read(bytes, path, sources.Find, sources.Names, ReadModel(romfs));
     }
-
-    // The BNTX files of a model's Tex files by the name of each texture in them, each file once under every name it holds.
-    private static Dictionary<string, byte[]> OwnTextures(string romfs, string stem)
-    {
-        Dictionary<string, byte[]> byName = new(StringComparer.Ordinal);
-        foreach (string texFile in Directory.Exists(Path.Combine(romfs, "Model")) ? Directory.EnumerateFiles(Path.Combine(romfs, "Model"), stem + ".Tex*.sbfres").Order(StringComparer.Ordinal) : Enumerable.Empty<string>())
-        {
-            try
-            {
-                foreach (var external in BfresFile.Read(ModelFiles.ReadModel(romfs, Path.GetRelativePath(romfs, texFile), null)).ExternalFiles.Where(e => BntxFile.IsBntx(e.Value.Data.Span)))
-                {
-                    byte[] data = external.Value.Data.ToArray();
-                    foreach (BntxTexture texture in BntxFile.Load(data).Textures) byName.TryAdd(texture.Name, data);
-                }
-            }
-            catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
-        }
-
-        return byName;
-    }
-
-    // A texture's file in the game's folders: Tex for BNTX files, and TexToGo, where Tears of the Kingdom keeps the textures a model shares, for TXTG or BNTX files.
-    private static string? TextureFile(string romfs, BfShaderSharp.Assets.RomfsFiles files, string name) =>
-        files.TextureFile(name) ?? new[] { ".txtg", ".bntx.zs", ".bntx" }.Select(extension => Path.Combine(romfs, "TexToGo", name + extension)).FirstOrDefault(File.Exists);
-
-    // A texture file of a mod: TexToGo for TXTG or BNTX, Tex for BNTX, by the texture's name.
-    private static string? ModTextureFile(string mod, string name) =>
-        new[] { ("TexToGo", ".txtg"), ("TexToGo", ".bntx.zs"), ("TexToGo", ".bntx"), ("Tex", ".bntx.zs"), ("Tex", ".bntx") }.Select(f => Path.Combine(mod, f.Item1, name + f.Item2)).FirstOrDefault(File.Exists);
 
     // Reads a model file of the game (decompressed) by its path relative to the romfs, for a material to be copied from.
     private static Func<string, byte[]?> ReadModel(string romfs)
@@ -96,16 +57,18 @@ public static class BfresImporter
         catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"{Path.GetFileName(path)} is not a BFRES model file: {e.Message}", e); }
         if (file.Platform == BfresPlatform.WiiU) throw new InvalidDataException("Wii U BFRES files are not supported yet; only the Switch layout is read.");
         List<ModelData> models = [.. file.Models.Select(m => Model(m.Value, names))];
-        // Every texture the file carries is decoded so the Textures tab can show it; the albedo of a material that lives in the game's Tex folder is fetched too.
-        // Every texture a material names is wanted: the ones the file does not carry come from the game's Tex folder and are listed as shared.
-        var wanted = models.SelectMany(m => m.Materials).SelectMany(m => m.Textures).Select(t => t.Texture).Where(t => t.Length > 0 && !t.Equals("dummy", StringComparison.OrdinalIgnoreCase)).ToHashSet();
+        List<AnimationClip> clips = AnimationReader.Clips(file, names);
+        // Every texture the file carries is decoded so the Textures tab can show it. Every texture a material names or one of the file's animations swaps to is wanted: the ones the file does not carry come
+        // from the game's folders and are listed as shared.
+        var wanted = models.SelectMany(m => m.Materials).SelectMany(m => m.Textures).Select(t => t.Texture).Concat(clips.OfType<MaterialClip>().SelectMany(c => c.Textures))
+            .Where(t => t.Length > 0 && !t.Equals("dummy", StringComparison.OrdinalIgnoreCase)).ToHashSet();
         foreach (string albedo in models.SelectMany(m => m.Materials).Select(AlbedoPicker.Pick).OfType<string>()) wanted.Add(albedo);
         foreach (var embedded in file.ExternalFiles)
             if (BntxFile.IsBntx(embedded.Value.Data.Span))
                 try { foreach (BntxTexture texture in BntxFile.Load(embedded.Value.Data.Span).Textures) wanted.Add(texture.Name); }
                 catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
         var (infos, images) = TextureLoader.Load(file, wanted, external);
-        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images, new BfresEditor(file, readExample, names), AnimationReader.Clips(file));
+        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images, new BfresEditor(file, readExample, names), clips);
     }
 
     private static ModelData Model(ResModel model, IReadOnlyDictionary<ulong, string>? names)
@@ -181,7 +144,7 @@ public static class BfresImporter
 
         uint[] indices = Indices(shape, count);
         (Vector3 min, Vector3 max) = Bounds(positions, indices);
-        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount, uvs1, tangents);
+        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount, uvs1, tangents, shape.BoneIndex < model.Skeleton.Bones.Count ? shape.BoneIndex : -1);
     }
 
     // Smooth skin names up to four slots of the shape's bone list per vertex with weights; rigid skin one slot; an unskinned shape rides its own bone.
@@ -335,7 +298,7 @@ public static class BfresImporter
         for (int i = 0; i < material.TextureRefs.Count; i++)
             textures.Add(new MaterialTexture(i < material.Samplers.Count ? Named(material.Samplers.Keys[i], names) : $"#{i}", material.TextureRefs[i]));
         var assigns = assign.SamplerAssigns.Keys.Select(k => new KeyValuePair<string, string>(Named(k, names), Named(assign.SamplerAssigns[k], names))).ToList();
-        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count, material.Visible, MaterialStateReader.AlphaClipOf(material, names), SamplerAssigns: assigns, Params: MaterialStateReader.ParamsOf(material, names), Blend: MaterialStateReader.BlendOf(material, names), Turns: MaterialStateReader.TurnsOf(material, names));
+        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count, material.Visible, MaterialStateReader.AlphaClipOf(material, names), SamplerAssigns: assigns, Params: MaterialStateReader.ParamsOf(material, names), Blend: MaterialStateReader.BlendOf(material, names), Turns: MaterialStateReader.TurnsOf(material, names), Modes: MaterialStateReader.ModesOf(material, names));
     }
 
     /// <summary>A name the file stores as a hash (0x and sixteen hex digits) shown by its name from the game's ExternalBinaryString table; any other name, or a hash the table lacks, is returned as it is.</summary>

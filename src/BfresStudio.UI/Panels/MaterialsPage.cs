@@ -14,6 +14,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
     private FrameImage images => renderer.Images;
     private const float Thumb = 72f;
     private readonly AddMaterialPicker _picker = new(state, renderer.Images);
+    private readonly AnimatedValues _animated = new(state);
 
     public void Draw()
     {
@@ -28,6 +29,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         if (state.SelectedMaterial is not { } selected) return;
         MaterialData material = document.Models[selected.Model].Materials[selected.Material];
         Shader(material);
+        _animated.Draw(material);
         Options(material);
         Textures(material);
     }

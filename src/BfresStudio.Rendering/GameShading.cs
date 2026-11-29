@@ -32,7 +32,7 @@ internal sealed class GameShading(GL gl) : IDisposable
             ShadingTexture texture = binding.Textures[unit];
             program.Set($"{texture.Part}Map", unit);
             program.Set($"{texture.Part}Uv", texture.Uv);
-            program.Set($"{texture.Part}Tiling", texture.Tiling);
+            program.Set($"{texture.Part}Transform", texture.Transform);
             gl.ActiveTexture(TextureUnit.Texture0 + unit);
             gl.BindTexture(TextureTarget.Texture2D, texture.Texture);
         }
@@ -45,6 +45,12 @@ internal sealed class GameShading(GL gl) : IDisposable
 
     // The materials and textures read so far belong to the document that is being let go of.
     public void Forget() => _bindings.Clear();
+
+    // Drops what was read of one material that is no longer drawn with.
+    public void Forget(MaterialData material)
+    {
+        foreach (var key in _bindings.Keys.Where(k => ReferenceEquals(k.Item2, material)).ToList()) _bindings.Remove(key);
+    }
 
     public void Dispose()
     {

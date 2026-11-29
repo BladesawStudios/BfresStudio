@@ -1,26 +1,29 @@
 namespace BfresStudio;
 
-/// <summary>A clip as it is listed: the file it is in and its name there.</summary>
-/// <remarks>It names a clip before the file has been read.</remarks>
-public readonly record struct ClipReference(string File, string Clip);
+/// <summary>A clip as it is listed: the file it is in, its name there and its kind.</summary>
+/// <remarks>It names a clip before the file has been read. The kind tells apart clips of different families that share a name.</remarks>
+public readonly record struct ClipReference(string File, string Clip, ClipKind Kind = ClipKind.Skeletal)
+{
+    public bool Names(AnimationClip clip) => clip.Name == Clip && clip.Kind.Family() == Kind.Family();
+}
 
-/// <summary>The animations at hand for the open model and the one that is playing.</summary>
+/// <summary>The animations at hand for the open model and those that are playing.</summary>
 /// <remarks>
 /// Clips are listed from three places: the open file itself, files the user opened for their animations, and the game's listing. Choosing one asks the app, through <see cref="ClipRequested"/>, to read
-/// its file and play it. <see cref="Pose"/> is what the views draw. <see cref="Version"/> goes up whenever the list changes. The listing and its status may be set from a worker thread; the rest belongs
+/// its file and play it, in place of the playing clips of its kind or along with them. <see cref="Pose"/> is what the views draw. <see cref="Version"/> goes up whenever the list changes. The listing and its status may be set from a worker thread; the rest belongs
 /// to the main thread.
 /// </remarks>
 public sealed class AnimationState
 {
     private readonly List<AnimationEntry> _opened = [];
     private volatile IReadOnlyList<AnimationEntry> _game = [];
-    private (ModelDocument Document, AnimationClip Clip, float Frame)? _posedFor;
+    private (ModelDocument Document, int Version)? _posedFor;
     private PosedFrame? _posed;
     private int _version;
 
     public Playback Playback { get; } = new();
 
-    // The clip chosen, which is the one playing or the one on its way.
+    // The clip chosen last, which is playing or on its way.
     public ClipReference? Chosen { get; private set; }
 
     public IReadOnlyList<AnimationEntry> Game
@@ -38,14 +41,25 @@ public sealed class AnimationState
     // What the game's listing is doing, or null.
     public string? Status { get; set; }
 
-    public event Action<ClipReference>? ClipRequested;
+    // With a clip chosen, whether it is to join those playing.
+    public event Action<ClipReference, bool>? ClipRequested;
 
     public event Action? OpenFileRequested;
 
-    public void RequestClip(ClipReference clip)
+    public void RequestClip(ClipReference clip, bool add = false)
     {
         Chosen = clip;
-        ClipRequested?.Invoke(clip);
+        ClipRequested?.Invoke(clip, add);
+    }
+
+    public bool IsChosen(ClipReference clip) => Chosen == clip || Playback.Layers.Any(l => l.From == clip);
+
+    // Takes one playing clip away; with the last one gone the model is as the file has it.
+    public void Remove(PlayingClip layer)
+    {
+        Playback.Remove(layer);
+        if (Playback.Layers.Count == 0) Close();
+        else if (Chosen == layer.From) Chosen = null;
     }
 
     public void RequestOpenFile() => OpenFileRequested?.Invoke();
@@ -74,12 +88,12 @@ public sealed class AnimationState
         (_posedFor, _posed) = (null, null);
     }
 
-    // The document's pose at the playing frame, or null when nothing moves it. The same object is given until something about it changes.
+    // The document's pose at the playing frame, or null when nothing changes it. The same object is given until something about it changes.
     public PosedFrame? Pose(ModelDocument? document)
     {
-        if (document is null || Playback.Clip is not SkeletalClip clip) return null;
-        if (_posedFor is { } for_ && ReferenceEquals(for_.Document, document) && ReferenceEquals(for_.Clip, clip) && for_.Frame == Playback.Frame) return _posed;
-        _posedFor = (document, clip, Playback.Frame);
-        return _posed = PosedFrame.Of(document, clip, Playback.Frame);
+        if (document is null || Playback.Clip is null) return null;
+        if (_posedFor is { } for_ && ReferenceEquals(for_.Document, document) && for_.Version == Playback.Version) return _posed;
+        _posedFor = (document, Playback.Version);
+        return _posed = PosedFrame.Of(document, Playback.Sample());
     }
 }
