@@ -15,6 +15,8 @@ public sealed class StudioState
 
     public ShadedSettings ShadedLook { get; } = new();
 
+    public AnimationState Animations { get; } = new();
+
     public ModelDocument? Document { get; private set; }
 
     // The name of the file being read, or null. The one on screen stays up until it arrives, and takes no edits because they would go with it.
@@ -370,6 +372,7 @@ public sealed class StudioState
         SelectedMaterial = null;
         SelectedTexture = -1;
         Message = null;
+        Animations.Close();
         var (min, max) = document.Bounds;
         Camera.Frame((min + max) / 2f, MathF.Max((max - min).Length() / 2f, 0.01f));
         DocumentChanged?.Invoke();

@@ -41,7 +41,7 @@ public readonly struct Section : IDisposable
         bool hovered = ImGui.IsItemHovered();
         uint fill = ImGui.GetColorU32(hovered ? Theme.Hex(0x383838) : Theme.Section);
         draw.AddRectFilled(min, max, fill, Theme.WidgetRounding, open ? ImDrawFlags.RoundCornersTop : ImDrawFlags.RoundCornersAll);
-        DrawArrow(draw, min + new Vector2(12, TitleHeight / 2f), open);
+        Icons.Disclosure(draw, min + new Vector2(12, TitleHeight / 2f), open, ImGui.GetColorU32(Theme.TextDim));
         draw.AddText(min + new Vector2(24, (TitleHeight - ImGui.GetFontSize()) / 2f), ImGui.GetColorU32(Theme.TextBright), title);
 
         ImGui.SetCursorScreenPos(new Vector2(min.X, max.Y));
@@ -71,12 +71,5 @@ public readonly struct Section : IDisposable
         _draw.ChannelsMerge();
         ImGui.SetCursorScreenPos(new Vector2(_bodyStart.X, end.Y));
         ImGui.Dummy(new Vector2(_width, 6));
-    }
-
-    private static void DrawArrow(ImDrawListPtr draw, Vector2 centre, bool open)
-    {
-        uint color = ImGui.GetColorU32(Theme.TextDim);
-        if (open) draw.AddTriangleFilled(centre + new Vector2(-4, -2), centre + new Vector2(4, -2), centre + new Vector2(0, 3), color);
-        else draw.AddTriangleFilled(centre + new Vector2(-2, -4), centre + new Vector2(-2, 4), centre + new Vector2(3, 0), color);
     }
 }

@@ -5,9 +5,9 @@ namespace BfresStudio;
 /// <summary>What one opened model file holds, in the form the panels and the renderer read: the file's identity, its models, and its textures.</summary>
 /// <remarks>
 /// <see cref="Images"/> holds the decoded pixels of the textures the file carries and of those its materials name, for the textured view and the texture list.
-/// It is plain data built by the importer; an edit makes a new document through <see cref="Editor"/>, which holds the file the document was read from. Geometry is already posed in the skeleton's bind pose, in model space, so the renderer needs no bones.
+/// It is plain data built by the importer; an edit makes a new document through <see cref="Editor"/>, which holds the file the document was read from. Geometry is posed in the skeleton's bind pose, in model space; an animation moves it from there by each shape's <see cref="SkinData"/>.
 /// </remarks>
-public sealed record ModelDocument(string Path, string Platform, string Version, IReadOnlyList<ModelData> Models, IReadOnlyList<TextureInfo> Textures, IReadOnlyList<TextureImage>? Images = null, IModelEditor? Editor = null)
+public sealed record ModelDocument(string Path, string Platform, string Version, IReadOnlyList<ModelData> Models, IReadOnlyList<TextureInfo> Textures, IReadOnlyList<TextureImage>? Images = null, IModelEditor? Editor = null, IReadOnlyList<AnimationClip>? Animations = null)
 {
     public string Name => System.IO.Path.GetFileName(Path);
 
@@ -29,13 +29,17 @@ public sealed record ModelDocument(string Path, string Platform, string Version,
     }
 }
 
-public sealed record ModelData(string Name, IReadOnlyList<ShapeData> Shapes, IReadOnlyList<MaterialData> Materials, IReadOnlyList<BoneData>? Bones = null)
+public sealed record ModelData(string Name, IReadOnlyList<ShapeData> Shapes, IReadOnlyList<MaterialData> Materials, IReadOnlyList<BoneData>? Bones = null, BoneScaling Scaling = BoneScaling.Standard)
 {
     public IReadOnlyList<BoneData> Skeleton => Bones ?? [];
 }
 
-/// <summary>One bone of a model's skeleton: its place in the hierarchy (the index of its parent, or -1 for a root), its local transform (the rotation as degrees about X, Y and Z) and where its joint sits in model space in the bind pose.</summary>
-public sealed record BoneData(string Name, int Parent, Vector3 Position, Vector3 RotationDegrees, Vector3 Scale, Vector3 Head, bool Visible = true);
+/// <summary>One bone of a model's skeleton: its place in the hierarchy (the index of its parent, or -1 for a root), its local transform and where its joint sits in model space in the bind pose.</summary>
+/// <remarks><see cref="Compensate"/> is the bone's segment scale compensation, which only some of a skeleton's scaling modes heed.</remarks>
+public sealed record BoneData(string Name, int Parent, Vector3 Position, BoneRotation Rotation, Vector3 Scale, Vector3 Head, bool Visible = true, bool Compensate = false)
+{
+    public Vector3 RotationDegrees => Rotation.Degrees;
+}
 
 /// <summary>One drawable piece: interleaved-free vertex arrays (three floats a position and a normal, two a uv) and triangle indices.</summary>
 /// <remarks><see cref="Uvs1"/> is the second set of texture coordinates, and <see cref="Tangents"/> the xyz tangent vectors, both null when absent.</remarks>

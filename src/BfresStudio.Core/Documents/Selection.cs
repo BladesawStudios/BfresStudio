@@ -6,6 +6,7 @@ public enum InspectorTab
     General,
     Materials,
     Textures,
+    Animations,
 }
 
 /// <summary>What is selected in the outliner: a shape (and with it that shape's material) of one model, or nothing.</summary>

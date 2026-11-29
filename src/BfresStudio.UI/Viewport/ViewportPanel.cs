@@ -7,7 +7,8 @@ namespace BfresStudio.UI;
 /// <summary>The central area: a header, the rendered scene and the navigation gizmo.</summary>
 /// <remarks>
 /// The scene is rendered each frame at the size of the area's body and drawn as an image with the area's rounded bottom corners. One invisible button covers the image, so a drag that
-/// starts on it keeps moving the camera when the pointer leaves it. The gizmo has priority over the image for the mouse.
+/// starts on it keeps moving the camera when the pointer leaves it. The gizmo has priority over the image for the mouse. While a clip is loaded the scene, and what a click picks, are in its pose,
+/// except in the Decompiled view, which draws the bind pose.
 /// </remarks>
 public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
 {
@@ -22,6 +23,8 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
 
         Vector2 origin = ImGui.GetWindowPos() + new Vector2(0, Theme.HeaderHeight + 1f);
         Vector2 size = new(rect.Width, rect.Height - Theme.HeaderHeight - 1f);
+        _pose = state.Viewport.Mode == RenderMode.Shaded ? null : state.Animations.Pose(state.Document);
+        renderer.Pose(_pose);
         uint texture = renderer.Render(state.Camera, state.Viewport, state.SelectedShapes, state.HiddenMaterials, state.SelectedBone, state.Shaded, (int)size.X, (int)size.Y, state.ViewHiddenShapes, state.Game);
 
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
@@ -58,7 +61,8 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
         _pressed = false;
         if (!wanted || state.Document is not { } document) return;
         Matrix4x4 viewProjection = state.Camera.View * state.Camera.Projection(Math.Max(size.X, 1f) / Math.Max(size.Y, 1f));
-        Pick pick = ScenePicker.Pick(document, viewProjection, size, io.MousePos - origin, state.Viewport.ShowSkeleton, state.HiddenMaterials, state.ViewHiddenShapes, state.ViewHiddenBones);
+        ModelDocument shown = _pose is null ? document : PosedDocument.Whole(document, _pose);
+        Pick pick = ScenePicker.Pick(shown, viewProjection, size, io.MousePos - origin, state.Viewport.ShowSkeleton, state.HiddenMaterials, state.ViewHiddenShapes, state.ViewHiddenBones);
         if (pick.Bone is { } bone) state.SelectBone(bone);
         else if (pick.Shape is { } shape) state.SelectShape(shape);
         else
@@ -69,4 +73,5 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
     }
 
     private bool _pressed;
+    private PosedFrame? _pose;
 }

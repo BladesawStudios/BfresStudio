@@ -7,8 +7,8 @@ public sealed class FbxTests
 {
     private static ModelDocument Sample()
     {
-        BoneData root = new("Root", -1, new Vector3(0, 1, 0), Vector3.Zero, Vector3.One, new Vector3(0, 1, 0));
-        BoneData arm = new("Arm", 0, new Vector3(0.5f, 0, 0), new Vector3(0, 0, 90), Vector3.One, new Vector3(0.5f, 1, 0));
+        BoneData root = new("Root", -1, new Vector3(0, 1, 0), default, Vector3.One, new Vector3(0, 1, 0));
+        BoneData arm = new("Arm", 0, new Vector3(0.5f, 0, 0), BoneRotation.Euler(new Vector3(0, 0, MathF.PI / 2f)), Vector3.One, new Vector3(0.5f, 1, 0));
         ShapeData quad = new("Quad", 0,
             [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],
             [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],

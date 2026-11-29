@@ -12,9 +12,9 @@ public sealed class ReplaceSkeletonTests
             new SkinData(2, [0, 1, 0, 1, 2, 0, 2, 0], [1, 0, 0.5f, 0.5f, 1, 0, 1, 0]));
         BoneData[] bones =
         [
-            new("Hips", -1, new Vector3(0, 1, 0), Vector3.Zero, Vector3.One, new Vector3(0, 1, 0)),
-            new("Spine", 0, new Vector3(0, 0.5f, 0), Vector3.Zero, Vector3.One, new Vector3(0, 1.5f, 0)),
-            new("Head", 1, new Vector3(0, 0.5f, 0), new Vector3(10, 20, 30), Vector3.One, new Vector3(0, 2, 0)),
+            new("Hips", -1, new Vector3(0, 1, 0), default, Vector3.One, new Vector3(0, 1, 0)),
+            new("Spine", 0, new Vector3(0, 0.5f, 0), default, Vector3.One, new Vector3(0, 1.5f, 0)),
+            new("Head", 1, new Vector3(0, 0.5f, 0), BoneRotation.Euler(new Vector3(10, 20, 30) * (MathF.PI / 180f)), Vector3.One, new Vector3(0, 2, 0)),
         ];
         ModelDocument source = new("x.bfres", "Switch", "1", [new ModelData("M", [quad], [new MaterialData("Mt", "a", "m", [], [], 0, 0)], bones)], [], null, null);
         ImportedModel fbx = FbxImport.Read(FbxExporter.Write(source, 0), "x");
@@ -41,7 +41,7 @@ public sealed class ReplaceSkeletonTests
     public void ReplacingObjectsKeepsTheSkeletonAndGivesTheNewShapesATangent()
     {
         ShapeData quad = new("Quad", 0, [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3], Vector3.Zero, Vector3.One);
-        ModelDocument source = new("x.bfres", "Switch", "1", [new ModelData("M", [quad], [new MaterialData("Mt", "a", "m", [], [], 0, 0)], [new BoneData("Root", -1, Vector3.Zero, Vector3.Zero, Vector3.One, Vector3.Zero)])], [], null, null);
+        ModelDocument source = new("x.bfres", "Switch", "1", [new ModelData("M", [quad], [new MaterialData("Mt", "a", "m", [], [], 0, 0)], [new BoneData("Root", -1, Vector3.Zero, default, Vector3.One, Vector3.Zero)])], [], null, null);
         ImportedModel fbx = FbxImport.Read(FbxExporter.Write(source, 0), "x");
         ModelDocument document = BfresImporter.Read(BfresImporterTests.Triangle(Vector3.Zero), "m.bfres");
         IModelEditor editor = document.Editor!;

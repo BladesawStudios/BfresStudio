@@ -105,7 +105,7 @@ public static class BfresImporter
                 try { foreach (BntxTexture texture in BntxFile.Load(embedded.Value.Data.Span).Textures) wanted.Add(texture.Name); }
                 catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
         var (infos, images) = TextureLoader.Load(file, wanted, external);
-        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images, new BfresEditor(file, readExample, names));
+        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images, new BfresEditor(file, readExample, names), AnimationReader.Clips(file));
     }
 
     private static ModelData Model(ResModel model, IReadOnlyDictionary<ulong, string>? names)
@@ -113,79 +113,22 @@ public static class BfresImporter
         Matrix4x4[] world = WorldMatrices(model.Skeleton);
         var shapes = model.Shapes.Select(s => Shape(model, s.Value, world)).ToList();
         var materials = model.Materials.Select(m => Material(m.Value, names)).ToList();
-        return new ModelData(model.Name, shapes, materials, Bones(model.Skeleton, world));
+        return new ModelData(model.Name, shapes, materials, Bones(model.Skeleton, world), ScalingOf(model.Skeleton));
     }
 
-    internal static List<BoneData> Bones(Skeleton skeleton, Matrix4x4[] world) => [.. skeleton.Bones.Values.Select((b, i) => ReadBone(b, world[i].Translation))];
+    internal static List<BoneData> Bones(Skeleton skeleton, Matrix4x4[] world) => [.. skeleton.Bones.Values.Select((b, i) =>
+        new BoneData(b.Name, b.ParentIndex, b.Position, RotationOf(b), b.Scale, world[i].Translation, b.Visible, Compensates(b)))];
 
-    private static BoneData ReadBone(BfresSharp.Model.Skeleton.Bone bone, Vector3 head)
-    {
-        Vector4 r = bone.Rotation;
-        Vector3 degrees;
-        if (bone.FlagsRotation == BoneFlagsRotation.EulerXYZ) degrees = new Vector3(r.X, r.Y, r.Z) * (180f / MathF.PI);
-        else
-        {
-            // A quaternion's equivalent X, Y, Z angles, for reading only.
-            Quaternion q = Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W));
-            float sinP = 2f * (q.W * q.Y - q.Z * q.X);
-            degrees = new Vector3(
-                MathF.Atan2(2f * (q.W * q.X + q.Y * q.Z), 1f - 2f * (q.X * q.X + q.Y * q.Y)),
-                MathF.Abs(sinP) >= 1f ? MathF.CopySign(MathF.PI / 2f, sinP) : MathF.Asin(sinP),
-                MathF.Atan2(2f * (q.W * q.Z + q.X * q.Y), 1f - 2f * (q.Y * q.Y + q.Z * q.Z))) * (180f / MathF.PI);
-        }
-
-        return new BoneData(bone.Name, bone.ParentIndex, bone.Position, degrees, bone.Scale, head, bone.Visible);
-    }
-
-    internal static Matrix4x4[] WorldMatrices(Skeleton skeleton)
-    {
-        int count = skeleton.Bones.Count;
-        var world = new Matrix4x4[count];
-        var done = new bool[count];
-        for (int i = 0; i < count; i++) World(skeleton, i, world, done, 0);
-        return world;
-    }
+    internal static Matrix4x4[] WorldMatrices(Skeleton skeleton) => BoneMath.World(
+        [.. skeleton.Bones.Values.Select(b => new BoneLocal(b.ParentIndex, b.Scale, RotationOf(b).Matrix, b.Position, Compensates(b)))], ScalingOf(skeleton));
 
     private const uint SegmentScaleCompensate = 0x800000;
 
-    // Divides the three basis rows of a world matrix by a scale, leaving its translation alone.
-    private static Matrix4x4 Descale(Matrix4x4 m, Vector3 scale)
-    {
-        if (scale == Vector3.One) return m;
-        float ix = scale.X != 0f ? 1f / scale.X : 0f, iy = scale.Y != 0f ? 1f / scale.Y : 0f, iz = scale.Z != 0f ? 1f / scale.Z : 0f;
-        m.M11 *= ix; m.M12 *= ix; m.M13 *= ix;
-        m.M21 *= iy; m.M22 *= iy; m.M23 *= iy;
-        m.M31 *= iz; m.M32 *= iz; m.M33 *= iz;
-        return m;
-    }
+    private static BoneRotation RotationOf(Bone bone) => new(bone.Rotation, bone.FlagsRotation != BoneFlagsRotation.EulerXYZ);
 
-    private static Matrix4x4 World(Skeleton skeleton, int index, Matrix4x4[] world, bool[] done, int depth)
-    {
-        if (done[index]) return world[index];
-        Bone bone = skeleton.Bones.Values[index];
-        Vector4 r = bone.Rotation;
-        // Euler angles are applied about X, then Y, then Z; composing quaternions in that order would apply them the other way round, so the matrices are composed instead, as the game renderer's rest pose does.
-        Matrix4x4 rotation = bone.FlagsRotation == BoneFlagsRotation.EulerXYZ
-            ? Matrix4x4.CreateRotationX(r.X) * Matrix4x4.CreateRotationY(r.Y) * Matrix4x4.CreateRotationZ(r.Z)
-            : Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W)));
-        // The skeleton's scaling mode: with none a bone's scale is not part of its pose, and under Maya or Softimage scaling a bone with segment scale compensate divides its parent's own
-        // local scale out of the parent's basis before it is placed in it, as the game renders the bind pose.
-        int mode = (int)(skeleton.RawFlags >> 8) & 3;
-        Matrix4x4 local = mode == 0 ? rotation * Matrix4x4.CreateTranslation(bone.Position) : Matrix4x4.CreateScale(bone.Scale) * rotation * Matrix4x4.CreateTranslation(bone.Position);
-        int parent = bone.ParentIndex;
-        Matrix4x4 result = local;
-        // The depth guard stops a malformed file whose bones name each other as parents.
-        if (parent >= 0 && parent < skeleton.Bones.Count && parent != index && depth < skeleton.Bones.Count)
-        {
-            Matrix4x4 parentWorld = World(skeleton, parent, world, done, depth + 1);
-            if (mode >= 2 && (bone.RawFlags & SegmentScaleCompensate) != 0) parentWorld = Descale(parentWorld, skeleton.Bones.Values[parent].Scale);
-            result = local * parentWorld;
-        }
+    private static bool Compensates(Bone bone) => (bone.RawFlags & SegmentScaleCompensate) != 0;
 
-        world[index] = result;
-        done[index] = true;
-        return result;
-    }
+    private static BoneScaling ScalingOf(Skeleton skeleton) => (BoneScaling)((skeleton.RawFlags >> 8) & 3);
 
     internal static ShapeData Shape(ResModel model, Shape shape, Matrix4x4[] world)
     {

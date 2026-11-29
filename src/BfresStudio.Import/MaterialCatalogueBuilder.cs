@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Text.Json;
 using BfresSharp;
 using BfresSharp.Model;
 using ZsDicSharp;
@@ -19,34 +18,12 @@ public static class MaterialCatalogueBuilder
     /// <summary>How many model files the last build could not read (a file the codec or the BFRES reader refused).</summary>
     public static int Skipped;
 
-    public static string CachePath(string romfs)
-    {
-        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BfresStudio");
-        string key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(romfs).ToLowerInvariant())))[..12];
-        return Path.Combine(folder, $"materials4-{key}.json");
-    }
+    public static string CachePath(string romfs) => SavedPerRomfs.PathOf("materials4", romfs);
 
     /// <summary>The saved catalogue of this romfs, or null when there is none (or it cannot be read).</summary>
-    public static MaterialCatalogue? LoadSaved(string romfs)
-    {
-        try
-        {
-            string path = CachePath(romfs);
-            return File.Exists(path) ? JsonSerializer.Deserialize<MaterialCatalogue>(File.ReadAllText(path)) : null;
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return null; }
-    }
+    public static MaterialCatalogue? LoadSaved(string romfs) => SavedPerRomfs.Load<MaterialCatalogue>(CachePath(romfs));
 
-    public static void Save(string romfs, MaterialCatalogue catalogue)
-    {
-        try
-        {
-            string path = CachePath(romfs);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, JsonSerializer.Serialize(catalogue));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-    }
+    public static void Save(string romfs, MaterialCatalogue catalogue) => SavedPerRomfs.Save(CachePath(romfs), catalogue);
 
     /// <summary>The model files of a game's Model folder: Switch 2 models are zstd files, Tears of the Kingdom's are in the mesh codec and Breath of the Wild's are Yaz0 .sbfres files. Animation files and the texture files of a Breath of the Wild model carry no materials.</summary>
     public static IEnumerable<string> ModelFilesOf(string folder) =>

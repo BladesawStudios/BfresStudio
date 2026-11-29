@@ -21,6 +21,9 @@ public sealed class ModelPass : IDisposable
         layout(location = 2) in vec2 uv;
         layout(location = 3) in vec2 uv1;
         layout(location = 4) in vec3 tangent;
+        layout(location = 5) in uvec4 bones;
+        layout(location = 6) in vec4 weights;
+        layout(std430, binding = 0) readonly buffer Palette { mat4 palette[]; };
         uniform mat4 viewProjection;
         out vec3 worldNormal;
         out vec3 worldPosition;
@@ -29,12 +32,14 @@ public sealed class ModelPass : IDisposable
         out vec3 worldTangent;
         void main()
         {
-            worldNormal = normal;
-            worldPosition = position;
+            mat4 skin = palette[bones.x] * weights.x + palette[bones.y] * weights.y + palette[bones.z] * weights.z + palette[bones.w] * weights.w;
+            vec4 placed = skin * vec4(position, 1.0);
+            worldNormal = mat3(skin) * normal;
+            worldPosition = placed.xyz;
             texCoord = uv;
             secondCoord = uv1;
-            worldTangent = tangent;
-            gl_Position = viewProjection * vec4(position, 1.0);
+            worldTangent = mat3(skin) * tangent;
+            gl_Position = viewProjection * placed;
         }
         """;
 
@@ -46,6 +51,8 @@ public sealed class ModelPass : IDisposable
     private readonly FinePass _fine;
     private TextureSet? _textures;
     private ModelMesh? _mesh;
+    private SkinPalette? _palette;
+    private SkinBounds[] _bounds = [];
     private TextureGame? _detected;
 
     public ModelPass(GL gl)
@@ -70,7 +77,9 @@ public sealed class ModelPass : IDisposable
         _detected = GameProfiles.Detect(document);
         (int Model, int Index, ShapeData Data)[] shapes = [.. document.Models.SelectMany((model, m) => model.Shapes.Select((shape, s) => (m, s, shape))).Where(s => s.shape.Indices.Length > 0)];
         if (shapes.Length == 0) return;
-        _mesh = new ModelMesh(_gl, [.. shapes.Select(s => s.Data)]);
+        _palette = new SkinPalette(_gl, document);
+        _mesh = new ModelMesh(_gl, [.. shapes.Select(s => (s.Data, _palette.BonesOf(s.Model)))]);
+        _bounds = [.. shapes.Select(s => new SkinBounds(s.Data))];
         int index = 0;
         foreach (var (m, s, shape) in shapes)
         {
@@ -79,6 +88,20 @@ public sealed class ModelPass : IDisposable
             uint albedo = material is not null && AlbedoPicker.Pick(material) is { } name ? TextureHandle(name) : 0;
             _pieces.Add(new ModelPiece(m, s, shape.MaterialIndex, material, index, shape.Indices.Length, shape.Min, shape.Max, albedo, AlphaFunctionNumber(material?.AlphaClip), material?.AlphaClip?.Reference ?? 0f));
             index += shape.Indices.Length;
+        }
+    }
+
+    /// <summary>Draws the loaded document in this pose from now on, or in its bind pose for null.</summary>
+    public void Pose(PosedFrame? frame)
+    {
+        if (_palette is null) return;
+        _palette.Set(frame);
+        // The boxes the sun's view is fitted to move with the pieces.
+        for (int i = 0; i < _pieces.Count; i++)
+        {
+            int model = _pieces[i].Model;
+            (Vector3 min, Vector3 max) = frame is not null && model < frame.Models.Count && frame.Models[model] is { } pose ? _bounds[i].Posed(pose.Skin) : _bounds[i].Bind;
+            _pieces[i] = _pieces[i] with { Min = min, Max = max };
         }
     }
 
@@ -98,6 +121,7 @@ public sealed class ModelPass : IDisposable
         _gl.Disable(EnableCap.CullFace);
         if (mode == RenderMode.Wireframe) _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Line);
         _mesh!.Bind();
+        _palette!.Bind();
         TextureGame? followed = game ?? _detected;
         ModelPiece[] shown = [.. _pieces.Where(p => IsShown(p, hidden, hiddenShapes))];
         SunView? sun = mode == RenderMode.Textured ? LightFrom(shown, followed, materialTint, viewProjection, eye) : null;
@@ -152,6 +176,7 @@ public sealed class ModelPass : IDisposable
         _gl.Disable(EnableCap.DepthTest);
         _gl.Disable(EnableCap.CullFace);
         _mesh!.Bind();
+        _palette!.Bind();
         foreach (ModelPiece piece in _pieces)
             if (selected.Contains(new ShapeSelection(piece.Model, piece.Shape)) && IsShown(piece, hidden, hiddenShapes))
                 piece.Draw(_gl);
@@ -222,6 +247,9 @@ public sealed class ModelPass : IDisposable
         _textures = null;
         _mesh?.Dispose();
         _mesh = null;
+        _palette?.Dispose();
+        _palette = null;
+        _bounds = [];
         _shading.Forget();
     }
 }
