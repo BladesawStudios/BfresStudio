@@ -68,8 +68,9 @@ public sealed class OotSurfaceTests
         MaterialData material = Material("_a0=Weave_Alb _n0=Weave_Nrm _rgh0=Weave_Rgh _ao0=Weave_AO _n1=A_Nrm", "_r0=_rgh0 _m0=_ao0 _ao0=_n1",
             "ns_enable_normal_map=True ns_normal_map_select=201 ns_albedo_select=200 ns_texture0_texcoord=1 ns_texture1_texcoord=1 ns_texcoord1_mapping=1 ns_texcoord1_srt=0", ("ns_tex_mtx0", 7, 7, 0, 0));
         Surface surface = OotSurface.Read(material)!;
-        Assert.Equal(new SurfaceMap("Weave_Alb", Uv: 1) { Tiling = new Vector4(7, 7, 0, 0) }, surface.Albedo);
-        Assert.Equal(new SurfaceMap("Weave_Nrm", Uv: 1) { Tiling = new Vector4(7, 7, 0, 0) }, surface.Normal);
+        Matrix3x2 sevenfold = TextureMatrix.Of(0, new Vector2(7, 7), 0, Vector2.Zero);
+        Assert.Equal(new SurfaceMap("Weave_Alb", Uv: 1) { Transform = sevenfold }, surface.Albedo);
+        Assert.Equal(new SurfaceMap("Weave_Nrm", Uv: 1) { Transform = sevenfold }, surface.Normal);
         Assert.Equal(new SurfaceMap("A_Nrm"), surface.DetailNormal);
     }
 
@@ -89,8 +90,8 @@ public sealed class OotSurfaceTests
             ("ns_param_scalar2", 1, 0, 0, 0), ("ns_param_scalar3", 2, 0, 0, 0));
         Surface surface = OotSurface.Read(material)!;
         Assert.Equal("Sclera_Alb", surface.Albedo!.Texture);
-        Assert.Equal(new SurfaceMap("Iris_Alb") { Tiling = new Vector4(3, 3, -1, -1) }, surface.Overlay!.Map);
-        Assert.Equal(new SurfaceMap("Mask_Gn3") { Tiling = new Vector4(2, 2, -0.5f, -0.5f) }, surface.Overlay.Mask);
+        Assert.Equal(new SurfaceMap("Iris_Alb") { Transform = new Matrix3x2(3, 0, 0, 3, -1, -1) }, surface.Overlay!.Map);
+        Assert.Equal(new SurfaceMap("Mask_Gn3") { Transform = new Matrix3x2(2, 0, 0, 2, -0.5f, -0.5f) }, surface.Overlay.Mask);
     }
 
     // Brows keep the shape of their texture but take their colour from the parameters; the shadow over an eye is a shade through the channel it names.

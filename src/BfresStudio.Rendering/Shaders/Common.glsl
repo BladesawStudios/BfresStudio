@@ -2,6 +2,12 @@
 
 const vec3 clayColor = vec3(0.70, 0.69, 0.67);
 
+// Where a texture is read for a point of the shape's coordinates, laid on through its matrix.
+vec2 laidOn(vec2 coordinate, mat3x2 through)
+{
+    return through * vec3(coordinate, 1.0);
+}
+
 // The material's alpha test: the function numbers are never, less, equal, lequal, greater, notequal, gequal, always (0 is no test).
 bool alphaPass(float a, int function, float reference)
 {

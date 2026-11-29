@@ -43,6 +43,10 @@ uniform float dye0Uv;
 uniform float dye1Uv;
 uniform float dye2Uv;
 
+// The matrix each texture's uvs then go through.
+uniform mat3x2 albedoTransform, normalTransform, specularTransform, metalTransform, opacityTransform, glowTransform, glowMaskTransform, occlusionTransform;
+uniform mat3x2 dye0Transform, dye1Transform, dye2Transform;
+
 // 1 where the albedo texture holds sRGB values, 0 where it holds linear ones, and for it and the glow texture what blue is multiplied by and what is then added.
 uniform float albedoCurved;
 uniform vec3 albedoBlue;
@@ -113,9 +117,9 @@ const float gradeSaturation = 1.175;
 // Where in a pixel the grain and the sun are looked at, so that what is finer than a pixel averages out.
 const vec2 pixelLooks[4] = vec2[4](vec2(-0.125, -0.375), vec2(0.375, -0.125), vec2(-0.375, 0.125), vec2(0.125, 0.375));
 
-vec2 on(float set)
+vec2 on(float set, mat3x2 through)
 {
-    return mix(texCoord, secondCoord, set);
+    return laidOn(mix(texCoord, secondCoord, set), through);
 }
 
 // What a texture read for its colour holds, where the picture on the card may have had its blue rebuilt.
@@ -131,9 +135,9 @@ vec3 surfaceColour(vec4 sampled)
     // Most colour textures hold sRGB values, and the light is added up in linear ones.
     vec3 texel = held(sampled, albedoBlue);
     vec3 own = hasAlbedo > 0.5 ? mix(texel, asLight(texel), albedoCurved) : plain;
-    vec3 dyed = mix(vec3(1.0), dye0Colour, dot(texture(dye0Map, on(dye0Uv)), dye0Channel) + dye0Base);
-    dyed = mix(dyed, dye1Colour, dot(texture(dye1Map, on(dye1Uv)), dye1Channel) + dye1Base);
-    dyed = mix(dyed, dye2Colour, dot(texture(dye2Map, on(dye2Uv)), dye2Channel) + dye2Base);
+    vec3 dyed = mix(vec3(1.0), dye0Colour, dot(texture(dye0Map, on(dye0Uv, dye0Transform)), dye0Channel) + dye0Base);
+    dyed = mix(dyed, dye1Colour, dot(texture(dye1Map, on(dye1Uv, dye1Transform)), dye1Channel) + dye1Base);
+    dyed = mix(dyed, dye2Colour, dot(texture(dye2Map, on(dye2Uv, dye2Transform)), dye2Channel) + dye2Base);
     return own * dyed;
 }
 
@@ -302,14 +306,14 @@ void main()
     // A face seen from behind is lit by its normal turned to the viewer.
     vec3 shape = normalize(worldNormal);
     vec3 n = dot(shape, toEye) < 0.0 ? -shape : shape;
-    vec4 sampled = texture(albedoMap, on(albedoUv));
-    float mask = dot(texture(specularMap, on(specularUv)), specularMask) + specularBase;
-    float metal = smoothstep(0.35, 0.65, dot(texture(metalMap, on(metalUv)), metalMask) + metalBase);
-    float opacity = dot(texture(opacityMap, on(opacityUv)), opacityMask) + opacityBase;
+    vec4 sampled = texture(albedoMap, on(albedoUv, albedoTransform));
+    float mask = dot(texture(specularMap, on(specularUv, specularTransform)), specularMask) + specularBase;
+    float metal = smoothstep(0.35, 0.65, dot(texture(metalMap, on(metalUv, metalTransform)), metalMask) + metalBase);
+    float opacity = dot(texture(opacityMap, on(opacityUv, opacityTransform)), opacityMask) + opacityBase;
     // The game takes what an emission texture holds as linear light.
-    vec3 glow = held(texture(glowMap, on(glowUv)), glowBlue) * (dot(texture(glowMaskMap, on(glowMaskUv)), glowMaskChannel) + glowMaskBase);
+    vec3 glow = held(texture(glowMap, on(glowUv, glowTransform)), glowBlue) * (dot(texture(glowMaskMap, on(glowMaskUv, glowMaskTransform)), glowMaskChannel) + glowMaskBase);
     vec3 base = surfaceColour(sampled);
-    vec2 bumps = on(normalUv);
+    vec2 bumps = on(normalUv, normalTransform);
     if (hasNormal > 0.5) n = bumpedNormal(n, worldPosition, bumps, texture(normalMap, bumps).rg * (255.0 / 127.0) - 128.0 / 127.0);
 
     // The first two rows of the view's matrix point to the viewer's right and up, and the second is longer the narrower the view.
@@ -322,7 +326,8 @@ void main()
     Outline edge = outlines(ivec2(gl_FragCoord.xy), n, toEye, right, normalize(upRow), nearness, level, eyeball > 0.5 ? 0.25 * level : level);
 
     // Each look at the grain is cut into its own steps, and the steps are what is averaged.
-    float across = dot(on(grainUv), grainAxis.xy) + grainAxis.z;
+    // The grain's matrix is already worked into its axis.
+    float across = dot(on(grainUv, mat3x2(1.0)), grainAxis.xy) + grainAxis.z;
     vec2 slope = vec2(dFdx(across), dFdy(across));
     float strands = hair > 0.5 ? strandHighlight(n, toEye) : 0.0;
     float spread = 0.0, gleam = 0.0;
@@ -339,7 +344,7 @@ void main()
 
     // Only the shadows the model casts tell sun from shade.
     float sun = sunCut();
-    float open = painted(dot(texture(occlusionMap, on(occlusionUv)), occlusionMask) + occlusionBase);
+    float open = painted(dot(texture(occlusionMap, on(occlusionUv, occlusionTransform)), occlusionMask) + occlusionBase);
     vec4 placed = viewProjection * vec4(worldPosition, 1.0);
     vec3 ambient = mix(topAmbient, bottomAmbient, 0.5 - 0.5 * placed.y / placed.w);
     // Looking toward the sun, what is closed in takes a little less ambient.

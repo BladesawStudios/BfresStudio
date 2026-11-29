@@ -28,4 +28,9 @@ internal static class MaterialReading
 
     // The turn of a texture matrix in radians, none where the file says nothing of it.
     public static float Turn(this MaterialData material, string name) => material.Turns?.FirstOrDefault(p => p.Key == name).Value ?? 0;
+
+    // The matrix a texture matrix parameter lays a texture through, or null where the material has none of that name.
+    public static Matrix3x2? Matrix(this MaterialData material, string name) => material.Param(name) is { } value
+        ? TextureMatrix.Of(material.Modes?.FirstOrDefault(p => p.Key == name).Value ?? 0, new Vector2(value.X, value.Y), material.Turn(name), new Vector2(value.Z, value.W))
+        : null;
 }

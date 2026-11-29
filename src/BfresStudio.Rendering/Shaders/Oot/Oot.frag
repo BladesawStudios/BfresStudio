@@ -21,9 +21,9 @@ uniform sampler2D creviceMap;
 uniform sampler2D opacityMap;
 uniform sampler2D glowMap;
 
-// 0 or 1: which set of uvs each texture is laid on by, and how those are then scaled and shifted.
+// 0 or 1: which set of uvs each texture is laid on by, and the matrix they then go through.
 uniform float albedoUv, overlayUv, coverUv, normalUv, detailUv, roughnessUv, metalUv, occlusionUv, creviceUv, opacityUv, glowUv;
-uniform vec4 albedoTiling, overlayTiling, coverTiling, normalTiling, detailTiling, roughnessTiling, metalTiling, occlusionTiling, creviceTiling, opacityTiling, glowTiling;
+uniform mat3x2 albedoTransform, overlayTransform, coverTransform, normalTransform, detailTransform, roughnessTransform, metalTransform, occlusionTransform, creviceTransform, opacityTransform, glowTransform;
 
 uniform float hasAlbedo;
 uniform float hasNormal;
@@ -53,9 +53,9 @@ const vec3 groundLight = vec3(0.23, 0.19, 0.15);
 const float exposure = 0.9;
 const float glowStrength = 1.5;
 
-vec2 on(float set, vec4 tiling)
+vec2 on(float set, mat3x2 through)
 {
-    return mix(texCoord, secondCoord, set) * tiling.xy + tiling.zw;
+    return laidOn(mix(texCoord, secondCoord, set), through);
 }
 
 float value(sampler2D map, vec2 at, vec4 channel, float base)
@@ -98,17 +98,17 @@ void main()
     vec3 n = normalize(worldNormal);
     if (dot(n, toEye) < 0.0) n = -n;
     // Everything that needs screen derivatives is read before a pixel can be dropped.
-    vec3 sampled = texture(albedoMap, on(albedoUv, albedoTiling)).rgb;
+    vec3 sampled = texture(albedoMap, on(albedoUv, albedoTransform)).rgb;
     // What is laid over the colour is held at its edge, so that it appears once.
-    vec3 over = texture(overlayMap, clamp(on(overlayUv, overlayTiling), 0.002, 0.998)).rgb;
-    float covered = clamp(dot(texture(coverMap, clamp(on(coverUv, coverTiling), 0.002, 0.998)), coverChannel), 0.0, 1.0);
-    float roughness = clamp(value(roughnessMap, on(roughnessUv, roughnessTiling), roughnessChannel, roughnessBase), 0.08, 1.0);
-    float metal = clamp(value(metalMap, on(metalUv, metalTiling), metalChannel, metalBase), 0.0, 1.0);
-    float open = value(occlusionMap, on(occlusionUv, occlusionTiling), occlusionChannel, occlusionBase)
-        * value(creviceMap, on(creviceUv, creviceTiling), creviceChannel, creviceBase);
-    float opacity = value(opacityMap, on(opacityUv, opacityTiling), opacityChannel, opacityBase);
-    vec3 glow = texture(glowMap, on(glowUv, glowTiling)).rgb;
-    vec2 folds = on(normalUv, normalTiling), weave = on(detailUv, detailTiling);
+    vec3 over = texture(overlayMap, clamp(on(overlayUv, overlayTransform), 0.002, 0.998)).rgb;
+    float covered = clamp(dot(texture(coverMap, clamp(on(coverUv, coverTransform), 0.002, 0.998)), coverChannel), 0.0, 1.0);
+    float roughness = clamp(value(roughnessMap, on(roughnessUv, roughnessTransform), roughnessChannel, roughnessBase), 0.08, 1.0);
+    float metal = clamp(value(metalMap, on(metalUv, metalTransform), metalChannel, metalBase), 0.0, 1.0);
+    float open = value(occlusionMap, on(occlusionUv, occlusionTransform), occlusionChannel, occlusionBase)
+        * value(creviceMap, on(creviceUv, creviceTransform), creviceChannel, creviceBase);
+    float opacity = value(opacityMap, on(opacityUv, opacityTransform), opacityChannel, opacityBase);
+    vec3 glow = texture(glowMap, on(glowUv, glowTransform)).rgb;
+    vec2 folds = on(normalUv, normalTransform), weave = on(detailUv, detailTransform);
     vec2 foldXy = texture(normalMap, folds).rg * (255.0 / 127.0) - 128.0 / 127.0;
     vec2 weaveXy = texture(detailMap, weave).rg * (255.0 / 127.0) - 128.0 / 127.0;
     if (hasNormal > 0.5) n = bumpedNormal(n, worldPosition, folds, foldXy);

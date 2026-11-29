@@ -19,6 +19,7 @@ internal readonly record struct ShadowCaster(ModelPiece Piece, ShadingTexture Op
         foreach (var (piece, opacity) in casters)
         {
             program.Set("opacityUv", opacity.Uv);
+            program.Set("opacityTransform", opacity.Transform);
             program.Set("opacityMask", opacity.Mask);
             program.Set("opacityBase", opacity.Texture != 0 ? 0f : 1f);
             program.Set("alphaFunction", piece.AlphaFunction);

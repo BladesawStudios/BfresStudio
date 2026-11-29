@@ -85,7 +85,7 @@ public sealed class ModelPass : IDisposable
         {
             ModelData model = document.Models[m];
             MaterialData? material = shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count ? model.Materials[shape.MaterialIndex] : null;
-            uint albedo = material is not null && AlbedoPicker.Pick(material) is { } name ? TextureHandle(name) : 0;
+            ShadingTexture albedo = ShadingTexture.Of("albedo", material is null ? null : AlbedoLayout.Of(material), _textures);
             _pieces.Add(new ModelPiece(m, s, shape.MaterialIndex, material, index, shape.Indices.Length, shape.Min, shape.Max, albedo, AlphaFunctionNumber(material?.AlphaClip), material?.AlphaClip?.Reference ?? 0f));
             index += shape.Indices.Length;
         }
@@ -153,10 +153,12 @@ public sealed class ModelPass : IDisposable
             _program.Use();
             _program.Set("tint", tint ?? selectionColor);
             _program.Set("tintAmount", tint is not null ? 0.85f : isSelected && mode == RenderMode.Wireframe ? 1f : 0f);
-            _program.Set("hasTexture", tint is null && mode == RenderMode.Textured && piece.Texture != 0 ? 1f : 0f);
+            _program.Set("hasTexture", tint is null && mode == RenderMode.Textured && piece.Albedo.Texture != 0 ? 1f : 0f);
+            _program.Set("albedoUv", piece.Albedo.Uv);
+            _program.Set("albedoTransform", piece.Albedo.Transform);
             _program.Set("alphaFunction", piece.AlphaFunction);
             _program.Set("alphaReference", piece.AlphaReference);
-            if (piece.Texture != 0) _gl.BindTexture(TextureTarget.Texture2D, piece.Texture);
+            if (piece.Albedo.Texture != 0) _gl.BindTexture(TextureTarget.Texture2D, piece.Albedo.Texture);
             piece.Draw(_gl);
         }
 

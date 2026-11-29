@@ -32,7 +32,7 @@ internal sealed class GameShading(GL gl) : IDisposable
             ShadingTexture texture = binding.Textures[unit];
             program.Set($"{texture.Part}Map", unit);
             program.Set($"{texture.Part}Uv", texture.Uv);
-            program.Set($"{texture.Part}Tiling", texture.Tiling);
+            program.Set($"{texture.Part}Transform", texture.Transform);
             gl.ActiveTexture(TextureUnit.Texture0 + unit);
             gl.BindTexture(TextureTarget.Texture2D, texture.Texture);
         }

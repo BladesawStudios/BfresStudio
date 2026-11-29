@@ -3,7 +3,10 @@
 in vec3 worldNormal;
 in vec3 worldPosition;
 in vec2 texCoord;
+in vec2 secondCoord;
 uniform vec3 eye;
+uniform float albedoUv;
+uniform mat3x2 albedoTransform;
 uniform vec3 tint;
 uniform float tintAmount;
 uniform int mode;
@@ -35,7 +38,7 @@ void main()
     vec3 baseColor = clayColor;
     if (mode == 1 && hasTexture > 0.5)
     {
-        vec4 sampled = texture(albedo, texCoord);
+        vec4 sampled = texture(albedo, laidOn(mix(texCoord, secondCoord, albedoUv), albedoTransform));
         baseColor = sampled.rgb;
         if (!alphaPass(sampled.a, alphaFunction, alphaReference)) discard;
     }

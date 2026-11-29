@@ -12,14 +12,14 @@ internal sealed record ShadingBinding(IReadOnlyList<ShadingTexture> Textures, Ac
     public Vector3? Sun { get; init; }
 }
 
-/// <summary>One texture of a <see cref="ShadingBinding"/>, for which the program has a <c>Map</c> sampler and may have a <c>Uv</c> and a <c>Tiling</c> uniform, each named after the part of the surface.</summary>
+/// <summary>One texture of a <see cref="ShadingBinding"/>, for which the program has a <c>Map</c> sampler and may have a <c>Uv</c> and a <c>Transform</c> uniform, each named after the part of the surface.</summary>
 /// <remarks>A part with no texture on the card has handle 0 and an empty channel mask.</remarks>
-internal readonly record struct ShadingTexture(string Part, uint Texture, Vector4 Mask, float Uv, Vector4 Tiling)
+internal readonly record struct ShadingTexture(string Part, uint Texture, Vector4 Mask, float Uv, Matrix3x2 Transform)
 {
     public static ShadingTexture Of(string part, SurfaceMap? map, TextureSet textures) =>
         map is not null && textures.Handle(map.Texture) is var texture and not 0
-            ? new ShadingTexture(part, texture, ChannelMask(map.Channel), map.Uv, map.Tiling)
-            : new ShadingTexture(part, 0, Vector4.Zero, 0, new Vector4(1, 1, 0, 0));
+            ? new ShadingTexture(part, texture, ChannelMask(map.Channel), map.Uv, map.Transform)
+            : new ShadingTexture(part, 0, Vector4.Zero, 0, Matrix3x2.Identity);
 
     private static Vector4 ChannelMask(int channel) => new(channel == 0 ? 1 : 0, channel == 1 ? 1 : 0, channel == 2 ? 1 : 0, channel == 3 ? 1 : 0);
 }

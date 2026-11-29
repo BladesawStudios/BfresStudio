@@ -8,6 +8,7 @@ in vec2 secondCoord;
 uniform vec3 eye;
 uniform sampler2D opacityMap;
 uniform float opacityUv;
+uniform mat3x2 opacityTransform;
 uniform vec4 opacityMask;
 uniform float opacityBase;
 uniform int alphaFunction;
@@ -18,7 +19,7 @@ layout(location = 1) out vec4 facing;
 
 void main()
 {
-    float opacity = dot(texture(opacityMap, mix(texCoord, secondCoord, opacityUv)), opacityMask) + opacityBase;
+    float opacity = dot(texture(opacityMap, laidOn(mix(texCoord, secondCoord, opacityUv), opacityTransform)), opacityMask) + opacityBase;
     if (!alphaPass(opacity, alphaFunction, alphaReference)) discard;
     vec3 n = normalize(worldNormal);
     position = vec4(worldPosition, 1.0);
