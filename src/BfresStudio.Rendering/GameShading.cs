@@ -46,6 +46,12 @@ internal sealed class GameShading(GL gl) : IDisposable
     // The materials and textures read so far belong to the document that is being let go of.
     public void Forget() => _bindings.Clear();
 
+    // Drops what was read of one material that is no longer drawn with.
+    public void Forget(MaterialData material)
+    {
+        foreach (var key in _bindings.Keys.Where(k => ReferenceEquals(k.Item2, material)).ToList()) _bindings.Remove(key);
+    }
+
     public void Dispose()
     {
         Forget();

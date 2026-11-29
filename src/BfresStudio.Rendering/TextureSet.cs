@@ -6,13 +6,16 @@ namespace BfresStudio.Rendering;
 /// <summary>The decoded textures of one document as GL textures, which can be uploaded a few at a time so that frames are drawn in between.</summary>
 /// <remarks>
 /// <see cref="Upload"/> takes textures to the card until its time is used, always at least one, and says whether any are left. <see cref="Handle"/> gives a texture, with its channel sources applied,
-/// by its name. It owns the textures it made and is used from the GL thread only.
+/// by its name. <see cref="Bring"/> adds pictures from elsewhere, as an animation's are, whose names the document's do not take. It owns the textures it made and is used from the GL thread only.
 /// </remarks>
 internal sealed unsafe class TextureSet(GL gl, ModelDocument document) : IDisposable
 {
     private readonly IReadOnlyList<TextureImage> _images = document.Images ?? [];
     private readonly List<uint> _textures = [];
     private readonly Dictionary<string, uint> _byName = [];
+    private readonly Dictionary<string, TextureImage> _brought = [];
+    // How many of the document's own images are on the card.
+    private int _sent;
 
     public ModelDocument Document => document;
 
@@ -20,18 +23,28 @@ internal sealed unsafe class TextureSet(GL gl, ModelDocument document) : IDispos
     public uint Handle(string name) => _byName.GetValueOrDefault(name);
 
     // The decoded image behind a name, or null when the document has none.
-    public TextureImage? Image(string name) => _images.FirstOrDefault(i => i.Name == name);
+    public TextureImage? Image(string name) => _images.FirstOrDefault(i => i.Name == name) ?? _brought.GetValueOrDefault(name);
+
+    public void Bring(IEnumerable<TextureImage> images)
+    {
+        foreach (TextureImage image in images)
+        {
+            if (_brought.ContainsKey(image.Name) || _images.Any(i => i.Name == image.Name)) continue;
+            _brought[image.Name] = image;
+            Add(image);
+        }
+    }
 
     public bool Upload(TimeSpan budget)
     {
         long started = Stopwatch.GetTimestamp();
-        while (_textures.Count < _images.Count)
+        while (_sent < _images.Count)
         {
-            Add(_images[_textures.Count]);
+            Add(_images[_sent++]);
             if (Stopwatch.GetElapsedTime(started) >= budget) break;
         }
 
-        return _textures.Count == _images.Count;
+        return _sent == _images.Count;
     }
 
     public void Dispose()
@@ -39,6 +52,8 @@ internal sealed unsafe class TextureSet(GL gl, ModelDocument document) : IDispos
         foreach (uint texture in _textures) gl.DeleteTexture(texture);
         _textures.Clear();
         _byName.Clear();
+        _brought.Clear();
+        _sent = 0;
     }
 
     private void Add(TextureImage image)
