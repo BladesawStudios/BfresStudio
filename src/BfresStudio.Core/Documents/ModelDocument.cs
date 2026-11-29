@@ -5,9 +5,9 @@ namespace BfresStudio;
 /// <summary>What one opened model file holds, in the form the panels and the renderer read: the file's identity, its models, and its textures.</summary>
 /// <remarks>
 /// <see cref="Images"/> holds the decoded pixels of the textures the file carries and of those its materials name, for the textured view and the texture list.
-/// It is plain data built by the importer; an edit makes a new document through <see cref="Editor"/>, which holds the file the document was read from. Geometry is already posed in the skeleton's bind pose, in model space, so the renderer needs no bones.
+/// It is plain data built by the importer; an edit makes a new document through <see cref="Editor"/>, which holds the file the document was read from. Geometry is posed in the skeleton's bind pose, in model space; an animation moves it from there by each shape's <see cref="SkinData"/>.
 /// </remarks>
-public sealed record ModelDocument(string Path, string Platform, string Version, IReadOnlyList<ModelData> Models, IReadOnlyList<TextureInfo> Textures, IReadOnlyList<TextureImage>? Images = null, IModelEditor? Editor = null)
+public sealed record ModelDocument(string Path, string Platform, string Version, IReadOnlyList<ModelData> Models, IReadOnlyList<TextureInfo> Textures, IReadOnlyList<TextureImage>? Images = null, IModelEditor? Editor = null, IReadOnlyList<AnimationClip>? Animations = null)
 {
     public string Name => System.IO.Path.GetFileName(Path);
 
