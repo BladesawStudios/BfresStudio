@@ -62,7 +62,8 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
         if (!wanted || state.Document is not { } document) return;
         Matrix4x4 viewProjection = state.Camera.View * state.Camera.Projection(Math.Max(size.X, 1f) / Math.Max(size.Y, 1f));
         ModelDocument shown = _pose is null ? document : PosedDocument.Whole(document, _pose);
-        Pick pick = ScenePicker.Pick(shown, viewProjection, size, io.MousePos - origin, state.Viewport.ShowSkeleton, state.HiddenMaterials, state.ViewHiddenShapes, state.ViewHiddenBones);
+        Pick pick = ScenePicker.Pick(shown, viewProjection, size, io.MousePos - origin, state.Viewport.ShowSkeleton,
+            _pose?.HiddenMaterials(state.HiddenMaterials) ?? state.HiddenMaterials, _pose is null ? state.ViewHiddenShapes : _pose.HiddenShapes(state.ViewHiddenShapes), state.ViewHiddenBones);
         if (pick.Bone is { } bone) state.SelectBone(bone);
         else if (pick.Shape is { } shape) state.SelectShape(shape);
         else
