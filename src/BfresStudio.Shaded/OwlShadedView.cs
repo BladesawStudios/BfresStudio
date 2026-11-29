@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using BfresStudio.Import;
 using BfresStudio.Rendering;
 using BfresStudio.Shaded.King;
 using OwlRenderingSharp;
@@ -32,9 +31,6 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
     protected override bool DrawsCheaplyWhileMoving => Settings.FastShadedPreview;
 
     protected override int LookVersion => look.Version;
-
-    // The romfs the opened file sits in, else the first romfs path in Preferences that is a game folder.
-    protected override string? RomfsFor(string path) => ModelFiles.FindRomfs(path) ?? Settings.RomfsPaths.FirstOrDefault(ModelFiles.HasDictionaries);
 
     protected override Action Opening(ModelDocument document, string romfs)
     {

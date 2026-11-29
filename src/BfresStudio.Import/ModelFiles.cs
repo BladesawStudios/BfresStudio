@@ -5,9 +5,10 @@ namespace BfresStudio.Import;
 
 /// <summary>Reads a model file's bytes, undoing the game's compression when the file has it: zstd, the mesh codec, or Yaz0.</summary>
 /// <remarks>
-/// A compressed file (`.zs`) needs the dictionaries in a game's `Pack/ZsDic.pack.zs`. Each configured source folder is tried in turn and the first whose dictionaries decompress the file wins; a
-/// path that fails is skipped without an error. When none works, the folder above the file that holds the dictionaries is tried the same way, so a model opened from inside a dump still opens.
-/// Only when that also fails is an error raised. A Yaz0 file (Breath of the Wild's `.sbfres`) needs nothing. A plain file is returned as it is.
+/// A compressed file (`.zs`) needs the dictionaries in a game's `Pack/ZsDic.pack.zs`. The folder above the file that holds them is tried first, since those are the file's own game's, and then each
+/// configured source folder in turn. Different games give their dictionaries the same ID, so the wrong game's can decompress a file without an error and give wrong bytes: a BFRES or BNTX file is only
+/// taken as decompressed when it starts as one. A folder that fails is skipped without an error, and only when all do is one raised. A Yaz0 file (Breath of the Wild's `.sbfres`) needs nothing. A plain
+/// file is returned as it is.
 /// </remarks>
 public static class ModelFiles
 {
@@ -18,8 +19,8 @@ public static class ModelFiles
         if (Yaz0.IsCompressed(data)) return Yaz0.Decompress(data);
         if (!ZsDic.IsCompressed(data)) return data;
         HashSet<string> tried = new(StringComparer.OrdinalIgnoreCase);
-        foreach (string source in sources.Concat(RomfsFoldersAbove(path)))
-            if (tried.Add(Path.TrimEndingDirectorySeparator(source)) && TryDecompress(data, path, source) is { } result) return result;
+        foreach (string source in RomfsFoldersAbove(path).Concat(sources))
+            if (tried.Add(Path.TrimEndingDirectorySeparator(source)) && TryDecompress(data, path, source) is { } result && StartsAsNamed(result, path)) return result;
         throw new InvalidDataException($"{Path.GetFileName(path)} is compressed and none of your romfs paths can open it. Add the game's romfs folder in Preferences > Game.");
     }
 
@@ -52,6 +53,13 @@ public static class ModelFiles
                 yield return dir.FullName;
                 yield break;
             }
+    }
+
+    // False only for a file whose name says it is a BFRES or a BNTX and whose bytes do not start as one.
+    private static bool StartsAsNamed(ReadOnlySpan<byte> data, string path)
+    {
+        if (path.EndsWith(".bfres.zs", StringComparison.OrdinalIgnoreCase)) return data.StartsWith("FRES"u8);
+        return !path.EndsWith(".bntx.zs", StringComparison.OrdinalIgnoreCase) || data.StartsWith("BNTX"u8);
     }
 
     private static byte[]? TryDecompress(byte[] data, string path, string folder)

@@ -6,7 +6,7 @@ namespace BfresStudio.Import;
 /// <summary>Writes the edited file of a document to disk, compressed again when the path asks for it.</summary>
 /// <remarks>
 /// The bytes are read back as a BFRES before anything is written, so a file the writer got wrong never replaces the one on disk. A path ending in <c>.zs</c> is compressed with the dictionary the game
-/// uses for that kind of file, which needs the game's <c>Pack/ZsDic.pack.zs</c> (the romfs above the file, else one of the configured paths). Overwriting a file keeps its first version beside it as
+/// uses for that kind of file, which needs that game's <c>Pack/ZsDic.pack.zs</c> (the romfs above the document's file, else a configured path of the document's game). Overwriting a file keeps its first version beside it as
 /// <c>.bak</c>, once, so the original is never lost to a bad edit. The write goes to a temporary file and replaces the target in one step.
 /// </remarks>
 public static class ModelSaver
@@ -18,7 +18,7 @@ public static class ModelSaver
         byte[] bytes = editor.Write();
         try { BfresFile.Read(bytes); }
         catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"The edited file could not be read back, so nothing was written: {e.Message}", e); }
-        if (path.EndsWith(".zs", StringComparison.OrdinalIgnoreCase)) bytes = Compress(bytes, path, romfsPaths);
+        if (path.EndsWith(".zs", StringComparison.OrdinalIgnoreCase)) bytes = Compress(bytes, path, GameFolders.DictionariesFor(GameProfiles.Detect(document), document.Path, romfsPaths));
         else if (ModelFiles.IsMeshCodec(path)) bytes = PackMc(bytes, path);
         else if (path.EndsWith(".sbfres", StringComparison.OrdinalIgnoreCase)) bytes = Yaz0Sharp.Yaz0.Compress(bytes);
 
@@ -40,10 +40,9 @@ public static class ModelSaver
         return McSharp.McEncoder.CompressMc(bytes);
     }
 
-    private static byte[] Compress(byte[] bytes, string path, IEnumerable<string> romfsPaths)
+    private static byte[] Compress(byte[] bytes, string path, string? romfs)
     {
-        string? romfs = ModelFiles.FindRomfs(path) ?? romfsPaths.FirstOrDefault(ModelFiles.HasDictionaries);
-        if (romfs is null) throw new InvalidDataException("Saving a .zs file needs the game's romfs folder for its dictionaries. Add it in Preferences > Game, or save as a plain .bfres.");
+        if (romfs is null) throw new InvalidDataException("Saving a .zs file needs this game's romfs folder for its dictionaries. Add it in Preferences > Game, or save as a plain .bfres.");
         using ZsDic dictionaries = ZsDic.FromRomfs(romfs);
         return dictionaries.Compress(bytes, path);
     }

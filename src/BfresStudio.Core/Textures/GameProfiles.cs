@@ -14,14 +14,17 @@ public static class GameProfiles
         _ => "Ocarina of Time",
     };
 
-    public static TextureGame? Detect(ModelDocument document)
+    public static TextureGame? Detect(ModelDocument document) => Detect(document.Path, document.Platform);
+
+    // The game of a model file by where it is, what it is named and the platform its header gives.
+    public static TextureGame? Detect(string file, string platform)
     {
-        if (document.Platform == "Switch2") return TextureGame.Oot;
-        string path = document.Path.Replace('\\', '/');
+        if (platform == "Switch2") return TextureGame.Oot;
+        string path = file.Replace('\\', '/');
         if (path.EndsWith(".bfres.mc", StringComparison.OrdinalIgnoreCase) || path.Contains("/Pack/Actor/", StringComparison.OrdinalIgnoreCase) || path.Contains("/TexToGo/", StringComparison.OrdinalIgnoreCase)) return TextureGame.Totk;
         // A Breath of the Wild model is a Yaz0 .sbfres in a romfs whose Pack folder holds Bootup.pack.
-        if (path.EndsWith(".sbfres", StringComparison.OrdinalIgnoreCase) || InBotwRomfs(document.Path)) return TextureGame.Botw;
-        return document.Platform == "Switch" ? TextureGame.Totk : null;
+        if (path.EndsWith(".sbfres", StringComparison.OrdinalIgnoreCase) || InBotwRomfs(file)) return TextureGame.Botw;
+        return platform == "Switch" ? TextureGame.Totk : null;
     }
 
     private static bool InBotwRomfs(string path)
