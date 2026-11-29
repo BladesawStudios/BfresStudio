@@ -34,6 +34,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     {
         WindowOptions options = WindowOptions.Default with
         {
+            IsVisible = false,
             Size = new Vector2D<int>(1600, 900),
             Title = "BfresStudio",
             VSync = true,
@@ -106,6 +107,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.DocumentChanged += new CatalogueReader(_state).Follow;
         if (startupMode is { } mode) _state.Viewport.Mode = mode;
         if (startupFile is not null) _opener.Start(startupFile);
+        _window.IsVisible = true;
     }
 
     // The dialog blocks until it closes; the frame loop resumes afterwards.
