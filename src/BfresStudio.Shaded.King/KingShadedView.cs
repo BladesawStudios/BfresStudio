@@ -110,11 +110,21 @@ public sealed class KingShadedView : IShadedProvider, IDisposable
                 }
 
                 token.ThrowIfCancellationRequested();
+                _catalogueClient.SetFieldHaze(false);
                 _catalogueClient.Hide(others);
-                (System.Numerics.Vector3 min, System.Numerics.Vector3 max) = _catalogueClient.Bounds();
+                int materialIndex = document.Models[0].Materials.ToList().FindIndex(m => m.Name == material);
+                List<ShapeData> shapes = materialIndex >= 0
+                    ? [.. document.Models[0].Shapes.Where(s => s.MaterialIndex == materialIndex && s.Indices.Length > 0)]
+                    : [];
+                (System.Numerics.Vector3 min, System.Numerics.Vector3 max) = shapes.Count > 0
+                    ? (shapes.Select(s => s.Min).Aggregate(System.Numerics.Vector3.Min), shapes.Select(s => s.Max).Aggregate(System.Numerics.Vector3.Max))
+                    : _catalogueClient.Bounds();
                 OrbitCamera camera = new();
-                camera.Frame((min + max) / 2f, System.Numerics.Vector3.Distance(min, max) / 2f);
-                camera.Distance *= 0.7f;
+                float radius = MathF.Max(System.Numerics.Vector3.Distance(min, max) / 2f, 1e-3f);
+                camera.Frame((min + max) / 2f, radius);
+                camera.Distance *= 0.85f;
+                camera.NearPlane = MathF.Max(camera.Distance * 0.05f, 0.01f);
+                camera.FarPlane = MathF.Max(camera.Distance + radius * 3f, 100f);
                 token.ThrowIfCancellationRequested();
                 _cataloguePictures[key] = _catalogueClient.Render(camera, CatalogueSize, CatalogueSize);
                 if (_cataloguePictures.Count > 48) foreach (string old in _cataloguePictures.Keys.Where(k => k != key).Take(_cataloguePictures.Count - 32).ToList()) _cataloguePictures.TryRemove(old, out _);

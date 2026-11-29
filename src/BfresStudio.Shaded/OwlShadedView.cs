@@ -268,7 +268,7 @@ public sealed class OwlShadedView : IShadedProvider, IDisposable
         if (shapes.Count == 0) return NoCamera;
         Vector3 min = shapes.Select(s => s.Min).Aggregate(Vector3.Min), max = shapes.Select(s => s.Max).Aggregate(Vector3.Max);
         Vector3 center = (min + max) / 2f;
-        float radius = MathF.Max((max - min).Length() / 2f, 1e-3f), fovDegrees = 30f, distance = radius / MathF.Sin(float.DegreesToRadians(fovDegrees) / 2f) * 1.05f;
+        float radius = MathF.Max((max - min).Length() / 2f, 1e-3f), fovDegrees = 30f, distance = radius / MathF.Sin(float.DegreesToRadians(fovDegrees) / 2f) * 0.95f;
         return (center + Vector3.Normalize(new Vector3(0.55f, 0.4f, 1f)) * distance, center, fovDegrees, MathF.Max(distance * 0.1f, 0.01f), distance + radius * 3f);
     }
 

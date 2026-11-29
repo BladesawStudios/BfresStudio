@@ -82,6 +82,8 @@ public sealed class SnapshotClient : IDisposable
 
     public void Hide(IEnumerable<string> materials) => Send("hide " + string.Join('|', materials));
 
+    public void SetFieldHaze(bool enabled) => Send(enabled ? "haze 1" : "haze 0");
+
     public (Vector3 Min, Vector3 Max) Bounds()
     {
         Send("bounds");
