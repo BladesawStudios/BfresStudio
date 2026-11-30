@@ -86,6 +86,8 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
         SetShapeMaterial e => SetShapeMaterialOf(doc, e),
         Batch e => Several(doc, e),
         ImportAnimations e => ImportAnimationsInto(doc, e),
+        SetMaterialSetting e => SetSettingOf(doc, e),
+        SetShaderSettings e => SetShaderOf(doc, e),
         _ => throw new InvalidOperationException("That edit is not supported."),
     };
 

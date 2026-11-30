@@ -311,7 +311,8 @@ public static class BfresImporter
         for (int i = 0; i < material.TextureRefs.Count; i++)
             textures.Add(new MaterialTexture(i < material.Samplers.Count ? Named(material.Samplers.Keys[i], names) : $"#{i}", material.TextureRefs[i]));
         var assigns = assign.SamplerAssigns.Keys.Select(k => new KeyValuePair<string, string>(Named(k, names), Named(assign.SamplerAssigns[k], names))).ToList();
-        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count, material.Visible, MaterialStateReader.AlphaClipOf(material, names), SamplerAssigns: assigns, Params: MaterialStateReader.ParamsOf(material, names), Blend: MaterialStateReader.BlendOf(material, names), Turns: MaterialStateReader.TurnsOf(material, names), Modes: MaterialStateReader.ModesOf(material, names));
+        return new MaterialData(Named(material.Name, names), assign.ShaderArchiveName, assign.ShadingModelName, options, textures, material.ShaderParams.Count, material.RenderInfos.Count, material.Visible, MaterialStateReader.AlphaClipOf(material, names), SamplerAssigns: assigns, Params: MaterialStateReader.ParamsOf(material, names), Blend: MaterialStateReader.BlendOf(material, names), Turns: MaterialStateReader.TurnsOf(material, names), Modes: MaterialStateReader.ModesOf(material, names),
+            Parameters: MaterialSettings.Parameters(material, names), RenderInfos: MaterialSettings.RenderInfos(material, names));
     }
 
     /// <summary>A name the file stores as a hash (0x and sixteen hex digits) shown by its name from the game's ExternalBinaryString table; any other name, or a hash the table lacks, is returned as it is.</summary>
