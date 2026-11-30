@@ -54,8 +54,11 @@ public interface IShadedProvider
 
     ShadedFrame? Render(OrbitCamera camera, int width, int height);
 
-    /// <summary>Tells the provider the open document was edited (or an edit undone or redone). Shapes and materials are found by name, so deleting, hiding and bringing back things only changes what is drawn; anything the picture was prepared without (a new object, material, texture or skeleton, a rename) has the model prepared again from the file as it is now.</summary>
+    /// <summary>Tells the provider the open document was edited (or an edit undone or redone). Shapes and materials are found by name, so deleting, hiding and bringing back things only changes what is drawn; and a changed parameter is written into the picture's model; anything else the picture was prepared without (a new object, material, texture or skeleton, a rename, a shader setting) has the model prepared again from the file as it is now, the picture staying up until then.</summary>
     void DocumentEdited(ModelDocument document);
+
+    /// <summary>Draws the parameters as this document has them, from the next picture on and without taking it as the opened one, until the next call or edit; null goes back to the opened document. Material thumbnails follow it as they are drawn.</summary>
+    void Preview(ModelDocument? shown);
 
     /// <summary>Sets which materials of the first model (by their position in the document now) <see cref="Render"/> leaves out; the next picture is drawn without their shapes.</summary>
     void SetHiddenMaterials(IReadOnlyCollection<int> materials);

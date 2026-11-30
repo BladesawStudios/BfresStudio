@@ -7,7 +7,10 @@ using KingCamera = KingRenderingSharp.Content.Rendering.Cameras.Camera;
 namespace BfresStudio.Shaded.King;
 
 /// <summary>KingRenderingSharp on one render thread: the model it has open and the preparer that makes models.</summary>
-/// <remarks>Used only by jobs of its thread. The preparer is a process of its own that stays up between models, and cancelling an opening ends it.</remarks>
+/// <remarks>
+/// Used by jobs of its thread, but for <see cref="Prepare"/>, which a worker may call while no job closes the session. The preparer is a process of its own that stays up between models, and cancelling a
+/// preparation ends it.
+/// </remarks>
 internal sealed class KingSession(RenderThread thread)
 {
     private OutOfProcessPreparer? _preparer;
@@ -21,19 +24,31 @@ internal sealed class KingSession(RenderThread thread)
 
     public void Open(ShadedGame game, string romfs, string cache, string name, string file, Action<string> status, CancellationToken cancel = default)
     {
-        string target = game == ShadedGame.Botw ? "botw" : "totk";
+        string model = Prepare(game, romfs, cache, name, file, status, cancel);
+        status("Loading the model");
+        Load(game, romfs, cache, model);
+    }
+
+    private static string Target(ShadedGame game) => game == ShadedGame.Botw ? "botw" : "totk";
+
+    // Has the preparer make the model of a file, and returns what it is called in the cache.
+    public string Prepare(ShadedGame game, string romfs, string cache, string name, string file, Action<string> status, CancellationToken cancel = default)
+    {
         CacheLayout layout = new(cache);
         OutOfProcessPreparer preparer = _preparer ??= new OutOfProcessPreparer(keepAlive: true);
         status("Preparing the shared assets");
-        preparer.EnsureSystemAssetsAsync(romfs, layout, status, cancel, target).GetAwaiter().GetResult();
+        preparer.EnsureSystemAssetsAsync(romfs, layout, status, cancel, Target(game)).GetAwaiter().GetResult();
         status($"Preparing {name}");
-        string model = preparer.PrepareAsync(new PrepareRequest(romfs, name, layout, Game: target, ModelFile: file), status, cancel).GetAwaiter().GetResult();
+        return preparer.PrepareAsync(new PrepareRequest(romfs, name, layout, Game: Target(game), ModelFile: file), status, cancel).GetAwaiter().GetResult();
+    }
 
-        status("Loading the model");
-        _view?.Dispose();
-        _view = null;
+    // Loads a prepared model in place of the one open, which stays if the new one cannot be.
+    public void Load(ShadedGame game, string romfs, string cache, string model)
+    {
         _gl ??= GpuApi.Create(thread.Context);
-        _view = ModelView.Open(_gl, target, romfs, layout, model);
+        ModelView loaded = ModelView.Open(_gl, Target(game), romfs, new CacheLayout(cache), model);
+        _view?.Dispose();
+        _view = loaded;
     }
 
     public static KingCamera CameraOf(OrbitCamera camera) => new()

@@ -17,10 +17,18 @@ public sealed class StudioState
 
     public AnimationState Animations { get; } = new();
 
+    // The shader parameter being dragged or typed.
+    public ParameterDraft Parameters => _parameters ??= new ParameterDraft(this);
+
+    private ParameterDraft? _parameters;
+
     public ModelDocument? Document { get; private set; }
 
     // The name of the file being read, or null. The one on screen stays up until it arrives, and takes no edits because they would go with it.
     public string? Opening { get; set; }
+
+    /// <summary>What says which shader settings a material can be given, or null when the app has none.</summary>
+    public IShaderSource? Shaders { get; set; }
 
     /// <summary>The bridge that draws the Shaded mode, or null when the app has none.</summary>
     public IShadedProvider? Shaded { get; set; }

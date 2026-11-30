@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Numerics;
 using BfresStudio.Import;
 using BfresStudio.Rendering;
 
@@ -7,39 +5,36 @@ namespace BfresStudio.Shaded.King;
 
 /// <summary>Draws the opened model with a game's renderer on a background thread and hands the pictures to the viewport.</summary>
 /// <remarks>
-/// A subclass says how its renderer opens a model and draws it. The model is prepared from the file as it is now, and edits the preparation does not cover prepare it again. A camera that keeps
-/// moving asks for one picture at a time: <see cref="Render"/> returns the last picture finished, and the same object until a newer one is, so the interface never waits. A subclass that
-/// draws cheaply while the camera moves has the full picture drawn once the camera has been still for a moment.
+/// A subclass says how its renderer prepares a model and draws it. The model is prepared from the file as it is then. A parameter changed since is written into the open model, and an edit the
+/// preparation does not cover has the model prepared again while the open one stays on screen. <see cref="Render"/> returns the last picture finished (<see cref="ViewportPictures"/>), so the
+/// interface never waits. Material thumbnails are drawn apart from the viewport, from a copy of the model (<see cref="ThumbnailModel"/>).
 /// </remarks>
 internal abstract class RendererView : IShadedProvider, IDisposable
 {
-    private const long SettleMilliseconds = 160;
     private static readonly TimeSpan ReleaseLimit = TimeSpan.FromSeconds(20);
 
     private readonly ISharedContexts _contexts;
     private readonly string _name;
-    private readonly SharedPictures _pictures;
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly ViewportPictures _pictures;
+    private readonly ModelPreparations _preparations;
     private RenderThread? _thread;
     private CataloguePictures? _catalogue;
-    private PreparedCoverage? _coverage;
+    private readonly OpenModel _model = new();
     private volatile string _status = "";
-    private volatile bool _ready, _failed, _fine;
-    private bool _opening;
-    private int _generation, _version;
-    private (Matrix4x4 View, float Fov, int Width, int Height, int Version, bool Supersampling, bool Haze, int Look) _asked;
-    private long _changedAt;
-    private int[] _hidden = [];
-    private PosedFrame? _pose;
-    private NamedPose? _named;
+    private volatile bool _failed;
+    private readonly PictureNames _names = new();
 
     protected RendererView(StudioSettings settings, ISharedContexts contexts, string name)
     {
         Settings = settings;
         _contexts = contexts;
         _name = name;
-        _pictures = new SharedPictures(contexts);
+        _pictures = new ViewportPictures(contexts);
+        _preparations = new ModelPreparations(job => Renderer.Post(job));
+        Thumbnails = new ThumbnailModel(() => new RenderThread(contexts, name + " thumbnails", _ => { }));
     }
+
+    protected ThumbnailModel Thumbnails { get; }
 
     protected StudioSettings Settings { get; }
 
@@ -54,9 +49,9 @@ internal abstract class RendererView : IShadedProvider, IDisposable
 
     public string Status => _status;
 
-    public bool Busy => !_failed && Document is not null && (_opening && !_ready || _pictures.Empty && _thread?.Pending > 0);
+    public bool Busy => !_failed && Document is not null && (_preparations.Running && _preparations.Loaded is null || _pictures.Empty && _thread?.Pending > 0);
 
-    public string Activity => _ready ? "Drawing with the game's renderer"
+    public string Activity => _preparations.Loaded is not null ? "Drawing with the game's renderer"
         : _status.StartsWith("Compiling", StringComparison.Ordinal) ? "Compiling the game's shaders for your GPU" : "Preparing the model for the game's renderer";
 
     public float Progress => -1f;
@@ -68,8 +63,11 @@ internal abstract class RendererView : IShadedProvider, IDisposable
     // Changes when a setting of the subclass's own changes the picture.
     protected virtual int LookVersion => 0;
 
-    // Reads what it needs of the document now and returns the job that opens the model on the render thread.
-    protected abstract Action Opening(ModelDocument document, string romfs);
+    // The names of the shapes to draw: the document's while the open model covers it, and until then those it last did.
+    protected string[] Shapes => _model.Shapes;
+
+    // Reads what it needs of the document now and returns the preparation, which runs on a worker and returns what loads the model.
+    protected abstract Func<CancellationToken, ModelLoads> Opening(ModelDocument document, string romfs);
 
     // Reads what the picture depends on now and returns the job that draws it into a texture on the render thread.
     protected abstract Action<uint> Picture(OrbitCamera camera, int width, int height, bool cheap);
@@ -77,33 +75,28 @@ internal abstract class RendererView : IShadedProvider, IDisposable
     // Lets go of the opened model and its preparer; runs on the render thread.
     protected abstract void Close();
 
+    // Lets go of the thumbnails' copy; runs on its thread.
+    protected abstract void CloseThumbnails();
+
     protected abstract void ForgetPreviews();
 
     protected abstract CataloguePictures NewCatalogue(ISharedContexts contexts);
 
-    protected void Report(string status) => _status = status;
+    // What a preparation says it is doing; once a model is up, the status stays as it is.
+    protected void Report(string status)
+    {
+        if (_preparations.Loaded is null) _status = status;
+    }
 
     // The names of the materials of the first model left out, as the document is now and its pose has them.
-    protected string[] HiddenNames()
-    {
-        if (Document is not { Models.Count: > 0 } document) return [];
-        ModelData model = document.Models[0];
-        HashSet<string> hidden = [.. _hidden.Where(i => (uint)i < (uint)model.Materials.Count).Select(i => model.Materials[i].Name)];
-        foreach (var (material, seen) in Posed?.Visibility ?? new Dictionary<string, bool>())
-            if (seen) hidden.Remove(material);
-            else hidden.Add(material);
-        return [.. hidden];
-    }
+    protected string[] HiddenNames() => _names.Hidden(Document, _model.State);
 
-    // The pose to draw in, by names, or null.
-    protected NamedPose? Posed => _pose is null || Document is not { } document ? null : _named ??= NamedPose.Of(document, _pose);
+    // The pose to draw in, by names, with the parameters changed since the model was prepared; null when there is neither.
+    protected NamedPose? Posed => _names.Posed(Document, _model.State);
 
-    public void Pose(PosedFrame? frame)
-    {
-        if (ReferenceEquals(frame, _pose)) return;
-        (_pose, _named) = (frame, null);
-        _version++;
-    }
+    public void Pose(PosedFrame? frame) => _names.Pose(frame);
+
+    public void Preview(ModelDocument? shown) => _names.Preview(shown);
 
     public void DocumentChanged(ModelDocument? document)
     {
@@ -114,14 +107,15 @@ internal abstract class RendererView : IShadedProvider, IDisposable
     // The model is prepared again the next time something is drawn.
     private void Reopen()
     {
-        _generation++;
         _thread?.Clear();
-        _ready = _failed = _opening = false;
+        _preparations.Forget();
+        Thumbnails.Forget();
+        _failed = false;
         _pictures.Reset();
-        _asked = default;
-        _coverage = null;
+        _model.Forget();
         _status = "";
-        (_pose, _named) = (null, null);
+        _names.Pose(null);
+        _names.Preview(null);
         ForgetPreviews();
     }
 
@@ -129,32 +123,26 @@ internal abstract class RendererView : IShadedProvider, IDisposable
     public void ReleaseCache()
     {
         Reopen();
-        _thread?.Run(Close, ReleaseLimit);
+        _thread?.Run(() =>
+        {
+            _preparations.Wait(ReleaseLimit);
+            Close();
+        }, ReleaseLimit);
+        Thumbnails.Release(CloseThumbnails, ReleaseLimit);
         _catalogue?.Release(ReleaseLimit);
     }
 
     public void DocumentEdited(ModelDocument document)
     {
         Document = document;
-        if (_coverage is { } coverage && !coverage.Covers(PreparedCoverage.Of(document)))
-        {
-            Reopen();
-            return;
-        }
-
-        _version++;
-        _named = null;
-        ForgetPreviews();
+        // A picture that failed is tried again now that the model has changed.
+        if (_failed) (_failed, _status) = (false, "");
+        _names.Preview(null);
     }
 
-    public void SetHiddenMaterials(IReadOnlyCollection<int> materials)
-    {
-        if (materials.Count == _hidden.Length && materials.All(_hidden.Contains)) return;
-        _hidden = [.. materials];
-        _version++;
-    }
+    public void SetHiddenMaterials(IReadOnlyCollection<int> materials) => _names.Hide(materials);
 
-    // True when everything needed to draw exists; otherwise the status says what is missing or being made.
+    // True when there is a model to draw; otherwise the status says what is missing or being made.
     protected bool Ready()
     {
         if (Document is null)
@@ -164,11 +152,28 @@ internal abstract class RendererView : IShadedProvider, IDisposable
         }
 
         if (_failed) return false;
-        if (!_ready && !_opening) Open(Document);
-        return _ready;
+        Follow(Document);
+        return _model.State is not null;
     }
 
-    private void Open(ModelDocument document)
+    // Takes up a model loaded since the last look, and prepares one when the document has gone beyond what the open model was prepared from.
+    private void Follow(ModelDocument document)
+    {
+        bool running = _preparations.Running;
+        if (_model.TakeUp(_preparations.Loaded))
+        {
+            _status = "";
+            _names.Forget();
+        }
+
+        if (_model.Covers(document, out bool pardons))
+        {
+            if (pardons) _status = "";
+        }
+        else if (!running && !Thumbnails.Loading && !_model.Refused(document)) Prepare(document);
+    }
+
+    private void Prepare(ModelDocument document)
     {
         if (GameFolders.For(document, Settings.RomfsPaths) is not { } romfs)
         {
@@ -182,17 +187,22 @@ internal abstract class RendererView : IShadedProvider, IDisposable
             return;
         }
 
-        _opening = true;
-        _status = "Preparing the model for the game's renderer";
-        _coverage = PreparedCoverage.Of(document);
-        Action open = Opening(document, romfs);
-        int generation = _generation;
-        Renderer.Post(() =>
+        bool first = _model.State is null;
+        _status = first ? "Preparing the model for the game's renderer" : "Updating the shaded view";
+        // The thread is made here, on the window's thread, before a worker has a load to post to it.
+        _ = Renderer;
+        PreparedState state = PreparedState.Of(document);
+        Func<CancellationToken, ModelLoads> prepare = Opening(document, romfs);
+        _preparations.Start(state, cancel =>
         {
-            open();
-            if (generation != _generation) return;
-            _ready = true;
-            _status = "";
+            ModelLoads loads = prepare(cancel);
+            Thumbnails.Offer(state, loads.Thumbnails);
+            return loads.View;
+        }, e =>
+        {
+            Console.Error.WriteLine(e);
+            _model.Refuse(document);
+            _status = $"Could not {(first ? "draw the model" : "update the shaded view")}: {e.Message}";
         });
     }
 
@@ -201,38 +211,24 @@ internal abstract class RendererView : IShadedProvider, IDisposable
         if (!Ready()) return null;
         width = Math.Max(width, 16);
         height = Math.Max(height, 16);
-        var key = (camera.View, camera.FovDegrees, width, height, _version, Settings.Supersampling, Settings.FieldHaze, LookVersion);
-        if (key != _asked || _pictures.Empty && Renderer.Pending == 0)
-        {
-            _asked = key;
-            _changedAt = _clock.ElapsedMilliseconds;
-            Post(camera, width, height, DrawsCheaplyWhileMoving);
-        }
-        else if (!_fine && !_pictures.Empty && _clock.ElapsedMilliseconds - _changedAt >= SettleMilliseconds && Renderer.Pending == 0)
-        {
-            Post(camera, width, height, cheap: false);
-        }
-
-        return _pictures.Latest();
-    }
-
-    // A cheap picture is half the size on each side.
-    private void Post(OrbitCamera camera, int width, int height, bool cheap)
-    {
-        OrbitCamera copy = camera.PerspectiveCopy();
-        int w = cheap ? Math.Max(16, width / 2) : width, h = cheap ? Math.Max(16, height / 2) : height, generation = _pictures.Generation;
-        Action<uint> draw = Picture(copy, w, h, cheap);
-        RenderThread thread = Renderer;
-        thread.Post(() =>
-        {
-            _pictures.Draw(thread.Gl, generation, copy, w, h, draw);
-            _fine = !cheap;
-        }, "render");
+        var key = new ViewportPictures.Key(camera.View, camera.FovDegrees, width, height, _names.Version, Settings.Supersampling, Settings.FieldHaze, LookVersion);
+        return _pictures.Next(Renderer, key, camera, DrawsCheaplyWhileMoving, Picture);
     }
 
     public abstract ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape);
 
     protected bool HasMaterial(int model, int material) => Document is { } document && model == 0 && document.Models.Count > 0 && (uint)material < (uint)document.Models[0].Materials.Count;
+
+    // The document pictures show, which is the opened one but while a value is previewed; for use once there is a document.
+    protected ModelDocument Shown => _names.Shown(Document)!;
+
+    // True when the thumbnails' copy holds this material; asking has the copy brought up to the viewport's model.
+    protected bool ThumbnailReady(string material)
+    {
+        if (!Ready()) return false;
+        Thumbnails.Follow(_preparations.Running ? null : _model.State);
+        return Thumbnails.Has(material);
+    }
 
     public ShadedFrame? CataloguePreview(CataloguePreviewRequest request) => (_catalogue ??= NewCatalogue(_contexts)).Get(request);
 
@@ -240,7 +236,9 @@ internal abstract class RendererView : IShadedProvider, IDisposable
 
     public void Dispose()
     {
+        _preparations.Forget();
         _thread?.Dispose();
+        Thumbnails.Dispose();
         _catalogue?.Dispose();
     }
 }

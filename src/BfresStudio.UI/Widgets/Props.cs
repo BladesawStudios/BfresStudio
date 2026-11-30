@@ -68,24 +68,26 @@ public static class Props
         if (shown != text && ImGui.IsItemHovered()) ImGui.SetTooltip(text);
     }
 
-    private static string _nameBuffer = "", _nameFor = "";
+    // What has been typed into the fields in use, by their ids.
+    private static readonly Dictionary<string, string> _typing = [];
 
     /// <summary>A name that can be typed over: returns the new name when Enter is pressed or the field is left after a change, else null. The field follows <paramref name="current"/> while it is not being edited, so undo shows.</summary>
     public static string? Editable(string label, string id, string current)
     {
         Row(label);
-        if (_nameFor != id)
-        {
-            _nameFor = id;
-            _nameBuffer = current;
-        }
+        return Field(id, current);
+    }
 
+    // The field of Editable without a label, at the cursor.
+    internal static string? Field(string id, string current)
+    {
+        string buffer = _typing.GetValueOrDefault(id, current);
         ImGui.SetNextItemWidth(-RightInset);
-        bool enter = ImGui.InputText("##" + id, ref _nameBuffer, 128, ImGuiInputTextFlags.EnterReturnsTrue);
+        bool enter = ImGui.InputText("##" + id, ref buffer, 128, ImGuiInputTextFlags.EnterReturnsTrue);
         bool left = ImGui.IsItemDeactivatedAfterEdit();
-        bool active = ImGui.IsItemActive();
-        string typed = _nameBuffer.Trim();
-        if (!active) _nameBuffer = current;
+        if (ImGui.IsItemActive()) _typing[id] = buffer;
+        else _typing.Remove(id);
+        string typed = buffer.Trim();
         return (enter || left) && typed.Length > 0 && typed != current ? typed : null;
     }
 
@@ -205,15 +207,16 @@ public static class Props
 
     private static void Fill() => ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - RightInset);
 
-    private static void Row(string label)
+    // A row's dim label, leaving the cursor where its control goes, a label column's width in.
+    internal static void Row(string label, float column = Theme.LabelWidth)
     {
         ImGui.AlignTextToFramePadding();
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);
-        string shown = Elide(label, Theme.LabelWidth - 12f);
+        string shown = Elide(label, column - 12f);
         ImGui.TextUnformatted(shown);
         ImGui.PopStyleColor();
         if (shown != label && ImGui.IsItemHovered()) ImGui.SetTooltip(label);
-        ImGui.SameLine(Theme.LabelWidth);
+        ImGui.SameLine(column);
     }
 
     /// <summary>The text cut from the right with dots until it fits the width; unchanged when it already does. Used wherever text shares a line with a control, so it can never run under it.</summary>

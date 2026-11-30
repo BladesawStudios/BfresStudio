@@ -7,7 +7,10 @@ using OwlRenderingSharp.Gpu;
 namespace BfresStudio.Shaded;
 
 /// <summary>OwlRenderingSharp on one render thread: the model it has open, its device and the preparer that makes models.</summary>
-/// <remarks>Used only by jobs of its thread. The preparer is a process of its own that stays up between models, and cancelling an opening ends it. The prepared models and compiled shaders are kept in the user's cache folder.</remarks>
+/// <remarks>
+/// Used by jobs of its thread, but for <see cref="Prepare"/>, which a worker may call while no job closes the session. The preparer is a process of its own that stays up between models, and cancelling a
+/// preparation ends it. The prepared models and compiled shaders are kept in the user's cache folder.
+/// </remarks>
 internal sealed class OwlSession(RenderThread thread)
 {
     private ModelPreparer? _preparer;
@@ -22,27 +25,30 @@ internal sealed class OwlSession(RenderThread thread)
 
     public ModelScene Scene => _scene ?? throw new InvalidOperationException("No model is open.");
 
-    // Prepares the model and loads it; a plain BFRES given as edited is prepared instead of the file, for a model with edits that are not saved.
-    public void Open(string romfs, string modelFile, IReadOnlyList<string> romfsPaths, byte[]? edited, Look look, Action<string> status, CancellationToken cancel = default)
+    public void Open(string romfs, string modelFile, IReadOnlyList<string> romfsPaths, byte[]? edited, Look look, Action<string> status, CancellationToken cancel = default) =>
+        Load(Prepare(romfs, modelFile, romfsPaths, edited, status, cancel), look, status, cancel);
+
+    // Has the preparer make a model; a plain BFRES given as edited is prepared instead of the file, for a model with edits that are not saved.
+    public (string Pack, string Shaders, string Name) Prepare(string romfs, string modelFile, IReadOnlyList<string> romfsPaths, byte[]? edited, Action<string> status, CancellationToken cancel = default)
     {
         _preparer ??= new ModelPreparer(ModelPreparer.ExecutableUnder(AppContext.BaseDirectory));
         string? editedFile = WriteEdited(edited);
-        (string Pack, string Shaders, string Name) prepared;
         try
         {
-            prepared = _preparer.Prepare(romfs, Cache, modelFile, string.Join('|', romfsPaths), editedFile ?? "", status, cancel);
+            return _preparer.Prepare(romfs, Cache, modelFile, string.Join('|', romfsPaths), editedFile ?? "", status, cancel);
         }
         finally
         {
             DeleteQuietly(editedFile);
         }
+    }
 
+    // Loads a prepared model in place of the one open, which stays if the new one cannot be.
+    public void Load((string Pack, string Shaders, string Name) prepared, Look look, Action<string> status, CancellationToken cancel = default)
+    {
         status("Loading the model");
-        _scene?.Dispose();
-        _scene = null;
         _device ??= new GpuDevice(thread.Gl);
         _device.ProgramCacheFolder = Path.Combine(Cache, "gpu");
-        _look = look;
         CollectingDiagnostics diagnostics = new();
         ModelScene scene = new(_device, diagnostics, prepared.Pack, prepared.Shaders, prepared.Name, look);
         try
@@ -56,7 +62,8 @@ internal sealed class OwlSession(RenderThread thread)
         }
 
         foreach (RenderDiagnostic problem in diagnostics.Snapshot().Where(d => d.Severity == DiagnosticSeverity.Error)) Console.Error.WriteLine(problem);
-        _scene = scene;
+        _scene?.Dispose();
+        (_scene, _look) = (scene, look);
     }
 
     public void Apply(Look look)

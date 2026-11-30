@@ -92,6 +92,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         SettingsStore.Load(_state.Settings, SettingsStore.DefaultPath);
         _shaded = new GameShadedView(_state.Settings, _state.ShadedLook, new SharedContexts(_window, _gl));
         _state.Shaded = _shaded;
+        _state.Shaders = new GameShaders(() => _state.Settings.RomfsPaths);
         _state.BrowseRomfsRequested += PickRomfs;
         _state.Settings.Changed += () =>
         {

@@ -16,6 +16,14 @@ public sealed record RenameShape(int Model, int Shape, string Name) : ModelEdit(
 
 public sealed record RenameMaterial(int Model, int Material, string Name) : ModelEdit("Rename Material");
 
+/// <summary>Gives a shader parameter, or a render info, of a material new values.</summary>
+/// <remarks><see cref="Setting"/> has the name, kind and number of values of the one it replaces.</remarks>
+public sealed record SetMaterialSetting(int Model, int Material, bool RenderInfo, MaterialSetting Setting) : ModelEdit(RenderInfo ? "Change Render Info" : "Change Parameter");
+
+/// <summary>Changes what chooses a material's shader: shader options, and the render infos that stand for options, together.</summary>
+/// <remarks>The changes are made as one, since the game may have a program only for all of them at once.</remarks>
+public sealed record SetShaderSettings(int Model, int Material, IReadOnlyList<SettingChange> Changes) : ModelEdit("Change Shader");
+
 public sealed record RenameBone(int Model, int Bone, string Name) : ModelEdit("Rename Bone");
 
 /// <summary>Several edits that undo and redo as one, applied in order.</summary>
