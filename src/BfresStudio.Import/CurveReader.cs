@@ -9,10 +9,13 @@ namespace BfresStudio.Import;
 /// <remarks>
 /// A cubic curve's file keys are the coefficients of each stretch between two keys, which become the value and slope the stretch leaves one with and arrives at the next with: the same curve exactly.
 /// Linear, baked and step curves of numbers, of whole numbers and of yes and no (read as 1 and 0) are read too, as are Switch 2's compressed curves: its cubic ones, its quaternion ones, and those that
-/// pack one value a key. A curve stored in any other way gives null.
+/// pack one value a key. A curve stored in any other way gives null. Switch 2 keeps the frames of some curves as whole steps from the first, of a length the curve's header gives.
 /// </remarks>
 internal static class CurveReader
 {
+    // Marks a curve whose frames are counted in steps.
+    private const ushort Stepped = 0x400;
+
     public static Curve? Values(AnimCurve curve)
     {
         if (curve.IsCompressed && curve.CompressedKeyData.Length > 0) return curve.CurveType == AnimCurveType.Cubic ? Compressed(curve) : Packed(curve);
@@ -65,7 +68,21 @@ internal static class CurveReader
 
     // A baked curve lists no frames: it has a key for every one from its first.
     private static float[] Frames(AnimCurve curve, int baked) =>
-        curve.Frames.Length > 0 || baked == 0 ? curve.Frames : [.. Enumerable.Range(0, baked).Select(i => curve.StartFrame + i)];
+        curve.Frames.Length > 0 || baked == 0 ? Times(curve) : [.. Enumerable.Range(0, baked).Select(i => curve.StartFrame + i)];
+
+    // The frame of each key. A count of steps is unsigned, in the byte or the two bytes a frame is stored in, and the header's word holds the length of a step as a float.
+    private static float[] Times(AnimCurve curve)
+    {
+        if ((curve.Flags & Stepped) == 0) return curve.Frames;
+        float step = BitConverter.UInt32BitsToSingle(curve.CompressedHeaderWord);
+        float Count(float stored) => curve.FrameType switch
+        {
+            AnimCurveFrameType.Byte => (byte)(int)stored,
+            AnimCurveFrameType.Decimal10x5 => (ushort)(int)MathF.Round(stored * 32f),
+            _ => stored,
+        };
+        return [.. curve.Frames.Select(f => curve.StartFrame + Count(f) * step)];
+    }
 
     private static CurveKey[] Cubic(AnimCurve curve, float[] frames)
     {
@@ -111,7 +128,7 @@ internal static class CurveReader
     // Yes and no are packed a bit a key from the lowest, and numbers a value a key: a float as it is, or a smaller unsigned number that the curve's scale and offset spread out.
     private static Curve? Packed(AnimCurve curve)
     {
-        float[] frames = curve.Frames;
+        float[] frames = Times(curve);
         byte[] data = curve.CompressedKeyData;
         int bits = curve.CurveType == AnimCurveType.StepBool ? 1 : curve.KeyType switch { AnimCurveKeyType.Single => 32, AnimCurveKeyType.Int16 => 16, _ => 8 };
         if (curve.CurveType is not (AnimCurveType.StepBool or AnimCurveType.StepInt or AnimCurveType.StepFloat or AnimCurveType.Linear)) return null;
@@ -131,5 +148,5 @@ internal static class CurveReader
     private static Curve Wrapped(AnimCurve curve, CurveShape shape, CurveKey[] keys) => new(shape, keys, (CurveWrap)curve.PreWrap, (CurveWrap)curve.PostWrap);
 
     private static CurveRecord Record(AnimCurve c) =>
-        new(c.Flags, c.AnimDataOffset, c.StartFrame, c.EndFrame, c.Scale, c.Offset, c.Delta, c.CompressedHeaderWord, c.Frames, c.Keys, c.IntKeys, [], c.CompressedKeyData);
+        new(c.Flags, c.AnimDataOffset, c.StartFrame, c.EndFrame, c.Scale, c.Offset, c.Delta, c.CompressedHeaderWord, Times(c), c.Keys, c.IntKeys, [], c.CompressedKeyData);
 }
