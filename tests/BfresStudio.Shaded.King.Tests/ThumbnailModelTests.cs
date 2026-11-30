@@ -9,7 +9,9 @@ public sealed class ThumbnailModelTests
     // The loads are kept to be run by the test, as the thumbnails' thread would run them.
     private readonly BlockingCollection<Action> _posted = [];
 
-    private ThumbnailModel New() => new(() => throw new InvalidOperationException("No thread is needed."), _posted.Add);
+    private readonly List<Exception> _failures = [];
+
+    private ThumbnailModel New() => new(() => throw new InvalidOperationException("No thread is needed."), _failures.Add, _posted.Add);
 
     private static ModelDocument Document(double rough)
     {
@@ -55,6 +57,19 @@ public sealed class ThumbnailModelTests
         Assert.Null(thumbnails.Changes(Document(1)));
         Assert.Equal("rough", Assert.Single(thumbnails.Changes(Document(2))!.Values).Param);
         Assert.Same(state, thumbnails.Stamp(Document(2), 0).Model);
+    }
+
+    [Fact]
+    public void ACopyThatCannotBeLoadedIsReported()
+    {
+        ThumbnailModel thumbnails = New();
+        PreparedState state = PreparedState.Of(Document(1));
+        InvalidOperationException broken = new("The shaders did not compile.");
+        thumbnails.Offer(state, _ => throw broken);
+        thumbnails.Follow(state);
+        RunPosted();
+        Assert.Same(broken, Assert.Single(_failures));
+        Assert.Null(thumbnails.Loaded);
     }
 
     [Fact]

@@ -23,6 +23,7 @@ internal abstract class RendererView : IShadedProvider, IDisposable
     private volatile string _status = "";
     private volatile bool _failed;
     private readonly PictureNames _names = new();
+    private readonly FailureReports _failures = new();
 
     protected RendererView(StudioSettings settings, ISharedContexts contexts, string name)
     {
@@ -31,7 +32,9 @@ internal abstract class RendererView : IShadedProvider, IDisposable
         _name = name;
         _pictures = new ViewportPictures(contexts);
         _preparations = new ModelPreparations(job => Renderer.Post(job));
-        Thumbnails = new ThumbnailModel(() => new RenderThread(contexts, name + " thumbnails", _ => { }));
+        // A thumbnail that fails leaves the viewport its picture.
+        Action<Exception> thumbnailFailed = e => _failures.Report(e, false);
+        Thumbnails = new ThumbnailModel(() => new RenderThread(contexts, name + " thumbnails", thumbnailFailed), thumbnailFailed);
     }
 
     protected ThumbnailModel Thumbnails { get; }
@@ -45,9 +48,12 @@ internal abstract class RendererView : IShadedProvider, IDisposable
     {
         _failed = true;
         _status = $"Could not draw the model: {e.Message}";
+        _failures.Report(e, true);
     });
 
     public string Status => _status;
+
+    public ShadedFailure? TakeFailure() => _failures.Take();
 
     public bool Busy => !_failed && Document is not null && (_preparations.Running && _preparations.Loaded is null || _pictures.Empty && _thread?.Pending > 0);
 
@@ -114,6 +120,7 @@ internal abstract class RendererView : IShadedProvider, IDisposable
         _pictures.Reset();
         _model.Forget();
         _status = "";
+        _failures.Forget();
         _names.Pose(null);
         _names.Preview(null);
         ForgetPreviews();
@@ -203,6 +210,7 @@ internal abstract class RendererView : IShadedProvider, IDisposable
             Console.Error.WriteLine(e);
             _model.Refuse(document);
             _status = $"Could not {(first ? "draw the model" : "update the shaded view")}: {e.Message}";
+            _failures.Report(e, first);
         });
     }
 

@@ -10,14 +10,16 @@ internal sealed class ThumbnailModel : IDisposable
     private sealed record Offered(PreparedState State, Action<CancellationToken> Load);
 
     private readonly Func<RenderThread> _start;
+    private readonly Action<Exception> _failed;
     private readonly ModelPreparations _loads;
     private volatile Offered? _offered;
     private RenderThread? _thread;
 
-    // The loads are posted to the render thread, unless another way to run them is given.
-    public ThumbnailModel(Func<RenderThread> start, Action<Action>? post = null)
+    // A copy that cannot be loaded is passed to failed. The loads are posted to the render thread, unless another way to run them is given.
+    public ThumbnailModel(Func<RenderThread> start, Action<Exception> failed, Action<Action>? post = null)
     {
         _start = start;
+        _failed = failed;
         _loads = new ModelPreparations(post ?? (job => Renderer.Post(job)));
     }
 
@@ -36,7 +38,11 @@ internal sealed class ThumbnailModel : IDisposable
     {
         if (_offered is not { } offered || !ReferenceEquals(offered.State, shown)) return;
         _offered = null;
-        _loads.Start(offered.State, cancel => () => offered.Load(cancel), e => Console.Error.WriteLine(e));
+        _loads.Start(offered.State, cancel => () => offered.Load(cancel), e =>
+        {
+            Console.Error.WriteLine(e);
+            _failed(e);
+        });
     }
 
     public bool Has(string material) => Loaded?.Has(material) == true;

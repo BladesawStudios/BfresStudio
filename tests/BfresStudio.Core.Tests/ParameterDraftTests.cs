@@ -130,6 +130,8 @@ public sealed class ParameterDraftTests
 
         public float Progress => -1f;
 
+        public ShadedFailure? TakeFailure() => null;
+
         public void ReleaseCache() { }
 
         public ShadedFrame? Render(OrbitCamera camera, int width, int height) => null;
