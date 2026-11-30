@@ -30,6 +30,8 @@ internal abstract class RendererView : IShadedProvider, IDisposable
     private (Matrix4x4 View, float Fov, int Width, int Height, int Version, bool Supersampling, bool Haze, int Look) _asked;
     private long _changedAt;
     private int[] _hidden = [];
+    private PosedFrame? _pose;
+    private NamedPose? _named;
 
     protected RendererView(StudioSettings settings, ISharedContexts contexts, string name)
     {
@@ -81,12 +83,26 @@ internal abstract class RendererView : IShadedProvider, IDisposable
 
     protected void Report(string status) => _status = status;
 
-    // The names of the hidden materials of the first model as the document is now.
+    // The names of the materials of the first model left out, as the document is now and its pose has them.
     protected string[] HiddenNames()
     {
         if (Document is not { Models.Count: > 0 } document) return [];
         ModelData model = document.Models[0];
-        return [.. _hidden.Where(i => (uint)i < (uint)model.Materials.Count).Select(i => model.Materials[i].Name)];
+        HashSet<string> hidden = [.. _hidden.Where(i => (uint)i < (uint)model.Materials.Count).Select(i => model.Materials[i].Name)];
+        foreach (var (material, seen) in Posed?.Visibility ?? new Dictionary<string, bool>())
+            if (seen) hidden.Remove(material);
+            else hidden.Add(material);
+        return [.. hidden];
+    }
+
+    // The pose to draw in, by names, or null.
+    protected NamedPose? Posed => _pose is null || Document is not { } document ? null : _named ??= NamedPose.Of(document, _pose);
+
+    public void Pose(PosedFrame? frame)
+    {
+        if (ReferenceEquals(frame, _pose)) return;
+        (_pose, _named) = (frame, null);
+        _version++;
     }
 
     public void DocumentChanged(ModelDocument? document)
@@ -105,6 +121,7 @@ internal abstract class RendererView : IShadedProvider, IDisposable
         _asked = default;
         _coverage = null;
         _status = "";
+        (_pose, _named) = (null, null);
         ForgetPreviews();
     }
 
@@ -126,6 +143,7 @@ internal abstract class RendererView : IShadedProvider, IDisposable
         }
 
         _version++;
+        _named = null;
         ForgetPreviews();
     }
 

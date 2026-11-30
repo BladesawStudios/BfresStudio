@@ -7,8 +7,7 @@ namespace BfresStudio.UI;
 /// <summary>The central area: a header, the rendered scene and the navigation gizmo.</summary>
 /// <remarks>
 /// The scene is rendered each frame at the size of the area's body and drawn as an image with the area's rounded bottom corners. One invisible button covers the image, so a drag that
-/// starts on it keeps moving the camera when the pointer leaves it. The gizmo has priority over the image for the mouse. While a clip is loaded the scene, and what a click picks, are in its pose,
-/// except in the Decompiled view, which draws the bind pose.
+/// starts on it keeps moving the camera when the pointer leaves it. The gizmo has priority over the image for the mouse. While a clip is loaded the scene, and what a click picks, are in its pose.
 /// </remarks>
 public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
 {
@@ -23,8 +22,9 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
 
         Vector2 origin = ImGui.GetWindowPos() + new Vector2(0, Theme.HeaderHeight + 1f);
         Vector2 size = new(rect.Width, rect.Height - Theme.HeaderHeight - 1f);
-        _pose = state.Viewport.Mode == RenderMode.Shaded ? null : state.Animations.Pose(state.Document);
+        _pose = state.Animations.Pose(state.Document);
         renderer.Pose(_pose);
+        state.Shaded?.Pose(_pose);
         uint texture = renderer.Render(state.Camera, state.Viewport, state.SelectedShapes, state.HiddenMaterials, state.SelectedBone, state.Shaded, (int)size.X, (int)size.Y, state.ViewHiddenShapes, state.Game);
 
         ImDrawListPtr draw = ImGui.GetWindowDrawList();

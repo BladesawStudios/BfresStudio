@@ -61,6 +61,8 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
 
     public void SetHiddenMaterials(IReadOnlyCollection<int> materials) => _active.SetHiddenMaterials(materials);
 
+    public void Pose(PosedFrame? frame) => _active.Pose(frame);
+
     public ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape) => _active.MaterialPreview(model, material, shape);
 
     // Each game's own renderer draws the pictures of its materials, on a thread apart from the viewport's.

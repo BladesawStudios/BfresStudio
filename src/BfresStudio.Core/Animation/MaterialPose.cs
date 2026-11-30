@@ -5,12 +5,12 @@ namespace BfresStudio;
 /// <summary>What a material clip makes of a document's materials at a moment.</summary>
 /// <remarks>
 /// A curve drives a number of a parameter the material holds: of a texture matrix the mode, scale, turn or shift at its byte, and of any other the component at its byte. A pattern puts another texture on
-/// a sampler where there is a picture of it. A material is given as a new <see cref="MaterialData"/>, the document's own staying as it is.
+/// a sampler where there is a picture of it. A material is given as a new <see cref="MaterialData"/>, the document's own staying as it is, along with the word each curve gives.
 /// </remarks>
 internal static class MaterialPose
 {
     // Lays the clip over the materials gathered so far, adding those it is the first to change.
-    public static void Gather(ModelDocument document, MaterialClip clip, float frame, Dictionary<MaterialSelection, MaterialData> into)
+    public static void Gather(ModelDocument document, MaterialClip clip, float frame, Dictionary<MaterialSelection, MaterialData> into, List<ParamWrite> writes)
     {
         bool AtHand(string texture) => clip.Images.Any(i => i.Name == texture) || document.Images?.Any(i => i.Name == texture) == true;
 
@@ -23,11 +23,15 @@ internal static class MaterialPose
                 MaterialSelection at = new(m, i);
                 MaterialData material = into.GetValueOrDefault(at) ?? document.Models[m].Materials[i];
                 if (track.Params.Count > 0) material = Params(material, track.Params, frame);
+                writes.AddRange(track.Params.SelectMany(p => p.Curves.Select(c => new ParamWrite(at, p.Param, c.Offset, Word(c, frame)))));
                 if (track.Patterns.Count > 0) material = Patterns(material, track.Patterns, clip.Textures, AtHand, frame);
                 if (track.Visibility is { } visibility) material = material with { Visible = visibility.IsOn(frame) };
                 into[at] = material;
             }
     }
+
+    private static uint Word(ParamCurve curve, float frame) =>
+        curve.Integer ? unchecked((uint)(int)curve.Curve.At(frame)) : BitConverter.SingleToUInt32Bits(curve.Curve.At(frame));
 
     private static MaterialData Params(MaterialData material, IReadOnlyList<ParamTrack> tracks, float frame)
     {

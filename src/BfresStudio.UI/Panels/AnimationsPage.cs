@@ -71,7 +71,6 @@ public sealed class AnimationsPage(StudioState state)
         using Section section = Section.Begin("Playing");
         if (!section.Open) return;
         _playing.Draw(document);
-        if (state.Viewport.Mode == RenderMode.Shaded) GeneralPage.Dim("The Decompiled view does not play animations.");
         if (state.Animations.Playback.Layers.Count > 0 && ImGui.Button("Stop All")) state.Animations.Close();
     }
 }

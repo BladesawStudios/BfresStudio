@@ -6,11 +6,15 @@ namespace BfresStudio;
 /// <remarks>Both are in the skeleton's order and in model space.</remarks>
 public sealed record PosedModel(Matrix4x4[] Bones, Matrix4x4[] Skin);
 
+/// <summary>One word a clip's curve gives a material's parameter at a moment.</summary>
+/// <remarks><see cref="Offset"/> is the byte of the parameter as the file stores it, and a texture matrix is stored as its mode, scale, turn and shift.</remarks>
+public sealed record ParamWrite(MaterialSelection Material, string Param, int Offset, uint Bits);
+
 /// <summary>What a document looks like at one moment of its animations: everything the views are told to draw differently from the file.</summary>
 /// <remarks>
 /// A model with no pose, null, stands as it is in the file. <see cref="Materials"/> holds the materials that are changed, each whole, and <see cref="Unseen"/> the shapes put out of sight by the bones
-/// they hang from. <see cref="Images"/> are the pictures the clips bring besides the document's own. Clips are laid over one another in the order given, a later one having its way where two drive the
-/// same thing.
+/// they hang from. <see cref="Writes"/> are the numbers the curves give, whether or not <see cref="MaterialData"/> lists their parameters. <see cref="Images"/> are the pictures the clips bring besides the
+/// document's own. Clips are laid over one another in the order given, a later one having its way where two drive the same thing.
 /// </remarks>
 public sealed record PosedFrame(IReadOnlyList<PosedModel?> Models)
 {
@@ -19,6 +23,8 @@ public sealed record PosedFrame(IReadOnlyList<PosedModel?> Models)
     public IReadOnlySet<ShapeSelection> Unseen { get; init; } = new HashSet<ShapeSelection>();
 
     public IReadOnlyList<TextureImage> Images { get; init; } = [];
+
+    public IReadOnlyList<ParamWrite> Writes { get; init; } = [];
 
     // The materials not drawn in this pose, given those the file itself hides.
     public IReadOnlySet<MaterialSelection> HiddenMaterials(IReadOnlySet<MaterialSelection> resting)
@@ -42,6 +48,7 @@ public sealed record PosedFrame(IReadOnlyList<PosedModel?> Models)
     {
         PosedModel?[] models = new PosedModel?[document.Models.Count];
         Dictionary<MaterialSelection, MaterialData> materials = [];
+        List<ParamWrite> writes = [];
         Dictionary<string, bool> bones = new(StringComparer.Ordinal);
         foreach (var (clip, frame) in layers)
             switch (clip)
@@ -50,7 +57,7 @@ public sealed record PosedFrame(IReadOnlyList<PosedModel?> Models)
                     for (int i = 0; i < models.Length; i++) models[i] = Pose(document.Models[i], skeletal, frame) ?? models[i];
                     break;
                 case MaterialClip material:
-                    MaterialPose.Gather(document, material, frame, materials);
+                    MaterialPose.Gather(document, material, frame, materials, writes);
                     break;
                 case VisibilityClip visibility:
                     foreach (BoneVisibilityTrack track in visibility.Tracks) bones[track.Bone] = track.Visible.IsOn(frame);
@@ -63,6 +70,7 @@ public sealed record PosedFrame(IReadOnlyList<PosedModel?> Models)
         {
             Materials = materials,
             Unseen = Unhung(document, bones),
+            Writes = writes,
             Images = [.. layers.Select(l => l.Clip).OfType<MaterialClip>().SelectMany(c => c.Images).Distinct()],
         };
     }

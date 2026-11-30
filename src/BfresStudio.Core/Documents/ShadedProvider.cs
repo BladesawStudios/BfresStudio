@@ -60,6 +60,9 @@ public interface IShadedProvider
     /// <summary>Sets which materials of the first model (by their position in the document now) <see cref="Render"/> leaves out; the next picture is drawn without their shapes.</summary>
     void SetHiddenMaterials(IReadOnlyCollection<int> materials);
 
+    /// <summary>Draws the open model in this pose from the next picture on, or as the file has it for null; material thumbnails and catalogue pictures stay unposed.</summary>
+    void Pose(PosedFrame? frame);
+
     /// <summary>A snapshot of one material drawn with the game's shaders on a sphere or on the shapes of the file that use it, from a fixed angle and framed to fill the picture, or null while the model or the shaders are not ready.</summary>
     /// <remarks>
     /// Each material is drawn once and the picture is kept, so asking every frame costs nothing; it is drawn again only after the lighting settings change and settle. It starts the same

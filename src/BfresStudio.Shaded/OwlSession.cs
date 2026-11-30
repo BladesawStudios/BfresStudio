@@ -18,7 +18,7 @@ internal sealed class OwlSession(RenderThread thread)
     // Whether the model preparer is beside the studio.
     public static bool Available => File.Exists(ModelPreparer.ExecutableUnder(AppContext.BaseDirectory));
 
-    public static string Cache => BfShaderSharp.RenderCache.Folder("owl");
+    public static string Cache => BfShaderSharp.RenderCache.Folder("owl", 2);
 
     public ModelScene Scene => _scene ?? throw new InvalidOperationException("No model is open.");
 
