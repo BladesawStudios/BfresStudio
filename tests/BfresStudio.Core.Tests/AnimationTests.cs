@@ -22,6 +22,22 @@ public sealed class AnimationTests
 
     private static void Near(Vector3 expected, Vector3 actual) => Assert.True(Vector3.Distance(expected, actual) < 1e-4f, $"expected {expected}, got {actual}");
 
+    [Fact]
+    public void ClipsAnEditTakesFromTheOpenFileStopAndOthersPlayOn()
+    {
+        SkeletalClip own = Quarter(), listed = Quarter("other");
+        VisibilityClip shown = new("shown", 1, false, []);
+        ModelDocument with = Document() with { Animations = [own, shown] }, without = with with { Animations = [shown] };
+        AnimationState state = new();
+        state.Playback.Play(listed);
+        state.Playback.Play(shown, add: true);
+        state.Follow(with, without);
+        Assert.Equal(2, state.Playback.Layers.Count);
+        state.Playback.Play(own);
+        state.Follow(with, without);
+        Assert.Same(shown, Assert.Single(state.Playback.Layers).Clip);
+    }
+
     [Theory]
     [InlineData(CurveShape.Step, 2f)]
     [InlineData(CurveShape.Linear, 3f)]

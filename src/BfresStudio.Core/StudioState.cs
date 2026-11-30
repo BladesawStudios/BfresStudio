@@ -148,6 +148,7 @@ public sealed class StudioState
             _selectedShapes.Clear();
         }
 
+        Animations.Follow(previous, next);
         Shaded?.DocumentEdited(next);
         RefreshHidden();
         Message = null;

@@ -2,6 +2,10 @@ using System.Numerics;
 
 namespace BfresStudio;
 
+/// <summary>One bone's own scale, turn and place within its parent.</summary>
+/// <remarks><see cref="Compensate"/> is the bone's segment scale compensation.</remarks>
+public readonly record struct BonePose(Vector3 Scale, BoneRotation Rotation, Vector3 Position, bool Compensate);
+
 /// <summary>Where a skeleton's bones are at a frame of a clip.</summary>
 /// <remarks>
 /// A bone the clip has a track for takes the track's base values, or its own where the track gives none (its rotation turned into the track's form), and then the curves' values at the frame. Every other
@@ -18,14 +22,17 @@ public static class SkeletonSampler
         for (int i = 0; i < locals.Length; i++)
         {
             BoneData bone = model.Skeleton[i];
-            locals[i] = tracks.TryGetValue(bone.Name, out BoneTrack? track) ? Sample(bone, track, frame) : BoneLocal.Of(bone);
+            BonePose pose = Pose(bone, tracks.GetValueOrDefault(bone.Name), frame);
+            locals[i] = new BoneLocal(bone.Parent, pose.Scale, pose.Rotation.Matrix, pose.Position, pose.Compensate);
         }
 
         return BoneMath.World(locals, model.Scaling);
     }
 
-    private static BoneLocal Sample(BoneData bone, BoneTrack track, float frame)
+    // A bone's own transform at a frame: the bind pose's without a track.
+    public static BonePose Pose(BoneData bone, BoneTrack? track, float frame)
     {
+        if (track is null) return new BonePose(bone.Scale, bone.Rotation, bone.Position, bone.Compensate);
         Vector3 scale = track.Scale ?? bone.Scale, position = track.Position ?? bone.Position;
         Vector4 rotation = track.Rotation ?? bone.Rotation.As(track.Quaternion).Value;
         foreach (ChannelCurve channel in track.Channels)
@@ -47,6 +54,6 @@ public static class SkeletonSampler
         }
 
         BoneRotation turned = track.Turn is { } turn ? BoneRotation.Of(turn.At(frame)) : new BoneRotation(rotation, track.Quaternion);
-        return new BoneLocal(bone.Parent, scale, turned.Matrix, position, track.Compensate);
+        return new BonePose(scale, turned, position, track.Compensate);
     }
 }

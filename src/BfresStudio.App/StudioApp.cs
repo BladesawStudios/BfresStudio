@@ -30,6 +30,8 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     private GameShadedView _shaded = null!;
     private ModelOpener _opener = null!;
     private AnimationLoader _animations = null!;
+    private ModFolder _mods = null!;
+    private BackgroundJob _exchange = null!;
 
     public void Run()
     {
@@ -47,7 +49,10 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _window.Render += Render;
         _window.FileDrop += paths =>
         {
-            if (paths.Length > 0) _opener.Start(paths[0]);
+            if (paths.Length == 0) return;
+            // A glTF file brings animations to the open model; anything else is a file to open.
+            if (Path.GetExtension(paths[0]).ToLowerInvariant() is ".glb" or ".gltf") _state.Animations.Exchange.RequestImport(paths[0]);
+            else _opener.Start(paths[0]);
         };
         // The system's close (Alt+F4, the taskbar) is refused here, and Quit ends the process once there is nothing left to ask.
         _window.Closing += () =>
@@ -110,9 +115,21 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.DocumentChanged += new AnimationListReader(_state).Follow;
         _state.Animations.ClipRequested += _animations.Play;
         _state.Animations.OpenFileRequested += PickAnimations;
+        ExchangeAnimations();
         if (startupMode is { } mode) _state.Viewport.Mode = mode;
         if (startupFile is not null) _opener.Start(startupFile);
         _window.IsVisible = true;
+    }
+
+    private void ExchangeAnimations()
+    {
+        _mods = new ModFolder(_state);
+        _exchange = new BackgroundJob(_state);
+        AnimationImporting importing = new(_state, _exchange, _animations, _mods);
+        _state.Animations.Exchange.ExportRequested += new AnimationExporting(_state, _exchange).Export;
+        _state.Animations.Exchange.ImportRequested += importing.Read;
+        _state.Animations.Exchange.ImportAccepted += importing.Place;
+        _state.DocumentChanged += _state.Animations.Exchange.Close;
     }
 
     // The dialog blocks until it closes; the frame loop resumes afterwards.
@@ -284,20 +301,14 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     private void SaveToMod(ModelDocument document)
     {
         string romfs = GameFolders.Find(document.Path)!;
-        DialogResult folder = Dialog.FolderPicker(_modFolder ?? Path.GetDirectoryName(romfs));
-        bool inGame = folder.IsOk && GameFolders.IsVanilla(Path.Combine(folder.Path, "x"));
-        if (!folder.IsOk || inGame)
+        if (_mods.Pick(romfs) is not { } folder)
         {
-            if (inGame) _state.Message = "That folder is inside a game dump, which is never written. Pick or make a mod folder.";
             _state.Saved(false);
             return;
         }
 
-        _modFolder = folder.Path;
-        Save(Path.Combine(folder.Path, Path.GetRelativePath(romfs, document.Path)), folder.Path);
+        Save(Path.Combine(folder, Path.GetRelativePath(romfs, document.Path)), folder);
     }
-
-    private string? _modFolder;
 
     private void Save(string? target, string? modRoot = null)
     {
@@ -370,6 +381,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     {
         _opener.Advance();
         _animations.Advance();
+        _exchange.Advance();
         // A frame held up, by a dialog for one, moves the playing clip no further than a slow frame would.
         _state.Animations.Playback.Advance(Math.Min((float)delta, 0.1f));
         _imgui.Update((float)delta);

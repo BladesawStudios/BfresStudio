@@ -14,6 +14,7 @@ internal sealed class ClipList(StudioState state)
     private readonly HashSet<string> _toggled = new(StringComparer.OrdinalIgnoreCase);
     private (ModelDocument Document, int Version, string Search, ClipScope Scope, ClipKind? Kind)? _foundFor;
     private IReadOnlyList<FoundAnimations> _found = [];
+    private IReadOnlyDictionary<string, string> _labels = new Dictionary<string, string>();
     // A file's own row has no clip, which is -1.
     private readonly List<(FoundAnimations File, int Clip)> _rows = [];
 
@@ -28,6 +29,7 @@ internal sealed class ClipList(StudioState state)
             _foundFor = wanted;
             Game = GameAnimations.For(state.Animations.Actors, document);
             _found = AnimationSearch.Find(state.Animations.Listed(document), document, search, scope, Game, state.Animations.Opened, kind);
+            _labels = FileLabels.For(_found.Select(f => f.Entry.Path));
             Rows(search);
         }
 
@@ -40,20 +42,13 @@ internal sealed class ClipList(StudioState state)
             _ => "No clips are listed.",
         });
         float row = Theme.RowHeight, width = ImGui.GetContentRegionAvail().X;
-        int first = Math.Max(0, (int)(ImGui.GetScrollY() / row)), last = Math.Min(_rows.Count, first + (int)(size.Y / row) + 2);
         bool changed = false;
-        for (int i = first; i < last; i++)
+        VirtualRows.Draw(_rows.Count, row, size.Y, i =>
         {
-            ImGui.SetCursorPos(new Vector2(0, i * row));
-            ImGui.PushID(i);
             var (file, clip) = _rows[i];
             if (clip < 0) changed |= FileRow(file, search, new Vector2(width, row));
             else ClipRow(file, clip, new Vector2(width, row));
-            ImGui.PopID();
-        }
-
-        ImGui.SetCursorPos(new Vector2(0, _rows.Count * row));
-        ImGui.Dummy(Vector2.Zero);
+        });
         ImGui.EndChild();
         ImGui.PopStyleColor();
         if (changed) Rows(search);
@@ -81,7 +76,7 @@ internal sealed class ClipList(StudioState state)
         if (ImGui.IsItemHovered()) draw.AddRectFilled(min, min + size, ImGui.GetColorU32(Theme.FieldHover), Theme.ListRounding);
         if (ImGui.IsItemHovered()) Tooltip.Show(file.Entry.Path);
         Icons.Disclosure(draw, min + new Vector2(11f, size.Y / 2f), Open(file, search, _toggled.Contains(file.Entry.Path)), ImGui.GetColorU32(Theme.TextDim));
-        Row(draw, min, size, 22f, (Path.GetFileName(file.Entry.Path), Theme.TextBright), "", (file.Clips.Count.ToString(), Theme.TextDim));
+        Row(draw, min, size, 22f, (_labels[file.Entry.Path], Theme.TextBright), "", (file.Clips.Count.ToString(), Theme.TextDim));
         return clicked;
     }
 

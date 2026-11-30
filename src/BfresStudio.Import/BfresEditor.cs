@@ -6,7 +6,7 @@ namespace BfresStudio.Import;
 /// <summary>Applies edits to the <see cref="ResFile"/> a document was read from, with undo and redo, and writes it back.</summary>
 /// <remarks>
 /// <para>
-/// The file is edited in place, so everything the studio does not read (animations, user data, render states, parameters) is written back as it was. Each edit changes the file, and keeps the document
+/// The file is edited in place, so everything the studio does not read (user data, render states, parameters) is written back as it was. Each edit changes the file, and keeps the document
 /// before and after it plus the two steps that take the file back and forward, so undo and redo never look at the document to work out what to do. A name that is renamed loses the hash the file stored it
 /// as and is written as text; undo puts the entry back with its hash.
 /// </para>
@@ -85,6 +85,7 @@ public sealed partial class BfresEditor(ResFile file, Func<string, byte[]?>? rea
         SetMaterialTexture e => SetTexture(doc, e),
         SetShapeMaterial e => SetShapeMaterialOf(doc, e),
         Batch e => Several(doc, e),
+        ImportAnimations e => ImportAnimationsInto(doc, e),
         _ => throw new InvalidOperationException("That edit is not supported."),
     };
 

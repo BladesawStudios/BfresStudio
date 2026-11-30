@@ -58,6 +58,9 @@ public sealed record ReplaceSkeleton(int Model, IReadOnlyList<NewBone> Bones) : 
 /// <summary>Removes a bone that has no child bones, is not skinned to and carries no shape.</summary>
 public sealed record DeleteBone(int Model, int Bone) : ModelEdit("Delete Bone");
 
+/// <summary>Puts clips into the file as its animations: each takes the place of the one of its name and family, or joins the others. They were made for the model given.</summary>
+public sealed record ImportAnimations(int Model, IReadOnlyList<AnimationClip> Clips) : ModelEdit(Clips.Count == 1 ? "Import Animation" : "Import Animations");
+
 /// <summary>Applies <see cref="ModelEdit"/>s to the file behind a <see cref="ModelDocument"/> and writes it back.</summary>
 /// <remarks>
 /// A document is immutable, so each edit returns the document that shows it, and undo and redo return the ones before and after. An edit that cannot be made (an empty or taken name, an index that is not

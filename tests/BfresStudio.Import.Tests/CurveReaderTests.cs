@@ -54,6 +54,15 @@ public sealed class CurveReaderTests
     }
 
     [Fact]
+    public void FramesCountedInStepsRunFromTheFirstByTheHeadersLength()
+    {
+        AnimCurve curve = Curve(AnimCurveType.StepBool, AnimCurveKeyType.Single, 0, 148);
+        (curve.Flags, curve.FrameType, curve.StartFrame, curve.CompressedHeaderWord) = ((ushort)(curve.Flags | 0x400), AnimCurveFrameType.Byte, 4, BitConverter.SingleToUInt32Bits(2f));
+        curve.BoolKeys = [true, false];
+        Assert.Equal([4f, 300f], CurveReader.Values(curve)!.Keys.Select(k => k.Frame));
+    }
+
+    [Fact]
     public void APackedCurveThatIsTooShortIsNotRead()
     {
         AnimCurve curve = Curve(AnimCurveType.Linear, AnimCurveKeyType.SByte, 0, 1, 2);

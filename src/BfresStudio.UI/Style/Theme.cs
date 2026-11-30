@@ -20,6 +20,11 @@ public static class Theme
     public const float AreaRounding = 7f, WidgetRounding = 4f, ListRounding = 1f, GapSize = 3f;
     public const float HeaderHeight = 30f, StatusHeight = 24f, TopBarHeight = 30f, RowHeight = 22f, LabelWidth = 118f;
 
+    // The windows that ask something: their sizes (a height of 0 fits the content), the room under a list for what follows it, and their buttons.
+    public static readonly Vector2 DialogPadding = new(16, 14), ExportDialog = new(620, 640), ImportDialog = new(880, 520);
+    public static readonly Vector2 DialogButton = new(110, 0), DialogWideButton = new(210, 0);
+    public const float DialogFooter = 76f;
+
     public static Vector4 Hex(int rgb, float alpha = 1f) => new(((rgb >> 16) & 0xff) / 255f, ((rgb >> 8) & 0xff) / 255f, (rgb & 0xff) / 255f, alpha);
 
     public static void Apply()
