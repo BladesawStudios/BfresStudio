@@ -6,7 +6,7 @@ namespace BfresStudio.Import;
 
 /// <summary>Finds the textures a model names but does not carry, where the game would: the model's own texture files, its mod and the game's folders.</summary>
 /// <remarks>
-/// A Breath of the Wild model keeps its own textures as BNTX files inside its Tex.sbfres, Tex1.sbfres and so on beside it in the Model folder. A mod's textures come before the game's: the mod root the
+/// A Breath of the Wild model keeps its own textures as BNTX files inside its Tex.sbfres, Tex1.sbfres and so on, and a numbered model also in those of its name without the number. A mod's textures come before the game's: the mod root the
 /// model's file is in is looked in first, so each mod sees its own version of a texture. The game's own are in its Tex folder, and in TexToGo, where Tears of the Kingdom keeps the textures models share.
 /// </remarks>
 internal sealed class TextureSources : IDisposable
@@ -24,7 +24,7 @@ internal sealed class TextureSources : IDisposable
         (_romfs, _folders, _mod) = (romfs, folders, GameFolders.ModRoot(model));
         _files = new RomfsFiles(romfs);
         _unify = new Lazy<UnifyTex>(() => UnifyTex.Load(_files));
-        _own = new Lazy<Dictionary<string, byte[]>>(() => OwnTextures(romfs, RomfsFiles.StemOf(model)));
+        _own = new Lazy<Dictionary<string, byte[]>>(() => OwnTextures(_files, RomfsFiles.StemOf(model)));
         _names = new Lazy<IReadOnlyDictionary<ulong, string>?>(() => _files.ExternalNames());
     }
 
@@ -51,14 +51,14 @@ internal sealed class TextureSources : IDisposable
         new[] { ("TexToGo", ".txtg"), ("TexToGo", ".bntx.zs"), ("TexToGo", ".bntx"), ("Tex", ".bntx.zs"), ("Tex", ".bntx") }.Select(f => Path.Combine(mod, f.Item1, name + f.Item2)).FirstOrDefault(File.Exists);
 
     // The BNTX files of a model's Tex files by the name of each texture in them, each file once under every name it holds.
-    private static Dictionary<string, byte[]> OwnTextures(string romfs, string stem)
+    private static Dictionary<string, byte[]> OwnTextures(RomfsFiles files, string stem)
     {
         Dictionary<string, byte[]> byName = new(StringComparer.Ordinal);
-        foreach (string texFile in Directory.Exists(Path.Combine(romfs, "Model")) ? Directory.EnumerateFiles(Path.Combine(romfs, "Model"), stem + ".Tex*.sbfres").Order(StringComparer.Ordinal) : Enumerable.Empty<string>())
+        foreach (string texFile in files.ModelTextureFiles(stem))
         {
             try
             {
-                foreach (var external in BfresFile.Read(ModelFiles.ReadModel(romfs, Path.GetRelativePath(romfs, texFile), null)).ExternalFiles.Where(e => BntxFile.IsBntx(e.Value.Data.Span)))
+                foreach (var external in BfresFile.Read(files.Read(texFile)).ExternalFiles.Where(e => BntxFile.IsBntx(e.Value.Data.Span)))
                 {
                     byte[] data = external.Value.Data.ToArray();
                     foreach (BntxTexture texture in BntxFile.Load(data).Textures) byName.TryAdd(texture.Name, data);
