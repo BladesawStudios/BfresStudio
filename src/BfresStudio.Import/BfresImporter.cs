@@ -107,8 +107,8 @@ public static class BfresImporter
         var positions = new float[count * 3];
         var normals = new float[count * 3];
         var uvs = new float[count * 2];
-        Attribute? second = Find(buffer, "_u1"), tangentAttr = Find(buffer, "_t0");
-        float[]? uvs1 = second is null ? null : new float[count * 2];
+        Attribute? tangentAttr = Find(buffer, "_t0");
+        List<VertexChannel> channels = ChannelStreams.Read(buffer, count);
         float[]? tangents = tangentAttr is null ? null : new float[count * 3];
         Attribute? position = Find(buffer, "_p0"), normal = Find(buffer, "_n0"), uv = Find(buffer, "_u0"), index = Find(buffer, "_i0");
         Span<uint> words = stackalloc uint[4];
@@ -118,7 +118,6 @@ public static class BfresImporter
             if (position is { } p) { p.Read(v, words); Store(positions, v, 3, words); }
             if (normal is { } n) { n.Read(v, words); Store(normals, v, 3, words); }
             if (uv is { } u) { u.Read(v, words); Store(uvs, v, 2, words); }
-            if (second is { } u1) { u1.Read(v, words); Store(uvs1!, v, 2, words); }
             if (tangentAttr is { } t) { t.Read(v, words); Store(tangents!, v, 3, words); }
             if (shape.VertexSkinCount > 1) continue;
             Matrix4x4 matrix = own;
@@ -150,7 +149,7 @@ public static class BfresImporter
 
         uint[] indices = full is null ? [] : Indices(full, count);
         (Vector3 min, Vector3 max) = Bounds(positions, indices);
-        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount, uvs1, tangents, shape.BoneIndex < model.Skeleton.Bones.Count ? shape.BoneIndex : -1, Levels(shape));
+        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount, channels.Find(c => c.Name == "_u1")?.Values, tangents, shape.BoneIndex < model.Skeleton.Bones.Count ? shape.BoneIndex : -1, Levels(shape), channels);
     }
 
     // Each further level's triangles as a share of the full level's.

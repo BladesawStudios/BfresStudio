@@ -25,7 +25,7 @@ public sealed class GltfGameModelTests
         Assert.Equal(model.Skeleton.Count, imported.Bones.Count);
         Assert.Empty(ModelImport.UnmatchedBones(model, imported));
         int[] meshes = [.. Enumerable.Range(0, imported.Meshes.Count)];
-        AddShapes edit = ModelImport.ToEdit(0, imported, meshes, ModelImport.GuessMaterials(model, imported), true, 0);
+        AddShapes edit = ModelImport.ToEdit(model, 0, imported, meshes, ModelImport.GuessMaterials(model, imported), true, 0);
         ModelDocument added = document.Editor!.Apply(document, edit);
         Assert.Equal(model.Shapes.Count + meshes.Length, added.Models[0].Shapes.Count);
         ModelDocument back = BfresImporter.Read(document.Editor.Write(), "again.bfres");

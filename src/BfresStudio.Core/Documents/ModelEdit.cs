@@ -40,8 +40,9 @@ public sealed record AddGameTexture(string Name, byte[] Bntx) : ModelEdit("Add T
 public sealed record DeleteTexture(string Name) : ModelEdit("Delete Texture");
 
 /// <summary>An object to put into a model: triangles in the model's space with their normals and texture coordinates, the material it uses (an index into the model's materials), and the skin weights when it is bound to bones.</summary>
-/// <remarks>Normals and Uvs may be empty (then zeros are written). Positions are as the object stands in the bind pose; for an object that is not skinned they are turned into its bone's space when it is added. Each of <paramref name="Levels"/> is a further level of detail made for it, as the share of its triangles the level keeps.</remarks>
-public sealed record NewShape(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, NewSkin? Skin = null, string? RigidBoneName = null, IReadOnlyList<float>? Levels = null);
+/// <remarks>Normals and Uvs may be empty (then zeros are written). Positions are as the object stands in the bind pose; for an object that is not skinned they are turned into its bone's space when it is added. Each of <paramref name="Levels"/> is a further level of detail made for it, as the share of its triangles the level keeps. <paramref name="Channels"/> are its colour sets and further texture coordinates (null for white colours), and <paramref name="Frames"/> names the tangent space attributes beyond <c>_t0</c> to make for it.</remarks>
+public sealed record NewShape(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, NewSkin? Skin = null, string? RigidBoneName = null, IReadOnlyList<float>? Levels = null,
+    IReadOnlyList<VertexChannel>? Channels = null, IReadOnlyList<string>? Frames = null);
 
 /// <summary>Skin weights by bone name: <see cref="Influences"/> slots a vertex, each an index into <see cref="BoneNames"/> and a weight. A name the model's skeleton lacks is dropped, and a vertex left with no weight is bound to the object's rigid bone.</summary>
 public sealed record NewSkin(IReadOnlyList<string> BoneNames, int Influences, int[] Bones, float[] Weights);

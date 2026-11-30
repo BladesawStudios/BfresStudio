@@ -76,7 +76,7 @@ internal static class GltfModelWriter
             JsonObject attributes = new() { ["POSITION"] = builder.Floats(shape.Positions, "VEC3", bounds: true, GltfBuilder.VertexData) };
             if (shape.Normals.Length == n * 3 && shape.Normals.Any(v => v != 0f)) attributes["NORMAL"] = builder.Floats(Unit(shape.Normals), "VEC3", target: GltfBuilder.VertexData);
             if (shape.Uvs.Length == n * 2) attributes["TEXCOORD_0"] = builder.Floats(shape.Uvs, "VEC2", target: GltfBuilder.VertexData);
-            if (shape.Uvs1 is { } second && second.Length == n * 2) attributes["TEXCOORD_1"] = builder.Floats(second, "VEC2", target: GltfBuilder.VertexData);
+            Channels(builder, attributes, shape);
             if (model.Skeleton.Count > 0) Weights(builder, attributes, shape, model.Skeleton.Count);
             JsonObject primitive = new() { ["attributes"] = attributes, ["indices"] = builder.Indices(shape.Indices.AsSpan(0, shape.Indices.Length / 3 * 3)) };
             if (shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count) primitive["material"] = shape.MaterialIndex;
@@ -88,6 +88,17 @@ internal static class GltfModelWriter
         }
 
         root["meshes"] = meshes;
+    }
+
+    // The colour sets, and the texture coordinates after the first, each numbered in the order VertexChannel gives them.
+    private static void Channels(GltfBuilder builder, JsonObject attributes, ShapeData shape)
+    {
+        int colours = 0, coordinates = 1;
+        foreach (VertexChannel channel in VertexChannel.Of(shape).Where(c => c.Values.Length == shape.VertexCount * c.Width))
+        {
+            string name = channel.Colour ? $"COLOR_{colours++}" : $"TEXCOORD_{coordinates++}";
+            attributes[name] = builder.Floats(channel.Values, channel.Colour ? "VEC4" : "VEC2", target: GltfBuilder.VertexData);
+        }
     }
 
     // The bones that pull on each vertex, strongest first and adding up to one, four to a set.

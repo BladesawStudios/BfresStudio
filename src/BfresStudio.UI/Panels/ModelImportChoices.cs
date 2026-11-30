@@ -98,6 +98,6 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding)
         ImportedModel imported = Imported ?? throw new InvalidOperationException("There is no file to import.");
         bool bound = Bind && imported.Bones.Count > 0;
         if (Replace) return ModelImport.ToReplaceEdit(model, 0, imported, Meshes, Materials, Match);
-        return RemoveObjects ? ModelImport.ToReplaceObjectsEdit(model, 0, imported, Meshes, Materials, bound, RigidBone, Match) : ModelImport.ToEdit(0, imported, Meshes, Materials, bound, RigidBone);
+        return RemoveObjects ? ModelImport.ToReplaceObjectsEdit(model, 0, imported, Meshes, Materials, bound, RigidBone, Match) : ModelImport.ToEdit(model, 0, imported, Meshes, Materials, bound, RigidBone);
     }
 }

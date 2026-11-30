@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="BfresStudio.Core.Tests" />
     <EmbeddedResource Include="Documents\SamplerHints.json" LogicalName="BfresStudio.SamplerHints.json" />
   </ItemGroup>
 
