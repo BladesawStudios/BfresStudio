@@ -9,6 +9,9 @@ namespace BfresStudio.Import;
 /// </remarks>
 public static class GltfImporter
 {
+    // Whether a file has any animation at all, which tells one meant for animations from one that only holds a model.
+    public static bool HasAnimations(byte[] bytes) => GltfFile.Read(bytes, null).List("animations").Count > 0;
+
     // like gives the clip of a name and family that the game already has, if any.
     public static AnimationImport Read(byte[] bytes, string path, ModelDocument document, int modelIndex, Func<string, ClipKind, AnimationClip?> like)
     {

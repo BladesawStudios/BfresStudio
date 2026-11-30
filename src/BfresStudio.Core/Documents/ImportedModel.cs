@@ -1,16 +1,16 @@
 using System.Numerics;
 
-namespace BfresStudio.Fbx;
+namespace BfresStudio;
 
 /// <summary>A model read from an interchange file, in the game's space and units and ready to be turned into a game's own model format.</summary>
 /// <remarks>
 /// <para>
-/// Whatever the file's axes, units, node transforms and polygon layout were, this is what is left: metres, Y up, the front the game's models face, right-handed. Positions are in the
+/// Whatever the file's node transforms and triangle layout were, this is what is left: metres, Y up, the front the game's models face, right-handed. Positions are in the
 /// model's space with the node transforms baked in, bones carry both their pose under their parent and their world pose at rest, meshes are triangles with their vertices joined, and skin
 /// weights are per vertex, limited and adding up to one.
 /// </para>
 /// <para>
-/// Notes says, in words for the user, what was found and changed on the way in: the units the file was in, an axis that was turned, leaf bones left out, normals that were made up.
+/// Notes says, in words for the user, what was found and changed on the way in: what the file held, parts left out, normals that were made up.
 /// </para>
 /// </remarks>
 public sealed class ImportedModel
@@ -24,6 +24,10 @@ public sealed class ImportedModel
     public required IReadOnlyList<ImportedMaterial> Materials { get; init; }
 
     public required IReadOnlyList<string> Notes { get; init; }
+
+    // The sentence that says what a file held, which a reader puts among its notes.
+    public static string Counted(int bones, IReadOnlyList<ImportedMesh> meshes, int materials) =>
+        $"{bones:N0} bone(s), {meshes.Count:N0} mesh(es), {meshes.Sum(m => m.Indices.Length / 3):N0} triangles, {materials:N0} material(s).";
 }
 
 /// <summary>One bone of an imported skeleton: its pose under its parent and its world pose at rest.</summary>
@@ -42,6 +46,22 @@ public sealed class ImportedBone
 
     // Where the bone stands in the model's space at rest; a skinned vertex is moved by its inverse and then by the bone's pose.
     public required Matrix4x4 BindWorld { get; init; }
+
+    // A bone from where it and its parent stand in the model at rest. A reflection (a negative determinant) is taken as a negative scale on X, so the rotation stays a rotation.
+    public static ImportedBone At(string name, int parent, Matrix4x4 world, Matrix4x4 parentWorld)
+    {
+        Matrix4x4 local = parent < 0 ? world : world * (Matrix4x4.Invert(parentWorld, out Matrix4x4 inverse) ? inverse : Matrix4x4.Identity);
+        Vector3 x = new(local.M11, local.M12, local.M13), y = new(local.M21, local.M22, local.M23), z = new(local.M31, local.M32, local.M33);
+        float sx = x.Length(), sy = y.Length(), sz = z.Length();
+        if (Vector3.Dot(Vector3.Cross(x, y), z) < 0) sx = -sx;
+        Vector3 nx = sx == 0 ? Vector3.UnitX : x / sx, ny = sy == 0 ? Vector3.UnitY : y / sy, nz = sz == 0 ? Vector3.UnitZ : z / sz;
+        Matrix4x4 turn = new(nx.X, nx.Y, nx.Z, 0, ny.X, ny.Y, ny.Z, 0, nz.X, nz.Y, nz.Z, 0, 0, 0, 0, 1);
+        return new ImportedBone
+        {
+            Name = name, ParentIndex = parent, Scale = new Vector3(sx, sy, sz), Rotation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(turn)),
+            Position = local.Translation, BindWorld = world,
+        };
+    }
 }
 
 /// <summary>A run of triangles that share a material: joined vertices, and for each the bones that pull on it.</summary>
@@ -97,15 +117,7 @@ public sealed class ImportedMaterial
 
 /// <summary>How a model file is read: what to turn, scale and limit, for the files whose own settings are not enough.</summary>
 /// <remarks>
-/// A file's axes and units are read from it and converted without being asked, so the defaults suit any export. These are for a file whose settings are wrong or missing:
-/// RotateX turns the model about X in degrees (the game's rotate-90 options), ScaleMultiplier scales it after the units are converted, and FlipV turns the texture coordinates over.
-/// MaxInfluences limits the bones that pull on a vertex, RemoveLeafBones takes out the end bones an exporter adds, and GenerateNormals makes the normals a file lacks.
+/// The defaults suit a file made as glTF says, Y up and in metres. RotateX turns the model about X in degrees (the game's rotate-90 options) and ScaleMultiplier scales it, for a file made otherwise.
+/// MaxInfluences limits the bones that pull on a vertex, and GenerateNormals makes the normals a file lacks.
 /// </remarks>
-public sealed record ModelImportOptions(
-    float ScaleMultiplier = 1f,
-    float RotateXDegrees = 0f,
-    bool FlipV = true,
-    int MaxInfluences = 4,
-    bool RemoveLeafBones = true,
-    bool GenerateNormals = true,
-    bool SmoothNormals = true);
+public sealed record ModelImportOptions(float ScaleMultiplier = 1f, float RotateXDegrees = 0f, int MaxInfluences = 4, bool GenerateNormals = true, bool SmoothNormals = true);

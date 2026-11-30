@@ -13,7 +13,7 @@ internal sealed class BackgroundJob(StudioState state)
     {
         if (_running is not null)
         {
-            state.Message = "Wait for the animations still being read or written.";
+            state.Message = "Wait for the files still being read or written.";
             return;
         }
 

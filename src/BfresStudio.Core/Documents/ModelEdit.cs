@@ -46,7 +46,7 @@ public sealed record NewShape(string Name, int MaterialIndex, float[] Positions,
 /// <summary>Skin weights by bone name: <see cref="Influences"/> slots a vertex, each an index into <see cref="BoneNames"/> and a weight. A name the model's skeleton lacks is dropped, and a vertex left with no weight is bound to the object's rigid bone.</summary>
 public sealed record NewSkin(IReadOnlyList<string> BoneNames, int Influences, int[] Bones, float[] Weights);
 
-/// <summary>Adds objects (for instance those of an imported FBX) to a model. Objects without skin ride <paramref name="RigidBone"/>; skinned ones are bound to the model's own skeleton by bone name.</summary>
+/// <summary>Adds objects (for instance those of an imported model file) to a model. Objects without skin ride <paramref name="RigidBone"/>; skinned ones are bound to the model's own skeleton by bone name.</summary>
 public sealed record AddShapes(int Model, IReadOnlyList<NewShape> Shapes, int RigidBone) : ModelEdit("Import Objects");
 
 /// <summary>A bone to build a skeleton from: its pose under its parent (the index of its parent, or -1 for a root, which always comes before its children) and where it stands in the model at rest.</summary>

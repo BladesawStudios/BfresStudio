@@ -11,7 +11,7 @@ namespace BfresStudio.Import;
 public sealed partial class BfresEditor
 {
     // New shapes go at the end of the model, each with a vertex buffer of its own and one stream an attribute, laid out the way the game's shaders read the standard attributes: float positions, normals
-    // and texture coordinates and, for a skinned shape, four byte indices into the shape's own bone list and four byte weights.
+    // and texture coordinates and, for a skinned shape, four indices among the skeleton's matrices and four byte weights.
     private (ModelDocument, Action, Action) AddShapesTo(ModelDocument doc, AddShapes e)
     {
         ResModel model = ModelAt(e.Model);
@@ -78,9 +78,11 @@ public sealed partial class BfresEditor
         float[] positions = source.Positions, normals = source.Normals.Length == count * 3 ? source.Normals : new float[count * 3];
         float[] uvs = source.Uvs.Length == count * 2 ? source.Uvs : new float[count * 2];
 
-        // Skin: each vertex's weights are put on the bones of the model that are skinned to (those with a smooth matrix), merged, cut to the four strongest and made to add up to one.
-        List<ushort> slots = [];
-        byte[]? indexBytes = null, weightBytes = null;
+        // Skin: each vertex's weights are put on the bones of the model that are skinned to (those with a smooth matrix), merged, cut to the four strongest and made to add up to one. As in the games' own
+        // files, a vertex names the matrices it follows by their places among the skeleton's, and the shape lists the bones those belong to.
+        SortedSet<ushort> followed = [];
+        ushort[]? matrices = null;
+        byte[]? weightBytes = null;
         int influences = 0;
         bool skinned = source.Skin is { } && matrixOfBone.Count > 0;
         if (skinned)
@@ -89,7 +91,7 @@ public sealed partial class BfresEditor
             int[] boneMatrix = [.. skin.BoneNames.Select(name => MatrixFor(name, skeleton, boneOf, matrixOfBone))];
             int fallback = MatrixFor(skeleton.Bones.Keys[rigidBone], skeleton, boneOf, matrixOfBone);
             if (fallback < 0) fallback = matrixOfBone.Values.Min();
-            indexBytes = new byte[count * 4];
+            matrices = new ushort[count * 4];
             weightBytes = new byte[count * 4];
             for (int v = 0; v < count; v++)
             {
@@ -108,13 +110,11 @@ public sealed partial class BfresEditor
                 int left = 255;
                 for (int k = 0; k < top.Length; k++)
                 {
-                    int slot = slots.IndexOf((ushort)top[k].Key);
-                    if (slot < 0) { slots.Add((ushort)top[k].Key); slot = slots.Count - 1; }
-                    if (slot > 255) throw new InvalidOperationException($"{source.Name} uses more than 256 bones.");
+                    followed.Add(skeleton.MatrixToBoneList[top[k].Key]);
                     int weight = k == top.Length - 1 ? left : (int)MathF.Round(top[k].Value / sum * 255f);
                     weight = Math.Clamp(weight, 0, left);
                     left -= weight;
-                    indexBytes[v * 4 + k] = (byte)slot;
+                    matrices[v * 4 + k] = (ushort)top[k].Key;
                     weightBytes[v * 4 + k] = (byte)weight;
                 }
 
@@ -164,7 +164,9 @@ public sealed partial class BfresEditor
             Add(colour, GX2AttribFormat.Format_8_8_8_8_UNorm, 4, Enumerable.Repeat((byte)255, count * 4).ToArray());
         if (skinned)
         {
-            Add("_i0", GX2AttribFormat.Format_8_8_8_8_UInt, 4, indexBytes!);
+            // A skeleton with more matrices than a byte counts needs wider indices.
+            if (matrices!.Max() > byte.MaxValue) Add("_i0", GX2AttribFormat.Format_16_16_16_16_UInt, 8, Words(matrices!));
+            else Add("_i0", GX2AttribFormat.Format_8_8_8_8_UInt, 4, [.. matrices!.Select(m => (byte)m)]);
             Add("_w0", GX2AttribFormat.Format_8_8_8_8_UNorm, 4, weightBytes!);
         }
 
@@ -188,11 +190,11 @@ public sealed partial class BfresEditor
             VertexBufferIndex = (ushort)bufferIndex,
             VertexSkinCount = (byte)(skinned ? influences : 0),
             Reserved = template?.Reserved ?? 0,
-            SkinBoneIndices = slots,
+            SkinBoneIndices = [.. followed],
             Meshes = [new Mesh { PrimitiveType = BfresSharp.Gx2.GX2PrimitiveType.Triangles, IndexFormat = wide ? IndexFormat.UInt32 : IndexFormat.UInt16, FirstVertex = 0, IndexData = indices, SubMeshes = [new SubMesh(0, (uint)source.Indices.Length)] }],
             SubMeshBoundings = [new Bounding(center, extent), new Bounding(center, extent)],
         };
-        if (version >= 10) shape.BoundingRadii = [.. Enumerable.Repeat(new Vector4(center, radius), Math.Max(slots.Count, 1))];
+        if (version >= 10) shape.BoundingRadii = [.. Enumerable.Repeat(new Vector4(center, radius), Math.Max(followed.Count, 1))];
         else shape.Radii = [radius];
         return (key, shape, buffer);
     }
@@ -304,6 +306,13 @@ public sealed partial class BfresEditor
         }
 
         return result;
+    }
+
+    private static byte[] Words(ushort[] values)
+    {
+        byte[] bytes = new byte[values.Length * 2];
+        for (int i = 0; i < values.Length; i++) BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(i * 2), values[i]);
+        return bytes;
     }
 
     private static byte[] Floats(float[] values)

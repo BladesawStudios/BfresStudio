@@ -15,17 +15,31 @@ public static class Theme
     public static readonly Vector4 Field = Hex(0x1b1b1b), FieldHover = Hex(0x2e2e2e), Button = Hex(0x393939), ButtonHover = Hex(0x484848), ButtonActive = Hex(0x555555);
     public static readonly Vector4 Accent = Hex(0x4772b3), AccentHover = Hex(0x5580c4), AccentActive = Hex(0x3a62a0);
     public static readonly Vector4 Text = Hex(0xd4d4d4), TextDim = Hex(0x8c8c8c), TextBright = Hex(0xf2f2f2), Outline = Hex(0x0f0f0f), Separator = Hex(0x1a1a1a);
-    public static readonly Vector4 Good = Hex(0x8fcf9a), Bad = Hex(0xe58b8b), KeyMark = Hex(0xd8a64a);
+    public static readonly Vector4 Good = Hex(0x8fcf9a), Bad = Hex(0xe58b8b), Warn = Hex(0xffcc66), KeyMark = Hex(0xd8a64a);
 
     public const float AreaRounding = 7f, WidgetRounding = 4f, ListRounding = 1f, GapSize = 3f;
     public const float HeaderHeight = 30f, StatusHeight = 24f, TopBarHeight = 30f, RowHeight = 22f, LabelWidth = 118f;
 
     // The windows that ask something: their sizes (a height of 0 fits the content), the room under a list for what follows it, and their buttons.
     public static readonly Vector2 DialogPadding = new(16, 14), ExportDialog = new(620, 640), ImportDialog = new(880, 520);
-    public static readonly Vector2 DialogButton = new(110, 0), DialogWideButton = new(210, 0);
-    public const float DialogFooter = 76f;
+    public static readonly Vector2 DialogButton = new(110, 0), DialogWideButton = new(210, 0), DialogGap = new(0, 6);
+    public const float DialogFooter = 76f, DialogButtonRow = 32f;
+
+    // The window an imported model is looked over in: its size, its two pictures, the widths of its fields and the place and colour mark of each mesh's row.
+    public static readonly Vector2 ModelImportDialog = new(1040, 820);
+    public const float PreviewHeight = 300f, PreviewSpacing = 8f, ComboWidth = 260f, ShortFieldWidth = 170f, NumberWidth = 110f;
+    public const float MeshNameWidth = 300f, MeshMaterialAt = 380f, Swatch = 14f;
 
     public static Vector4 Hex(int rgb, float alpha = 1f) => new(((rgb >> 16) & 0xff) / 255f, ((rgb >> 8) & 0xff) / 255f, (rgb & 0xff) / 255f, alpha);
+
+    // A colour for the thing at a place in a list, far from those of its neighbours.
+    public static Vector3 Distinct(int place)
+    {
+        float hue = place * 0.618034f % 1f;
+        float r = MathF.Abs(hue * 6f - 3f) - 1f, g = 2f - MathF.Abs(hue * 6f - 2f), b = 2f - MathF.Abs(hue * 6f - 4f);
+        Vector3 rgb = new(Math.Clamp(r, 0f, 1f), Math.Clamp(g, 0f, 1f), Math.Clamp(b, 0f, 1f));
+        return ((rgb - Vector3.One) * 0.55f + Vector3.One) * 0.95f;
+    }
 
     public static void Apply()
     {

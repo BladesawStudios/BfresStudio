@@ -77,12 +77,11 @@ public sealed class TopBar(StudioState state, uint logo)
         if (ImGui.MenuItem("Save", "Ctrl+S", false, state.Document?.Editor is not null && state.Dirty)) state.RequestSave();
         if (ImGui.MenuItem("Save As...", "Ctrl+Shift+S", false, state.Document?.Editor is not null)) state.RequestSaveAs();
         ImGui.Separator();
-        if (ImGui.MenuItem("Replace from FBX...", null, false, state.Document?.Editor is not null)) state.RequestImportFbx();
-        if (ImGui.MenuItem("Add from FBX...", null, false, state.Document?.Editor is not null)) state.RequestImportFbx(true);
-        if (ImGui.MenuItem("Export FBX...", null, false, state.Document is { Models.Count: > 0 })) state.FbxExportOpen = true;
-        ImGui.Separator();
-        if (ImGui.MenuItem("Import Animations...", null, false, state.Document is { Models.Count: > 0 })) state.Animations.Exchange.RequestImport();
-        if (ImGui.MenuItem("Export glTF...", null, false, state.Document is { Models.Count: > 0 })) state.Animations.Exchange.ExportOpen = true;
+        bool editable = state.Document is { Editor: not null, Models.Count: > 0 }, modelled = state.Document is { Models.Count: > 0 };
+        if (ImGui.MenuItem("Replace from glTF...", null, false, editable)) state.ModelExchange.RequestImport();
+        if (ImGui.MenuItem("Add from glTF...", null, false, editable)) state.ModelExchange.RequestImport(true);
+        if (ImGui.MenuItem("Import Animations...", null, false, modelled)) state.Animations.Exchange.RequestImport();
+        if (ImGui.MenuItem("Export Model...", null, false, modelled)) state.ModelExchange.OpenExport();
         ImGui.Separator();
         if (ImGui.MenuItem("Preferences...", "Ctrl+,")) state.SettingsOpen = true;
         ImGui.Separator();

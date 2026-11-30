@@ -43,7 +43,7 @@ internal sealed class GltfBoneMotion
     private static int[] Match(GltfScene scene, ModelData model, HashSet<int> moved)
     {
         // Of nodes sharing a name, a joint comes before one that is not, and one the animation moves before one it leaves.
-        ILookup<string, int> named = Enumerable.Range(0, scene.Nodes.Count).Where(i => scene.Nodes[i].Joint || !scene.Nodes[i].Mesh)
+        ILookup<string, int> named = Enumerable.Range(0, scene.Nodes.Count).Where(i => scene.Nodes[i].Joint || scene.Nodes[i].Mesh < 0)
             .OrderByDescending(i => scene.Nodes[i].Joint).ThenByDescending(moved.Contains).ToLookup(i => scene.Nodes[i].Name, StringComparer.Ordinal);
         return [.. model.Skeleton.Select(b => named[b.Name].Select(i => (int?)i).FirstOrDefault() ?? -1)];
     }

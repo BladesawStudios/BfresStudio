@@ -1,18 +1,16 @@
 using System.Numerics;
-using BfresStudio.Fbx;
 
 namespace BfresStudio;
 
-/// <summary>Turns an imported FBX into the objects of a model: which of its meshes to take, the material each gets, and whether they are bound to the model's skeleton.</summary>
+/// <summary>Turns an imported model into the objects of a model: which of its meshes to take, the material each gets, and whether they are bound to the model's skeleton.</summary>
 /// <remarks>
-/// The FBX's own bones are never added to the model: skin weights are put on the model's bones of the same name (a bone the model skins to nothing of passes its weight to the nearest bone above it that it does), and weight on a bone the model
-/// lacks is dropped (<see cref="UnmatchedBones"/> lists them). Without the skeleton every mesh rides one bone of the model, at the pose it was exported in.
+/// The file's bones are added to the model only when the whole skeleton is replaced. Otherwise skin weights are put on the model's bones of the same name (a bone the model skins to nothing of passes
+/// its weight to the nearest bone above it that it does), and weight on a bone the model lacks is dropped (<see cref="UnmatchedBones"/> lists them). Without the skeleton every mesh rides one bone of
+/// the model, at the pose it was exported in.
 /// </remarks>
-public static class FbxImport
+public static class ModelImport
 {
-    public static ImportedModel Read(byte[] file, string name, ModelImportOptions? options = null) => FbxImporter.Read(file, name, options);
-
-    /// <summary>For each mesh, the index of the model's material that has the mesh's material's name (ignoring case), or 0 when none does.</summary>
+    // For each mesh, the index of the model's material that has the name of the mesh's material (ignoring case), or 0 when none does.
     public static int[] GuessMaterials(ModelData model, ImportedModel imported) =>
         [.. imported.Meshes.Select(mesh =>
         {
@@ -21,7 +19,7 @@ public static class FbxImport
             return Math.Max(at, 0);
         })];
 
-    /// <summary>The names of the FBX's bones that pull on some vertex and that the model's skeleton does not have.</summary>
+    // The names of the file's bones that pull on some vertex and that the model's skeleton does not have.
     public static IReadOnlyList<string> UnmatchedBones(ModelData model, ImportedModel imported)
     {
         HashSet<string> known = [.. model.Skeleton.Select(b => b.Name)], used = [];
@@ -31,7 +29,7 @@ public static class FbxImport
         return [.. used.Where(n => !known.Contains(n)).Order(StringComparer.Ordinal)];
     }
 
-    /// <summary>Something about a mesh the user should know before it is added, or null.</summary>
+    // Something about a mesh the user should know before it is added, or null.
     public static string? Problem(ImportedMesh mesh, bool useSkeleton, ModelData model)
     {
         if (mesh.Indices.Length < 3) return "no triangles";
@@ -57,8 +55,7 @@ public static class FbxImport
         return new AddShapes(modelIndex, shapes, rigidBone);
     }
 
-    /// <summary>Makes the FBX the model: every object of the model is deleted, the skeleton is replaced by the file's bones and the chosen meshes are added, skinned to them. One edit, so one undo restores the old model.</summary>
-    /// <remarks>Animations and attachments that name the old bones no longer match the new ones.</remarks>
+    // Every object of the model is deleted, the skeleton is replaced by the file's bones and the chosen meshes are added, skinned to them. It is one edit, so one undo restores the old model.
     public static ModelEdit ToReplaceEdit(ModelData model, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials)
     {
         if (imported.Bones.Count == 0) throw new InvalidOperationException("The file has no bones to make the skeleton from.");
@@ -68,7 +65,7 @@ public static class FbxImport
         return new Batch("Replace Skeleton and Objects", edits);
     }
 
-    /// <summary>Deletes every object of the model, then adds the chosen meshes (the model's skeleton stays). One edit, so one undo brings the old objects back.</summary>
+    // Deletes every object of the model, then adds the chosen meshes; the model's skeleton stays. It is one edit, so one undo brings the old objects back.
     public static ModelEdit ToReplaceObjectsEdit(ModelData model, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool useSkeleton, int rigidBone)
     {
         List<ModelEdit> edits = [.. Enumerable.Range(0, model.Shapes.Count).Reverse().Select(i => (ModelEdit)new DeleteShape(modelIndex, i))];
@@ -76,7 +73,7 @@ public static class FbxImport
         return new Batch("Replace Objects", edits);
     }
 
-    /// <summary>The document as the import window's "after" picture shows it: the model with the chosen meshes added (or, when replacing, only the chosen meshes on the file's skeleton), each drawn with the material it was given and the model's own textures.</summary>
+    // The document as it would be after the import: the model with the chosen meshes added (or, when replacing, only the chosen meshes), each with the material it was given.
     public static ModelDocument Preview(ModelDocument document, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool replace, bool withImages, bool removeObjects = false)
     {
         ModelData model = document.Models[0];
@@ -103,7 +100,7 @@ public static class FbxImport
         return document with { Models = [after, .. document.Models.Skip(1)], Images = withImages ? document.Images : null, Editor = null };
     }
 
-    /// <summary>The corners of the box that holds a document's first model, or null when it has no triangles.</summary>
+    // The corners of the box that holds a document's models, or null when they have no triangles.
     public static (Vector3 Min, Vector3 Max)? Bounds(ModelDocument document)
     {
         List<ShapeData> shapes = [.. document.Models.SelectMany(m => m.Shapes).Where(s => s.Indices.Length > 0)];

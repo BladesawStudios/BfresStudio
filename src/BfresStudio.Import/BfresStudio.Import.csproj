@@ -14,7 +14,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BfresStudio.Core\BfresStudio.Core.csproj" />
-    <ProjectReference Include="..\BfresStudio.Fbx\BfresStudio.Fbx.csproj" />
     <ProjectReference Include="$(AlberoLibRoot)\ZsDicSharp\src\ZsDicSharp\ZsDicSharp.csproj" />
     <ProjectReference Include="$(AlberoLibRoot)\OwlRenderingSharp\src\OwlRenderingSharp.Content\OwlRenderingSharp.Content.csproj" />
     <ProjectReference Include="$(AlberoLibRoot)\BfresSharp\src\BfresSharp\BfresSharp.csproj" />

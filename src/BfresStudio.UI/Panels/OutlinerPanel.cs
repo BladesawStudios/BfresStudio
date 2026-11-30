@@ -118,11 +118,11 @@ public sealed class OutlinerPanel(StudioState state)
         if (PopupMenu.Begin("archive menu", 230f, context: true))
         {
             ImGui.BeginDisabled(document.Editor is null || document.Models.Count == 0);
-            if (ImGui.MenuItem("Replace from FBX...")) state.RequestImportFbx();
-            if (ImGui.MenuItem("Add from FBX...")) state.RequestImportFbx(true);
+            if (ImGui.MenuItem("Replace from glTF...")) state.ModelExchange.RequestImport();
+            if (ImGui.MenuItem("Add from glTF...")) state.ModelExchange.RequestImport(true);
             ImGui.EndDisabled();
             ImGui.Separator();
-            if (ImGui.MenuItem("Export FBX...", null, false, document.Models.Count > 0)) state.FbxExportOpen = true;
+            if (ImGui.MenuItem("Export Model...", null, false, document.Models.Count > 0)) state.ModelExchange.OpenExport();
             PopupMenu.End();
         }
 

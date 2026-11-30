@@ -6,8 +6,8 @@ namespace BfresStudio.Import;
 
 /// <summary>An opened glTF 2.0 file, as a GLB or as a text file with its data beside or inside it, and the numbers its accessors give.</summary>
 /// <remarks>
-/// Only what reading animations needs is offered: the description as it is written, and accessors as floats, whole numbers spread over -1 to 1 or 0 to 1 where the accessor says to, sparse ones filled
-/// in. A file that is not glTF 2.0, or points outside its data, raises <see cref="InvalidDataException"/>.
+/// Only what the studio's readers need is offered: the description as it is written, the bytes of a view, and accessors as floats, whole numbers spread over -1 to 1 or 0 to 1 where the accessor says
+/// to, sparse ones filled in. A file that is not glTF 2.0, or points outside its data, raises <see cref="InvalidDataException"/>.
 /// </remarks>
 internal sealed class GltfFile
 {
@@ -55,6 +55,9 @@ internal sealed class GltfFile
         if (a["sparse"] is JsonObject sparse) Sparse(values, width, component, normalized, sparse);
         return values;
     }
+
+    // The bytes of a view, such as a picture the file holds.
+    public byte[] Bytes(int view) => View(view).ToArray();
 
     private void Fill(float[] into, int width, int component, bool normalized, int view, int offset)
     {
