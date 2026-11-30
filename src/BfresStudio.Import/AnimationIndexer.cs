@@ -13,11 +13,20 @@ public static class AnimationIndexer
 {
     public static IReadOnlyList<AnimationEntry> Saved(string romfs) => SavedPerRomfs.Load<List<AnimationEntry>>(CachePath(romfs)) ?? [];
 
-    public static IReadOnlyList<AnimationEntry> Build(string romfs, string? mod, IReadOnlyList<AnimationEntry> saved, Action<string>? progress = null, CancellationToken cancel = default)
+    // Files the game's actors load animations from are listed too, where their names do not tell they hold any.
+    public static IReadOnlyList<AnimationEntry> Build(string romfs, string? mod, IReadOnlyList<AnimationEntry> saved, Action<string>? progress = null, CancellationToken cancel = default,
+        IEnumerable<ActorEntry>? actors = null)
     {
         Dictionary<string, string> files = new(StringComparer.OrdinalIgnoreCase);
+        string[] loaded = [.. (actors ?? []).SelectMany(a => a.Animations).Distinct(StringComparer.OrdinalIgnoreCase)];
         foreach (string folder in new[] { romfs, mod }.OfType<string>())
-            foreach (string file in FilesOf(Path.Combine(folder, MaterialCatalogueBuilder.ModelFolder))) files[Path.GetFileName(file)] = file;
+        {
+            string models = Path.Combine(folder, MaterialCatalogueBuilder.ModelFolder);
+            // Breath of the Wild names a few such files as it names model files.
+            IEnumerable<string> unmarked = loaded.Select(name => Path.Combine(models, name + ".sbfres")).Where(File.Exists);
+            foreach (string file in FilesOf(models).Concat(unmarked)) files[Path.GetFileName(file)] = file;
+        }
+
         Dictionary<string, AnimationEntry> known = saved.DistinctBy(e => e.Path).ToDictionary(e => e.Path, StringComparer.OrdinalIgnoreCase);
         using ZsDic? dictionaries = ModelFiles.HasDictionaries(romfs) ? ZsDic.FromRomfs(romfs) : null;
         using BfShaderSharp.Assets.RomfsFiles game = new(romfs);

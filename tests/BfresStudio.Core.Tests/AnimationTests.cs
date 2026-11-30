@@ -103,9 +103,9 @@ public sealed class AnimationTests
     {
         AnimationEntry Entry(string path, string bone) => AnimationEntry.Of(path, 0, 0, [("clip", 10, false, ClipKind.Skeletal, new[] { bone })]);
         AnimationEntry[] entries = [Entry("Crate_Animation.bfres", "root"), Entry("Player_Animation.bfres", "arm"), Entry("Fish.bfres", "fin")];
-        var found = AnimationSearch.Find(entries, Document(), "", true);
+        var found = AnimationSearch.Find(entries, Document(), scope: ClipScope.Fitting);
         Assert.Equal(["Player_Animation.bfres", "Crate_Animation.bfres"], found.Select(f => f.Entry.Path));
-        var opened = AnimationSearch.Find(entries, Document(), "", true, path => path == "Fish.bfres");
+        var opened = AnimationSearch.Find(entries, Document(), scope: ClipScope.Fitting, opened: path => path == "Fish.bfres");
         Assert.Equal("Fish.bfres", opened[0].Entry.Path);
         Assert.Equal(3, opened.Count);
     }
