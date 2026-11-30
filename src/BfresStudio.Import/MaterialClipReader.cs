@@ -13,15 +13,16 @@ internal static class MaterialClipReader
     {
         int unread = 0;
         MaterialTrack[] tracks = new MaterialTrack[anim.Items.Count];
-        for (int i = 0; i < tracks.Length; i++)
-        {
-            MaterialAnimItem item = anim.Items[i];
-            ParamTrack[] parameters = new ParamTrack[item.ParamAnimInfos.Count];
-            for (int p = 0; p < parameters.Length; p++) parameters[p] = Param(item, item.ParamAnimInfos[p], names, ref unread);
-            tracks[i] = new MaterialTrack(Name(item.Name, item.NameHash, names), parameters, Patterns(item, names, ref unread), Visibility(item, ref unread));
-        }
+        for (int i = 0; i < tracks.Length; i++) tracks[i] = Track(anim.Items[i], names, ref unread);
 
         return new MaterialClip(BfresImporter.Named(anim.Name, names), anim.FrameCount, anim.Loop, tracks) { Unread = unread, Textures = [.. anim.TextureNames] };
+    }
+
+    internal static MaterialTrack Track(MaterialAnimItem item, IReadOnlyDictionary<ulong, string>? names, ref int unread)
+    {
+        ParamTrack[] parameters = new ParamTrack[item.ParamAnimInfos.Count];
+        for (int p = 0; p < parameters.Length; p++) parameters[p] = Param(item, item.ParamAnimInfos[p], names, ref unread);
+        return new MaterialTrack(Name(item.Name, item.NameHash, names), parameters, Patterns(item, names, ref unread), Visibility(item, ref unread));
     }
 
     // A file may leave a name out and give its hash instead.

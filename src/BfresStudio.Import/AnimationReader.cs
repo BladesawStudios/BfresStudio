@@ -53,7 +53,7 @@ public static class AnimationReader
         return [.. clips.Select(c => c is MaterialClip material ? material with { Images = [.. material.Textures.Distinct().Where(images.ContainsKey).Select(t => images[t])] } : c)];
     }
 
-    private static AnimationClip Visibility(VisibilityAnim anim, IReadOnlyDictionary<ulong, string>? names)
+    internal static AnimationClip Visibility(VisibilityAnim anim, IReadOnlyDictionary<ulong, string>? names)
     {
         // A bone with no curve of its own keeps the value the file starts it with; a curve says which bone it drives by its place in the list.
         Curve[] curves = [.. anim.Names.Select((_, i) => Curve.Constant(i >= anim.BaseData.Length || anim.BaseData[i] ? 1f : 0f))];
@@ -68,7 +68,7 @@ public static class AnimationReader
         return new VisibilityClip(BfresImporter.Named(anim.Name, names), anim.FrameCount, anim.Loop, tracks) { Unread = unread };
     }
 
-    private static AnimationClip Skeletal(SkeletalAnim anim, IReadOnlyDictionary<ulong, string>? names)
+    internal static AnimationClip Skeletal(SkeletalAnim anim, IReadOnlyDictionary<ulong, string>? names)
     {
         int unread = 0;
         BoneTrack[] tracks = new BoneTrack[anim.BoneAnims.Count];
@@ -76,7 +76,8 @@ public static class AnimationReader
         return new SkeletalClip(BfresImporter.Named(anim.Name, names), anim.FrameCount, anim.Loop, tracks) { Unread = unread };
     }
 
-    private static BoneTrack Track(uint rotation, BoneAnim bone, IReadOnlyDictionary<ulong, string>? names, ref int unread)
+    // rotation is the animation's setting of how its bones turn.
+    internal static BoneTrack Track(uint rotation, BoneAnim bone, IReadOnlyDictionary<ulong, string>? names, ref int unread)
     {
         bool quaternion = rotation == Quaternions || (rotation == PerBone && (bone.Flags & BoneQuaternion) != 0);
         Vector3? scale = (bone.Flags & BaseScale) != 0 ? bone.BaseData?.Scale : null;

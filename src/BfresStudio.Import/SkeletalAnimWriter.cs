@@ -6,7 +6,8 @@ namespace BfresStudio.Import;
 /// <summary>Makes a file's skeletal animation of a skeletal clip.</summary>
 /// <remarks>
 /// Where it takes the place of one, bones that one had keep their order and names, and its path, user data and rotation form are kept. A bone turns by angles unless the animation stores quaternions for
-/// every bone and the clip still has only quaternions, or, on Switch 2, the bone's track is a quaternion, which the bone's flags then say.
+/// every bone and the clip still has only quaternions, or, on Switch 2, the bone's track is a quaternion, which the bone's flags then say. A bone that one moved just as the clip does keeps its stored
+/// curves.
 /// </remarks>
 internal static class SkeletalAnimWriter
 {
@@ -27,7 +28,8 @@ internal static class SkeletalAnimWriter
         foreach (BoneTrack track in clip.Tracks.OrderBy(t => places.GetValueOrDefault(t.Bone, int.MaxValue)))
         {
             BoneAnim? was = places.TryGetValue(track.Bone, out int at) ? before[at] : null;
-            BoneAnim bone = Bone(track, was, mode, clip.FrameCount, switch2);
+            bool stays = was is not null && old!.FrameCount == clip.FrameCount && (old.Flags & RotationMask) == mode && Holds(was, track, mode, names);
+            BoneAnim bone = stays ? Copy(was!) : Bone(track, was, mode, clip.FrameCount, switch2);
             bone.BeginCurve = bones.Sum(b => b.Curves.Count);
             bones.Add(bone);
         }
@@ -41,6 +43,19 @@ internal static class SkeletalAnimWriter
             BindIndices = [.. Enumerable.Repeat(ushort.MaxValue, bones.Count)], UserData = old?.UserData ?? new(),
         };
     }
+
+    private static bool Holds(BoneAnim stored, BoneTrack track, uint mode, IReadOnlyDictionary<ulong, string>? names)
+    {
+        int unread = 0;
+        return ClipMatch.Same(AnimationReader.Track(mode, stored, names, ref unread), track);
+    }
+
+    // The same stored bone, to be given its place among the new animation's curves without touching the old one's.
+    private static BoneAnim Copy(BoneAnim bone) => new()
+    {
+        Name = bone.Name, Flags = bone.Flags, BeginRotate = bone.BeginRotate, BeginTranslate = bone.BeginTranslate, BeginBaseTranslate = bone.BeginBaseTranslate,
+        BaseData = bone.BaseData, Curves = bone.Curves, Reserved = bone.Reserved,
+    };
 
     private static uint Mode(SkeletalClip clip, SkeletalAnim? old, bool switch2)
     {
