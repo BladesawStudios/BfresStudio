@@ -5,7 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="BfresStudio.Core.Tests" />
+    <InternalsVisibleTo Include="BfresStudio.Shaded.King.Tests" />
     <InternalsVisibleTo Include="BfresStudio.Shaded" />
   </ItemGroup>
 

@@ -11,6 +11,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/BfresStudio.Core.Tests/BfresStudio.Core.Tests.csproj" />
     <Project Path="tests/BfresStudio.Import.Tests/BfresStudio.Import.Tests.csproj" />
+    <Project Path="tests/BfresStudio.Shaded.King.Tests/BfresStudio.Shaded.King.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/TextureRules/TextureRules.csproj" />
