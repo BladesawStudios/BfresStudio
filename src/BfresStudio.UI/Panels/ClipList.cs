@@ -7,29 +7,38 @@ namespace BfresStudio.UI;
 /// <remarks>
 /// A file the user opened or one named for the model starts open, as every file does while there is a search, and clicking a file's row opens or shuts it. Clicking a clip plays it in place of the playing
 /// clips of its kind, and clicking with Ctrl held plays it along with them. Only the rows in sight are drawn, since a game has tens of thousands of clips. The clips are found again when the model, the
-/// search, the kind or the files listed change.
+/// search, the scope, the kind, the actors or the files listed change.
 /// </remarks>
 internal sealed class ClipList(StudioState state)
 {
     private readonly HashSet<string> _toggled = new(StringComparer.OrdinalIgnoreCase);
-    private (ModelDocument Document, int Version, string Search, bool OnlyFitting, ClipKind? Kind)? _foundFor;
+    private (ModelDocument Document, int Version, string Search, ClipScope Scope, ClipKind? Kind)? _foundFor;
     private IReadOnlyList<FoundAnimations> _found = [];
     // A file's own row has no clip, which is -1.
     private readonly List<(FoundAnimations File, int Clip)> _rows = [];
 
-    public void Draw(ModelDocument document, string search, bool onlyFitting, ClipKind? kind, Vector2 size)
+    // Where the game loads the animations of the model last drawn from.
+    public GameAnimations? Game { get; private set; }
+
+    public void Draw(ModelDocument document, string search, ClipScope scope, ClipKind? kind, Vector2 size)
     {
-        var wanted = (document, state.Animations.Version, search, onlyFitting, kind);
+        var wanted = (document, state.Animations.Version, search, scope, kind);
         if (_foundFor != wanted)
         {
             _foundFor = wanted;
-            _found = AnimationSearch.Find(state.Animations.Listed(document), document, search, onlyFitting, state.Animations.Opened, kind);
+            Game = GameAnimations.For(state.Animations.Actors, document);
+            _found = AnimationSearch.Find(state.Animations.Listed(document), document, search, scope, Game, state.Animations.Opened, kind);
             Rows(search);
         }
 
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.Field);
         ImGui.BeginChild("clips", size);
-        if (_rows.Count == 0) GeneralPage.Dim(search.Length > 0 ? "No clip matches the search." : onlyFitting ? "No clip listed fits this model." : "No clips are listed.");
+        if (_rows.Count == 0) GeneralPage.Dim(search.Length > 0 ? "No clip matches the search." : scope switch
+        {
+            ClipScope.Used => "The game loads no clips for this model.",
+            ClipScope.Fitting => "No clip listed fits this model.",
+            _ => "No clips are listed.",
+        });
         float row = Theme.RowHeight, width = ImGui.GetContentRegionAvail().X;
         int first = Math.Max(0, (int)(ImGui.GetScrollY() / row)), last = Math.Min(_rows.Count, first + (int)(size.Y / row) + 2);
         bool changed = false;

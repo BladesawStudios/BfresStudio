@@ -177,7 +177,7 @@ public sealed class MaterialAnimationTests
             ("glow", 10, true, ClipKind.ShaderParameter, new[] { "Mt_Body" }),
             ("other", 10, true, ClipKind.ShaderParameter, new[] { "lid" }),
         ]);
-        IEnumerable<string> Found(ClipKind? kind = null) => AnimationSearch.Find([entry], Document(), "", true, kind: kind).SelectMany(f => f.Clips).Select(c => c.Name);
+        IEnumerable<string> Found(ClipKind? kind = null) => AnimationSearch.Find([entry], Document(), scope: ClipScope.Fitting, kind: kind).SelectMany(f => f.Clips).Select(c => c.Name);
         Assert.Equal(["open", "glow"], Found());
         Assert.Equal(["glow"], Found(ClipKind.ShaderParameter));
     }
@@ -190,7 +190,7 @@ public sealed class MaterialAnimationTests
             ("shared", 10, true, ClipKind.ShaderParameter, new[] { "Mt_Body", "Mt_Rim", "Mt_Lid" }),
             ("foreign", 10, true, ClipKind.ShaderParameter, new[] { "Mt_Rim" }),
         ]);
-        IEnumerable<string> Found(string path) => AnimationSearch.Find([Entry(path)], Document(), "", true).SelectMany(f => f.Clips).Select(c => c.Name);
+        IEnumerable<string> Found(string path) => AnimationSearch.Find([Entry(path)], Document(), scope: ClipScope.Fitting).SelectMany(f => f.Clips).Select(c => c.Name);
         Assert.Equal(["shared"], Found("Chest.anim.bfres"));
         Assert.Empty(Found("Crate.anim.bfres"));
         Assert.Equal(["shared", "foreign"], Found("Chest.bfres"));

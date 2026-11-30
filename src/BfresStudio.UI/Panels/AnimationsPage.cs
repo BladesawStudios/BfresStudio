@@ -5,8 +5,8 @@ namespace BfresStudio.UI;
 
 /// <summary>The Animations tab: the clips that are playing, and every clip there is for the model, to search and click.</summary>
 /// <remarks>
-/// Clips are matched to the model by the names of the bones or materials they move, so the list holds what fits it unless the box that says so is cleared, and it can be narrowed to one kind. Clicking a
-/// clip plays it. A file can be opened to list its clips beside the game's. What is playing is a <see cref="PlayingList"/> and the list itself a <see cref="ClipList"/>.
+/// The list holds what the game loads for the model, which the actors that show it name; it can be widened to whatever fits the model's bones and materials or to every clip, and narrowed to one kind.
+/// Clicking a clip plays it. A file can be opened to list its clips beside the game's. What is playing is a <see cref="PlayingList"/> and the list itself a <see cref="ClipList"/>.
 /// </remarks>
 public sealed class AnimationsPage(StudioState state)
 {
@@ -14,10 +14,12 @@ public sealed class AnimationsPage(StudioState state)
     private static readonly ClipKind[] Kinds = Enum.GetValues<ClipKind>();
     private static readonly string[] KindChoices = ["All kinds", .. Kinds.Select(k => k.Label())];
 
+    private static readonly string[] ScopeChoices = ["Loaded by the game", "Fits this model", "Everything"];
+
     private readonly PlayingList _playing = new(state);
     private readonly ClipList _list = new(state);
     private string _search = "";
-    private bool _onlyFitting = true;
+    private ClipScope _scope = ClipScope.Used;
     // 0 for every kind, else one more than the kind's place among them.
     private int _kind;
 
@@ -36,14 +38,31 @@ public sealed class AnimationsPage(StudioState state)
         ImGui.InputTextWithHint("##search", "Search clips and files", ref _search, 96);
         ImGui.SetNextItemWidth(-8f);
         ImGui.Combo("##kind", ref _kind, KindChoices, KindChoices.Length);
-        ImGui.Checkbox("Fits this model", ref _onlyFitting);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip($"List only the clips whose bones or materials this model has (at least {SkeletonMatch.Enough:P0} of those a clip moves).");
-        Flow.Next(Flow.ButtonWidth("Open File..."));
+        Scope();
         if (ImGui.Button("Open File...")) state.Animations.RequestOpenFile();
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("List the animations of a file of your own. A file can also be dropped on the window.");
         if (state.Animations.Status is { } status) GeneralPage.Dim(status);
+        else if (_scope == ClipScope.Used) Shown();
         float height = MathF.Max(ShortestList, ImGui.GetContentRegionAvail().Y - 14f);
-        _list.Draw(document, _search.Trim(), _onlyFitting, _kind == 0 ? null : Kinds[_kind - 1], new Vector2(ImGui.GetContentRegionAvail().X - 8f, height));
+        _list.Draw(document, _search.Trim(), _scope, _kind == 0 ? null : Kinds[_kind - 1], new Vector2(ImGui.GetContentRegionAvail().X - 8f, height));
+    }
+
+    private void Scope()
+    {
+        int scope = (int)_scope;
+        ImGui.SetNextItemWidth(-8f);
+        if (ImGui.Combo("##scope", ref scope, ScopeChoices, ScopeChoices.Length)) _scope = (ClipScope)scope;
+        if (!ImGui.IsItemHovered()) return;
+        ImGui.SetTooltip($"Loaded by the game: the model's own files and those its actors name.\nFits this model: also every clip with at least {SkeletonMatch.Enough:P0} of the bones or materials it moves in this model.");
+    }
+
+    // Says whose files the list holds: the actors that show the model.
+    private void Shown()
+    {
+        if (_list.Game is not { } game) return;
+        int others = game.Actors.Count - 1;
+        GeneralPage.Dim(others < 0 ? "No actor shows this model, so these are the files named for it." : $"Shown by {game.Actors[0]}{(others > 0 ? $" and {others} more" : "")}");
+        if (others > 0 && ImGui.IsItemHovered()) ImGui.SetTooltip(string.Join('\n', game.Actors.Take(30)) + (others >= 30 ? "\n..." : ""));
     }
 
     private void Playing(ModelDocument document)

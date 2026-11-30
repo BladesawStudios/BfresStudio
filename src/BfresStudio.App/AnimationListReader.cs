@@ -2,9 +2,9 @@ using BfresStudio.Import;
 
 namespace BfresStudio;
 
-/// <summary>Keeps the state's listing of animation files that of the open file's game and mod.</summary>
+/// <summary>Keeps the state's actors and its listing of animation files those of the open file's game and mod.</summary>
 /// <remarks>
-/// <see cref="Follow"/> is called when another file is open and starts a read only when its romfs or mod folder differs from the last one. On a worker thread, the listing saved last time is shown at once
+/// <see cref="Follow"/> is called when another file is open and starts a read only when its romfs or mod folder differs from the last one. On a worker thread, what was saved last time is shown at once
 /// and then brought up to date with the files as they are; <see cref="AnimationState.Status"/> says what is being done. A read that another has overtaken is stopped.
 /// </remarks>
 internal sealed class AnimationListReader(StudioState state)
@@ -21,6 +21,7 @@ internal sealed class AnimationListReader(StudioState state)
         _reading?.Cancel();
         _reading = null;
         state.Animations.Game = [];
+        state.Animations.Actors = [];
         state.Animations.Status = null;
         if (wanted.romfs is not { } found) return;
         CancellationTokenSource reading = _reading = new CancellationTokenSource();
@@ -32,13 +33,19 @@ internal sealed class AnimationListReader(StudioState state)
     {
         try
         {
+            IReadOnlyList<ActorFile> known = ActorIndexer.Saved(romfs);
             IReadOnlyList<AnimationEntry> saved = AnimationIndexer.Saved(romfs);
             if (cancel.IsCancellationRequested) return;
+            state.Animations.Actors = ActorIndexer.Actors(known);
             state.Animations.Game = saved;
-            // The saved listing is already there to look through, so bringing it up to date says nothing.
-            Action<string>? progress = saved.Count > 0 ? null : text => { if (!cancel.IsCancellationRequested) state.Animations.Status = text; };
-            if (progress is null) state.Animations.Status = null;
-            IReadOnlyList<AnimationEntry> listed = AnimationIndexer.Build(romfs, mod, saved, progress, cancel);
+            // What is already there to look through is brought up to date without saying so.
+            bool shown = known.Count > 0 && saved.Count > 0;
+            Action<string>? progress = shown ? null : text => { if (!cancel.IsCancellationRequested) state.Animations.Status = text; };
+            if (shown) state.Animations.Status = null;
+            IReadOnlyList<ActorEntry> actors = ActorIndexer.Actors(ActorIndexer.Build(romfs, mod, known, progress, cancel));
+            if (cancel.IsCancellationRequested) return;
+            state.Animations.Actors = actors;
+            IReadOnlyList<AnimationEntry> listed = AnimationIndexer.Build(romfs, mod, saved, progress, cancel, actors);
             if (cancel.IsCancellationRequested) return;
             state.Animations.Game = listed;
             state.Animations.Status = listed.Count == 0 ? "No animation files were found in this romfs." : null;

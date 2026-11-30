@@ -3,13 +3,21 @@ using ImGuiNET;
 
 namespace BfresStudio.UI;
 
-/// <summary>The area under the viewport while a clip is loaded: the transport buttons, the looping and speed, the frame, and the <see cref="Scrubber"/>.</summary>
-/// <remarks>It edits the playback in the state, and shows the frames of the clip the timeline runs by. The tooltips name the keys that do the same.</remarks>
+/// <summary>The area under the viewport while a clip is loaded: the transport buttons, the looping and speed, the frame, the <see cref="Scrubber"/> and under it a line for each thing the clips animate.</summary>
+/// <remarks>
+/// It edits the playback in the state, and shows the frames of the clip the timeline runs by. The tooltips name the keys that do the same. <see cref="Height"/> grows with the number of lines up to a
+/// limit, past which they scroll.
+/// </remarks>
 public sealed class TimelinePanel(StudioState state)
 {
-    private const float ButtonWidth = 28f, SpeedWidth = 70f;
+    private const float ButtonWidth = 28f, SpeedWidth = 70f, RulerHeight = 40f, Margin = 8f, Gap = 4f, NameWidth = 220f;
+    private const int FewestRows = 3, MostRows = 8;
 
     private readonly Scrubber _scrubber = new();
+    private AnimationClip[] _laidOut = [];
+    private IReadOnlyList<TimelineRow> _rows = [];
+
+    public float Height => Theme.HeaderHeight + Gap * 3f + RulerHeight + Math.Clamp(Rows().Count, FewestRows, MostRows) * TimelineTracks.RowHeight;
 
     public void Draw(Rect rect)
     {
@@ -18,13 +26,30 @@ public sealed class TimelinePanel(StudioState state)
         Area.Begin("Timeline", rect, Theme.Area);
         Header(playback, clip, rect.Width);
         // Closing the clip from the header leaves nothing to scrub.
-        if (playback.Clip is not null)
-        {
-            Vector2 origin = ImGui.GetWindowPos() + new Vector2(8f, Theme.HeaderHeight + 6f);
-            _scrubber.Draw(playback, clip, new Rect(origin.X, origin.Y, rect.Width - 16f, rect.Height - Theme.HeaderHeight - 12f));
-        }
-
+        if (playback.Clip is not null) Frames(playback, clip, rect);
         Area.End();
+    }
+
+    // The ruler and the lines share one scale, which starts right of the lines' names and stops short of where their scrollbar goes.
+    private void Frames(Playback playback, AnimationClip clip, Rect rect)
+    {
+        Vector2 origin = ImGui.GetWindowPos() + new Vector2(Margin, Theme.HeaderHeight + Gap);
+        float names = MathF.Min(NameWidth, rect.Width * 0.3f), width = rect.Width - Margin * 2f - names - ImGui.GetStyle().ScrollbarSize;
+        float under = rect.Height - Theme.HeaderHeight - Gap * 3f - RulerHeight;
+        if (width <= Scrubber.Edge * 2f || under <= 0f) return;
+        TimelineScale scale = TimelineScale.Of(clip, origin.X + names + Scrubber.Edge, width - Scrubber.Edge * 2f);
+        _scrubber.Draw(playback, clip, new Rect(origin.X + names, origin.Y, width, RulerHeight), scale);
+        Rect lines = new(origin.X, origin.Y + RulerHeight + Gap, rect.Width - Margin * 2f, under);
+        TimelineTracks.Draw(playback, Rows(), lines, origin.X + names, scale);
+    }
+
+    // The lines are laid out again only when other clips play.
+    private IReadOnlyList<TimelineRow> Rows()
+    {
+        AnimationClip[] playing = [.. state.Animations.Playback.Layers.Select(l => l.Clip)];
+        if (playing.SequenceEqual(_laidOut, ReferenceEqualityComparer.Instance)) return _rows;
+        _laidOut = playing;
+        return _rows = TimelineRows.Of(playing);
     }
 
     private void Header(Playback playback, AnimationClip clip, float width)
@@ -44,7 +69,7 @@ public sealed class TimelinePanel(StudioState state)
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Playback speed: drag, or double-click to type");
         ImGui.SameLine(0, 12f);
         ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted($"{playback.Frame:0.0} / {clip.FrameCount}");
+        ImGui.TextUnformatted($"{MathF.Min(playback.Frame, clip.FrameCount):0.0} / {clip.FrameCount}");
         ImGui.SameLine(0, 14f);
         float room = width - ImGui.GetCursorPosX() - ButtonWidth - 16f;
         string others = playback.Layers.Count > 1 ? $"  (+{playback.Layers.Count - 1})" : "";

@@ -45,6 +45,8 @@ public sealed record MaterialClip(string Name, int FrameCount, bool Loop, IReadO
 
     protected override IEnumerable<float> Keyed() => Tracks.SelectMany(Curves).SelectMany(c => c.Keys.Select(k => k.Frame));
 
+    protected override IEnumerable<Curve> Held() => Tracks.SelectMany(Curves);
+
     private static IEnumerable<Curve> Curves(MaterialTrack track)
     {
         IEnumerable<Curve> curves = track.Params.SelectMany(p => p.Curves.Select(c => c.Curve)).Concat(track.Patterns.Select(p => p.Texture));

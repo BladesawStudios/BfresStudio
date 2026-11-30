@@ -10,13 +10,14 @@ public readonly record struct ClipReference(string File, string Clip, ClipKind K
 /// <summary>The animations at hand for the open model and those that are playing.</summary>
 /// <remarks>
 /// Clips are listed from three places: the open file itself, files the user opened for their animations, and the game's listing. Choosing one asks the app, through <see cref="ClipRequested"/>, to read
-/// its file and play it, in place of the playing clips of its kind or along with them. <see cref="Pose"/> is what the views draw. <see cref="Version"/> goes up whenever the list changes. The listing and its status may be set from a worker thread; the rest belongs
-/// to the main thread.
+/// its file and play it, in place of the playing clips of its kind or along with them. <see cref="Pose"/> is what the views draw. <see cref="Version"/> goes up whenever the list changes. The game's listing, its actors and the status may be set from a worker thread; the rest
+/// belongs to the main thread.
 /// </remarks>
 public sealed class AnimationState
 {
     private readonly List<AnimationEntry> _opened = [];
     private volatile IReadOnlyList<AnimationEntry> _game = [];
+    private volatile IReadOnlyList<ActorEntry> _actors = [];
     private (ModelDocument Document, int Version)? _posedFor;
     private PosedFrame? _posed;
     private int _version;
@@ -32,6 +33,17 @@ public sealed class AnimationState
         set
         {
             _game = value;
+            Interlocked.Increment(ref _version);
+        }
+    }
+
+    // What the game's actors say they show and load.
+    public IReadOnlyList<ActorEntry> Actors
+    {
+        get => _actors;
+        set
+        {
+            _actors = value;
             Interlocked.Increment(ref _version);
         }
     }

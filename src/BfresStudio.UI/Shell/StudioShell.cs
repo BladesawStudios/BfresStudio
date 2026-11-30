@@ -40,7 +40,7 @@ public sealed class StudioShell
 
     public bool Draw(System.Numerics.Vector2 window)
     {
-        _layout.Place(window, HasTimeline);
+        _layout.Place(window, HasTimeline ? _timeline.Height : null);
         Shortcuts();
         bool quit = _topBar.Draw(_layout.TopBar);
         _outliner.Draw(_layout.Left);
