@@ -146,8 +146,11 @@ public static class BfresImporter
 
         uint[] indices = Indices(shape, count);
         (Vector3 min, Vector3 max) = Bounds(positions, indices);
-        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount, uvs1, tangents, shape.BoneIndex < model.Skeleton.Bones.Count ? shape.BoneIndex : -1);
+        return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount, uvs1, tangents, shape.BoneIndex < model.Skeleton.Bones.Count ? shape.BoneIndex : -1, Levels(shape));
     }
+
+    private static float[]? Levels(Shape shape) =>
+        shape.Meshes.Count > 1 && shape.Meshes[0].IndexCount > 0 ? [.. shape.Meshes.Skip(1).Select(m => (float)m.IndexCount / shape.Meshes[0].IndexCount)] : null;
 
     // Smooth skin names up to four slots of the shape's bone list per vertex with weights; rigid skin one slot; an unskinned shape rides its own bone.
     private static SkinData? Skin(ResModel model, Shape shape, VertexBuffer buffer, int count, Attribute? index, Attribute? weight)
@@ -236,10 +239,11 @@ public static class BfresImporter
         }
     }
 
-    internal static uint[] Indices(Shape shape, int vertexCount)
+    // The triangles of one level of detail, the full one unless another is asked for.
+    internal static uint[] Indices(Shape shape, int vertexCount, int level = 0)
     {
-        if (shape.Meshes.Count == 0 || shape.Meshes[0].PrimitiveType != GX2PrimitiveType.Triangles) return [];
-        Mesh mesh = shape.Meshes[0];
+        if (level >= shape.Meshes.Count || shape.Meshes[level].PrimitiveType != GX2PrimitiveType.Triangles) return [];
+        Mesh mesh = shape.Meshes[level];
         ReadOnlySpan<byte> data = mesh.IndexData.Span;
         int size = mesh.IndexSize, count = data.Length / size / 3 * 3;
         var kept = new List<uint>(count);
