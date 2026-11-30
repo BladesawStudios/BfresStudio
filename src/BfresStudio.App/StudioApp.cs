@@ -49,10 +49,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _window.Render += Render;
         _window.FileDrop += paths =>
         {
-            if (paths.Length == 0) return;
-            // A glTF file brings animations to the open model; anything else is a file to open.
-            if (Path.GetExtension(paths[0]).ToLowerInvariant() is ".glb" or ".gltf") _state.Animations.Exchange.RequestImport(paths[0]);
-            else _opener.Start(paths[0]);
+            if (paths.Length > 0) new DroppedFiles(_state, _opener).Take(paths[0]);
         };
         // The system's close (Alt+F4, the taskbar) is refused here, and Quit ends the process once there is nothing left to ask.
         _window.Closing += () =>
@@ -109,24 +106,25 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.SaveRequested += () => Save(null);
         _state.SaveAsRequested += SaveAs;
         _state.ExportImagesRequested += ExportImages;
-        _state.ImportFbxRequested += PickFbx;
-        _state.ExportFbxRequested += ExportFbx;
         _state.DocumentChanged += new CatalogueReader(_state).Follow;
         _state.DocumentChanged += new AnimationListReader(_state).Follow;
         _state.Animations.ClipRequested += _animations.Play;
         _state.Animations.OpenFileRequested += PickAnimations;
-        ExchangeAnimations();
+        ExchangeFiles();
         if (startupMode is { } mode) _state.Viewport.Mode = mode;
         if (startupFile is not null) _opener.Start(startupFile);
         _window.IsVisible = true;
     }
 
-    private void ExchangeAnimations()
+    // Models and animations that go out to other tools and come back.
+    private void ExchangeFiles()
     {
         _mods = new ModFolder(_state);
         _exchange = new BackgroundJob(_state);
+        _state.ModelExchange.ExportRequested += new ModelExporting(_state, _exchange).Export;
+        _state.ModelExchange.ImportRequested += new ModelImporting(_state).Open;
+        _state.DocumentChanged += _state.ModelExchange.Close;
         AnimationImporting importing = new(_state, _exchange, _animations, _mods);
-        _state.Animations.Exchange.ExportRequested += new AnimationExporting(_state, _exchange).Export;
         _state.Animations.Exchange.ImportRequested += importing.Read;
         _state.Animations.Exchange.ImportAccepted += importing.Place;
         _state.DocumentChanged += _state.Animations.Exchange.Close;
@@ -223,42 +221,6 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             if (_state.Message is null) _state.Message = $"Added {edits.Count} texture{(edits.Count == 1 ? "" : "s")} from the game's files" + (skipped == 0 ? "." : $"; skipped {skipped} already in the file.");
         }
         catch (Exception e) when (e is InvalidDataException or InvalidOperationException or IOException or NotSupportedException or UnauthorizedAccessException)
-        {
-            _state.Message = e.Message;
-        }
-    }
-
-    // Asks for an FBX file and hands its bytes to the import window, which reads them with the options the user sets.
-    private void PickFbx()
-    {
-        if (_state.Document is not { Editor: not null } document) return;
-        DialogResult result = Dialog.FileOpen("fbx", Path.GetDirectoryName(document.Path));
-        if (!result.IsOk) return;
-        try { _state.FbxToImport = new FbxSource(result.Path, File.ReadAllBytes(result.Path)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _state.Message = e.Message; }
-    }
-
-    // The first model of the open file as an FBX, with the pictures of its materials' colour textures next to it when asked.
-    private void ExportFbx(bool skeleton, bool textures)
-    {
-        if (_state.Document is not { Editor: { } editor } document || document.Models.Count == 0) return;
-        DialogResult result = Dialog.FileSave("fbx", Path.GetDirectoryName(document.Path));
-        if (!result.IsOk) return;
-        string path = Path.ChangeExtension(result.Path, ".fbx"), folder = Path.GetFileNameWithoutExtension(path) + "_textures";
-        try
-        {
-            string? pictures = null;
-            if (textures)
-            {
-                HashSet<string> wanted = [.. document.Models[0].Materials.Select(AlbedoPicker.Pick).OfType<string>()];
-                List<string> skipped = [];
-                if (wanted.Count > 0 && TextureImages.Write(editor.Write(), wanted, ImageFileKind.Png, Path.Combine(Path.GetDirectoryName(path)!, folder), skipped).Count > 0) pictures = folder;
-            }
-
-            File.WriteAllBytes(path, FbxExporter.Write(document, 0, new FbxExportOptions(skeleton, pictures)));
-            _state.Message = $"Wrote {Path.GetFileName(path)}" + (pictures is null ? "." : $" and its textures in {pictures}.");
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
             _state.Message = e.Message;
         }

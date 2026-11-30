@@ -3,9 +3,9 @@ using System.Text.Json.Nodes;
 
 namespace BfresStudio.Import;
 
-/// <summary>One node of a glTF file: where it hangs, its transform at rest, whether a skin makes a joint of it, and the shape keys of its mesh with their values at rest.</summary>
-/// <remarks><see cref="Parent"/> is the number of the node above, or -1.</remarks>
-internal sealed record GltfNode(string Name, int Parent, Vector3 Scale, Quaternion Rotation, Vector3 Position, bool Joint, bool Mesh, IReadOnlyList<string> Targets, float[] Weights);
+/// <summary>One node of a glTF file: where it hangs, its transform at rest, whether a skin makes a joint of it, its mesh and skin, and the shape keys of the mesh with their values at rest.</summary>
+/// <remarks><see cref="Parent"/> is the number of the node above, <see cref="Mesh"/> of its mesh and <see cref="Skin"/> of the skin that moves it, each -1 where there is none.</remarks>
+internal sealed record GltfNode(string Name, int Parent, Vector3 Scale, Quaternion Rotation, Vector3 Position, bool Joint, int Mesh, int Skin, IReadOnlyList<string> Targets, float[] Weights);
 
 /// <summary>One thing an animation of a glTF file moves: a node, which of its properties, and the property over time.</summary>
 /// <remarks><see cref="Path"/> is glTF's word for the property.</remarks>
@@ -21,14 +21,20 @@ internal sealed record GltfScene(IReadOnlyList<GltfNode> Nodes, IReadOnlyList<Gl
 {
     public static GltfScene Read(GltfFile file)
     {
+        IReadOnlyList<GltfNode> nodes = Hierarchy(file);
+        return new GltfScene(nodes, [.. file.List("animations").Select((a, i) => Animation(file, a as JsonObject ?? [], i, nodes.Count))]);
+    }
+
+    // The nodes of a file alone, which is all that reading its model needs.
+    public static IReadOnlyList<GltfNode> Hierarchy(GltfFile file)
+    {
         JsonArray nodes = file.List("nodes"), meshes = file.List("meshes");
         int[] parents = [.. Enumerable.Repeat(-1, nodes.Count)];
         for (int i = 0; i < nodes.Count; i++)
             foreach (JsonNode? child in nodes[i]?["children"] as JsonArray ?? [])
                 if (child?.GetValue<int>() is { } at && (uint)at < (uint)nodes.Count && at != i) parents[at] = i;
         HashSet<int> joints = [.. file.List("skins").SelectMany(s => s?["joints"] as JsonArray ?? []).Select(j => j!.GetValue<int>())];
-        List<GltfNode> read = [.. nodes.Select((n, i) => Node(n as JsonObject ?? [], parents[i], joints.Contains(i), meshes))];
-        return new GltfScene(read, [.. file.List("animations").Select((a, i) => Animation(file, a as JsonObject ?? [], i, read.Count))]);
+        return [.. nodes.Select((n, i) => Node(n as JsonObject ?? [], parents[i], joints.Contains(i), meshes))];
     }
 
     private static GltfNode Node(JsonObject node, int parent, bool joint, JsonArray meshes)
@@ -43,11 +49,12 @@ internal sealed record GltfScene(IReadOnlyList<GltfNode> Nodes, IReadOnlyList<Gl
             Matrix4x4.Decompose(matrix, out scale, out rotation, out position);
         }
 
-        JsonObject? mesh = node["mesh"]?.GetValue<int>() is { } at && (uint)at < (uint)meshes.Count ? meshes[at] as JsonObject : null;
+        int held = node["mesh"]?.GetValue<int>() is { } at && (uint)at < (uint)meshes.Count && meshes[at] is JsonObject ? at : -1;
+        JsonObject? mesh = held >= 0 ? (JsonObject)meshes[held]! : null;
         JsonNode? names = mesh?["extras"]?["targetNames"] ?? mesh?["primitives"]?[0]?["extras"]?["targetNames"];
         string[] targets = [.. (names as JsonArray ?? []).Select(n => n?.GetValue<string>() ?? "")];
         float[] weights = Numbers(node["weights"] ?? mesh?["weights"]);
-        return new GltfNode(node["name"]?.GetValue<string>() ?? "", parent, scale, rotation, position, joint, mesh is not null, targets, weights);
+        return new GltfNode(node["name"]?.GetValue<string>() ?? "", parent, scale, rotation, position, joint, held, node["skin"]?.GetValue<int>() ?? -1, targets, weights);
     }
 
     private static GltfAnimation Animation(GltfFile file, JsonObject animation, int index, int nodes)

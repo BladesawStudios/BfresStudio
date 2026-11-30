@@ -19,7 +19,7 @@ public sealed class GltfAnimationTests
 
     private static Curve Ramp(float from, float to, int frames = 12) => new(CurveShape.Linear, [CurveKey.Smooth(0, from), CurveKey.Smooth(frames, to)]);
 
-    private static MaterialClip Flash(string material = "Mt_Body", string name = "open") => new(name, 12, false,
+    internal static MaterialClip Flash(string material = "Mt_Body", string name = "open") => new(name, 12, false,
         [new MaterialTrack(material, [new ParamTrack("const_color0", [new ParamCurve(4, Ramp(1, 30))]), new ParamTrack("tex_srt0", [new ParamCurve(16, Ramp(-2, 0.5f))])], [])]);
 
     private static JsonNode Json(byte[] glb) => JsonNode.Parse(Encoding.UTF8.GetString(glb, 20, BinaryPrimitives.ReadInt32LittleEndian(glb.AsSpan(12))))!;

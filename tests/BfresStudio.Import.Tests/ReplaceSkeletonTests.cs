@@ -1,12 +1,11 @@
 using System.Numerics;
-using BfresStudio.Fbx;
 
 namespace BfresStudio.Import.Tests;
 
 public sealed class ReplaceSkeletonTests
 {
     [Fact]
-    public void AnFbxCanReplaceAModelsSkeletonAndObjectsAndUndoBringsThemBack()
+    public void AModelFileCanReplaceASkeletonAndObjectsAndUndoBringsThemBack()
     {
         ShapeData quad = new("Quad", 0, [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3], Vector3.Zero, Vector3.One, null,
             new SkinData(2, [0, 1, 0, 1, 2, 0, 2, 0], [1, 0, 0.5f, 0.5f, 1, 0, 1, 0]));
@@ -17,12 +16,12 @@ public sealed class ReplaceSkeletonTests
             new("Head", 1, new Vector3(0, 0.5f, 0), BoneRotation.Euler(new Vector3(10, 20, 30) * (MathF.PI / 180f)), Vector3.One, new Vector3(0, 2, 0)),
         ];
         ModelDocument source = new("x.bfres", "Switch", "1", [new ModelData("M", [quad], [new MaterialData("Mt", "a", "m", [], [], 0, 0)], bones)], [], null, null);
-        ImportedModel fbx = FbxImport.Read(FbxExporter.Write(source, 0), "x");
+        ImportedModel read = GltfModelTests.RoundTrip(source);
 
         ModelDocument document = BfresImporter.Read(BfresImporterTests.Triangle(Vector3.Zero), "m.bfres");
         IModelEditor editor = document.Editor!;
         byte[] before = editor.Write();
-        ModelEdit edit = FbxImport.ToReplaceEdit(document.Models[0], 0, fbx, [0], [0]);
+        ModelEdit edit = ModelImport.ToReplaceEdit(document.Models[0], 0, read, [0], [0]);
         ModelDocument replaced = editor.Apply(document, edit);
         Assert.Equal(["Hips", "Spine", "Head"], replaced.Models[0].Skeleton.Select(b => b.Name));
         Assert.Equal(["Quad"], replaced.Models[0].Shapes.Select(s => s.Name));
@@ -42,12 +41,12 @@ public sealed class ReplaceSkeletonTests
     {
         ShapeData quad = new("Quad", 0, [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3], Vector3.Zero, Vector3.One);
         ModelDocument source = new("x.bfres", "Switch", "1", [new ModelData("M", [quad], [new MaterialData("Mt", "a", "m", [], [], 0, 0)], [new BoneData("Root", -1, Vector3.Zero, default, Vector3.One, Vector3.Zero)])], [], null, null);
-        ImportedModel fbx = FbxImport.Read(FbxExporter.Write(source, 0), "x");
+        ImportedModel read = GltfModelTests.RoundTrip(source);
         ModelDocument document = BfresImporter.Read(BfresImporterTests.Triangle(Vector3.Zero), "m.bfres");
         IModelEditor editor = document.Editor!;
         byte[] before = editor.Write();
         int bones = document.Models[0].Skeleton.Count;
-        ModelDocument replaced = editor.Apply(document, FbxImport.ToReplaceObjectsEdit(document.Models[0], 0, fbx, [0], [0], false, 0));
+        ModelDocument replaced = editor.Apply(document, ModelImport.ToReplaceObjectsEdit(document.Models[0], 0, read, [0], [0], false, 0));
         Assert.Equal(["Quad"], replaced.Models[0].Shapes.Select(s => s.Name));
         Assert.Equal(bones, replaced.Models[0].Skeleton.Count);
         Assert.Contains("_t0", BfresImporter.Read(editor.Write(), "m.bfres").Models[0].Shapes[0].Attributes);

@@ -302,28 +302,8 @@ public sealed class StudioState
 
     public void RequestExportImages(bool all) => ExportImagesRequested?.Invoke(all, ImageKind);
 
-    /// <summary>A picked FBX file waiting in the import window: its name and bytes. The window reads it with the options the user sets and adds what they pick; null when no import is going on.</summary>
-    public FbxSource? FbxToImport { get; set; }
-
-    /// <summary>Raised when the user asks to import an FBX; the app asks which file and then sets <see cref="FbxToImport"/>.</summary>
-    public event Action? ImportFbxRequested;
-
-    /// <summary>True when the import window was asked to add the objects to the model; otherwise it starts out replacing the model's objects (and skeleton, when the file has one).</summary>
-    public bool FbxAddMode { get; private set; }
-
-    public void RequestImportFbx(bool add = false)
-    {
-        FbxAddMode = add;
-        ImportFbxRequested?.Invoke();
-    }
-
-    /// <summary>Set to open the export window, where the user picks what goes into the FBX.</summary>
-    public bool FbxExportOpen { get; set; }
-
-    /// <summary>Raised when the user has chosen what to export: the skeleton and skin weights, and the textures' pictures next to the file. The app asks where to save.</summary>
-    public event Action<bool, bool>? ExportFbxRequested;
-
-    public void RequestExportFbx(bool skeleton, bool textures) => ExportFbxRequested?.Invoke(skeleton, textures);
+    /// <summary>What is asked of models that go out to other tools and come back.</summary>
+    public ModelExchange ModelExchange { get; } = new();
 
     public event Action? BrowseRomfsRequested;
 

@@ -54,7 +54,7 @@ public sealed class AnimationsPage(StudioState state)
         if (ImGui.Button("Import glTF...")) state.Animations.Exchange.RequestImport();
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Take in the animations of a GLB or glTF file, from Blender for one. Such a file can also be dropped on the window.");
         ImGui.SameLine();
-        if (ImGui.Button("Export glTF...")) state.Animations.Exchange.ExportOpen = true;
+        if (ImGui.Button("Export glTF...")) state.ModelExchange.OpenExport(animations: true);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Write the model and chosen animations as a GLB, which Blender opens as it is.");
     }
 
