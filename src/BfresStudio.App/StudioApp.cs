@@ -345,7 +345,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _animations.Advance();
         _exchange.Advance();
         // A frame held up, by a dialog for one, moves the playing clip no further than a slow frame would.
-        _state.Animations.Playback.Advance(Math.Min((float)delta, 0.1f));
+        _state.Animations.Playback.Advance(Math.Min((float)delta, 0.1f), _state.Document?.FramesPerSecond ?? Playback.FramesPerSecond);
         _imgui.Update((float)delta);
         _state.WindowMaximized = _window.WindowState == WindowState.Maximized;
         if (_shell.Draw(ImGui.GetIO().DisplaySize)) Quit();

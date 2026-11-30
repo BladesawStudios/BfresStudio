@@ -4,7 +4,7 @@ using ImGuiNET;
 namespace BfresStudio.UI;
 
 /// <summary>The window where the user says which animations of a picked file to take in, where each goes and whether it loops.</summary>
-/// <remarks>An animation goes in place of the one of its name in the file picked for it, or joins that file's where it has none. What could not be taken from the picked file is said under the row it concerns.</remarks>
+/// <remarks>An animation the picked file leaves as the game has it starts out unticked. An animation goes in place of the one of its name in the file picked for it, or joins that file's where it has none. What could not be taken from the picked file is said under the row it concerns.</remarks>
 public sealed class AnimationImportDialog(StudioState state)
 {
     private const string Title = "Import Animations";
@@ -50,7 +50,7 @@ public sealed class AnimationImportDialog(StudioState state)
     private void Start(PendingImport pending)
     {
         _shown = pending;
-        _include = [.. pending.Offers.Select(_ => true)];
+        _include = [.. pending.Offers.Select(o => !o.Imported.Unchanged)];
         _loop = [.. pending.Offers.Select(o => o.Imported.Clip.Loop)];
         _target = [.. pending.Offers.Select(o => Math.Max(0, pending.Targets.ToList().IndexOf(o.Target)))];
         _labels = FileLabels.For(pending.Targets);
@@ -72,6 +72,7 @@ public sealed class AnimationImportDialog(StudioState state)
         if (ImGui.IsItemHovered() && _target[i] < pending.Targets.Count) Tooltip.Show(pending.Targets[_target[i]]);
         ImGui.SameLine();
         ImGui.Checkbox("Loop", ref _loop[i]);
+        if (offer.Imported.Unchanged) GeneralPage.Dim("Unchanged from the game's, so there is nothing to import.");
         foreach (string note in offer.Imported.Notes) Warning(note);
     }
 

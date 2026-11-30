@@ -2,8 +2,8 @@ using System.Numerics;
 
 namespace BfresStudio.Import;
 
-/// <summary>A property of a glTF animation over time, sampled the way glTF says each of its interpolations runs.</summary>
-/// <remarks><see cref="Width"/> numbers make one value. A rotation is a quaternion and turns along the shorter arc.</remarks>
+/// <summary>A property of a glTF animation over time, sampled the way glTF says each of its interpolations runs, or as some tools turn instead.</summary>
+/// <remarks><see cref="Width"/> numbers make one value. A rotation is a quaternion and turns along the shorter arc, evenly, or straight from number to number where that is asked for.</remarks>
 internal sealed record GltfSampler(float[] Times, float[] Values, string Interpolation, bool Rotation, int Width)
 {
     // The room a time stored as a float is given around a key's own.
@@ -21,7 +21,7 @@ internal sealed record GltfSampler(float[] Times, float[] Values, string Interpo
         return new GltfSampler(times, values, interpolation, rotation, values.Length / per);
     }
 
-    public void At(float time, Span<float> into)
+    public void At(float time, Span<float> into, bool straight = false)
     {
         int at = Array.BinarySearch(Times, time + Near);
         if (at < 0) at = ~at - 1;
@@ -34,7 +34,7 @@ internal sealed record GltfSampler(float[] Times, float[] Values, string Interpo
 
         float span = Times[at + 1] - Times[at], t = Math.Clamp((time - Times[at]) / span, 0f, 1f);
         if (Spline) Hermite(at, t, span, into);
-        else if (Rotation) Turn(Quaternion.Slerp(Read(Key(at)), Read(Key(at + 1)), t), into);
+        else if (Rotation) Turn(straight ? Quaternion.Lerp(Read(Key(at)), Read(Key(at + 1)), t) : Quaternion.Slerp(Read(Key(at)), Read(Key(at + 1)), t), into);
         else
         {
             ReadOnlySpan<float> from = Key(at), to = Key(at + 1);

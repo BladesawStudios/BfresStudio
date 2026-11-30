@@ -5,13 +5,15 @@ namespace BfresStudio.Import;
 /// <summary>Makes a skeletal clip of where a glTF animation puts a model's bones.</summary>
 /// <remarks>
 /// A bone gets a track where the animation takes it out of its bind pose, or where the clip being replaced had one. Its position, scale and rotation are each kept where they differ from the bind pose or
-/// were kept before; a number that stays the same is a base value, and one that changes has a curve fitted to its frames. Differences too small to see, which storing floats leaves behind, count as none.
+/// were kept before; a number that stays the same is a base value, and one that changes has a curve fitted to its frames. Differences too small to see, which storing floats leaves behind, count as none. A
+/// bone the file moves just as that clip does keeps the clip's track.
 /// </remarks>
 internal static class GltfSkeletalReader
 {
     private const float PositionTolerance = 2e-5f, ScaleTolerance = 5e-5f, AngleTolerance = 1e-4f, TurnTolerance = 5e-5f;
 
-    public static SkeletalClip? Read(GltfBoneMotion motion, ModelData model, SkeletalClip? like, string name)
+    // unchanged says of a bone whether the file moves it as the clip being replaced does.
+    public static SkeletalClip? Read(GltfBoneMotion motion, ModelData model, SkeletalClip? like, string name, Func<int, bool> unchanged)
     {
         List<BoneTrack> tracks = [];
         int frames = 0;
@@ -20,11 +22,13 @@ internal static class GltfSkeletalReader
             if (motion.Frames[b] is not { } poses) continue;
             frames = poses.Length;
             BoneData bone = model.Skeleton[b];
-            if (Track(bone, poses, like?.Tracks.FirstOrDefault(t => t.Bone == bone.Name)) is { } track) tracks.Add(track);
+            BoneTrack? before = like?.Tracks.FirstOrDefault(t => t.Bone == bone.Name);
+            if ((unchanged(b) ? before : Track(bone, poses, before)) is { } track) tracks.Add(track);
         }
 
         // A track for a bone this model does not have stays as it was.
-        if (like is not null) tracks.AddRange(like.Tracks.Where(t => model.Skeleton.All(b => b.Name != t.Bone) && t.Channels.All(c => c.Curve.Keys[^1].Frame <= frames - 1)));
+        if (like is not null)
+            tracks.AddRange(like.Tracks.Where(t => model.Skeleton.All(b => b.Name != t.Bone) && (like.FrameCount == frames - 1 || t.Channels.All(c => c.Curve.Keys[^1].Frame <= frames - 1))));
         return tracks.Count == 0 ? null : new SkeletalClip(name, Math.Max(frames - 1, 0), like?.Loop ?? false, tracks);
     }
 
