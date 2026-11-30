@@ -40,6 +40,14 @@ public sealed record NamedPose(IReadOnlyDictionary<string, Matrix4x4> Bones, IRe
             frame.Unseen.Where(s => s.Model == 0 && model is not null && (uint)s.Shape < (uint)model.Shapes.Count).Select(s => model!.Shapes[s.Shape].Name).ToHashSet(StringComparer.Ordinal));
     }
 
+    // The pose, or no pose, over changes made to the materials; the pose's own writes come after them and so win.
+    public static NamedPose? Over(NamedPose? pose, IReadOnlyList<NamedWrite> changes)
+    {
+        if (changes.Count == 0) return pose;
+        if (pose is not null) return pose with { Values = [.. changes, .. pose.Values] };
+        return new NamedPose(new Dictionary<string, Matrix4x4>(), changes, [], new Dictionary<string, bool>(), new HashSet<string>());
+    }
+
     private static IEnumerable<NamedSwap> Swaps(MaterialData file, MaterialData posed)
     {
         foreach (MaterialTexture slot in posed.Textures.Where(slot => !file.Textures.Contains(slot)))
