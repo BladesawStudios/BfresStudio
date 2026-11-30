@@ -22,6 +22,9 @@
     <ProjectReference Include="$(AlberoLibRoot)\TxtgSharp\src\TxtgSharp\TxtgSharp.csproj" />
     <ProjectReference Include="$(AlberoLibRoot)\McSharp\src\McSharp\McSharp.csproj" />
     <ProjectReference Include="$(AlberoLibRoot)\Yaz0Sharp\src\Yaz0Sharp\Yaz0Sharp.csproj" />
+    <ProjectReference Include="$(AlberoLibRoot)\SarcSharp\src\SarcSharp\SarcSharp.csproj" />
+    <ProjectReference Include="$(AlberoLibRoot)\BymlSharp\src\BymlSharp\BymlSharp.csproj" />
+    <ProjectReference Include="$(AlberoLibRoot)\AampSharp\src\AampSharp\AampSharp.csproj" />
     <!-- The asset library finds a texture the model file does not carry in the game's Tex folder. -->
     <ProjectReference Include="$(AlberoLibRoot)\BfShaderSharp\src\BfShaderSharp.Assets\BfShaderSharp.Assets.csproj" />
   </ItemGroup>
