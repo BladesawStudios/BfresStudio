@@ -4,7 +4,7 @@ using ImGuiNET;
 namespace BfresStudio.UI;
 
 /// <summary>The meshes of a file being imported, one to a row: whether it comes, its colour, its size, the material it gets and anything wrong with it.</summary>
-/// <remarks>A mesh's colour is that of its material, as the pictures of the import window draw it.</remarks>
+/// <remarks>A mesh's colour is that of its material, as the pictures of the import window draw it. A mesh that draws an object no differently is marked as kept, since the object stays as the file has it. One that differs only in its normals is kept too, with a box that brings its normals in.</remarks>
 internal static class ModelImportMeshes
 {
     // Fills the room there is but for what is to follow it.
@@ -29,7 +29,19 @@ internal static class ModelImportMeshes
             ImGui.SameLine(Theme.MeshMaterialAt);
             ImGui.SetNextItemWidth(Flow.Fit(Theme.ComboWidth));
             ImGui.Combo("##material", ref choices.Material[i], materials, materials.Length);
-            if (ModelImport.Problem(mesh, skinned, model) is { } problem)
+            if (choices.Relit(i))
+            {
+                ImGui.SameLine();
+                ImGui.Checkbox("Take its normals", ref choices.Relight[i]);
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Only the normals differ from the object's, as they do for some meshes Blender saves again. Off, the object stays as it is; on, it is made anew from the mesh.");
+            }
+
+            if (choices.Keeps(i))
+            {
+                ImGui.SameLine();
+                GeneralPage.Dim(choices.Relit(i) ? "kept as it is" : "unchanged, kept as it is");
+            }
+            else if (ModelImport.Problem(mesh, skinned, model) is { } problem)
             {
                 ImGui.SameLine();
                 ImGui.TextColored(Theme.Warn, problem);

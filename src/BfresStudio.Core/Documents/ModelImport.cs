@@ -10,12 +10,14 @@ namespace BfresStudio;
 /// </remarks>
 public static class ModelImport
 {
-    // For each mesh, the index of the model's material that has the name of the mesh's material (ignoring case), or 0 when none does.
+    // For each mesh, the index of the model's material that has the name of the mesh's material, or failing that one that differs from it only in case, or else 0.
     public static int[] GuessMaterials(ModelData model, ImportedModel imported) =>
         [.. imported.Meshes.Select(mesh =>
         {
             string name = mesh.MaterialIndex >= 0 && mesh.MaterialIndex < imported.Materials.Count ? imported.Materials[mesh.MaterialIndex].Name : "";
-            int at = model.Materials.ToList().FindIndex(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase));
+            List<MaterialData> materials = [.. model.Materials];
+            int at = materials.FindIndex(m => m.Name == name);
+            if (at < 0) at = materials.FindIndex(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase));
             return Math.Max(at, 0);
         })];
 
@@ -55,22 +57,65 @@ public static class ModelImport
         return new AddShapes(modelIndex, shapes, rigidBone);
     }
 
-    // Every object of the model is deleted, the skeleton is replaced by the file's bones and the chosen meshes are added, skinned to them. It is one edit, so one undo restores the old model.
-    public static ModelEdit ToReplaceEdit(ModelData model, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials)
+    // Every object of the model is deleted, the skeleton is replaced by the file's bones and the chosen meshes are added, skinned to them. It is one edit, so one undo restores the old model. Where the
+    // file's bones are the model's own, the skeleton stays and so does every object the file draws no differently.
+    public static Batch ToReplaceEdit(ModelData model, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, ImportMatch? match = null)
     {
         if (imported.Bones.Count == 0) throw new InvalidOperationException("The file has no bones to make the skeleton from.");
+        if (match is { Skeleton: true }) return ToReplaceObjectsEdit(model, modelIndex, imported, meshes, materials, true, 0, match);
         List<ModelEdit> edits = [.. Enumerable.Range(0, model.Shapes.Count).Reverse().Select(i => (ModelEdit)new DeleteShape(modelIndex, i))];
         edits.Add(new ReplaceSkeleton(modelIndex, [.. imported.Bones.Select(b => new NewBone(b.Name, b.ParentIndex, b.Scale, b.Rotation, b.Position, b.BindWorld))]));
-        edits.Add(ToEdit(modelIndex, imported, meshes, materials, true, 0));
+        edits.Add(Hung(ToEdit(modelIndex, imported, meshes, materials, true, 0), model));
         return new Batch("Replace Skeleton and Objects", edits);
     }
 
-    // Deletes every object of the model, then adds the chosen meshes; the model's skeleton stays. It is one edit, so one undo brings the old objects back.
-    public static ModelEdit ToReplaceObjectsEdit(ModelData model, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool useSkeleton, int rigidBone)
+    // Deletes every object of the model, then adds the chosen meshes; the model's skeleton stays. It is one edit, so one undo brings the old objects back. An object that a chosen mesh draws no differently
+    // is left as it is, with the material chosen for it, and so is one the file could not hold; an edit of nothing means the file is the model as it stands.
+    public static Batch ToReplaceObjectsEdit(ModelData model, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool useSkeleton, int rigidBone, ImportMatch? match = null)
     {
-        List<ModelEdit> edits = [.. Enumerable.Range(0, model.Shapes.Count).Reverse().Select(i => (ModelEdit)new DeleteShape(modelIndex, i))];
-        edits.Add(ToEdit(modelIndex, imported, meshes, materials, useSkeleton, rigidBone));
+        // For each chosen mesh that stands for an object as it is, that object. Binding meshes otherwise than to the skeleton changes them all.
+        Dictionary<int, int> kept = [];
+        for (int i = 0; i < meshes.Count; i++)
+            if (useSkeleton && match is not null && match.Kept.TryGetValue(meshes[i], out int shape)) kept[i] = shape;
+        // Objects with nothing to put in a file go only where the file brings another model altogether.
+        HashSet<int> stays = [.. kept.Values.Concat(match is not null && (kept.Count > 0 || match.Relit.Count > 0 || meshes.Count == 0) ? match.Unwritten : [])];
+        List<ModelEdit> edits = [.. Enumerable.Range(0, model.Shapes.Count).Reverse().Where(s => !stays.Contains(s)).Select(s => (ModelEdit)new DeleteShape(modelIndex, s))];
+        foreach (var (i, shape) in kept.OrderBy(p => p.Value))
+            if (model.Shapes[shape].MaterialIndex != materials[i]) edits.Add(new SetShapeMaterial(modelIndex, stays.Count(s => s < shape), materials[i]));
+        int[] made = [.. Enumerable.Range(0, meshes.Count).Where(i => !kept.ContainsKey(i))];
+        if (made.Length > 0) edits.Add(Hung(ToEdit(modelIndex, imported, [.. made.Select(i => meshes[i])], [.. made.Select(i => materials[i])], useSkeleton, rigidBone), model));
         return new Batch("Replace Objects", edits);
+    }
+
+    // A mesh that takes the place of an object of its name hangs from that object's bone, which is what shows and hides it, and keeps to as many bones a vertex as the object had, since its material's
+    // shaders are made for that number.
+    private static AddShapes Hung(AddShapes edit, ModelData model) => edit with { Shapes = [.. edit.Shapes.Select(made => Hung(made, model))] };
+
+    private static NewShape Hung(NewShape made, ModelData model)
+    {
+        if (model.Shapes.FirstOrDefault(s => s.Name == made.Name) is not { } was || (uint)was.Bone >= (uint)model.Skeleton.Count) return made;
+        string bone = model.Skeleton[was.Bone].Name;
+        int had = Math.Min(was.SkinCount, 4);
+        if (made.Skin is { } skin) return made with { Skin = Widened(skin, had), RigidBoneName = made.RigidBoneName ?? bone };
+        if (made.RigidBoneName is not { } rides || had < 1) return made;
+        int count = made.Positions.Length / 3;
+        return made with { Skin = Widened(new NewSkin([rides], 1, new int[count], [.. Enumerable.Repeat(1f, count)]), had), RigidBoneName = bone };
+    }
+
+    // The same skin with room for the number of bones a vertex, those added giving no weight.
+    private static NewSkin Widened(NewSkin skin, int width)
+    {
+        if (skin.Influences >= width) return skin;
+        int count = skin.Bones.Length / skin.Influences;
+        int[] bones = new int[count * width];
+        float[] weights = new float[count * width];
+        for (int v = 0; v < count; v++)
+        {
+            Array.Copy(skin.Bones, v * skin.Influences, bones, v * width, skin.Influences);
+            Array.Copy(skin.Weights, v * skin.Influences, weights, v * width, skin.Influences);
+        }
+
+        return new NewSkin(skin.BoneNames, width, bones, weights);
     }
 
     // The document as it would be after the import: the model with the chosen meshes added (or, when replacing, only the chosen meshes), each with the material it was given.
