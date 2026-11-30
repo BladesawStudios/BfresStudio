@@ -13,4 +13,6 @@ public sealed record VisibilityClip(string Name, int FrameCount, bool Loop, IRea
     public override IEnumerable<string> Targets => Tracks.Select(t => t.Bone);
 
     protected override IEnumerable<float> Keyed() => Tracks.SelectMany(t => t.Visible.Keys.Select(k => k.Frame));
+
+    protected override IEnumerable<Curve> Held() => Tracks.Select(t => t.Visible);
 }
