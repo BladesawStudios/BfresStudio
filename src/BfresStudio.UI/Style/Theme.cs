@@ -18,7 +18,7 @@ public static class Theme
     public static readonly Vector4 Good = Hex(0x8fcf9a), Bad = Hex(0xe58b8b), KeyMark = Hex(0xd8a64a);
 
     public const float AreaRounding = 7f, WidgetRounding = 4f, ListRounding = 1f, GapSize = 3f;
-    public const float HeaderHeight = 30f, StatusHeight = 24f, TopBarHeight = 30f, RowHeight = 22f, LabelWidth = 118f, TimelineHeight = 90f;
+    public const float HeaderHeight = 30f, StatusHeight = 24f, TopBarHeight = 30f, RowHeight = 22f, LabelWidth = 118f;
 
     public static Vector4 Hex(int rgb, float alpha = 1f) => new(((rgb >> 16) & 0xff) / 255f, ((rgb >> 8) & 0xff) / 255f, (rgb & 0xff) / 255f, alpha);
 

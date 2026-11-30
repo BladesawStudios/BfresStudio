@@ -46,4 +46,24 @@ public sealed class TimelineTests
         playback.Step(1);
         Assert.Equal(0f, playback.Frame);
     }
+
+    [Fact]
+    public void PatternLinesNameTheTexturesAndTheirFrames()
+    {
+        TimelineRow row = Assert.Single(TimelineRows.Of([Blink(false, Steps((0, 0), (1, 1), (3, 2)))]));
+        Assert.Equal("eye · albedo", row.Label);
+        Assert.Equal([new TimelineSpan(0, 1, "open"), new TimelineSpan(1, 3, "half"), new TimelineSpan(3, 4, "shut")], row.Spans);
+    }
+
+    [Fact]
+    public void BonesThatMoveComeFirstAndEachClipHasAHeading()
+    {
+        Curve angle = new(CurveShape.Linear, [CurveKey.Smooth(0, 0), CurveKey.Smooth(10, 1)]);
+        BoneTrack still = new("still", false, false, null, null, null, []), moving = new("moving", false, false, null, null, null, [new ChannelCurve(BoneChannel.RotationZ, angle)]);
+        VisibilityClip hide = new("hide", 10, false, [new BoneVisibilityTrack("lid", Steps((0, 1), (5, 0)))]);
+        var rows = TimelineRows.Of([new SkeletalClip("turn", 10, false, [still, moving]), hide]);
+        Assert.Equal(["turn", "moving", "still", "hide", "lid · visible"], rows.Select(r => r.Label));
+        Assert.Equal([0f, 10f], rows[1].Keys);
+        Assert.Equal(["Shown", "Hidden"], rows[4].Spans.Select(s => s.Text));
+    }
 }
