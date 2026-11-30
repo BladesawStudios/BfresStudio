@@ -34,4 +34,14 @@ public sealed record MaterialSetting(string Name, MaterialSettingKind Kind, IRea
         : Count is > 1 and <= 4 && component < 4 ? "XYZW"[component].ToString() : (component + 1).ToString();
 
     public bool Holds(MaterialSetting other) => Kind == other.Kind && Numbers.SequenceEqual(other.Numbers) && Words.SequenceEqual(other.Words);
+
+    // A texture matrix starts with its mode, a whole number, and a seventh word it may end with is one too.
+    public static bool IsWhole(MaterialSettingKind kind, int component) => kind != MaterialSettingKind.Float && (kind != MaterialSettingKind.TextureMatrix || component is 0 or >= 6);
+
+    // The four bytes a shader parameter holds for one of its numbers.
+    public uint Bits(int component)
+    {
+        if (!IsWhole(Kind, component)) return BitConverter.SingleToUInt32Bits((float)Numbers[component]);
+        return Kind == MaterialSettingKind.UInt ? (uint)Numbers[component] : unchecked((uint)(int)Numbers[component]);
+    }
 }

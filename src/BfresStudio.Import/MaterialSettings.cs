@@ -25,7 +25,7 @@ internal static class MaterialSettings
         Check(now, wanted);
         byte[] before = material.ShaderParamData.AsSpan(param.DataOffset, param.DataSize).ToArray(), after = [.. before];
         for (int i = 0; i < now.Count; i++)
-            if (!now.Numbers[i].Equals(wanted.Numbers[i])) BinaryPrimitives.WriteInt32LittleEndian(after.AsSpan(i * 4), Word(wanted.Kind, i, wanted.Numbers[i]));
+            if (!now.Numbers[i].Equals(wanted.Numbers[i])) BinaryPrimitives.WriteInt32LittleEndian(after.AsSpan(i * 4), Word(wanted, i));
         return forward => (forward ? after : before).CopyTo(material.ShaderParamData, param.DataOffset);
     }
 
@@ -71,22 +71,21 @@ internal static class MaterialSettings
         return new MaterialSetting(name, kind, [.. words.Select((word, i) => Number(kind, i, word))], []);
     }
 
-    // A texture matrix starts with its mode, a whole number, and a seventh word it may end with is one too.
-    private static bool IsWhole(MaterialSettingKind kind, int component) => kind != MaterialSettingKind.Float && (kind != MaterialSettingKind.TextureMatrix || component is 0 or >= 6);
-
     // Each branch is made a double by itself: left to find a common type, they would meet in a float and round large whole numbers.
     private static double Number(MaterialSettingKind kind, int component, int word)
     {
-        if (!IsWhole(kind, component)) return BitConverter.Int32BitsToSingle(word);
+        if (!MaterialSetting.IsWhole(kind, component)) return BitConverter.Int32BitsToSingle(word);
         return kind == MaterialSettingKind.UInt ? (double)(uint)word : word;
     }
 
-    private static int Word(MaterialSettingKind kind, int component, double number)
+    // One number as the file holds it, refused where a whole number is wanted and it is not one that fits.
+    private static int Word(MaterialSetting setting, int component)
     {
-        if (!IsWhole(kind, component)) return BitConverter.SingleToInt32Bits((float)number);
-        (double least, double most) = kind == MaterialSettingKind.UInt ? (0d, uint.MaxValue) : ((double)int.MinValue, int.MaxValue);
-        if (number != Math.Floor(number) || number < least || number > most) throw new InvalidOperationException($"{number} is not a whole number the setting can hold.");
-        return kind == MaterialSettingKind.UInt ? unchecked((int)(uint)number) : (int)number;
+        double number = setting.Numbers[component];
+        (double least, double most) = setting.Kind == MaterialSettingKind.UInt ? (0d, uint.MaxValue) : ((double)int.MinValue, int.MaxValue);
+        if (MaterialSetting.IsWhole(setting.Kind, component) && (number != Math.Floor(number) || number < least || number > most))
+            throw new InvalidOperationException($"{number} is not a whole number the setting can hold.");
+        return unchecked((int)setting.Bits(component));
     }
 
     private static RenderInfo InfoNamed(Material material, string name, IReadOnlyDictionary<ulong, string>? names) =>
@@ -101,7 +100,7 @@ internal static class MaterialSettings
 
     private static void Set(RenderInfo info, MaterialSetting setting)
     {
-        if (setting.Kind == MaterialSettingKind.Int) info.SetValue([.. setting.Numbers.Select((n, i) => Word(MaterialSettingKind.Int, i, n))]);
+        if (setting.Kind == MaterialSettingKind.Int) info.SetValue([.. Enumerable.Range(0, setting.Count).Select(i => Word(setting, i))]);
         else if (setting.Kind == MaterialSettingKind.Float) info.SetValue([.. setting.Numbers.Select(n => (float)n)]);
         else info.SetValue([.. setting.Words]);
     }

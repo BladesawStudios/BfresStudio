@@ -2,6 +2,16 @@ namespace BfresStudio.Core.Tests;
 
 public sealed class MaterialSettingTests
 {
+    [Fact]
+    public void ANumberIsHeldAsItsKindWritesIt()
+    {
+        static MaterialSetting Of(MaterialSettingKind kind, double number) => new("p", kind, [number], []);
+        Assert.Equal(0x3F800000u, Of(MaterialSettingKind.Float, 1).Bits(0));
+        Assert.Equal(0xFFFFFFFFu, Of(MaterialSettingKind.Int, -1).Bits(0));
+        Assert.Equal(4294967295u, Of(MaterialSettingKind.UInt, 4294967295).Bits(0));
+        Assert.Equal(1u, Of(MaterialSettingKind.Bool, 1).Bits(0));
+    }
+
     private static MaterialSetting Numbers(string name, MaterialSettingKind kind, int count) => new(name, kind, [.. Enumerable.Range(0, count).Select(i => (double)i)], []);
 
     [Fact]
