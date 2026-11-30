@@ -24,10 +24,15 @@ public sealed class StudioShell
     private readonly ModelImportDialog _modelImport;
     private readonly ModelExportDialog _modelExport;
     private readonly AnimationImportDialog _animationImport;
+    private readonly ShadedFailureReport _failures;
+    private readonly ToastPanel _toast;
 
     public StudioShell(StudioState state, ViewportRenderer renderer, string rendererName)
     {
         _state = state;
+        Notices notices = new();
+        _failures = new ShadedFailureReport(state, notices, rendererName, ShadedLog.DefaultPath);
+        _toast = new ToastPanel(notices);
         _topBar = new TopBar(state, renderer.Logo.Handle);
         _statusBar = new StatusBar(state, rendererName);
         _outliner = new OutlinerPanel(state);
@@ -46,6 +51,8 @@ public sealed class StudioShell
     {
         _layout.Place(window, HasTimeline ? _timeline.Height : null);
         Shortcuts();
+        // Before the panels, so a view turned off is not drawn from again.
+        _failures.Follow();
         bool quit = _topBar.Draw(_layout.TopBar);
         _outliner.Draw(_layout.Left);
         if (HasTimeline) _timeline.Draw(_layout.Timeline);
@@ -54,6 +61,7 @@ public sealed class StudioShell
         _viewport.Draw(_layout.Viewport);
         _state.Parameters.Settle(ImGui.IsAnyItemActive());
         _statusBar.Draw(_layout.StatusBar);
+        _toast.Draw(_layout.Viewport);
         _settings.Draw(window);
         _offer.Draw(window);
         _unsaved.Draw(window);

@@ -32,6 +32,8 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
 
     public float Progress => _active.Progress;
 
+    public ShadedFailure? TakeFailure() => _active.TakeFailure();
+
     public void DocumentChanged(ModelDocument? document)
     {
         ShadedGame game = GameOf(document);

@@ -30,6 +30,9 @@ public static class Theme
     public const float PreviewHeight = 300f, PreviewSpacing = 8f, ComboWidth = 260f, ShortFieldWidth = 170f, NumberWidth = 110f;
     public const float MeshNameWidth = 300f, MeshMaterialAt = 380f, Swatch = 14f;
 
+    // The notice in the viewport's corner.
+    public const float ToastWidth = 460f, ToastMargin = 12f;
+
     public static Vector4 Hex(int rgb, float alpha = 1f) => new(((rgb >> 16) & 0xff) / 255f, ((rgb >> 8) & 0xff) / 255f, (rgb & 0xff) / 255f, alpha);
 
     // A colour for the thing at a place in a list, far from those of its neighbours.

@@ -16,7 +16,7 @@ namespace BfresStudio;
 /// <summary>The application: creates the window and the OpenGL context, starts ImGui and runs the frame loop.</summary>
 /// <remarks>
 /// Each frame carries on a file that is being opened (<see cref="ModelOpener"/>), updates ImGui, lets the shell lay out and draw the interface (which renders the viewport into its own image), then clears the window and has ImGui draw.
-/// The window is created on an OpenGL 4.5 core context with vertical sync. However the window is asked to close, unsaved changes are asked about first; the process then ends, which releases everything.
+/// The window is created on a core context of <see cref="GraphicsRequirement"/> with vertical sync, and the user is told when there is none to be had. However the window is asked to close, unsaved changes are asked about first; the process then ends, which releases everything.
 /// </remarks>
 internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupMode)
 {
@@ -32,6 +32,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     private AnimationLoader _animations = null!;
     private ModFolder _mods = null!;
     private BackgroundJob _exchange = null!;
+    private bool _opened; // true once there is a window with its context
 
     public void Run()
     {
@@ -41,7 +42,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             Size = new Vector2D<int>(1600, 900),
             Title = "BfresStudio",
             VSync = true,
-            API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, ContextFlags.ForwardCompatible, new APIVersion(4, 5)),
+            API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, ContextFlags.ForwardCompatible, new APIVersion(GraphicsRequirement.Major, GraphicsRequirement.Minor)),
             PreferredDepthBufferBits = 24,
         };
         _window = Window.Create(options);
@@ -57,12 +58,22 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             _window.IsClosing = false;
             Quit();
         };
-        _window.Run();
+        try
+        {
+            _window.Run();
+        }
+        catch (Exception e) when (!_opened)
+        {
+            SystemMessage.Show(GraphicsRequirement.StartupTitle, GraphicsRequirement.StartupMessage(e.Message));
+            throw;
+        }
+
         _window.Dispose();
     }
 
     private void Load()
     {
+        _opened = true;
         AppIdentity.ApplyTo(_window);
         _state.CustomTitleBar = CustomTitleBar.Install(_window, _state);
         _state.WindowCommandRequested += command =>
