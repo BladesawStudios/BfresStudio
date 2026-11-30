@@ -6,11 +6,11 @@ public sealed class PreparedCoverageTests
         Parameters: [new MaterialSetting("p", MaterialSettingKind.Float, [scale], [])], RenderInfos: [new MaterialSetting("r", MaterialSettingKind.Text, [], [word])])])], [], [], null, []);
 
     [Fact]
-    public void AChangedParameterOrRenderInfoNeedsTheModelPreparedAgain()
+    public void AChangedRenderInfoNeedsTheModelPreparedAgainAndAChangedParameterDoesNot()
     {
         PreparedCoverage before = PreparedCoverage.Of(With(1, "add"));
         Assert.True(before.Covers(PreparedCoverage.Of(With(1, "add"))));
-        Assert.False(before.Covers(PreparedCoverage.Of(With(2, "add"))));
+        Assert.True(before.Covers(PreparedCoverage.Of(With(2, "add"))));
         Assert.False(before.Covers(PreparedCoverage.Of(With(1, "max"))));
     }
 }

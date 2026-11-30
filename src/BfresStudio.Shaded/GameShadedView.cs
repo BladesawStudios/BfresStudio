@@ -59,6 +59,8 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
 
     public void DocumentEdited(ModelDocument document) => _active.DocumentEdited(document);
 
+    public void Preview(ModelDocument? shown) => _active.Preview(shown);
+
     public void SetHiddenMaterials(IReadOnlyCollection<int> materials) => _active.SetHiddenMaterials(materials);
 
     public void Pose(PosedFrame? frame) => _active.Pose(frame);

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using BfresStudio.Rendering;
 using BfresStudio.Shaded.King;
@@ -10,8 +9,8 @@ namespace BfresStudio.Shaded;
 
 /// <summary>Draws the opened Ocarina of Time model with the game's own shaders through OwlRenderingSharp.</summary>
 /// <remarks>
-/// While the camera moves the picture can be drawn half size with one sample (the faster preview, when the user has turned it on). A material's thumbnail is drawn once, without supersampling, and drawn
-/// again when the lighting sliders have been still for a moment.
+/// While the camera moves the picture can be drawn half size with one sample (the faster preview, when the user has turned it on). A material's thumbnail is drawn without supersampling, and drawn again
+/// when the material changes, or once the lighting sliders have been still for a moment.
 /// </remarks>
 internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look, ISharedContexts contexts) : RendererView(settings, contexts, "Owl renderer")
 {
@@ -19,13 +18,15 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
     private const int PreviewSize = 192;
 
     private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private readonly ConcurrentDictionary<(string Material, PreviewShape Shape), (int Look, ShadedFrame Frame)> _previews = new();
-    private readonly HashSet<(string Material, PreviewShape Shape, int Look)> _previewsAsked = [];
-    private OwlSession? _session;
+    private readonly MaterialPictures<(string Material, PreviewShape Shape), (MaterialStamp Material, int Look)> _previews = new();
+    private OwlSession? _session, _copy;
     private int _lookSeen = -1;
     private long _lookChangedAt;
 
     private OwlSession Session => _session ??= new OwlSession(Renderer);
+
+    // The session of the thumbnails' thread.
+    private OwlSession Copy => _copy ??= new OwlSession(Thumbnails.Renderer);
 
     protected override bool Available => OwlSession.Available;
 
@@ -33,24 +34,26 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
 
     protected override int LookVersion => look.Version;
 
-    protected override Action Opening(ModelDocument document, string romfs)
+    protected override Func<CancellationToken, ModelLoads> Opening(ModelDocument document, string romfs)
     {
         // A model with edits that are not saved is prepared from the file as it would be written, so what is drawn is what the document shows.
         byte[]? edited = document.Editor is { Dirty: true } editor ? editor.Write() : null;
         string path = document.Path;
         IReadOnlyList<string> sources = Settings.RomfsPaths;
         Look lighting = OwlSession.LookOf(look);
-        OwlSession session = Session;
-        return () => session.Open(romfs, path, sources, edited, lighting, Report);
+        OwlSession session = Session, copy = Copy;
+        return cancel =>
+        {
+            var prepared = session.Prepare(romfs, path, sources, edited, Report, cancel);
+            return new ModelLoads(() => session.Load(prepared, lighting, Report, cancel), stop => copy.Load(prepared, lighting, _ => { }, stop));
+        };
     }
-
-    // The names of the shapes the document has now, so a deleted shape is not drawn.
-    private string[] ShapeNames() => Document is { Models.Count: > 0 } document ? [.. document.Models[0].Shapes.Select(s => s.Name)] : [];
 
     protected override Action<uint> Picture(OrbitCamera camera, int width, int height, bool cheap)
     {
         OwlSession session = Session;
-        string[] hidden = HiddenNames(), shapes = ShapeNames();
+        // Only the document's shapes are drawn, so a deleted shape is not.
+        string[] hidden = HiddenNames(), shapes = Shapes;
         Look lighting = OwlSession.LookOf(look);
         ModelPose? pose = Posed is { } posed ? PoseOf(posed) : null;
         int samples = !cheap && Settings.Supersampling ? 2 : 1;
@@ -71,11 +74,12 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
         HiddenShapes = pose.HiddenShapes,
     };
 
-    // The thumbnails of a whole grid ask in one frame; each is posted once and the pictures come back as they are drawn. While the lighting sliders move the old picture stays up.
+    // The thumbnails of a whole grid ask in one frame; each is posted once and the pictures come back as they are drawn, the old one staying up until then and while the lighting sliders move.
     public override ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape)
     {
         if (!HasMaterial(model, material)) return null;
-        ModelData data = Document!.Models[0];
+        ModelDocument shown = Shown;
+        ModelData data = shown.Models[0];
         string name = data.Materials[material].Name;
         if (look.Version != _lookSeen)
         {
@@ -85,43 +89,44 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
 
         // A material no shape uses (after an import that replaced the objects) has nothing to show as a mesh, so it is drawn as a sphere on any shape's vertex layout.
         if (!data.Shapes.Any(s => s.MaterialIndex == material && s.Indices.Length > 0)) shape = PreviewShape.Sphere;
-        _previews.TryGetValue((name, shape), out var cached);
-        if (cached.Frame is not null && (cached.Look == look.Version || _clock.ElapsedMilliseconds - _lookChangedAt < PreviewSettleMilliseconds)) return cached.Frame;
-        if (!Ready()) return cached.Frame;
+        bool ready = ThumbnailReady(name);
+        var cached = _previews.Latest((name, shape));
+        (MaterialStamp Material, int Look) stamp = (Thumbnails.Stamp(shown, material), look.Version);
+        bool settling = _clock.ElapsedMilliseconds - _lookChangedAt < PreviewSettleMilliseconds;
+        if (cached is { } kept && kept.Stamp.Material == stamp.Material && (kept.Stamp.Look == stamp.Look || settling)) return kept.Frame;
+        if (!ready) return cached?.Frame;
         if (data.Shapes.Count == 0)
         {
             Report("No shape uses this material.");
             return null;
         }
 
-        int version = look.Version;
-        if (_previewsAsked.Add((name, shape, version))) PostPreview(data, material, shape, version);
-        return cached.Frame;
+        if (_previews.Ask((name, shape), stamp)) PostPreview(shown, material, shape, stamp);
+        return cached?.Frame;
     }
 
-    private void PostPreview(ModelData data, int material, PreviewShape shape, int version)
+    private void PostPreview(ModelDocument shown, int material, PreviewShape shape, (MaterialStamp Material, int Look) stamp)
     {
+        ModelData data = shown.Models[0];
         string name = data.Materials[material].Name;
         Camera? mesh = shape == PreviewShape.Mesh ? OwlSession.MeshCamera(data, material) : null;
         Look lighting = OwlSession.LookOf(look);
-        string[] shapes = ShapeNames();
-        OwlSession session = Session;
-        Renderer.Post(() =>
+        string[] shapes = Shapes;
+        ModelPose? pose = Thumbnails.Changes(shown) is { } changed ? PoseOf(changed) : null;
+        OwlSession session = Copy;
+        Thumbnails.Renderer.Post(() =>
         {
             session.Apply(lighting);
-            session.Scene.Pose(null);
-            _previews[(name, shape)] = (version, session.Material(name, PreviewSize, mesh, shapes));
+            session.Scene.Pose(pose);
+            _previews.Keep((name, shape), stamp, session.Material(name, PreviewSize, mesh, shapes));
         }, $"preview:{name}:{shape}");
     }
 
-    protected override void ForgetPreviews()
-    {
-        // The pictures kept for the grid were drawn with shapes that may be gone (or back).
-        _previews.Clear();
-        _previewsAsked.Clear();
-    }
+    protected override void ForgetPreviews() => _previews.Clear();
 
     protected override void Close() => _session?.Close();
+
+    protected override void CloseThumbnails() => _copy?.Close();
 
     protected override CataloguePictures NewCatalogue(ISharedContexts shared) => new OwlCataloguePictures(Settings, look, shared);
 }
