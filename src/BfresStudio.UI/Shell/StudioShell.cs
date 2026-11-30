@@ -22,6 +22,8 @@ public sealed class StudioShell
     private readonly RomfsOfferDialog _offer;
     private readonly UnsavedDialog _unsaved;
     private readonly FbxDialogs _fbx;
+    private readonly AnimationExportDialog _exporting;
+    private readonly AnimationImportDialog _importing;
 
     public StudioShell(StudioState state, ViewportRenderer renderer, string rendererName)
     {
@@ -36,6 +38,8 @@ public sealed class StudioShell
         _offer = new RomfsOfferDialog(state);
         _unsaved = new UnsavedDialog(state);
         _fbx = new FbxDialogs(state, renderer);
+        _exporting = new AnimationExportDialog(state);
+        _importing = new AnimationImportDialog(state);
     }
 
     public bool Draw(System.Numerics.Vector2 window)
@@ -52,6 +56,8 @@ public sealed class StudioShell
         _offer.Draw(window);
         _unsaved.Draw(window);
         _fbx.Draw(window);
+        _exporting.Draw(window);
+        _importing.Draw(window);
         return quit;
     }
 
@@ -62,6 +68,7 @@ public sealed class StudioShell
     {
         var io = ImGui.GetIO();
         if (io.WantTextInput || _state.SettingsOpen || _state.RomfsOffer is not null || _state.PendingAfterUnsaved is not null) return;
+        if (_state.Animations.Exchange is { ExportOpen: true } or { Pending: not null }) return;
         if (ImGui.IsKeyPressed(ImGuiKey.Delete, false)) DeleteSelection.Run(_state);
         if (HasTimeline) PlaybackKeys(_state.Animations.Playback);
         if (!io.KeyCtrl) return;

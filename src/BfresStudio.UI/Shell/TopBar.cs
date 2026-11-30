@@ -31,17 +31,7 @@ public sealed class TopBar(StudioState state, uint logo)
         ImGui.SetNextWindowPos(new Vector2(ImGui.GetItemRectMin().X, ImGui.GetItemRectMax().Y + 3f));
         if (PopupMenu.Begin(FileMenu, 250f))
         {
-            if (ImGui.MenuItem("Open...", "Ctrl+O")) state.RequestOpen();
-            if (ImGui.MenuItem("Save", "Ctrl+S", false, state.Document?.Editor is not null && state.Dirty)) state.RequestSave();
-            if (ImGui.MenuItem("Save As...", "Ctrl+Shift+S", false, state.Document?.Editor is not null)) state.RequestSaveAs();
-            ImGui.Separator();
-            if (ImGui.MenuItem("Replace from FBX...", null, false, state.Document?.Editor is not null)) state.RequestImportFbx();
-            if (ImGui.MenuItem("Add from FBX...", null, false, state.Document?.Editor is not null)) state.RequestImportFbx(true);
-            if (ImGui.MenuItem("Export FBX...", null, false, state.Document is { Models.Count: > 0 })) state.FbxExportOpen = true;
-            ImGui.Separator();
-            if (ImGui.MenuItem("Preferences...", "Ctrl+,")) state.SettingsOpen = true;
-            ImGui.Separator();
-            if (ImGui.MenuItem("Quit", "Alt+F4")) quit = true;
+            quit = FileItems();
             PopupMenu.End();
         }
 
@@ -78,6 +68,25 @@ public sealed class TopBar(StudioState state, uint logo)
 
         Area.End();
         return quit;
+    }
+
+    // The File menu's entries; true when the user chose Quit.
+    private bool FileItems()
+    {
+        if (ImGui.MenuItem("Open...", "Ctrl+O")) state.RequestOpen();
+        if (ImGui.MenuItem("Save", "Ctrl+S", false, state.Document?.Editor is not null && state.Dirty)) state.RequestSave();
+        if (ImGui.MenuItem("Save As...", "Ctrl+Shift+S", false, state.Document?.Editor is not null)) state.RequestSaveAs();
+        ImGui.Separator();
+        if (ImGui.MenuItem("Replace from FBX...", null, false, state.Document?.Editor is not null)) state.RequestImportFbx();
+        if (ImGui.MenuItem("Add from FBX...", null, false, state.Document?.Editor is not null)) state.RequestImportFbx(true);
+        if (ImGui.MenuItem("Export FBX...", null, false, state.Document is { Models.Count: > 0 })) state.FbxExportOpen = true;
+        ImGui.Separator();
+        if (ImGui.MenuItem("Import Animations...", null, false, state.Document is { Models.Count: > 0 })) state.Animations.Exchange.RequestImport();
+        if (ImGui.MenuItem("Export glTF...", null, false, state.Document is { Models.Count: > 0 })) state.Animations.Exchange.ExportOpen = true;
+        ImGui.Separator();
+        if (ImGui.MenuItem("Preferences...", "Ctrl+,")) state.SettingsOpen = true;
+        ImGui.Separator();
+        return ImGui.MenuItem("Quit", "Alt+F4");
     }
 
     // The application's icon, a little larger than the old badge so the cube reads.

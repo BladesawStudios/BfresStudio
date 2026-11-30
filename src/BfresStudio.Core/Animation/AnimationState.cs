@@ -24,6 +24,8 @@ public sealed class AnimationState
 
     public Playback Playback { get; } = new();
 
+    public AnimationExchange Exchange { get; } = new();
+
     // The clip chosen last, which is playing or on its way.
     public ClipReference? Chosen { get; private set; }
 
