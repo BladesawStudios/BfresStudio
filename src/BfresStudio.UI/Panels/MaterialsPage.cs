@@ -4,7 +4,7 @@ using ImGuiNET;
 
 namespace BfresStudio.UI;
 
-/// <summary>The Materials tab: every material of the file as a grid of preview spheres to click, and the picked one's shader, options and textures.</summary>
+/// <summary>The Materials tab: every material of the file as a grid of preview spheres to click, and the picked one's shader, textures, parameters, render info and shader options.</summary>
 /// <remarks>
 /// A right click on a thumbnail offers to replace the material. Picking a shape in the outliner picks its material here. Each preview is a snapshot drawn with the game's shaders once and kept (a sphere, or the shapes that use the material), so it costs nothing per
 /// frame. A texture row links to the Textures tab when the file carries a texture of that name.
@@ -15,6 +15,10 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
     private const float Thumb = 72f;
     private readonly AddMaterialPicker _picker = new(state, renderer.Images);
     private readonly AnimatedValues _animated = new(state);
+    private readonly ShaderLookup _shaders = new(state);
+    private readonly MaterialParameters _parameters = new(state);
+    private readonly MaterialRenderInfo _renderInfo = new(state);
+    private readonly MaterialOptions _options = new(state);
 
     public void Draw()
     {
@@ -30,8 +34,8 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         MaterialData material = document.Models[selected.Model].Materials[selected.Material];
         Shader(material);
         _animated.Draw(material);
-        Options(material);
         Textures(material);
+        Settings(document, material, selected);
     }
 
     // Every material as a thumbnail, the way Blender's material browser shows them: a snapshot drawn with the game's shaders, one click to pick; the name is in the tooltip and in the Shader section.
@@ -112,12 +116,15 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         Props.Value("Render Info", material.RenderInfoCount.ToString());
     }
 
-    private static void Options(MaterialData material)
+    // What the material tells its shader and the engine; a file that cannot be edited shows it greyed. The game's shaders are only read once a section that needs them is open.
+    private void Settings(ModelDocument document, MaterialData material, MaterialSelection selected)
     {
-        using Section section = Section.Begin($"Options ({material.Options.Count})", false);
-        if (!section.Open) return;
-        if (material.Options.Count == 0) GeneralPage.Dim("No shader options.");
-        foreach (var option in material.Options) Props.Clipped(option.Key, option.Value);
+        Func<MaterialShaders?> shaders = () => _shaders.Of(document, material);
+        ImGui.BeginDisabled(document.Editor is null);
+        _parameters.Draw(material, selected);
+        _renderInfo.Draw(material, selected, shaders);
+        _options.Draw(material, selected, shaders);
+        ImGui.EndDisabled();
     }
 
     // The texture under the pointer in a slot's list, shown large in the middle of the window over everything with its name, the slot's sampler and the texture's format, size and mips.
