@@ -55,8 +55,7 @@ public sealed class StudioShell
         return quit;
     }
 
-    // The Decompiled view draws the bind pose, so it has no timeline.
-    private bool HasTimeline => _state.Animations.Playback.Clip is not null && _state.Viewport.Mode != RenderMode.Shaded;
+    private bool HasTimeline => _state.Animations.Playback.Clip is not null;
 
     // The shortcuts work anywhere except while a text field has the keyboard, and not under a window that asks something.
     private void Shortcuts()

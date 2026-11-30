@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using BfresStudio.Import;
 using BfresStudio.Rendering;
+using KingRenderingSharp.Content.Animation.Posing;
 
 namespace BfresStudio.Shaded.King;
 
@@ -37,15 +38,25 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
     {
         KingSession session = Session;
         string[] hidden = HiddenNames();
+        ModelPose? pose = Posed is { } posed ? PoseOf(posed) : null;
         bool supersampling = Settings.Supersampling, haze = Settings.FieldHaze;
         return texture =>
         {
             session.View.Supersample = supersampling;
             session.View.FieldHaze = haze;
             session.View.Hide(hidden);
+            session.View.Pose(pose);
             session.View.Draw(KingSession.CameraOf(camera), width, height, texture);
         };
     }
+
+    private static ModelPose PoseOf(NamedPose pose) => new()
+    {
+        Bones = pose.Bones,
+        Values = [.. pose.Values.Select(v => new MaterialValue(v.Material, v.Param, v.Offset, v.Bits))],
+        Textures = [.. pose.Textures.Select(t => new TextureSwap(t.Material, t.Sampler, t.Texture))],
+        HiddenShapes = pose.HiddenShapes,
+    };
 
     // The thumbnails of a whole grid ask in one frame; each is posted once and the pictures come back as they are drawn.
     public override ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape)
@@ -60,6 +71,7 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
             session.View.Supersample = false;
             session.View.FieldHaze = false;
             session.View.Hide([]);
+            session.View.Pose(null);
             byte[] rgba = session.View.ReadRgba8(session.View.PreviewCamera(), PreviewSize, PreviewSize, name);
             _previews[name] = new ShadedFrame(PreviewSize, PreviewSize, rgba);
         }, "preview:" + name);

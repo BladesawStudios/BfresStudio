@@ -4,6 +4,7 @@ using BfresStudio.Rendering;
 using BfresStudio.Shaded.King;
 using OwlRenderingSharp;
 using OwlRenderingSharp.Games.Oot.Viewing;
+using OwlRenderingSharp.Graph;
 
 namespace BfresStudio.Shaded;
 
@@ -51,14 +52,24 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
         OwlSession session = Session;
         string[] hidden = HiddenNames(), shapes = ShapeNames();
         Look lighting = OwlSession.LookOf(look);
+        ModelPose? pose = Posed is { } posed ? PoseOf(posed) : null;
         int samples = !cheap && Settings.Supersampling ? 2 : 1;
         return texture =>
         {
             session.Apply(lighting);
+            session.Scene.Pose(pose);
             session.Show(hidden, shapes);
             session.Scene.RenderInto(OwlSession.CameraOf(camera), width, height, samples, texture);
         };
     }
+
+    private static ModelPose PoseOf(NamedPose pose) => new()
+    {
+        Bones = pose.Bones,
+        Values = [.. pose.Values.Select(v => new MaterialValue(v.Material, v.Param, v.Offset, v.Bits))],
+        Textures = [.. pose.Textures.Select(t => new TextureSwap(t.Material, t.Sampler, t.Texture))],
+        HiddenShapes = pose.HiddenShapes,
+    };
 
     // The thumbnails of a whole grid ask in one frame; each is posted once and the pictures come back as they are drawn. While the lighting sliders move the old picture stays up.
     public override ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape)
@@ -98,6 +109,7 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
         Renderer.Post(() =>
         {
             session.Apply(lighting);
+            session.Scene.Pose(null);
             _previews[(name, shape)] = (version, session.Material(name, PreviewSize, mesh, shapes));
         }, $"preview:{name}:{shape}");
     }
