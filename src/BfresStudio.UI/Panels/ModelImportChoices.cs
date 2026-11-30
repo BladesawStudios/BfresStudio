@@ -3,7 +3,7 @@ namespace BfresStudio.UI;
 /// <summary>What the user has chosen in the import window for the file that waits there: how it is read, what the import does to the model, and which meshes come with which materials.</summary>
 /// <remarks>
 /// <see cref="Read"/> reads the file again when a setting that changes how it is read has changed, and counts each reading. The meshes start ticked where they have triangles, each with the model's
-/// material of the same name as its own. A mesh that differs from an object only in its normals leaves the object as it is until its normals are asked for.
+/// material of the same name as its own. A mesh that differs from an object only in its normals leaves the object as it is until its normals are asked for. Objects that are made get levels of detail unless those are turned off.
 /// </remarks>
 internal sealed class ModelImportChoices(ModelSource source, bool adding)
 {
@@ -12,7 +12,7 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding)
     public float Scale = 1f;
 
     // What the import does.
-    public bool Bind = true, Replace, RemoveObjects = !adding;
+    public bool Bind = true, Replace, RemoveObjects = !adding, MakeLevels = true;
     public int RigidBone;
     public bool[] Include = [];
     public int[] Material = [];
@@ -88,6 +88,12 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding)
     }
 
     public ModelEdit Edit(ModelData model)
+    {
+        ModelEdit edit = Unlevelled(model);
+        return MakeLevels ? DetailLevels.Given(edit, model) : edit;
+    }
+
+    private ModelEdit Unlevelled(ModelData model)
     {
         ImportedModel imported = Imported ?? throw new InvalidOperationException("There is no file to import.");
         bool bound = Bind && imported.Bones.Count > 0;

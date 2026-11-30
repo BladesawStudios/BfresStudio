@@ -94,6 +94,12 @@ public sealed class ModelImportDialog(StudioState state, ViewportRenderer render
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Skinned meshes get the weights of the bones of this model that have the same names. Off, every mesh rides one bone, as it was exported.");
         }
 
+        if (model.Shapes.Any(s => s.Levels is { Count: > 0 }))
+        {
+            ImGui.Checkbox("Make detail levels", ref choices.MakeLevels);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Gives each new object simpler versions for the game to draw from far off: as many as the object it replaces has, or else as many as most of the model's objects have. Off, it looks the same at every distance.");
+        }
+
         if (choices.Replace) ImGui.TextColored(Theme.Warn, $"The model's {model.Shapes.Count} object(s) and {model.Skeleton.Count} bone(s) will be replaced by the file's {imported.Bones.Count} bone(s).");
         else if (choices.Skinned(model)) Unmatched(imported, model);
         else if (model.Skeleton.Count > 0)

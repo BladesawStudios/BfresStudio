@@ -78,6 +78,7 @@ public sealed class GeneralPage(StudioState state)
             Props.Clipped("Material", shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count ? model.Materials[shape.MaterialIndex].Name : "none");
             Props.Value("Triangles", (shape.Indices.Length / 3).ToString("N0"));
             Props.Value("Vertices", shape.VertexCount.ToString("N0"));
+            Props.Value("Detail Levels", (1 + (shape.Levels?.Count ?? 0)).ToString());
             Props.Value("Size", Triple(shape.Max - shape.Min, "0.##"));
             // A shape has no visible bit of its own in the file: it is drawn when its material's bit is set, so this is the material's, and every shape that uses the material follows it.
             if (shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count)
