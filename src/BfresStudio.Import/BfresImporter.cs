@@ -6,6 +6,7 @@ using BfresSharp.Gx2;
 using BfresSharp.Model;
 using BfresSharp.Model.Geometry;
 using BfresSharp.Model.Skeleton;
+using BfresSharp.Switch.Clusters;
 using BntxSharp;
 using OwlRenderingSharp.Content.Geometry;
 
@@ -15,7 +16,7 @@ namespace BfresStudio.Import;
 /// <remarks>
 /// Vertex attributes are decoded with the content library's <see cref="VertexDecoder"/>, so every format the game's models use reads the same here as it does in the renderer. Only the
 /// Switch layout is read; a Wii U file raises <see cref="InvalidDataException"/> with a message the UI shows. A shape draws its first mesh (the highest level of detail) as triangle
-/// lists. A shape with no bone binding (skin count 0) is moved by its own bone's world matrix, a rigidly skinned one (count 1) by the bone each vertex names, and a smoothly skinned one
+/// lists, and a clustered one what its block unpacks to. A shape with no bone binding (skin count 0) is moved by its own bone's world matrix, a rigidly skinned one (count 1) by the bone each vertex names, and a smoothly skinned one
 /// (two or more) is already in model space. Normals are rotated by the same matrix.
 /// </remarks>
 public static class BfresImporter
@@ -99,6 +100,9 @@ public static class BfresImporter
     {
         if (shape.VertexBufferIndex >= model.VertexBuffers.Count) throw new InvalidDataException($"Shape {shape.Name} uses vertex buffer {shape.VertexBufferIndex} of {model.VertexBuffers.Count}.");
         VertexBuffer buffer = model.VertexBuffers[shape.VertexBufferIndex];
+        Mesh? full = shape.Meshes.FirstOrDefault();
+        // A clustered shape's own buffer is empty; its vertices and triangles are in its block.
+        if (shape.Cluster is { } cluster) (buffer, full) = ClusterBuffers.Unpack(cluster);
         int count = (int)buffer.VertexCount;
         var positions = new float[count * 3];
         var normals = new float[count * 3];
@@ -144,13 +148,17 @@ public static class BfresImporter
             }
         }
 
-        uint[] indices = Indices(shape, count);
+        uint[] indices = full is null ? [] : Indices(full, count);
         (Vector3 min, Vector3 max) = Bounds(positions, indices);
         return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount, uvs1, tangents, shape.BoneIndex < model.Skeleton.Bones.Count ? shape.BoneIndex : -1, Levels(shape));
     }
 
-    private static float[]? Levels(Shape shape) =>
-        shape.Meshes.Count > 1 && shape.Meshes[0].IndexCount > 0 ? [.. shape.Meshes.Skip(1).Select(m => (float)m.IndexCount / shape.Meshes[0].IndexCount)] : null;
+    // Each further level's triangles as a share of the full level's.
+    private static float[]? Levels(Shape shape)
+    {
+        long[] sizes = shape.Cluster is { } cluster ? [.. cluster.Offsets.Select(triangles => (long)triangles)] : [.. shape.Meshes.Select(m => (long)m.IndexCount)];
+        return sizes.Length > 1 && sizes[0] > 0 ? [.. sizes.Skip(1).Select(size => (float)size / sizes[0])] : null;
+    }
 
     // Smooth skin names up to four slots of the shape's bone list per vertex with weights; rigid skin one slot; an unskinned shape rides its own bone.
     private static SkinData? Skin(ResModel model, Shape shape, VertexBuffer buffer, int count, Attribute? index, Attribute? weight)
@@ -239,11 +247,10 @@ public static class BfresImporter
         }
     }
 
-    // The triangles of one level of detail, the full one unless another is asked for.
-    internal static uint[] Indices(Shape shape, int vertexCount, int level = 0)
+    // The triangles of one level of detail.
+    internal static uint[] Indices(Mesh mesh, int vertexCount)
     {
-        if (level >= shape.Meshes.Count || shape.Meshes[level].PrimitiveType != GX2PrimitiveType.Triangles) return [];
-        Mesh mesh = shape.Meshes[level];
+        if (mesh.PrimitiveType != GX2PrimitiveType.Triangles) return [];
         ReadOnlySpan<byte> data = mesh.IndexData.Span;
         int size = mesh.IndexSize, count = data.Length / size / 3 * 3;
         var kept = new List<uint>(count);

@@ -21,7 +21,8 @@ public sealed partial class BfresEditor
         if (skeleton.Bones.Count == 0) throw new InvalidOperationException("The model has no bones, and every object needs one to ride.");
         if (!_order.TryGetValue(e.Model, out List<int>? order)) _order[e.Model] = order = [.. Enumerable.Range(0, model.Shapes.Count)];
         Matrix4x4[] world = BfresImporter.WorldMatrices(skeleton);
-        Shape? template = model.Shapes.Values.FirstOrDefault();
+        // A new object is laid out like an ordinary one of the model's, which a clustered one is not.
+        Shape? template = model.Shapes.Values.FirstOrDefault(s => s.Cluster is null);
         VertexBuffer? bufferTemplate = template is not null && template.VertexBufferIndex < model.VertexBuffers.Count ? model.VertexBuffers[template.VertexBufferIndex] : null;
         Dictionary<string, int> boneOf = [];
         for (int i = 0; i < skeleton.Bones.Count; i++) boneOf.TryAdd(skeleton.Bones.Keys[i], i);
@@ -69,6 +70,8 @@ public sealed partial class BfresEditor
             model.TotalVertexCount = total;
         }, reapply);
     }
+
+    private const uint HasVertexBuffer = 2;
 
     private static (string, Shape, VertexBuffer) Build(NewShape source, string key, Skeleton skeleton, Matrix4x4[] world, Dictionary<string, int> boneOf, Dictionary<int, int> matrixOfBone,
         int rigidBone, Shape? template, VertexBuffer? bufferTemplate, int bufferIndex, int version)
@@ -124,7 +127,8 @@ public sealed partial class BfresEditor
         Shape shape = new()
         {
             Name = key,
-            Flags = template?.Flags ?? 0,
+            // Every ordinary shape of the games says it has a vertex buffer.
+            Flags = template?.Flags ?? HasVertexBuffer,
             MaterialIndex = (ushort)source.MaterialIndex,
             BoneIndex = (ushort)rigidBone,
             VertexBufferIndex = (ushort)bufferIndex,
@@ -175,7 +179,7 @@ public sealed partial class BfresEditor
             {
                 if (BfresImporter.Find(buffer, "_p0") is null || BfresImporter.Find(buffer, "_n0") is null) continue;
                 Load();
-                tangents ??= Tangents(positions!, normals!, uvs!, [.. Enumerable.Range(0, shape.Meshes.Count).SelectMany(level => BfresImporter.Indices(shape, count, level))]);
+                tangents ??= Tangents(positions!, normals!, uvs!, [.. shape.Meshes.SelectMany(mesh => BfresImporter.Indices(mesh, count))]);
                 if (name == "_t0") Make(name, GX2AttribFormat.Format_32_32_32_32_Single, 16, Floats(tangents));
                 else
                 {

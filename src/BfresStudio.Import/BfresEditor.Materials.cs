@@ -1,6 +1,7 @@
 using BfresSharp;
 using BfresSharp.Model;
 using BfresSharp.Model.Geometry;
+using BfresSharp.Switch.Clusters;
 using Material = BfresSharp.Model.Material.Material;
 
 namespace BfresStudio.Import;
@@ -129,6 +130,7 @@ public sealed partial class BfresEditor
     // Raises the object's skin count to the one asked for (-1 keeps it) and makes the vertex data a material reads that it lacks. The change is made at once.
     private static Fitting Fit(ResModel model, Shape shape, int skin, IEnumerable<string> read)
     {
+        if (shape.Cluster is { } cluster) return Unfitted(shape, cluster, skin, read);
         if (shape.VertexBufferIndex >= model.VertexBuffers.Count) throw new InvalidOperationException("The object has no vertex data.");
         VertexBuffer buffer = model.VertexBuffers[shape.VertexBufferIndex];
         int skinWas = shape.VertexSkinCount, skinNow = skin < 0 ? skinWas : skin;
@@ -156,5 +158,16 @@ public sealed partial class BfresEditor
                 buffer.Attributes.Remove(made[i].Name);
             }
         }, reapply);
+    }
+
+    // A clustered object's vertex data is packed in its block, which the studio does not write, so it takes only a material that needs nothing added to it.
+    private static Fitting Unfitted(Shape shape, ClusterMesh cluster, int skin, IEnumerable<string> read)
+    {
+        string[] has = [.. ClusterBuffers.Unpack(cluster).Buffer.Attributes.Keys];
+        string cannot = $"{shape.Name} is a clustered object, whose vertex data the studio cannot change";
+        if (skin >= 0 && skin != shape.VertexSkinCount) throw new InvalidOperationException($"{cannot}, so it cannot be skinned. Import a model to replace the object.");
+        IReadOnlyList<string> lacking = VertexAttributes.Missing(read, has);
+        if (lacking.Count > 0) throw new InvalidOperationException($"{cannot}, and the material reads {string.Join(", ", lacking)}, which it lacks. Import a model to replace the object.");
+        return new Fitting(shape, shape.VertexSkinCount, has, () => { }, () => { });
     }
 }

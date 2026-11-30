@@ -50,7 +50,7 @@ public sealed class ShapeLevelTests
         for (int level = 0; level < 3; level++)
         {
             Mesh mesh = shape.Meshes[level];
-            uint[] drawn = BfresImporter.Indices(shape, (int)buffer.VertexCount, level);
+            uint[] drawn = BfresImporter.Indices(shape.Meshes[level], (int)buffer.VertexCount);
             Assert.Equal(next, mesh.FirstVertex);
             Assert.Equal(mesh.IndexCount, drawn.Length);
             Assert.Equal(next, drawn.Min());
@@ -126,6 +126,6 @@ public sealed class ShapeLevelTests
             BfresImporter.Store(tangents, v, 3, words);
         }
 
-        Assert.All(BfresImporter.Indices(shape, (int)buffer.VertexCount, 1), v => Assert.Equal(1f, tangents[v * 3], 3));
+        Assert.All(BfresImporter.Indices(shape.Meshes[1], (int)buffer.VertexCount), v => Assert.Equal(1f, tangents[v * 3], 3));
     }
 }
