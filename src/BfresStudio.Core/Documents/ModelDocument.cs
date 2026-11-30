@@ -45,8 +45,8 @@ public sealed record BoneData(string Name, int Parent, Vector3 Position, BoneRot
 }
 
 /// <summary>One drawable piece: interleaved-free vertex arrays (three floats a position and a normal, two a uv) and triangle indices.</summary>
-/// <remarks><see cref="Uvs1"/> is the second set of texture coordinates, and <see cref="Tangents"/> the xyz tangent vectors, both null when absent. <see cref="Bone"/> is the skeleton's bone the shape hangs from, or -1 for none.</remarks>
-public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, Vector3 Min, Vector3 Max, IReadOnlyList<string>? VertexAttributes = null, SkinData? Skin = null, int SkinCount = 0, float[]? Uvs1 = null, float[]? Tangents = null, int Bone = -1)
+/// <remarks><see cref="Uvs1"/> is the second set of texture coordinates, and <see cref="Tangents"/> the xyz tangent vectors, both null when absent. <see cref="Bone"/> is the skeleton's bone the shape hangs from, or -1 for none. <see cref="Indices"/> are those of the full level of detail, and <see cref="Levels"/> states each further level as the share of those triangles it draws.</remarks>
+public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, Vector3 Min, Vector3 Max, IReadOnlyList<string>? VertexAttributes = null, SkinData? Skin = null, int SkinCount = 0, float[]? Uvs1 = null, float[]? Tangents = null, int Bone = -1, IReadOnlyList<float>? Levels = null)
 {
     /// <summary>The names of the vertex attributes the shape carries (<c>_p0</c>, <c>_n0</c>, ...); empty when unknown.</summary>
     public IReadOnlyList<string> Attributes => VertexAttributes ?? [];

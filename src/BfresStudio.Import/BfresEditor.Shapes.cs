@@ -11,7 +11,8 @@ namespace BfresStudio.Import;
 public sealed partial class BfresEditor
 {
     // New shapes go at the end of the model, each with a vertex buffer of its own and one stream an attribute, laid out the way the game's shaders read the standard attributes: float positions, normals
-    // and texture coordinates and, for a smoothly skinned shape, four indices among the skeleton's matrices and four byte weights. A rigidly skinned one has a single index per vertex.
+    // and texture coordinates and, for a smoothly skinned shape, four indices among the skeleton's matrices and four byte weights. A rigidly skinned one has a single index per vertex. Each level of
+    // detail has its own run of the buffer's vertices, one run after another.
     private (ModelDocument, Action, Action) AddShapesTo(ModelDocument doc, AddShapes e)
     {
         ResModel model = ModelAt(e.Model);
@@ -82,9 +83,10 @@ public sealed partial class BfresEditor
         (positions, normals) = (skin.Positions, skin.Normals);
         int influences = skin.Influences;
 
+        ShapeLevels levels = ShapeLevels.Of(source);
         VertexBuffer buffer = new()
         {
-            VertexCount = (uint)count,
+            VertexCount = (uint)levels.Vertices.Count,
             VertexSkinCount = (byte)influences,
             GpuBufferAlignment = bufferTemplate?.GpuBufferAlignment ?? 8,
             Flags = bufferTemplate?.Flags ?? 0,
@@ -118,17 +120,7 @@ public sealed partial class BfresEditor
             }
         }
 
-        (Vector3 min, Vector3 max) = Bounds(positions, source.Indices);
-        Vector3 center = (min + max) / 2f, extent = (max - min) / 2f;
-        bool wide = count > ushort.MaxValue;
-        byte[] indices = new byte[source.Indices.Length * (wide ? 4 : 2)];
-        for (int i = 0; i < source.Indices.Length; i++)
-        {
-            if (wide) BinaryPrimitives.WriteUInt32LittleEndian(indices.AsSpan(i * 4), source.Indices[i]);
-            else BinaryPrimitives.WriteUInt16LittleEndian(indices.AsSpan(i * 2), (ushort)source.Indices[i]);
-        }
-
-        float radius = extent.Length();
+        levels.Arrange(buffer);
         Shape shape = new()
         {
             Name = key,
@@ -139,11 +131,9 @@ public sealed partial class BfresEditor
             VertexSkinCount = (byte)influences,
             Reserved = template?.Reserved ?? 0,
             SkinBoneIndices = [.. skin.Followed],
-            Meshes = [new Mesh { PrimitiveType = BfresSharp.Gx2.GX2PrimitiveType.Triangles, IndexFormat = wide ? IndexFormat.UInt32 : IndexFormat.UInt16, FirstVertex = 0, IndexData = indices, SubMeshes = [new SubMesh(0, (uint)source.Indices.Length)] }],
-            SubMeshBoundings = [new Bounding(center, extent), new Bounding(center, extent)],
+            Meshes = [.. Enumerable.Range(0, levels.Count).Select(levels.Mesh)],
         };
-        if (version >= 10) shape.BoundingRadii = [.. Enumerable.Repeat(new Vector4(center, radius), Math.Max(skin.Followed.Count, 1))];
-        else shape.Radii = [radius];
+        new ShapeBounds(skin, skeleton).Put(shape, levels, version);
         return (key, shape, buffer);
     }
 
@@ -185,7 +175,7 @@ public sealed partial class BfresEditor
             {
                 if (BfresImporter.Find(buffer, "_p0") is null || BfresImporter.Find(buffer, "_n0") is null) continue;
                 Load();
-                tangents ??= Tangents(positions!, normals!, uvs!, BfresImporter.Indices(shape, count));
+                tangents ??= Tangents(positions!, normals!, uvs!, [.. Enumerable.Range(0, shape.Meshes.Count).SelectMany(level => BfresImporter.Indices(shape, count, level))]);
                 if (name == "_t0") Make(name, GX2AttribFormat.Format_32_32_32_32_Single, 16, Floats(tangents));
                 else
                 {
@@ -255,18 +245,5 @@ public sealed partial class BfresEditor
         byte[] bytes = new byte[values.Length * 4];
         for (int i = 0; i < values.Length; i++) BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * 4), values[i]);
         return bytes;
-    }
-
-    private static (Vector3, Vector3) Bounds(float[] positions, uint[] indices)
-    {
-        Vector3 min = new(float.MaxValue), max = new(float.MinValue);
-        foreach (uint i in indices)
-        {
-            Vector3 p = new(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
-            min = Vector3.Min(min, p);
-            max = Vector3.Max(max, p);
-        }
-
-        return (min, max);
     }
 }
