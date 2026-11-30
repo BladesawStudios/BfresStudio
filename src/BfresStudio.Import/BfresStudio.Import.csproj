@@ -26,6 +26,8 @@
     <ProjectReference Include="$(AlberoLibRoot)\AampSharp\src\AampSharp\AampSharp.csproj" />
     <!-- The asset library finds a texture the model file does not carry in the game's Tex folder. -->
     <ProjectReference Include="$(AlberoLibRoot)\BfShaderSharp\src\BfShaderSharp.Assets\BfShaderSharp.Assets.csproj" />
+    <!-- Which options a material's render infos stand for, to tell what shaders the game has for it. -->
+    <ProjectReference Include="$(AlberoLibRoot)\BfShaderSharp\src\BfShaderSharp.Materials\BfShaderSharp.Materials.csproj" />
   </ItemGroup>
 
 </Project>
