@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace BfresStudio.Import;
 
-/// <summary>Where a glTF animation puts a model's bones, frame by frame, each as a transform within the model's own parent bone, as the game takes it.</summary>
+/// <summary>Where a glTF animation puts a model's bones, at times of the caller's choosing, each as a transform within the model's own parent bone, as the game takes it.</summary>
 /// <remarks>
 /// A bone is found in the file by its name, among the joints first. Where the file hangs it as the model does, its transform is read as it is; where it hangs elsewhere, or under something that is itself
 /// moved or turned, the transform is worked out from where both stand. Segment scale compensation is put back. A bone the file does not have is null in <see cref="Frames"/>.
@@ -11,16 +11,33 @@ internal sealed class GltfBoneMotion
 {
     private readonly GltfScene _scene;
     private readonly Dictionary<(int Node, string Path), GltfSampler> _moved;
+    private readonly ModelData _model;
+    private readonly SkeletalClip? _like;
+    private readonly float _start;
+    // The bones, each after the one it hangs from.
+    private readonly int[] _order;
+    private readonly bool _straight;
 
-    private GltfBoneMotion(GltfScene scene, Dictionary<(int, string), GltfSampler> moved, int[] nodes, int frames)
+    private GltfBoneMotion(GltfScene scene, Dictionary<(int, string), GltfSampler> moved, ModelData model, SkeletalClip? like, float start, int[] nodes, float[] keys)
     {
-        (_scene, _moved, Nodes) = (scene, moved, nodes);
-        Frames = [.. nodes.Select(n => n < 0 ? null : new BonePose[frames])];
+        (_scene, _moved, _model, _like, _start, Nodes, Keys) = (scene, moved, model, like, start, nodes, keys);
+        _order = [.. Enumerable.Range(0, nodes.Length).OrderBy(b => Depth(model, b))];
+        Frames = new BonePose[]?[nodes.Length];
+    }
+
+    private GltfBoneMotion(GltfBoneMotion of, BonePose[]?[] frames, bool straight)
+    {
+        (_scene, _moved, _model, _like, _start, _order, Nodes, Keys) = (of._scene, of._moved, of._model, of._like, of._start, of._order, of.Nodes, of.Keys);
+        (Frames, _straight) = (frames, straight);
     }
 
     // For each bone, the file's node for it, or -1.
     public int[] Nodes { get; }
 
+    // The times of the keys that move the bones, in seconds from the animation's start.
+    public float[] Keys { get; }
+
+    // Each bone's pose at every frame of the game, once they are given.
     public BonePose[]?[] Frames { get; }
 
     // Null where the animation moves none of the model's bones, nor anything they hang from.
@@ -31,13 +48,23 @@ internal sealed class GltfBoneMotion
             if (channel.Path != "weights") moved[(channel.Node, channel.Path)] = channel.Sampler;
         int[] nodes = Match(scene, model, moved.Keys.Select(k => k.Item1).ToHashSet());
         HashSet<int> above = [.. nodes.Where(n => n >= 0).SelectMany(n => Chain(scene, n))];
-        float[] ends = [.. moved.Where(m => above.Contains(m.Key.Item1)).Select(m => m.Value.Times[^1])];
-        if (ends.Length == 0) return null;
-        int frames = Math.Max(0, (int)MathF.Round((ends.Max() - start) * GltfAnimationWriter.FramesPerSecond)) + 1;
-        GltfBoneMotion motion = new(scene, moved, nodes, frames);
-        int[] order = [.. Enumerable.Range(0, nodes.Length).OrderBy(b => Depth(model, b))];
-        for (int f = 0; f < frames; f++) motion.Frame(model, like, order, f, start + f / GltfAnimationWriter.FramesPerSecond);
-        return motion;
+        GltfSampler[] used = [.. moved.Where(m => above.Contains(m.Key.Item1)).Select(m => m.Value)];
+        if (used.Length == 0) return null;
+        float[] keys = [.. used.SelectMany(s => s.Times).Select(t => t - start).Distinct()];
+        return new GltfBoneMotion(scene, moved, model, like, start, nodes, keys);
+    }
+
+    // The same motion with rotations that go straight from the numbers of one key to those of the next, as Blender turns between keys.
+    public GltfBoneMotion Straight => new(this, Frames, true);
+
+    public GltfBoneMotion With(BonePose[]?[] frames) => new(this, frames, _straight);
+
+    // Each bone's pose at each of the times, in seconds from the start; null for a bone the file does not have.
+    public BonePose[]?[] At(IReadOnlyList<float> seconds)
+    {
+        BonePose[]?[] poses = [.. Nodes.Select(n => n < 0 ? null : new BonePose[seconds.Count])];
+        for (int i = 0; i < seconds.Count; i++) Pose(poses, i, _start + seconds[i]);
+        return poses;
     }
 
     private static int[] Match(GltfScene scene, ModelData model, HashSet<int> moved)
@@ -61,23 +88,23 @@ internal sealed class GltfBoneMotion
         return depth;
     }
 
-    private void Frame(ModelData model, SkeletalClip? like, int[] order, int frame, float time)
+    private void Pose(BonePose[]?[] poses, int index, float time)
     {
-        foreach (int b in order)
+        foreach (int b in _order)
         {
-            if (Frames[b] is not { } into) continue;
-            BoneData bone = model.Skeleton[b];
-            int parent = bone.Parent >= 0 && bone.Parent < model.Skeleton.Count && bone.Parent != b ? bone.Parent : -1;
+            if (poses[b] is not { } into) continue;
+            BoneData bone = _model.Skeleton[b];
+            int parent = bone.Parent >= 0 && bone.Parent < _model.Skeleton.Count && bone.Parent != b ? bone.Parent : -1;
             (Vector3 scale, Quaternion rotation, Vector3 position) = Within(Nodes[b], parent < 0 ? -1 : Nodes[parent], parent >= 0, time);
-            bool compensate = like?.Tracks.FirstOrDefault(t => t.Bone == bone.Name)?.Compensate ?? bone.Compensate;
+            bool compensate = _like?.Tracks.FirstOrDefault(t => t.Bone == bone.Name)?.Compensate ?? bone.Compensate;
             BonePose pose = new(scale, BoneRotation.Of(rotation), position, compensate);
-            if (GltfBonePose.Compensates(model, pose, parent))
+            if (GltfBonePose.Compensates(_model, pose, parent))
             {
-                Vector3 under = Frames[parent]?[frame].Scale ?? model.Skeleton[parent].Scale;
+                Vector3 under = poses[parent]?[index].Scale ?? _model.Skeleton[parent].Scale;
                 pose = pose with { Scale = GltfBonePose.Multiply(scale, under), Position = GltfBonePose.Multiply(position, under) };
             }
 
-            into[frame] = model.Scaling == BoneScaling.None ? pose with { Scale = bone.Scale } : pose;
+            into[index] = _model.Scaling == BoneScaling.None ? pose with { Scale = bone.Scale } : pose;
         }
     }
 
@@ -125,7 +152,7 @@ internal sealed class GltfBoneMotion
 
         if (_moved.TryGetValue((node, "rotation"), out GltfSampler? r))
         {
-            r.At(time, v);
+            r.At(time, v, _straight);
             rotation = Quaternion.Normalize(new Quaternion(v[0], v[1], v[2], v[3]));
         }
 

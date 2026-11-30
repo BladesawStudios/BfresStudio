@@ -5,13 +5,11 @@ namespace BfresStudio.Import;
 
 /// <summary>Writes the animations of a glTF file: every frame of each clip, the bones' on their nodes and everything else on the shape keys of the carrier.</summary>
 /// <remarks>
-/// The games run at 30 frames a second, and a frame is written at the time it plays there, never a fraction before it, which Blender would round down. A bone the clip moves has its position, rotation and scale written at every frame, and so has a bone that
+/// A frame is written at the time it plays in the game, at the rate given, never a fraction before it, which Blender would round down. A bone the clip moves has its position, rotation and scale written at every frame, and so has a bone that
 /// compensates for the scale of one that moves. Rotations are quaternions, each on the side of the one before it.
 /// </remarks>
-internal sealed class GltfAnimationWriter(GltfBuilder builder, ModelData model, GltfCarrier carrier, int? carrierNode)
+internal sealed class GltfAnimationWriter(GltfBuilder builder, ModelData model, GltfCarrier carrier, int? carrierNode, float framesPerSecond)
 {
-    public const float FramesPerSecond = 30f;
-
     private readonly Dictionary<int, int> _times = [];
     private readonly HashSet<string> _inexact = new(StringComparer.Ordinal);
 
@@ -44,14 +42,19 @@ internal sealed class GltfAnimationWriter(GltfBuilder builder, ModelData model, 
     private int Times(int frames)
     {
         if (_times.TryGetValue(frames, out int made)) return made;
-        float[] times = [.. Enumerable.Range(0, frames + 1).Select(Time)];
+        float[] times = [.. Enumerable.Range(0, frames + 1).Select(f => Time(f, f == frames))];
         return _times[frames] = builder.Floats(times, "SCALAR", bounds: true);
     }
 
-    private static float Time(int frame)
+    // The seconds a frame is at. A program that works in frames takes them from the seconds as a float, so the time is one that gives the frame itself where there is one. Where there is none it is just short
+    // of the frame, so that a held value starts on time, except for the last, which must not fall short of the clip's end.
+    private float Time(int frame, bool last)
     {
-        float time = frame / FramesPerSecond;
-        return (double)time * FramesPerSecond < frame ? MathF.BitIncrement(time) : time;
+        float time = frame / framesPerSecond, under = MathF.BitDecrement(time), over = MathF.BitIncrement(time);
+        foreach (float near in new[] { time, under, over })
+            if ((float)((double)near * framesPerSecond) == frame) return near;
+        bool early = (double)time * framesPerSecond < frame;
+        return last ? (early ? over : time) : (early ? time : under);
     }
 
     private void Skeleton(SkeletalClip clip, Action<int, string, int, bool> add)

@@ -11,6 +11,15 @@ namespace BfresStudio.Import;
 internal abstract record GltfValue
 {
     public abstract string Name { get; }
+
+    // The material a value belongs to, or null for one that is a bone's.
+    public static string? MaterialOf(GltfValue value) => value switch
+    {
+        GltfParamValue p => p.Material,
+        GltfPatternValue p => p.Material,
+        GltfMaterialShown p => p.Material,
+        _ => null,
+    };
 }
 
 /// <summary>A number of a material's shader parameter.</summary>

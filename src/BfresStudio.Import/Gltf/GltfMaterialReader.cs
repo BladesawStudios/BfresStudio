@@ -4,17 +4,19 @@ namespace BfresStudio.Import;
 /// <remarks>
 /// A value gets a curve where the animation takes it from where the model has it, or where the clip being replaced drove it. A sampler shows, at each frame, the texture whose value is highest and at
 /// least a half, and otherwise keeps the one it had. The values of a material that neither the model nor that clip has are another clip's, and are passed over.
+/// A material or bone the file treats just as that clip does keeps the clip's track.
 /// </remarks>
 internal static class GltfMaterialReader
 {
-    public static MaterialClip? Materials(IReadOnlyList<GltfSeries> series, ModelDocument document, ModelData model, MaterialClip? like, string name)
+    // unchanged says of a material whether the file treats it as the clip being replaced does.
+    public static MaterialClip? Materials(IReadOnlyList<GltfSeries> series, ModelDocument document, ModelData model, MaterialClip? like, string name, Func<string, bool> unchanged)
     {
         List<string> textures = [.. like?.Textures ?? []];
         Dictionary<string, (List<GltfSeries> Params, List<GltfSeries> Patterns, List<GltfSeries> Shown)> materials = new(StringComparer.Ordinal);
         foreach (string material in like?.Tracks.Select(t => t.Material) ?? []) materials.TryAdd(material, ([], [], []));
         foreach (GltfSeries one in series)
         {
-            string? material = one.Value switch { GltfParamValue p => p.Material, GltfPatternValue p => p.Material, GltfMaterialShown p => p.Material, _ => null };
+            string? material = GltfValue.MaterialOf(one.Value);
             if (material is null || !materials.ContainsKey(material) && model.Materials.All(m => m.Name != material)) continue;
             if (!materials.TryGetValue(material, out var held)) materials[material] = held = ([], [], []);
             (one.Value is GltfParamValue ? held.Params : one.Value is GltfPatternValue ? held.Patterns : held.Shown).Add(one);
@@ -24,6 +26,12 @@ internal static class GltfMaterialReader
         foreach ((string material, var held) in materials)
         {
             MaterialTrack? before = like?.Tracks.FirstOrDefault(t => t.Material == material);
+            if (unchanged(material))
+            {
+                if (before is not null) tracks.Add(before);
+                continue;
+            }
+
             ParamTrack[] parameters = [.. held.Params.GroupBy(s => ((GltfParamValue)s.Value).Param).Select(g => Param(g.Key, g, before)).OfType<ParamTrack>()];
             PatternTrack[] patterns = [.. held.Patterns.GroupBy(s => ((GltfPatternValue)s.Value).Sampler).Select(g => Pattern(g.Key, g, model, material, before, textures)).OfType<PatternTrack>()];
             Curve? shown = held.Shown.Count > 0 ? Shown(held.Shown[^1], before?.Visibility is not null) : null;
@@ -35,11 +43,21 @@ internal static class GltfMaterialReader
         return new MaterialClip(name, series.Max(s => s.Frames.Length) - 1, like?.Loop ?? false, tracks) { Textures = textures, Images = images };
     }
 
-    public static VisibilityClip? Bones(IReadOnlyList<GltfSeries> series, VisibilityClip? like, string name)
+    // unchanged says of a bone whether the file shows it as the clip being replaced does.
+    public static VisibilityClip? Bones(IReadOnlyList<GltfSeries> series, VisibilityClip? like, string name, Func<string, bool> unchanged)
     {
         List<BoneVisibilityTrack> tracks = [];
         foreach (GltfSeries one in series)
-            if (one.Value is GltfBoneShown bone && Shown(one, like?.Tracks.Any(t => t.Bone == bone.Bone) == true) is { } curve) tracks.Add(new BoneVisibilityTrack(bone.Bone, curve));
+        {
+            if (one.Value is not GltfBoneShown bone) continue;
+            BoneVisibilityTrack? before = like?.Tracks.FirstOrDefault(t => t.Bone == bone.Bone);
+            if (unchanged(bone.Bone))
+            {
+                if (before is not null) tracks.Add(before);
+            }
+            else if (Shown(one, before is not null) is { } curve) tracks.Add(new BoneVisibilityTrack(bone.Bone, curve));
+        }
+
         return tracks.Count == 0 ? null : new VisibilityClip(name, series.Max(s => s.Frames.Length) - 1, like?.Loop ?? false, tracks);
     }
 

@@ -7,8 +7,8 @@ public sealed record PlayingClip(AnimationClip Clip, ClipReference? From = null)
 /// <summary>Which clips are playing and where they have got to.</summary>
 /// <remarks>
 /// Clips play over one another as <see cref="Layers"/>, the last started on top. One of them, <see cref="Clip"/>, is the timeline's: the last started that has any length. <see cref="Advance"/> is given the
-/// time that passed and moves <see cref="Frame"/> by it at the games' rate and the chosen speed over the clip's <see cref="AnimationClip.Length"/>; a looping timeline wraps round and another stops at its
-/// end, from where playing again starts over. Where the length runs past the clip's last frame, <see cref="Frame"/> does too and the pose stays that of the last.
+/// time that passed and the rate of the open model's game, <see cref="FramesPerSecond"/> unless it says otherwise, and moves <see cref="Frame"/> at that rate and the chosen speed over the clip's
+/// <see cref="AnimationClip.Length"/>; a looping timeline wraps round and another stops at its end, from where playing again starts over. Where the length runs past the clip's last frame, <see cref="Frame"/> does too and the pose stays that of the last.
 /// <see cref="Version"/> goes up whenever what is to be drawn may have changed. With no clip there is no pose. It is read and written from the main thread.
 /// </remarks>
 public sealed class Playback
@@ -100,10 +100,10 @@ public sealed class Playback
         Seek(next > last ? 0f : next < 0f ? last : next);
     }
 
-    public void Advance(float seconds)
+    public void Advance(float seconds, float framesPerSecond = FramesPerSecond)
     {
         if (!Playing || End <= 0f) return;
-        float passed = seconds * FramesPerSecond * Speed;
+        float passed = seconds * framesPerSecond * Speed;
         Frame += passed;
         _time += passed;
         Version++;

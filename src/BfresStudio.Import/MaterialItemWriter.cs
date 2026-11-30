@@ -39,6 +39,18 @@ internal static class MaterialItemWriter
         return item;
     }
 
+    // A stored material as it is, its places among the animation's curves moved on by the number given.
+    public static MaterialAnimItem Moved(MaterialAnimItem item, int by)
+    {
+        ushort Shifted(ushort place) => place == None ? None : (ushort)(place + by);
+        return new MaterialAnimItem
+        {
+            Name = item.Name, NameHash = item.NameHash, InfoIndex = item.InfoIndex, BaseDataList = item.BaseDataList, ParamAnimInfos = item.ParamAnimInfos, PatternAnimInfos = item.PatternAnimInfos,
+            Curves = item.Curves, Constants = item.Constants, ShaderParamCurveIndex = Shifted(item.ShaderParamCurveIndex), TexturePatternCurveIndex = Shifted(item.TexturePatternCurveIndex),
+            VisualConstantIndex = Shifted(item.VisualConstantIndex), VisualCurveIndex = item.VisualCurveIndex, BeginVisualConstantIndex = item.BeginVisualConstantIndex,
+        };
+    }
+
     private static bool IsConstant(Curve curve) => curve.Keys.Count == 1 && curve.Before == CurveWrap.Clamp && curve.After == CurveWrap.Clamp;
 
     private static void Params(MaterialAnimItem item, MaterialTrack track, MaterialAnimItem? old, bool switch2, IReadOnlyDictionary<ulong, string>? names)

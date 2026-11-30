@@ -50,7 +50,7 @@ public sealed class ModelExportDialog(StudioState state)
         if (!_clips.Any(document)) return;
         ImGui.Checkbox("With animations", ref _animations);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Writes the ticked clips into the same file.");
-        if (_animations) ImGui.TextWrapped("In Blender, set the scene to 30 frames a second before opening the file.");
+        if (_animations) ImGui.TextWrapped($"Any frame rate in Blender keeps the timing; {document.FramesPerSecond:0} frames a second shows every frame.");
     }
 
     private void Footer(ModelExchange exchange, ClipReference[] clips)

@@ -1,6 +1,6 @@
 namespace BfresStudio.Import;
 
-/// <summary>A value glTF carries as a shape key, at every frame of an animation.</summary>
+/// <summary>A value glTF carries as a shape key, at each of the times an animation was read at.</summary>
 /// <remarks><see cref="Stepped"/> says the file holds the value from one time to the next, and <see cref="Span"/> how much of the value the whole of the slider is, which its accuracy goes with.</remarks>
 internal sealed record GltfSeries(GltfValue Value, float[] Frames, float Rest, bool Stepped, float Span = 1f)
 {
@@ -18,19 +18,19 @@ internal sealed record GltfSeries(GltfValue Value, float[] Frames, float Rest, b
 /// </remarks>
 internal static class GltfValueMotion
 {
-    // known holds, by the names they are written as, the values the model and the clip being replaced could have.
-    public static List<GltfSeries> Read(GltfScene scene, GltfAnimation animation, ModelData model, IReadOnlyDictionary<string, GltfValue> known, float start, ISet<string> unknown)
+    // The times of the keys that drive values, in seconds from the animation's start.
+    public static float[] Keys(GltfScene scene, GltfAnimation animation, float start) => [.. Driving(scene, animation).SelectMany(c => c.Sampler.Times).Select(t => t - start).Distinct()];
+
+    // known holds, by the names they are written as, the values the model and the clip being replaced could have. The values are read at the times given, in seconds from the start.
+    public static List<GltfSeries> Read(GltfScene scene, GltfAnimation animation, ModelData model, IReadOnlyDictionary<string, GltfValue> known, float start, IReadOnlyList<float> seconds, ISet<string> unknown)
     {
-        List<GltfChannel> channels = [.. animation.Channels.Where(c => c.Path == "weights" && scene.Nodes[c.Node].Targets.Count == c.Sampler.Width)];
-        if (channels.Count == 0) return [];
-        float end = channels.Max(c => c.Sampler.Times[^1]);
-        int frames = Math.Max(0, (int)MathF.Round((end - start) * GltfAnimationWriter.FramesPerSecond)) + 1;
+        int frames = seconds.Count;
         Dictionary<GltfValue, GltfSeries> series = [];
-        foreach (GltfChannel channel in channels)
+        foreach (GltfChannel channel in Driving(scene, animation))
         {
             IReadOnlyList<string> targets = scene.Nodes[channel.Node].Targets;
             float[] sampled = new float[frames * targets.Count];
-            for (int f = 0; f < frames; f++) channel.Sampler.At(start + f / GltfAnimationWriter.FramesPerSecond, sampled.AsSpan(f * targets.Count, targets.Count));
+            for (int f = 0; f < frames; f++) channel.Sampler.At(start + seconds[f], sampled.AsSpan(f * targets.Count, targets.Count));
             for (int t = 0; t < targets.Count; t++)
             {
                 if (GltfValueNames.Decode(targets[t], known) is not var (value, range))
@@ -47,6 +47,9 @@ internal static class GltfValueMotion
 
         return [.. series.Values];
     }
+
+    private static IEnumerable<GltfChannel> Driving(GltfScene scene, GltfAnimation animation) =>
+        animation.Channels.Where(c => c.Path == "weights" && scene.Nodes[c.Node].Targets.Count == c.Sampler.Width);
 
     // An index of the values there could be for a model and a clip.
     public static Dictionary<string, GltfValue> Known(ModelData model, IEnumerable<AnimationClip> like)

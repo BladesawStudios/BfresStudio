@@ -22,7 +22,7 @@ public static class GltfExporter
         GltfMaterialWriter.Write(builder, root, document, model, textures);
         GltfCarrier carrier = new(model, clips);
         int? carrierNode = carrier.Write(builder, root, nodes, roots);
-        GltfAnimationWriter writer = new(builder, model, carrier, carrierNode);
+        GltfAnimationWriter writer = new(builder, model, carrier, carrierNode, document.FramesPerSecond);
         JsonArray animations = [];
         List<string> notes = [], still = [];
         foreach (GltfTake take in GltfTake.Of(clips))

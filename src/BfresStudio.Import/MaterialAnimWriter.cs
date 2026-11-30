@@ -5,7 +5,7 @@ namespace BfresStudio.Import;
 /// <summary>Makes a file's material animation of a material clip.</summary>
 /// <remarks>
 /// Where it takes the place of one, the materials, parameters, samplers and texture names that one had keep their order and the names or name hashes they were stored as, and its path and user data are
-/// kept. A number that does not change is stored as a constant.
+/// kept. A number that does not change is stored as a constant. A material that one treated just as the clip does keeps its stored curves and constants.
 /// </remarks>
 internal static class MaterialAnimWriter
 {
@@ -20,7 +20,11 @@ internal static class MaterialAnimWriter
         Func<MaterialAnimItem, string> named = i => MaterialClipReader.Name(i.Name, i.NameHash, names);
         foreach (MaterialTrack track in InOrder(clip.Tracks, t => t.Material, old?.Items, named))
         {
-            MaterialAnimItem item = MaterialItemWriter.Write(track, old?.Items.FirstOrDefault(i => named(i) == track.Material), Chosen(clip.Textures, textures), switch2, names, before);
+            MaterialAnimItem? was = old?.Items.FirstOrDefault(i => named(i) == track.Material);
+            bool kept = was is not null && old!.FrameCount == clip.FrameCount && Holds(was, old.TextureNames, track, clip.Textures, names);
+            MaterialAnimItem item = kept
+                ? MaterialItemWriter.Moved(was!, before - old!.Items.TakeWhile(i => i != was).Sum(i => i.Curves.Count))
+                : MaterialItemWriter.Write(track, was, Chosen(clip.Textures, textures), switch2, names, before);
             before += item.Curves.Count;
             items.Add(item);
         }
@@ -33,6 +37,12 @@ internal static class MaterialAnimWriter
             BakedSize = old is { BakedSize: 0 } && old.Items.Any(i => i.Curves.Count > 0) ? 0 : Math.Max(old?.BakedSize ?? 0, (uint)items.Sum(i => i.Curves.Sum(BakedSize))),
             BindIndices = [.. Enumerable.Repeat(ushort.MaxValue, items.Count)], TextureBinds = [.. Enumerable.Repeat(-1L, textures.Count)], UserData = old?.UserData ?? new(),
         };
+    }
+
+    private static bool Holds(MaterialAnimItem stored, IReadOnlyList<string> storedTextures, MaterialTrack track, IReadOnlyList<string> textures, IReadOnlyDictionary<ulong, string>? names)
+    {
+        int unread = 0;
+        return ClipMatch.Same(MaterialClipReader.Track(stored, names, ref unread), storedTextures, track, textures);
     }
 
     // What the file had, in the order it had it, and after it what is new, in the clip's order.

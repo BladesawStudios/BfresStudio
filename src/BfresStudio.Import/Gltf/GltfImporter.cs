@@ -3,9 +3,10 @@ namespace BfresStudio.Import;
 /// <summary>Reads the animations of a glTF file, as a GLB or as a text file, as clips for one model of a document.</summary>
 /// <remarks>
 /// Bones are found by their names and material and visibility values by the names of shape keys, so what <see cref="GltfExporter"/> writes reads back after another tool has saved it again. An animation
-/// of the file gives a skeletal clip, a material clip and a visibility clip, as far as it does any of that, with a frame for every thirtieth of a second from its first time. A clip that bears the name
+/// of the file gives a skeletal clip, a material clip and a visibility clip, as far as it does any of that, with a frame for each of the game's frames from its first time, whatever rate the file keys it at. A clip that bears the name
 /// of one the game has is made to take its place: it keeps what that one loops, drives and stores, as far as the file does not say otherwise. An animation carries every value any of the file's drives, so a
-/// material or visibility clip is made only where it takes one of that family's values from where the model has it, or where the game's holds them all there over as many frames.
+/// material or visibility clip is made only where it takes one of that family's values from where the model has it, or where the game's holds them all there over as many frames. Where the file does with an
+/// animation just what the game's does (<see cref="GltfOriginal"/>), the game's own clip is given, marked unchanged; where it changes some of it, the bones or materials it leaves alone keep their tracks.
 /// </remarks>
 public static class GltfImporter
 {
@@ -28,7 +29,7 @@ public static class GltfImporter
         foreach (GltfAnimation animation in scene.Animations)
         {
             string name = GltfTake.ClipName(animation.Name);
-            ImportedClip[] found = [.. Clips(scene, animation, document, model, like, name, known, unknown, rested).Where(f => clips.All(c => c.Clip.Name != name || c.Clip.Kind.Family() != f.Clip.Kind.Family()))];
+            ImportedClip[] found = [.. Clips(scene, animation, document, modelIndex, like, name, known, unknown, rested).Where(f => clips.All(c => c.Clip.Name != name || c.Clip.Kind.Family() != f.Clip.Kind.Family()))];
             if (found.Length == 0) empty.Add(animation.Name);
             clips.AddRange(found);
         }
@@ -42,31 +43,60 @@ public static class GltfImporter
         return new AnimationImport(clips, notes);
     }
 
-    private static IEnumerable<ImportedClip> Clips(GltfScene scene, GltfAnimation animation, ModelDocument document, ModelData model, Func<string, ClipKind, AnimationClip?> like, string name,
+    private static IEnumerable<ImportedClip> Clips(GltfScene scene, GltfAnimation animation, ModelDocument document, int modelIndex, Func<string, ClipKind, AnimationClip?> like, string name,
         IReadOnlyDictionary<string, GltfValue> known, ISet<string> unknown, ICollection<(string, ClipKind)> rested)
     {
         if (animation.Channels.Count == 0) yield break;
-        float start = animation.Channels.Min(c => c.Sampler.Times[0]);
+        ModelData model = document.Models[modelIndex];
+        float start = animation.Channels.Min(c => c.Sampler.Times[0]), rate = document.FramesPerSecond;
+        GltfOriginal? Original(AnimationClip? game) => game is null ? null : GltfOriginal.Of(document, modelIndex, game, known);
+
         SkeletalClip? bones = like(name, ClipKind.Skeletal) as SkeletalClip;
-        if (GltfBoneMotion.Read(scene, animation, model, bones, start) is { } motion && GltfSkeletalReader.Read(motion, model, bones, name) is { } skeletal)
-            yield return new ImportedClip(skeletal, bones is not null, Missing(scene, animation, model, motion, bones));
-        MaterialClip? materials = like(name, ClipKind.Material) as MaterialClip;
-        VisibilityClip? visibility = like(name, ClipKind.BoneVisibility) as VisibilityClip;
-        List<GltfSeries> series = GltfValueMotion.Read(scene, animation, model, known, start, unknown);
-        if (series.Count == 0) yield break;
-        // Whether the animation says something of one of the two families. Values it leaves resting say nothing unless the game's clip does the same; one that moves them is remembered.
-        bool Says(ClipKind family, AnimationClip? game)
+        if (GltfBoneMotion.Read(scene, animation, model, bones, start) is { } file)
         {
-            if (series.Any(s => (s.Value is GltfBoneShown) == (family == ClipKind.BoneVisibility) && s.Moves)) return true;
-            if (game is null) return false;
-            if (GltfCarrier.Rests(model, game)) return game.FrameCount == series.Max(s => s.Frames.Length) - 1;
-            rested.Add((name, family));
-            return false;
+            GltfTimeline timeline = new(file.Keys, rate);
+            float[] seconds = GltfTimeline.Seconds(timeline.Count(bones?.FrameCount + 1), rate);
+            GltfOriginal? was = Original(bones);
+            GltfBoneMotion motion = was?.Mend(file, timeline, seconds) ?? file.With(file.At(seconds));
+            if (was?.SameBones(motion) == true) yield return Kept(bones!);
+            else if (GltfSkeletalReader.Read(motion, model, bones, name, bone => was?.Same(motion, bone) == true) is { } skeletal)
+                yield return new ImportedClip(skeletal, bones is not null, Missing(scene, animation, model, motion, bones));
         }
 
-        if (Says(ClipKind.Material, materials) && GltfMaterialReader.Materials(series, document, model, materials, name) is { } material) yield return new ImportedClip(material, materials is not null, []);
-        if (Says(ClipKind.BoneVisibility, visibility) && GltfMaterialReader.Bones(series, visibility, name) is { } shown) yield return new ImportedClip(shown, visibility is not null, []);
+        float[] keys = GltfValueMotion.Keys(scene, animation, start);
+        if (keys.Length == 0) yield break;
+        GltfTimeline driven = new(keys, rate);
+        foreach (ClipKind family in new[] { ClipKind.Material, ClipKind.BoneVisibility })
+        {
+            AnimationClip? game = like(name, family);
+            int count = driven.Count(game?.FrameCount + 1);
+            List<GltfSeries> At(IReadOnlyList<float> seconds) => [.. GltfValueMotion.Read(scene, animation, model, known, start, seconds, unknown).Where(s => Of(s.Value, family))];
+            List<GltfSeries> series = At(GltfTimeline.Seconds(count, rate));
+            GltfOriginal? was = Original(game);
+            was?.Mend(series, driven, At(driven.Moments));
+            if (was?.SameValues(series, family) == true) yield return Kept(game!);
+            else if (Says(model, series, family, game, count, () => rested.Add((name, family))) && Values(series, document, model, family, game, name, was) is { } made)
+                yield return new ImportedClip(made, game is not null, []);
+        }
     }
+
+    private static ImportedClip Kept(AnimationClip game) => new(game, true, []) { Unchanged = true };
+
+    private static bool Of(GltfValue value, ClipKind family) => (value is GltfBoneShown) == (family == ClipKind.BoneVisibility);
+
+    // Whether the animation says something of a family. Values it leaves resting say nothing unless the game's clip does the same over as many frames; rest is told where it moves them from the game's.
+    private static bool Says(ModelData model, List<GltfSeries> series, ClipKind family, AnimationClip? game, int count, Action rest)
+    {
+        if (series.Any(s => s.Moves)) return true;
+        if (game is null) return false;
+        if (GltfCarrier.Rests(model, game)) return game.FrameCount == count - 1;
+        rest();
+        return false;
+    }
+
+    private static AnimationClip? Values(List<GltfSeries> series, ModelDocument document, ModelData model, ClipKind family, AnimationClip? game, string name, GltfOriginal? was) => family == ClipKind.Material
+        ? GltfMaterialReader.Materials(series, document, model, game as MaterialClip, name, named => was?.SameValues(series, v => GltfValue.MaterialOf(v) == named) == true)
+        : GltfMaterialReader.Bones(series, game as VisibilityClip, name, bone => was?.SameValues(series, v => v is GltfBoneShown b && b.Bone == bone) == true);
 
     // What the file moves that the model has no bone for, and what the clip being replaced moves that the file has no bone for.
     private static List<string> Missing(GltfScene scene, GltfAnimation animation, ModelData model, GltfBoneMotion motion, SkeletalClip? like)

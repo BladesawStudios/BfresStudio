@@ -11,7 +11,7 @@ namespace BfresStudio.Import;
 public sealed partial class BfresEditor
 {
     // New shapes go at the end of the model, each with a vertex buffer of its own and one stream an attribute, laid out the way the game's shaders read the standard attributes: float positions, normals
-    // and texture coordinates and, for a skinned shape, four indices among the skeleton's matrices and four byte weights.
+    // and texture coordinates and, for a smoothly skinned shape, four indices among the skeleton's matrices and four byte weights. A rigidly skinned one has a single index per vertex.
     private (ModelDocument, Action, Action) AddShapesTo(ModelDocument doc, AddShapes e)
     {
         ResModel model = ModelAt(e.Model);
@@ -78,71 +78,14 @@ public sealed partial class BfresEditor
         float[] positions = source.Positions, normals = source.Normals.Length == count * 3 ? source.Normals : new float[count * 3];
         float[] uvs = source.Uvs.Length == count * 2 ? source.Uvs : new float[count * 2];
 
-        // Skin: each vertex's weights are put on the bones of the model that are skinned to (those with a smooth matrix), merged, cut to the four strongest and made to add up to one. As in the games' own
-        // files, a vertex names the matrices it follows by their places among the skeleton's, and the shape lists the bones those belong to.
-        SortedSet<ushort> followed = [];
-        ushort[]? matrices = null;
-        byte[]? weightBytes = null;
-        int influences = 0;
-        bool skinned = source.Skin is { } && matrixOfBone.Count > 0;
-        if (skinned)
-        {
-            NewSkin skin = source.Skin!;
-            int[] boneMatrix = [.. skin.BoneNames.Select(name => MatrixFor(name, skeleton, boneOf, matrixOfBone))];
-            int fallback = MatrixFor(skeleton.Bones.Keys[rigidBone], skeleton, boneOf, matrixOfBone);
-            if (fallback < 0) fallback = matrixOfBone.Values.Min();
-            matrices = new ushort[count * 4];
-            weightBytes = new byte[count * 4];
-            for (int v = 0; v < count; v++)
-            {
-                Dictionary<int, float> mine = [];
-                for (int k = 0; k < skin.Influences; k++)
-                {
-                    float w = skin.Weights[v * skin.Influences + k];
-                    int bone = skin.Bones[v * skin.Influences + k];
-                    if (w <= 0f || (uint)bone >= (uint)boneMatrix.Length || boneMatrix[bone] < 0) continue;
-                    mine[boneMatrix[bone]] = mine.GetValueOrDefault(boneMatrix[bone]) + w;
-                }
-
-                if (mine.Count == 0) mine[fallback] = 1f;
-                var top = mine.OrderByDescending(p => p.Value).ThenBy(p => p.Key).Take(4).ToArray();
-                float sum = top.Sum(p => p.Value);
-                int left = 255;
-                for (int k = 0; k < top.Length; k++)
-                {
-                    followed.Add(skeleton.MatrixToBoneList[top[k].Key]);
-                    int weight = k == top.Length - 1 ? left : (int)MathF.Round(top[k].Value / sum * 255f);
-                    weight = Math.Clamp(weight, 0, left);
-                    left -= weight;
-                    matrices[v * 4 + k] = (ushort)top[k].Key;
-                    weightBytes[v * 4 + k] = (byte)weight;
-                }
-
-                influences = Math.Max(influences, top.Length);
-            }
-
-            influences = Math.Max(influences, 2);
-        }
-        else
-        {
-            // An object that is not skinned rides one bone, so its vertices are kept in that bone's space.
-            if (!Matrix4x4.Invert(world[rigidBone], out Matrix4x4 inverse)) inverse = Matrix4x4.Identity;
-            positions = new float[count * 3];
-            normals = [.. normals];
-            for (int v = 0; v < count; v++)
-            {
-                Vector3 p = Vector3.Transform(new Vector3(source.Positions[v * 3], source.Positions[v * 3 + 1], source.Positions[v * 3 + 2]), inverse);
-                Vector3 n = Vector3.TransformNormal(new Vector3(normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]), inverse);
-                if (n != Vector3.Zero) n = Vector3.Normalize(n);
-                (positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]) = (p.X, p.Y, p.Z);
-                (normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]) = (n.X, n.Y, n.Z);
-            }
-        }
+        ShapeSkin skin = ShapeSkin.Of(source, normals, skeleton, world, boneOf, matrixOfBone, rigidBone);
+        (positions, normals) = (skin.Positions, skin.Normals);
+        int influences = skin.Influences;
 
         VertexBuffer buffer = new()
         {
             VertexCount = (uint)count,
-            VertexSkinCount = (byte)(skinned ? influences : 0),
+            VertexSkinCount = (byte)influences,
             GpuBufferAlignment = bufferTemplate?.GpuBufferAlignment ?? 8,
             Flags = bufferTemplate?.Flags ?? 0,
         };
@@ -162,12 +105,17 @@ public sealed partial class BfresEditor
         // With no shape left to copy from (a replaced model), both colour sets the game uses are given.
         foreach (string colour in bufferTemplate is null ? ["_c0", "_c1"] : bufferTemplate.Attributes.Keys.Where(k => k.StartsWith("_c", StringComparison.Ordinal)))
             Add(colour, GX2AttribFormat.Format_8_8_8_8_UNorm, 4, Enumerable.Repeat((byte)255, count * 4).ToArray());
-        if (skinned)
+        if (skin.Matrices is { } matrices)
         {
             // A skeleton with more matrices than a byte counts needs wider indices.
-            if (matrices!.Max() > byte.MaxValue) Add("_i0", GX2AttribFormat.Format_16_16_16_16_UInt, 8, Words(matrices!));
-            else Add("_i0", GX2AttribFormat.Format_8_8_8_8_UInt, 4, [.. matrices!.Select(m => (byte)m)]);
-            Add("_w0", GX2AttribFormat.Format_8_8_8_8_UNorm, 4, weightBytes!);
+            bool broad = matrices.Max() > byte.MaxValue;
+            byte[] named = broad ? Words(matrices) : [.. matrices.Select(m => (byte)m)];
+            if (skin.Weights is not { } weights) Add("_i0", broad ? GX2AttribFormat.Format_16_UInt : GX2AttribFormat.Format_8_UInt, broad ? 2 : 1, named);
+            else
+            {
+                Add("_i0", broad ? GX2AttribFormat.Format_16_16_16_16_UInt : GX2AttribFormat.Format_8_8_8_8_UInt, broad ? 8 : 4, named);
+                Add("_w0", GX2AttribFormat.Format_8_8_8_8_UNorm, 4, weights);
+            }
         }
 
         (Vector3 min, Vector3 max) = Bounds(positions, source.Indices);
@@ -188,13 +136,13 @@ public sealed partial class BfresEditor
             MaterialIndex = (ushort)source.MaterialIndex,
             BoneIndex = (ushort)rigidBone,
             VertexBufferIndex = (ushort)bufferIndex,
-            VertexSkinCount = (byte)(skinned ? influences : 0),
+            VertexSkinCount = (byte)influences,
             Reserved = template?.Reserved ?? 0,
-            SkinBoneIndices = [.. followed],
+            SkinBoneIndices = [.. skin.Followed],
             Meshes = [new Mesh { PrimitiveType = BfresSharp.Gx2.GX2PrimitiveType.Triangles, IndexFormat = wide ? IndexFormat.UInt32 : IndexFormat.UInt16, FirstVertex = 0, IndexData = indices, SubMeshes = [new SubMesh(0, (uint)source.Indices.Length)] }],
             SubMeshBoundings = [new Bounding(center, extent), new Bounding(center, extent)],
         };
-        if (version >= 10) shape.BoundingRadii = [.. Enumerable.Repeat(new Vector4(center, radius), Math.Max(followed.Count, 1))];
+        if (version >= 10) shape.BoundingRadii = [.. Enumerable.Repeat(new Vector4(center, radius), Math.Max(skin.Followed.Count, 1))];
         else shape.Radii = [radius];
         return (key, shape, buffer);
     }
@@ -262,19 +210,6 @@ public sealed partial class BfresEditor
         }
 
         return made;
-    }
-
-    // The smooth matrix of the named bone, or of the nearest bone above it that has one; -1 when the skeleton has no bone of that name.
-    private static int MatrixFor(string name, Skeleton skeleton, Dictionary<string, int> boneOf, Dictionary<int, int> matrixOfBone)
-    {
-        if (!boneOf.TryGetValue(name, out int bone)) return -1;
-        for (int guard = 0; bone >= 0 && guard <= skeleton.Bones.Count; guard++)
-        {
-            if (matrixOfBone.TryGetValue(bone, out int matrix)) return matrix;
-            bone = skeleton.Bones.Values[bone].ParentIndex;
-        }
-
-        return -1;
     }
 
     // One tangent (xyz, handedness in w) per vertex: the direction U grows along the surface, made square to the normal.

@@ -3,7 +3,7 @@ namespace BfresStudio.UI;
 /// <summary>What the user has chosen in the import window for the file that waits there: how it is read, what the import does to the model, and which meshes come with which materials.</summary>
 /// <remarks>
 /// <see cref="Read"/> reads the file again when a setting that changes how it is read has changed, and counts each reading. The meshes start ticked where they have triangles, each with the model's
-/// material of the same name as its own.
+/// material of the same name as its own. A mesh that differs from an object only in its normals leaves the object as it is until its normals are asked for.
 /// </remarks>
 internal sealed class ModelImportChoices(ModelSource source, bool adding)
 {
@@ -16,8 +16,11 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding)
     public int RigidBone;
     public bool[] Include = [];
     public int[] Material = [];
+    public bool[] Relight = [];
 
     private (int Turn, float Scale)? _readWith;
+    private ImportedModel? _original;
+    private ImportMatch _match = ImportMatch.None;
 
     public ModelSource Source => source;
 
@@ -32,8 +35,9 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding)
 
     public int[] Materials => [.. Meshes.Select(i => Material[i])];
 
-    public void Read(ModelData model)
+    public void Read(ModelDocument document)
     {
+        ModelData model = document.Models[0];
         var now = (Turn, Scale);
         if (_readWith == now) return;
         _readWith = now;
@@ -41,12 +45,15 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding)
         ModelImportOptions options = new(Scale, Turn switch { 1 => 90f, 2 => -90f, 3 => 180f, _ => 0f });
         try
         {
-            Imported = source.Read(options);
+            _original ??= source.Original(document, 0);
+            Imported = RestScale.Restore(_original, source.Read(options));
+            _match = ImportMatch.Of(model, _original, Imported);
             Error = null;
             if (Include.Length != Imported.Meshes.Count)
             {
                 Include = [.. Imported.Meshes.Select(m => m.Indices.Length >= 3)];
                 Material = ModelImport.GuessMaterials(model, Imported);
+                Relight = new bool[Imported.Meshes.Count];
             }
 
             if (Imported.Bones.Count == 0) Bind = Replace = false;
@@ -61,11 +68,30 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding)
     // Whether the meshes get the weights of bones: those of the file's own skeleton, or the model's bones of the same names.
     public bool Skinned(ModelData model) => Replace || (Bind && Imported is { Bones.Count: > 0 } && model.Skeleton.Count > 0);
 
+    // Whether a mesh stands for an object of the model that the import leaves as it is.
+    public bool Keeps(int mesh) => Keeping && Match.Kept.ContainsKey(mesh);
+
+    // Whether a mesh differs from an object it could leave as it is only in its normals.
+    public bool Relit(int mesh) => Keeping && _match.Relit.Contains(mesh);
+
+    // Whether what the import does lets objects stay.
+    private bool Keeping => Replace ? _match.Skeleton : RemoveObjects && Bind;
+
+    private ImportMatch Match => _match.Without(Enumerable.Range(0, Relight.Length).Where(i => Relight[i]).ToHashSet());
+
+    // Whether the import would do anything to the model.
+    public bool Changes(ModelData model)
+    {
+        if (Replace ? !_match.Skeleton : !RemoveObjects) return true;
+        int[] meshes = Meshes;
+        return meshes.Any(i => !Keeps(i) || model.Shapes[Match.Kept[i]].MaterialIndex != Material[i]) || model.Shapes.Count - _match.Unwritten.Count > meshes.Length;
+    }
+
     public ModelEdit Edit(ModelData model)
     {
         ImportedModel imported = Imported ?? throw new InvalidOperationException("There is no file to import.");
         bool bound = Bind && imported.Bones.Count > 0;
-        if (Replace) return ModelImport.ToReplaceEdit(model, 0, imported, Meshes, Materials);
-        return RemoveObjects ? ModelImport.ToReplaceObjectsEdit(model, 0, imported, Meshes, Materials, bound, RigidBone) : ModelImport.ToEdit(0, imported, Meshes, Materials, bound, RigidBone);
+        if (Replace) return ModelImport.ToReplaceEdit(model, 0, imported, Meshes, Materials, Match);
+        return RemoveObjects ? ModelImport.ToReplaceObjectsEdit(model, 0, imported, Meshes, Materials, bound, RigidBone, Match) : ModelImport.ToEdit(0, imported, Meshes, Materials, bound, RigidBone);
     }
 }

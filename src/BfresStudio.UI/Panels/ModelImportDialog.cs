@@ -43,7 +43,7 @@ public sealed class ModelImportDialog(StudioState state, ViewportRenderer render
 
         ModelImportChoices choices = _choices;
         ModelData model = document.Models[0];
-        choices.Read(model);
+        choices.Read(document);
         GeneralPage.Dim(source.Path);
         Reading(choices);
         if (choices.Error is { } error) ImGui.TextColored(Theme.Bad, error);
@@ -119,7 +119,8 @@ public sealed class ModelImportDialog(StudioState state, ViewportRenderer render
     {
         int picked = choices.Imported is null ? 0 : choices.Meshes.Length;
         bool rideable = model.Skeleton.Count > 0 || choices.Replace;
-        ImGui.BeginDisabled(picked == 0 || model.Materials.Count == 0 || !rideable);
+        bool same = picked > 0 && !choices.Changes(model);
+        ImGui.BeginDisabled(picked == 0 || same || model.Materials.Count == 0 || !rideable);
         if (ImGui.Button($"Import {picked} Object{(picked == 1 ? "" : "s")}", Theme.DialogWideButton))
         {
             state.Edit(choices.Edit(model));
@@ -139,6 +140,11 @@ public sealed class ModelImportDialog(StudioState state, ViewportRenderer render
         {
             ImGui.SameLine();
             GeneralPage.Dim(model.Materials.Count == 0 ? "The model needs a material first (Materials > Add Material)." : "The model has no bones for the objects to ride.");
+        }
+        else if (same)
+        {
+            ImGui.SameLine();
+            GeneralPage.Dim(Enumerable.Range(0, choices.Include.Length).Any(choices.Relit) ? "Only normals differ from the model's. Tick the meshes whose normals to take." : "The file is the model as it already is, so there is nothing to import.");
         }
     }
 }
