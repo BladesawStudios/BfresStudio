@@ -109,6 +109,36 @@ public sealed class AddShapesTests
         Assert.Equal(0.5f, onArm[1], 1);
         Assert.Equal(0f, onArm[2], 2);
     }
+
+    // As in the games' own files, a vertex names matrices of the skeleton's palette and the shape lists the bones behind them.
+    [Fact]
+    public void AVertexNamesTheMatrixOfItsBoneAndTheShapeNamesTheBone()
+    {
+        BfresSharp.Model.ResFile file = BfresSharp.BfresFile.Read(TwoBoneModel());
+        BfresSharp.Model.ResModel model = file.Models.Values[0];
+        (model.Skeleton.Bones.Values[0].SmoothMatrixIndex, model.Skeleton.Bones.Values[1].SmoothMatrixIndex) = (1, 0);
+        model.Skeleton.MatrixToBoneList = [1, 0];
+        model.Skeleton.InverseModelMatrices = [model.Skeleton.InverseModelMatrices[1], model.Skeleton.InverseModelMatrices[0]];
+        ModelDocument document = BfresImporter.Read(BfresSharp.BfresFile.Write(file), "m.bfres");
+        IModelEditor editor = document.Editor!;
+        editor.Apply(document, new AddShapes(0, [Quad("Skinned", new NewSkin(["root"], 1, [0, 0, 0, 0], [1, 1, 1, 1]))], 0));
+        byte[] saved = editor.Write();
+        SkinData skin = BfresImporter.Read(saved, "m.bfres").Models[0].Shapes[^1].Skin!;
+        Assert.All(Enumerable.Range(0, 4), v => Assert.Equal(0, skin.Bones[v * skin.Influences]));
+        Assert.Equal<ushort>([0], BfresSharp.BfresFile.Read(saved).Models.Values[0].Shapes.Values.Single(s => s.Name == "Skinned").SkinBoneIndices);
+    }
+
+    [Fact]
+    public void ABoneWhoseMatrixIsBeyondWhatAByteCountsIsStillFollowed()
+    {
+        ModelDocument document = BfresImporter.Read(BfresImporterTests.Triangle(Vector3.Zero), "m.bfres");
+        IModelEditor editor = document.Editor!;
+        NewBone[] bones = [.. Enumerable.Range(0, 300).Select(i => new NewBone($"b{i}", i - 1, Vector3.One, Quaternion.Identity, Vector3.Zero, Matrix4x4.Identity))];
+        NewShape far = Quad("Far", new NewSkin(["b299"], 1, [0, 0, 0, 0], [1, 1, 1, 1]));
+        editor.Apply(document, new Batch("Replace", [new DeleteShape(0, 0), new ReplaceSkeleton(0, bones), new AddShapes(0, [far], 0)]));
+        SkinData skin = BfresImporter.Read(editor.Write(), "m.bfres").Models[0].Shapes[^1].Skin!;
+        Assert.All(Enumerable.Range(0, 4), v => Assert.Equal(299, skin.Bones[v * skin.Influences]));
+    }
 }
 
 public sealed class FbxGameModelTests
