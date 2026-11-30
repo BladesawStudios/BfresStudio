@@ -7,14 +7,14 @@ public sealed class ImportMatchTests
     private static readonly Vector3[] Square = [new(0, 0, 0), new(1, 0, 0), new(1, 1, 0), new(0, 1, 0)];
 
     // A skinned square: the corners of its left edge follow the root, those of its right one the arm.
-    private static ImportedModel Imported(Vector3[]? places = null, uint[]? indices = null, int[]? from = null, float arm = 1f, Vector3? facing = null, float size = 1f)
+    private static ImportedModel Imported(Vector3[]? places = null, uint[]? indices = null, int[]? from = null, float arm = 1f, Vector3? facing = null, float size = 1f, ColorSet[]? colours = null)
     {
         places ??= Square;
         from ??= [0, 1, 2, 3];
         ImportedMesh mesh = new()
         {
             Name = "Square", MaterialIndex = 0, Positions = [.. from.Select(v => places[v])], Normals = [.. from.Select(v => v == 2 ? facing ?? Vector3.UnitZ : Vector3.UnitZ)],
-            Uvs = [[.. from.Select(v => new Vector2(Square[v].X, Square[v].Y))]], Colors = [], Influences = 2,
+            Uvs = [[.. from.Select(v => new Vector2(Square[v].X, Square[v].Y))]], Colors = colours ?? [], Influences = 2,
             BoneIndices = [.. from.SelectMany(_ => new[] { 0, 1 })], Weights = [.. from.SelectMany(v => v is 1 or 2 ? new[] { 1f - arm, arm } : [1f, 0f])],
             RigidBone = -1, Indices = indices ?? [0, 1, 2, 0, 2, 3],
         };
@@ -47,6 +47,18 @@ public sealed class ImportMatchTests
         Assert.False(Same(Imported([new(0, 0, 0), new(1, 0, 0), new(1, 1.01f, 0), new(0, 1, 0)])));
         Assert.False(Same(Imported(arm: 0.5f)));
         Assert.False(Same(Imported(indices: [0, 2, 1, 0, 2, 3])));
+    }
+
+    [Fact]
+    public void APaintedMeshIsAnotherOneAndAResavedColourIsNot()
+    {
+        static ColorSet[] Painted(float red, bool alpha = true) => [new([.. Enumerable.Repeat(new Vector4(red, 0.5f, 0.5f, alpha ? 0.5f : 1f), 4)], alpha)];
+        bool Kept(ColorSet[] now) => ImportMatch.Of(Model(), Imported(colours: Painted(2f)), Imported(colours: now)).Kept.ContainsKey(0);
+        Assert.True(Kept(Painted(1f, alpha: false)));
+        // A file that has dropped the colours says nothing against the object's.
+        Assert.True(Kept([]));
+        Assert.False(Kept(Painted(0.7f)));
+        Assert.False(Kept([.. Painted(2f), .. Painted(0.1f)]));
     }
 
     [Fact]

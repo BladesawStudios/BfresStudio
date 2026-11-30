@@ -10,7 +10,7 @@ namespace BfresStudio;
 /// </remarks>
 public static class ModelImport
 {
-    // For each mesh, the index of the model's material that has the name of the mesh's material, or failing that one that differs from it only in case, or else 0.
+    // For each mesh, the index of the model's material that has the name of the mesh's material, or failing that one that differs from it only in case or in a number Blender added to it, or else 0.
     public static int[] GuessMaterials(ModelData model, ImportedModel imported) =>
         [.. imported.Meshes.Select(mesh =>
         {
@@ -18,6 +18,8 @@ public static class ModelImport
             List<MaterialData> materials = [.. model.Materials];
             int at = materials.FindIndex(m => m.Name == name);
             if (at < 0) at = materials.FindIndex(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase));
+            // Blender tells two uses of one material apart by ".001" and up.
+            if (at < 0 && name.Length > 4 && name[^4] == '.' && name[^3..].All(char.IsAsciiDigit)) at = materials.FindIndex(m => m.Name == name[..^4]);
             return Math.Max(at, 0);
         })];
 
@@ -41,7 +43,8 @@ public static class ModelImport
         return null;
     }
 
-    public static AddShapes ToEdit(int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool useSkeleton, int rigidBone)
+    // model is the model as it stands, whose object of a mesh's name, material or failing both whose first says what vertex data the mesh is to have.
+    public static AddShapes ToEdit(ModelData model, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool useSkeleton, int rigidBone)
     {
         List<NewShape> shapes = [];
         for (int i = 0; i < meshes.Count; i++)
@@ -51,7 +54,11 @@ public static class ModelImport
             float[] uvs = mesh.Uvs.Length > 0 && mesh.Uvs[0].Length == mesh.Positions.Length ? [.. mesh.Uvs[0].SelectMany(u => new[] { u.X, u.Y })] : [];
             NewSkin? skin = useSkeleton && mesh.Influences > 0 ? new NewSkin([.. imported.Bones.Select(b => b.Name)], mesh.Influences, mesh.BoneIndices, mesh.Weights) : null;
             string? rides = mesh.RigidBone >= 0 && mesh.RigidBone < imported.Bones.Count ? imported.Bones[mesh.RigidBone].Name : null;
-            shapes.Add(new NewShape(mesh.Name, materials[i], positions, normals, uvs, mesh.Indices, skin, rides));
+            int material = materials[i];
+            ShapeData? replaced = model.Shapes.FirstOrDefault(s => s.Name == mesh.Name);
+            ShapeData? layout = replaced ?? model.Shapes.FirstOrDefault(s => s.MaterialIndex == material) ?? (model.Shapes.Count > 0 ? model.Shapes[0] : null);
+            string[] frames = [.. (layout?.Attributes ?? []).Where(a => a is "_b0" or "_t1" or "_b1")];
+            shapes.Add(new NewShape(mesh.Name, material, positions, normals, uvs, mesh.Indices, skin, rides, Channels: MeshChannels.Of(mesh, layout, replaced), Frames: frames));
         }
 
         return new AddShapes(modelIndex, shapes, rigidBone);
@@ -65,7 +72,7 @@ public static class ModelImport
         if (match is { Skeleton: true }) return ToReplaceObjectsEdit(model, modelIndex, imported, meshes, materials, true, 0, match);
         List<ModelEdit> edits = [.. Enumerable.Range(0, model.Shapes.Count).Reverse().Select(i => (ModelEdit)new DeleteShape(modelIndex, i))];
         edits.Add(new ReplaceSkeleton(modelIndex, [.. imported.Bones.Select(b => new NewBone(b.Name, b.ParentIndex, b.Scale, b.Rotation, b.Position, b.BindWorld))]));
-        edits.Add(Hung(ToEdit(modelIndex, imported, meshes, materials, true, 0), model));
+        edits.Add(Hung(ToEdit(model, modelIndex, imported, meshes, materials, true, 0), model));
         return new Batch("Replace Skeleton and Objects", edits);
     }
 
@@ -83,7 +90,7 @@ public static class ModelImport
         foreach (var (i, shape) in kept.OrderBy(p => p.Value))
             if (model.Shapes[shape].MaterialIndex != materials[i]) edits.Add(new SetShapeMaterial(modelIndex, stays.Count(s => s < shape), materials[i]));
         int[] made = [.. Enumerable.Range(0, meshes.Count).Where(i => !kept.ContainsKey(i))];
-        if (made.Length > 0) edits.Add(Hung(ToEdit(modelIndex, imported, [.. made.Select(i => meshes[i])], [.. made.Select(i => materials[i])], useSkeleton, rigidBone), model));
+        if (made.Length > 0) edits.Add(Hung(ToEdit(model, modelIndex, imported, [.. made.Select(i => meshes[i])], [.. made.Select(i => materials[i])], useSkeleton, rigidBone), model));
         return new Batch("Replace Objects", edits);
     }
 

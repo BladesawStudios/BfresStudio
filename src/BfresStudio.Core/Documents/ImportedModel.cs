@@ -86,7 +86,8 @@ public sealed class ImportedMesh
 
     public required Vector2[][] Uvs { get; init; }
 
-    public required Vector4[] Colors { get; init; }
+    // The colour sets, in the order the file numbers them.
+    public required ColorSet[] Colors { get; init; }
 
     public required int Influences { get; init; }
 
@@ -98,10 +99,14 @@ public sealed class ImportedMesh
 
     public required uint[] Indices { get; init; }
 
-    // How many sets of texture coordinates the file had, of which Uvs keeps the first two. 0 when the importer did not say.
-    public int UvSetsInFile { get; init; }
-
     public int VertexCount => Positions.Length;
+}
+
+/// <summary>One set of vertex colours of an imported mesh.</summary>
+/// <remarks><see cref="HasAlpha"/> is false for a set the file gives no alpha, whose values then have 1.</remarks>
+public sealed record ColorSet(Vector4[] Values, bool HasAlpha)
+{
+    public bool White => Values.All(c => c.X >= 0.999f && c.Y >= 0.999f && c.Z >= 0.999f && c.W >= 0.999f);
 }
 
 /// <summary>A material of an imported model: its name and the textures it names, by what each is for.</summary>

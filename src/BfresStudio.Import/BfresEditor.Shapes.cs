@@ -101,15 +101,22 @@ public sealed partial class BfresEditor
             buffer.Streams.Add(new VertexStream { Stride = (ushort)stride, GpuAccessFlags = access, Data = data });
         }
 
-        Add("_p0", GX2AttribFormat.Format_32_32_32_Single, 12, Floats(positions));
-        Add("_n0", GX2AttribFormat.Format_32_32_32_Single, 12, Floats(normals));
-        Add("_u0", GX2AttribFormat.Format_32_32_Single, 8, Floats(uvs));
-        // The game's shaders also read a tangent (for normal maps) and, on most models, a vertex colour that multiplies the light; read as zeros they draw black, so make a tangent from the
-        // texture coordinates and give the colours the template shape has full white.
-        Add("_t0", GX2AttribFormat.Format_32_32_32_32_Single, 16, Floats(Tangents(positions, normals, uvs, source.Indices)));
-        // With no shape left to copy from (a replaced model), both colour sets the game uses are given.
-        foreach (string colour in bufferTemplate is null ? ["_c0", "_c1"] : bufferTemplate.Attributes.Keys.Where(k => k.StartsWith("_c", StringComparison.Ordinal)))
-            Add(colour, GX2AttribFormat.Format_8_8_8_8_UNorm, 4, Enumerable.Repeat((byte)255, count * 4).ToArray());
+        Add("_p0", GX2AttribFormat.Format_32_32_32_Single, 12, ChannelStreams.Floats(positions));
+        Add("_n0", GX2AttribFormat.Format_32_32_32_Single, 12, ChannelStreams.Floats(normals));
+        Add("_u0", GX2AttribFormat.Format_32_32_Single, 8, ChannelStreams.Floats(uvs));
+        // The game's shaders also read a tangent (for normal maps), made from the texture coordinates.
+        float[] tangents = TangentFrames.Tangents(positions, normals, uvs, source.Indices);
+        Add("_t0", GX2AttribFormat.Format_32_32_32_32_Single, 16, ChannelStreams.Floats(tangents));
+        IReadOnlyList<VertexChannel> channels = source.Channels ?? White(bufferTemplate, count);
+        foreach (VertexChannel channel in channels)
+        {
+            if (channel.Values.Length != count * channel.Width) throw new InvalidOperationException($"{source.Name} does not give every vertex a value of {channel.Name}.");
+            (GX2AttribFormat format, int stride, byte[] data) = ChannelStreams.Of(channel);
+            Add(channel.Name, format, stride, data);
+        }
+
+        foreach ((string name, float[] values) in Frames(source, positions, normals, tangents, channels.FirstOrDefault(c => c.Name == "_u1")?.Values ?? uvs))
+            Add(name, GX2AttribFormat.Format_32_32_32_32_Single, 16, ChannelStreams.Floats(values));
         if (skin.Matrices is { } matrices)
         {
             // A skeleton with more matrices than a byte counts needs wider indices.
@@ -139,6 +146,21 @@ public sealed partial class BfresEditor
         };
         new ShapeBounds(skin, skeleton).Put(shape, levels, version);
         return (key, shape, buffer);
+    }
+
+    // The colour sets of an object that states none: those the template shape has, or both the games use where none is left to copy from, all full white. A shader reading a colour as zeros draws black.
+    private static List<VertexChannel> White(VertexBuffer? template, int count) =>
+        [.. (template is null ? ["_c0", "_c1"] : template.Attributes.Keys.Where(VertexChannel.IsColour)).Select(name => new VertexChannel(name, [.. Enumerable.Repeat(1f, count * 4)]))];
+
+    // The further tangent space attributes a new object is to have; those of the second set follow its texture coordinates.
+    private static IEnumerable<(string Name, float[] Values)> Frames(NewShape source, float[] positions, float[] normals, float[] tangents, float[] second)
+    {
+        IReadOnlyList<string> wanted = source.Frames ?? [];
+        if (wanted.Contains("_b0")) yield return ("_b0", TangentFrames.Bitangents(normals, tangents));
+        if (!wanted.Contains("_t1") && !wanted.Contains("_b1")) yield break;
+        float[] others = TangentFrames.Tangents(positions, normals, second, source.Indices);
+        if (wanted.Contains("_t1")) yield return ("_t1", others);
+        if (wanted.Contains("_b1")) yield return ("_b1", TangentFrames.Bitangents(normals, others));
     }
 
     // The attributes a material reads that the object lacks and the studio can make (see VertexAttributes), each as a stream of its own at the end of the object's vertex buffer. They are made from the object's own
@@ -179,75 +201,25 @@ public sealed partial class BfresEditor
             {
                 if (BfresImporter.Find(buffer, "_p0") is null || BfresImporter.Find(buffer, "_n0") is null) continue;
                 Load();
-                tangents ??= Tangents(positions!, normals!, uvs!, [.. shape.Meshes.SelectMany(mesh => BfresImporter.Indices(mesh, count))]);
-                if (name == "_t0") Make(name, GX2AttribFormat.Format_32_32_32_32_Single, 16, Floats(tangents));
-                else
-                {
-                    // The bitangent is the normal crossed with the tangent, turned by the handedness in the tangent's w.
-                    float[] bitangents = new float[count * 4];
-                    for (int v = 0; v < count; v++)
-                    {
-                        Vector3 b = Vector3.Cross(new Vector3(normals![v * 3], normals[v * 3 + 1], normals[v * 3 + 2]), new Vector3(tangents[v * 4], tangents[v * 4 + 1], tangents[v * 4 + 2])) * tangents[v * 4 + 3];
-                        (bitangents[v * 4], bitangents[v * 4 + 1], bitangents[v * 4 + 2], bitangents[v * 4 + 3]) = (b.X, b.Y, b.Z, 1f);
-                    }
-
-                    Make(name, GX2AttribFormat.Format_32_32_32_32_Single, 16, Floats(bitangents));
-                }
+                tangents ??= TangentFrames.Tangents(positions!, normals!, uvs!, [.. shape.Meshes.SelectMany(mesh => BfresImporter.Indices(mesh, count))]);
+                Make(name, GX2AttribFormat.Format_32_32_32_32_Single, 16, ChannelStreams.Floats(name == "_t0" ? tangents : TangentFrames.Bitangents(normals!, tangents)));
             }
             else if (name[1] == 'c') Make(name, GX2AttribFormat.Format_8_8_8_8_UNorm, 4, Enumerable.Repeat((byte)255, count * 4).ToArray());
             else
             {
                 if (BfresImporter.Find(buffer, "_u0") is null) continue;
                 Load();
-                Make(name, GX2AttribFormat.Format_32_32_Single, 8, Floats(uvs!));
+                Make(name, GX2AttribFormat.Format_32_32_Single, 8, ChannelStreams.Floats(uvs!));
             }
         }
 
         return made;
     }
 
-    // One tangent (xyz, handedness in w) per vertex: the direction U grows along the surface, made square to the normal.
-    private static float[] Tangents(float[] positions, float[] normals, float[] uvs, uint[] indices)
-    {
-        int count = positions.Length / 3;
-        Vector3[] sum = new Vector3[count];
-        for (int t = 0; t + 2 < indices.Length; t += 3)
-        {
-            int a = (int)indices[t], b = (int)indices[t + 1], c = (int)indices[t + 2];
-            Vector3 p0 = new(positions[a * 3], positions[a * 3 + 1], positions[a * 3 + 2]);
-            Vector3 e1 = new Vector3(positions[b * 3], positions[b * 3 + 1], positions[b * 3 + 2]) - p0, e2 = new Vector3(positions[c * 3], positions[c * 3 + 1], positions[c * 3 + 2]) - p0;
-            float du1 = uvs[b * 2] - uvs[a * 2], dv1 = uvs[b * 2 + 1] - uvs[a * 2 + 1], du2 = uvs[c * 2] - uvs[a * 2], dv2 = uvs[c * 2 + 1] - uvs[a * 2 + 1];
-            float det = du1 * dv2 - du2 * dv1;
-            if (MathF.Abs(det) < 1e-12f) continue;
-            Vector3 tangent = (e1 * dv2 - e2 * dv1) / det;
-            sum[a] += tangent;
-            sum[b] += tangent;
-            sum[c] += tangent;
-        }
-
-        float[] result = new float[count * 4];
-        for (int v = 0; v < count; v++)
-        {
-            Vector3 n = new(normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]), t = sum[v] - n * Vector3.Dot(n, sum[v]);
-            if (t.LengthSquared() < 1e-12f) t = MathF.Abs(n.X) < 0.9f ? Vector3.Cross(n, Vector3.UnitX) : Vector3.Cross(n, Vector3.UnitY);
-            t = t.LengthSquared() < 1e-12f ? Vector3.UnitX : Vector3.Normalize(t);
-            (result[v * 4], result[v * 4 + 1], result[v * 4 + 2], result[v * 4 + 3]) = (t.X, t.Y, t.Z, 1f);
-        }
-
-        return result;
-    }
-
     private static byte[] Words(ushort[] values)
     {
         byte[] bytes = new byte[values.Length * 2];
         for (int i = 0; i < values.Length; i++) BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(i * 2), values[i]);
-        return bytes;
-    }
-
-    private static byte[] Floats(float[] values)
-    {
-        byte[] bytes = new byte[values.Length * 4];
-        for (int i = 0; i < values.Length; i++) BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * 4), values[i]);
         return bytes;
     }
 }

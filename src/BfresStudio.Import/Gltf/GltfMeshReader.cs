@@ -78,7 +78,7 @@ internal sealed class GltfMeshReader(GltfFile file, IReadOnlyList<GltfNode> node
         ImportedSkin weights = ImportedSkin.Of(Pulls(primitive, skin), options.MaxInfluences, skeleton.At(node));
         return new ImportedMesh
         {
-            Name = name, MaterialIndex = material, Positions = positions, Normals = Normals(primitive, placed, positions, indices), Uvs = primitive.Uvs, Colors = primitive.Colors, UvSetsInFile = primitive.UvSets,
+            Name = name, MaterialIndex = material, Positions = positions, Normals = Normals(primitive, placed, positions, indices), Uvs = primitive.Uvs, Colors = primitive.Colors,
             Influences = weights.Influences, BoneIndices = weights.Bones, Weights = weights.Weights, RigidBone = weights.RigidBone, Indices = indices,
         };
     }

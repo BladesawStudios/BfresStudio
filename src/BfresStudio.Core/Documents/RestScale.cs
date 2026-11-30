@@ -48,7 +48,7 @@ public static class RestScale
         return new ImportedMesh
         {
             Name = mesh.Name, MaterialIndex = mesh.MaterialIndex, Positions = positions, Normals = normals, Uvs = mesh.Uvs, Colors = mesh.Colors, Influences = mesh.Influences,
-            BoneIndices = mesh.BoneIndices, Weights = mesh.Weights, RigidBone = mesh.RigidBone, Indices = mesh.Indices, UvSetsInFile = mesh.UvSetsInFile,
+            BoneIndices = mesh.BoneIndices, Weights = mesh.Weights, RigidBone = mesh.RigidBone, Indices = mesh.Indices,
         };
     }
 }

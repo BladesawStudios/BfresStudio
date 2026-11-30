@@ -8,7 +8,7 @@ namespace BfresStudio.Import;
 /// Strips and fans are cut into triangles. <see cref="Pulls"/> gives, for each vertex of a skinned run, the places in a skin's list of joints that pull on it and by how much, and is null where the
 /// run has no weights. A run whose triangles or attributes do not fit its vertices throws <see cref="InvalidDataException"/>.
 /// </remarks>
-internal sealed record GltfPrimitive(Vector3[] Positions, Vector3[]? Normals, Vector2[][] Uvs, int UvSets, Vector4[] Colors, uint[] Indices, List<(int Joint, float Weight)>[]? Pulls)
+internal sealed record GltfPrimitive(Vector3[] Positions, Vector3[]? Normals, Vector2[][] Uvs, ColorSet[] Colors, uint[] Indices, List<(int Joint, float Weight)>[]? Pulls)
 {
     private const int Triangles = 4, Strip = 5, Fan = 6;
 
@@ -41,10 +41,20 @@ internal sealed record GltfPrimitive(Vector3[] Positions, Vector3[]? Normals, Ve
 
         Vector3[] positions = [.. used.Select(v => new Vector3(points[v * 3], points[v * 3 + 1], points[v * 3 + 2]))];
         Vector3[]? normals = Attribute("NORMAL", 3)?.Select(v => new Vector3(v[0], v[1], v[2])).ToArray();
-        int sets = 0;
-        while (attributes[$"TEXCOORD_{sets}"] is not null) sets++;
-        Vector2[][] uvs = [.. Enumerable.Range(0, Math.Min(sets, 2)).Select(s => Attribute($"TEXCOORD_{s}", 2)!.Select(v => new Vector2(v[0], v[1])).ToArray())];
-        Vector4[] colors = Attribute("COLOR_0", 4, 3)?.Select(v => new Vector4(v[0], v[1], v[2], v.Length > 3 ? v[3] : 1f)).ToArray() ?? [];
+        // How many numbered attributes of a kind the run has, which are numbered from 0 up.
+        int Sets(string kind)
+        {
+            int sets = 0;
+            while (attributes[$"{kind}_{sets}"] is not null) sets++;
+            return sets;
+        }
+
+        Vector2[][] uvs = [.. Enumerable.Range(0, Sets("TEXCOORD")).Select(s => Attribute($"TEXCOORD_{s}", 2)!.Select(v => new Vector2(v[0], v[1])).ToArray())];
+        ColorSet[] colors = [.. Enumerable.Range(0, Sets("COLOR")).Select(s =>
+        {
+            float[][] values = Attribute($"COLOR_{s}", 4, 3)!;
+            return new ColorSet([.. values.Select(v => new Vector4(v[0], v[1], v[2], v.Length > 3 ? v[3] : 1f))], values.Length > 0 && values[0].Length > 3);
+        })];
 
         List<(int, float)>[]? pulls = null;
         for (int set = 0; Attribute($"JOINTS_{set}", 4) is { } joints && Attribute($"WEIGHTS_{set}", 4) is { } weights; set++)
@@ -55,7 +65,7 @@ internal sealed record GltfPrimitive(Vector3[] Positions, Vector3[]? Normals, Ve
                     if (weights[v][k] > 0f) pulls[v].Add(((int)joints[v][k], weights[v][k]));
         }
 
-        return new GltfPrimitive(positions, normals, uvs, sets, colors, [.. triangles.Select(c => (uint)place[c])], pulls);
+        return new GltfPrimitive(positions, normals, uvs, colors, [.. triangles.Select(c => (uint)place[c])], pulls);
     }
 
     private static int[] Cut(int[] corners, int mode)
