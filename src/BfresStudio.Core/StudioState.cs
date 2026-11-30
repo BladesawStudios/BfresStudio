@@ -17,6 +17,11 @@ public sealed class StudioState
 
     public AnimationState Animations { get; } = new();
 
+    // The shader parameter being dragged or typed.
+    public ParameterDraft Parameters => _parameters ??= new ParameterDraft(this);
+
+    private ParameterDraft? _parameters;
+
     public ModelDocument? Document { get; private set; }
 
     // The name of the file being read, or null. The one on screen stays up until it arrives, and takes no edits because they would go with it.

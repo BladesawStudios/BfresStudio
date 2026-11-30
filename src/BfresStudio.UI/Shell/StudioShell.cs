@@ -48,9 +48,11 @@ public sealed class StudioShell
         Shortcuts();
         bool quit = _topBar.Draw(_layout.TopBar);
         _outliner.Draw(_layout.Left);
-        _viewport.Draw(_layout.Viewport);
         if (HasTimeline) _timeline.Draw(_layout.Timeline);
         _inspector.Draw(_layout.Right);
+        // The viewport is drawn after the panels that change what it shows, so a change is asked for in the frame it is made.
+        _viewport.Draw(_layout.Viewport);
+        _state.Parameters.Settle(ImGui.IsAnyItemActive());
         _statusBar.Draw(_layout.StatusBar);
         _settings.Draw(window);
         _offer.Draw(window);

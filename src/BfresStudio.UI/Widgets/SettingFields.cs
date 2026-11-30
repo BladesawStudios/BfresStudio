@@ -4,7 +4,7 @@ using ImGuiNET;
 namespace BfresStudio.UI;
 
 /// <summary>The controls of one shader parameter or render info that holds numbers or switches: colour fields, drag fields, check boxes, or a texture matrix's rows.</summary>
-/// <remarks>Each returns the setting as the controls have it this frame, or null while they leave it as it was given. Nothing is edited here; <see cref="SettingDraft"/> says when a change is finished.</remarks>
+/// <remarks>Each returns the setting as the controls have it this frame, or null while they leave it as it was given. Nothing is edited here; the caller holds the value until the change is finished.</remarks>
 internal static class SettingFields
 {
     private const float RightInset = 8f;
