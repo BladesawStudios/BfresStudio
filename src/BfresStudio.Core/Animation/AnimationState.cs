@@ -76,6 +76,13 @@ public sealed class AnimationState
 
     public void RequestOpenFile() => OpenFileRequested?.Invoke();
 
+    // Stops the open file's clips that an edit of it took away or put others in the place of.
+    public void Follow(ModelDocument previous, ModelDocument next)
+    {
+        static bool Holds(ModelDocument document, AnimationClip clip) => document.Animations?.Any(c => ReferenceEquals(c, clip)) == true;
+        foreach (PlayingClip layer in Playback.Layers.Where(l => Holds(previous, l.Clip) && !Holds(next, l.Clip)).ToList()) Remove(layer);
+    }
+
     // Every file to list, each once: the open file's own clips first, then the files opened, then the game's.
     public IEnumerable<AnimationEntry> Listed(ModelDocument document)
     {
