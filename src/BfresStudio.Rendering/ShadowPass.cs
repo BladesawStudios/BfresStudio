@@ -11,7 +11,7 @@ internal readonly record struct ShadowMap(uint Texture, Vector3 ToSun, Matrix4x4
 /// <remarks>An opacity with no texture on the card leaves the piece solid.</remarks>
 internal readonly record struct ShadowCaster(ModelPiece Piece, ShadingTexture Opacity)
 {
-    // With a program in use that takes the opacity and the alpha test; leaves the first texture unit active.
+    // The program takes opacity and alpha test; leaves unit 0 active.
     public static void Draw(GL gl, ShaderProgram program, IReadOnlyList<ShadowCaster> casters)
     {
         program.Set("opacityMap", 0);
@@ -62,7 +62,6 @@ internal sealed class ShadowPass(GL gl) : IDisposable
         _fbo = _texture = 0;
     }
 
-    // A view along the sun that just holds the ball around the casters, whichever way the sun stands.
     private static (Matrix4x4 FromWorld, float Radius) Fit(Vector3 toSun, IReadOnlyList<ShadowCaster> casters)
     {
         Vector3 min = casters.Count > 0 ? casters.Select(c => c.Piece.Min).Aggregate(Vector3.Min) : Vector3.Zero;
@@ -79,10 +78,7 @@ internal sealed class ShadowPass(GL gl) : IDisposable
         _texture = gl.GenTexture();
         gl.BindTexture(TextureTarget.Texture2D, _texture);
         gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.DepthComponent32f, Side, Side, 0, PixelFormat.DepthComponent, PixelType.Float, null);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
+        TextureSetup.Clamped(gl);
         gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureCompareMode, (int)TextureCompareMode.CompareRefToTexture);
         gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureCompareFunc, (int)DepthFunction.Lequal);
         _fbo = gl.GenFramebuffer();

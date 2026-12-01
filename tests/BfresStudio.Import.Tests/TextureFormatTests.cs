@@ -10,7 +10,6 @@ public sealed class TextureFormatTests
     private static IEnumerable<StoredFormat> Every() =>
         FormatChoices.Plain.Concat(FormatChoices.Astc).SelectMany(family => new[] { new StoredFormat(family, false), new StoredFormat(family, true) });
 
-    // Smooth colour with a little blue, so every block format reads it back closely.
     private static byte[] Ramp(int size)
     {
         byte[] rgba = new byte[size * size * 4];
@@ -31,7 +30,7 @@ public sealed class TextureFormatTests
         return FormatChoices.Apply(TextureRules.Plan(game, name, Side, Side, traits), name, format, traits);
     }
 
-    // The red ramp is kept by every format with two channels or more, and the brightness by one with a single channel, so two pixels of a row say whether the picture came through.
+    // Two pixels of a row tell whether the picture came through.
     private static void AssertRamp(byte[] top, int channels = 4)
     {
         Assert.Equal(Side * Side * 4, top.Length);
@@ -40,7 +39,6 @@ public sealed class TextureFormatTests
         Assert.InRange(top[(32 * Side + 56) * 4], high - 20, high + 20);
     }
 
-    // What the menu lists is exactly what a BNTX can say: every listed format is one the file format names.
     [Fact]
     public void EveryFormatListedForABntxGameIsStoredAndReadBackAsItself()
     {
@@ -54,7 +52,6 @@ public sealed class TextureFormatTests
         }
     }
 
-    // A TXTG that cannot say a format says another one, so what is listed is what comes back unchanged.
     [Fact]
     public void EveryFormatListedForATxtgIsStoredAndReadBackAsItself()
     {
@@ -114,7 +111,6 @@ public sealed class TextureFormatTests
         Assert.Equal(after, editor.Write());
     }
 
-    // A texture saved with the file has no picture behind it: what it holds is decoded once, and every later pick encodes that same picture.
     [Fact]
     public void ATextureAlreadyInTheFileIsEncodedAgainFromWhatItHolds()
     {
@@ -132,7 +128,6 @@ public sealed class TextureFormatTests
         Assert.Equal(stored.MipCount, Assert.Single(first.Textures).MipCount);
         ModelDocument second = editor.Apply(first, new SetTextureFormat("Mt_New_Nrm", new StoredFormat("BC7", false)));
         Assert.Same(source.Rgba, Assert.Single(second.Textures).Source!.Rgba);
-        // X and Y are still where the selectors read them.
         BntxTexture texture = BntxFile.Load(TextureExport.Bntx("n", Assert.Single(second.Textures).Source!.Plan, source.Rgba, Side, Side)).Textures[0];
         AssertRamp(texture.ToRgba8());
         Assert.InRange(texture.ToRgba8()[(56 * Side + 32) * 4 + 1], 200, 245);
@@ -151,7 +146,6 @@ public sealed class TextureFormatTests
         Assert.Equal(before, document.Editor.Write());
     }
 
-    // The view uploads textures again only when it is told to, so a change that leaves every count alone must still say so.
     [Fact]
     public void AChangeOfFormatIsUploadedAgain()
     {

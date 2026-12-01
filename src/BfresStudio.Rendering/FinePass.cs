@@ -4,9 +4,8 @@ namespace BfresStudio.Rendering;
 
 /// <summary>Takes what is drawn into a picture twice as fine as the view and lays it down on the view, so edges and the finest detail come out as in the game, which draws the same way.</summary>
 /// <remarks>
-/// <see cref="Begin"/> takes the view's size from the viewport and binds an empty fine picture with the viewport set to it. <see cref="Lay"/> binds the framebuffer and viewport that were there before and
-/// puts the picture over what they hold: each pixel the mean of its four as light, each of its samples the depth of one of them. It leaves the depth test on, blending off and the first texture unit
-/// active. It is used from the GL thread only.
+/// <see cref="Begin"/> binds an empty fine picture sized from the viewport. <see cref="Lay"/> restores the previous target and composites, averaging four samples and writing their depth; leaves depth
+/// test on, blending off and unit 0 active. GL thread only.
 /// </remarks>
 internal sealed class FinePass(GL gl) : FullscreenPass(gl, "fine picture", ShaderSource.Fragment(ShaderSource.Read("Fine.frag")))
 {
@@ -46,7 +45,7 @@ internal sealed class FinePass(GL gl) : FullscreenPass(gl, "fine picture", Shade
         _gl.BindTexture(TextureTarget.Texture2D, _picture!.Depth);
         _gl.ActiveTexture(TextureUnit.Texture0);
         _gl.BindTexture(TextureTarget.Texture2D, _picture.Texture(0));
-        // The picture's colours are already weighted by their cover, and the view keeps its own alpha.
+        // Colours are premultiplied, and the view keeps its alpha.
         _gl.Enable(EnableCap.Blend);
         _gl.BlendFuncSeparate(BlendingFactor.One, BlendingFactor.OneMinusSrcAlpha, BlendingFactor.Zero, BlendingFactor.One);
         DrawTriangle();

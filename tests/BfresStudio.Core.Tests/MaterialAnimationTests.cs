@@ -4,7 +4,6 @@ namespace BfresStudio.Core.Tests;
 
 public sealed class MaterialAnimationTests
 {
-    // A model of one material, with a colour and a texture matrix, on a shape hung from the bone "lid".
     private static ModelDocument Document()
     {
         MaterialData material = new("Mt_Body", "", "", [], [new MaterialTexture("_a0", "Body_Alb")], 0, 0,

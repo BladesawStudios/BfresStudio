@@ -6,17 +6,15 @@ public sealed record PlayingClip(AnimationClip Clip, ClipReference? From = null)
 
 /// <summary>Which clips are playing and where they have got to.</summary>
 /// <remarks>
-/// Clips play over one another as <see cref="Layers"/>, the last started on top. One of them, <see cref="Clip"/>, is the timeline's: the last started that has any length. <see cref="Advance"/> is given the
-/// time that passed and the rate of the open model's game, <see cref="FramesPerSecond"/> unless it says otherwise, and moves <see cref="Frame"/> at that rate and the chosen speed over the clip's
-/// <see cref="AnimationClip.Length"/>; a looping timeline wraps round and another stops at its end, from where playing again starts over. Where the length runs past the clip's last frame, <see cref="Frame"/> does too and the pose stays that of the last.
-/// <see cref="Version"/> goes up whenever what is to be drawn may have changed. With no clip there is no pose. It is read and written from the main thread.
+/// Clips layer in start order (<see cref="Layers"/>), the latest on top. <see cref="Clip"/>, the latest with any length, drives the timeline, looping or stopping at its end. <see cref="Advance"/>
+/// moves <see cref="Frame"/> at the game's rate times the chosen speed; past a clip's last frame the last pose holds. <see cref="Version"/> rises when the picture may change. Main thread only.
 /// </remarks>
 public sealed class Playback
 {
     public const float FramesPerSecond = 30f;
 
     private readonly List<PlayingClip> _layers = [];
-    // The frames played through since the clips were started, which each looping layer finds its own place in.
+    // Frames played since the clips started. Each looping layer wraps it by its own length.
     private float _time;
 
     public IReadOnlyList<PlayingClip> Layers => _layers;
@@ -35,7 +33,7 @@ public sealed class Playback
 
     private float End => Clip?.Length ?? 0;
 
-    // A clip takes the place of those of its kind, or joins them where add says so; a skeleton has room for one clip only. Everything starts from the top.
+    // Replaces the clips of its kind unless added; only one skeletal clip plays at a time. Restarts everything.
     public void Play(AnimationClip clip, ClipReference? from = null, bool add = false)
     {
         _layers.RemoveAll(l => ReferenceEquals(l.Clip, clip) || (l.Clip.Kind == clip.Kind && (!add || clip.Kind == ClipKind.Skeletal)));
@@ -70,7 +68,7 @@ public sealed class Playback
         Version++;
     }
 
-    // Each layer with the frame it is at. A layer other than the timeline's loops by its own length if it loops, and otherwise follows the timeline as far as its end.
+    // Layers besides the timeline's loop by their own length, or follow the timeline to their end.
     public IReadOnlyList<(AnimationClip Clip, float Frame)> Sample()
     {
         AnimationClip? timeline = Clip;
@@ -92,7 +90,7 @@ public sealed class Playback
         Version++;
     }
 
-    // To the next or the previous whole frame of the clip, going round at its ends.
+    // Wraps at the ends.
     public void Step(int direction)
     {
         if (Clip is not { FrameCount: var last }) return;

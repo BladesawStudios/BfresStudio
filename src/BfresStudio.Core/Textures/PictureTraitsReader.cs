@@ -21,7 +21,7 @@ public static class PictureTraitsReader
             byte r = rgba[p * 4], g = rgba[p * 4 + 1], b = rgba[p * 4 + 2], a = rgba[p * 4 + 3];
             if (a < 250) alpha++;
             if (Math.Abs(r - g) <= 4 && Math.Abs(g - b) <= 4) grey++;
-            // A tangent-space normal map is violet-blue (x and y near the middle, z high) or, in the two-channel kind, has no blue.
+            // Normal maps are violet-blue, or have no blue when two-channel.
             if (b > 170 && Math.Abs(r - 128) < 70 && Math.Abs(g - 128) < 70) bluish++;
             if (b < 24) noBlue++;
             luma[p] = 0.299 * r + 0.587 * g + 0.114 * b;
@@ -41,14 +41,13 @@ public static class PictureTraitsReader
             coarse = n == 0 ? 0 : e / n * 8;
         }
 
-        // A little alpha (an antialiased edge) is not worth a format: a twentieth of the picture is.
+        // A little alpha, such as antialiased edges, isn't worth a format; 5% is.
         bool hasAlpha = alpha * 20 > seen;
         bool isGrey = grey * 100 >= seen * 99;
         bool normal = bluish * 100 >= seen * 85 || (noBlue * 100 >= seen * 90 && !isGrey);
         return new PictureTraits(hasAlpha, isGrey, normal, pairs == 0 ? 0 : (int)Math.Round(edges / pairs * 8), (int)Math.Round(Math.Sqrt(variance)), (int)Math.Round(colour / pixels), alpha * 1000 / seen, (int)Math.Round(coarse), pairs == 0 ? 0 : flat * 1000 / pairs);
     }
 
-    // The summed brightness difference between neighbouring pixels, how many pairs there are, and how many differ by two or less.
     private static (double Sum, int Pairs, int Flat) Edges(double[] luma, int width, int height)
     {
         double sum = 0;

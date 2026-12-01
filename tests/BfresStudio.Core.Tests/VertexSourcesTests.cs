@@ -7,7 +7,6 @@ public sealed class VertexSourcesTests
     [Fact]
     public void AVertexStandsForThoseAtItsPlaceThenThoseWithItsCoordinatesThenTheNearest()
     {
-        // Two vertices at one place, told apart by their coordinates, and one apart from them.
         ShapeData was = new("s", 0, [0, 0, 0, 0, 0, 0, 4, 0, 0], [], [0, 0, 1, 0, 0.5f, 0.5f], [0, 1, 2], default, default);
         ImportedMesh now = new()
         {

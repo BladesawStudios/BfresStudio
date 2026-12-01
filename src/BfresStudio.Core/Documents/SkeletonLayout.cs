@@ -4,15 +4,9 @@ namespace BfresStudio;
 
 /// <summary>Where each bone of a skeleton is drawn from and to, and which parent-to-child links are drawn as thin lines instead of bones.</summary>
 /// <remarks>
-/// <para>
-/// A bone file stores only where each joint is, not how long a bone is, so the length is chosen: a bone with children reaches the head of its main child (the one with the biggest subtree, so a spine runs
-/// up the spine and not out to a skirt tag), but never further than <c>maxLength</c>, so a hub whose children are scattered does not throw spears across the model. A bone with no children is a short stub
-/// that continues the line from its parent. A bone that is not its parent's main child is joined to the parent by a link, which the viewport draws as a faint line, the way Blender draws the relationship of
-/// a bone that is not connected.
-/// </para>
-/// <para>
-/// The picker uses the same segments, so what is clicked is what is drawn.
-/// </para>
+/// <para>Files only store joints, so lengths are chosen: a bone reaches its main child (the biggest subtree, so spines don't point at skirt tags) up to <c>maxLength</c>, childless bones are short
+/// stubs, and other children are joined by thin links, as in Blender.</para>
+/// <para>The picker uses the same segments, so what is clicked is what is drawn.</para>
 /// </remarks>
 public static class SkeletonLayout
 {
@@ -45,7 +39,7 @@ public static class SkeletonLayout
         {
             Vector3 head = bones[i].Head;
             main[i] = -1;
-            // The main child is the one with the biggest subtree that stands somewhere other than at the head; nearer wins a tie.
+            // The main child is the largest subtree not sitting at the head; the nearer wins a tie.
             foreach (int child in children[i])
             {
                 if ((bones[child].Head - head).LengthSquared() < Same) continue;
@@ -78,7 +72,7 @@ public static class SkeletonLayout
 
     private static float Dist(IReadOnlyList<BoneData> bones, Vector3 head, int child) => (bones[child].Head - head).LengthSquared();
 
-    // The number of bones under and including this one; the guard stops a file whose bones name each other as parents.
+    // The depth guard stops files whose bones name each other as parents.
     private static int Size(int i, List<int>[] children, int[] size, bool[] done, int depth)
     {
         if (done[i]) return size[i];

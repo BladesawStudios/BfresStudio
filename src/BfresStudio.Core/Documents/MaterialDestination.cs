@@ -9,16 +9,15 @@ public sealed class MaterialDestination
 {
     public int Model { get; private set; }
 
-    // The position of the object a material that is added goes on.
+    // -1 for none.
     public int Target { get; set; } = -1;
 
-    // The position of the material that was asked to be replaced, or -1.
+    // -1 for none.
     public int Replacing { get; private set; } = -1;
 
-    // Whether what is chosen puts the material in another's place.
     public bool Replaces { get; private set; }
 
-    // The name typed for the material; a field so that a text box writes into it.
+    // A field, so a text box can write to it.
     public string Name = "";
 
     public void Add(int model)
@@ -34,7 +33,7 @@ public sealed class MaterialDestination
         Replaces = true;
     }
 
-    // Another model has its own objects and materials, so what was chosen among them starts over.
+    // Choices made among one model's objects and materials reset for another.
     public void Move(int model)
     {
         (Model, Target, Name) = (model, -1, "");
@@ -43,7 +42,7 @@ public sealed class MaterialDestination
 
     public ModelData In(ModelDocument document) => document.Models[Model];
 
-    // The object chosen is the first selected one of the model until another is picked.
+    // Defaults to the model's first selected object.
     public MaterialPlacement Settle(ModelDocument document, IReadOnlyCollection<ShapeSelection> selected)
     {
         if ((uint)Model >= (uint)document.Models.Count) Model = 0;
@@ -58,20 +57,19 @@ public sealed class MaterialDestination
 
     public MaterialPlacement Placement(ModelDocument document) => Placement(document, Name);
 
-    // Picks which material is replaced: the choice itself when replacing was asked for, and otherwise the typed name, which then follows.
+    // Outside a replace request, the typed name follows the material picked.
     public void ChooseReplaced(ModelDocument document, int material)
     {
         if (Replacing >= 0) Replacing = material;
         else Name = In(document).Materials[material].Name;
     }
 
-    // A name that asks to replace a material is kept while materials are browsed for it; a name for a new one follows the pick.
+    // A name that replaces stays while browsing; a new name follows the pick.
     public void Browse(ModelDocument document)
     {
         if (MaterialPlacement.IndexOf(In(document), Name.Trim()) < 0) Name = "";
     }
 
-    // Names a material that is to be added and has no name yet after the one picked.
     public void Suggest(ModelDocument document, string stem)
     {
         if (Replacing < 0 && Name.Length == 0) Name = FreeName(In(document), stem);
@@ -83,7 +81,7 @@ public sealed class MaterialDestination
         return Placement(document, name).Edit(catalogue.FileOf(entry), entry.Key, catalogue.Kinds[entry.Kind]);
     }
 
-    // A picture of a copy of the open model with the material put in it as the edit would; one that is added goes by a name nothing else has.
+    // Previews on a copy of the model, where an added material gets an unused name.
     public CataloguePreviewRequest OnModel(ModelDocument document, MaterialCatalogue catalogue, MaterialEntry entry, string file)
     {
         MaterialPlacement placement = Placement(document);
@@ -93,7 +91,6 @@ public sealed class MaterialDestination
         return new(key, file, seen, document, shown.Edit(catalogue.FileOf(entry), entry.Key, catalogue.Kinds[entry.Kind]), Model);
     }
 
-    // The material's name with a number, taken until nothing in the model has it.
     public static string FreeName(ModelData model, string stem)
     {
         HashSet<string> taken = [.. model.Materials.Select(m => m.Name)];

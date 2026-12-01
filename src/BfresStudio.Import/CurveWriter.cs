@@ -9,7 +9,7 @@ namespace BfresStudio.Import;
 /// </remarks>
 internal static class CurveWriter
 {
-    // Marks a compressed curve whose keys are plain numbers, as a rotation curve's four a key are.
+    // Compressed curve with plain keys, as quaternion curves use.
     private const ushort PlainKeys = 0x80;
 
     public static AnimCurve Float(Curve curve, uint offset, bool compressed)
@@ -34,7 +34,6 @@ internal static class CurveWriter
         int[] values = [.. keys.Select(k => (int)MathF.Round(k.Value))];
         int low = values.Min();
         long range = (long)values.Max() - low;
-        // Compressed keys are unsigned and plain ones signed.
         AnimCurveKeyType size = range <= (compressed ? byte.MaxValue : sbyte.MaxValue) ? AnimCurveKeyType.SByte
             : range <= (compressed ? ushort.MaxValue : short.MaxValue) ? AnimCurveKeyType.Int16 : AnimCurveKeyType.Single;
         AnimCurve stored = Start(curve, [.. keys.Select(k => k.Frame)], offset, AnimCurveType.StepInt, size, compressed);
@@ -77,7 +76,7 @@ internal static class CurveWriter
         return stored;
     }
 
-    // A Switch 2 curve that turns a bone with all four numbers of a quaternion together.
+    // A Switch 2 quaternion curve.
     public static AnimCurve Rotation(RotationCurve curve, uint offset)
     {
         IReadOnlyList<RotationKey> keys = curve.Keys;
@@ -92,7 +91,7 @@ internal static class CurveWriter
     private static AnimCurve Start(Curve? wraps, float[] frames, uint offset, AnimCurveType type, AnimCurveKeyType size, bool compressed)
     {
         AnimCurve stored = new() { AnimDataOffset = offset, Frames = frames, StartFrame = frames[0], EndFrame = frames[^1], Scale = 1f };
-        // Frames go in a byte where all are whole and small, in a 16-bit number of thirty-seconds where that holds them exactly, and otherwise in a float.
+        // Frames are bytes when small and whole, 16-bit thirty-seconds when exact, else floats.
         stored.FrameType = frames.All(f => f is >= 0f and <= byte.MaxValue && f == MathF.Floor(f)) ? AnimCurveFrameType.Byte
             : frames.All(f => MathF.Abs(f) < 1024f && f * 32f == MathF.Floor(f * 32f)) ? AnimCurveFrameType.Decimal10x5 : AnimCurveFrameType.Single;
         stored.KeyType = size;

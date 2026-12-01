@@ -39,7 +39,6 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         Settings(document, material, selected);
     }
 
-    // Every material as a thumbnail, the way Blender's material browser shows them: a snapshot drawn with the game's shaders, one click to pick; the name is in the tooltip and in the Shader section.
     private void Grid(ModelDocument document)
     {
         using Section section = Section.Begin("Materials");
@@ -80,14 +79,13 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         bool clicked = ImGui.InvisibleButton($"##material{model}.{material}", new Vector2(side));
         bool hot = ImGui.IsItemHovered(), picked = state.Selection.Material is { } s && s.Model == model && s.Material == material;
         Menu(model, material);
-        draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Field), Theme.WidgetRounding);
+        Thumbnail.Back(draw, min, max);
         ShadedFrame? frame = state.Shaded?.MaterialPreview(model, material, state.PreviewShape);
         bool hidden = state.Visibility.IsHidden(model, material);
-        if (frame is not null) draw.AddImageRounded((IntPtr)images.Get(frame), min, max, Vector2.Zero, Vector2.One, hidden ? 0x55FFFFFF : 0xFFFFFFFF, Theme.WidgetRounding);
-        if (picked) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Accent), Theme.WidgetRounding, ImDrawFlags.None, 2f);
-        else if (hot) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Hex(0x6a6a6a)), Theme.WidgetRounding, ImDrawFlags.None, 1f);
+        if (frame is not null) draw.AddImageRounded((IntPtr)images.Get(frame), min, max, Vector2.Zero, Vector2.One, hidden ? Theme.FadedPicture : 0xFFFFFFFF, Theme.WidgetRounding);
+        Thumbnail.Outline(draw, min, max, picked, hot);
 
-        // The eye in the corner shows or hides every shape that uses the material; a click on it does not select.
+        // Clicking the eye doesn't select.
         Vector2 eye = new(max.X - 12f, min.Y + 12f);
         bool onEye = hot && Vector2.Distance(ImGui.GetMousePos(), eye) < 11f;
         if (hot || hidden) Icons.Eye(draw, eye, !hidden, ImGui.GetColorU32(onEye ? Theme.TextBright : hidden ? Theme.TextDim : Theme.Text with { W = 0.8f }));
@@ -97,7 +95,6 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         else state.Selection.SelectMaterial(new MaterialSelection(model, material));
     }
 
-    // The menu of a right click on a thumbnail; only a file that can be edited has one.
     private void Menu(int model, int material)
     {
         if (state.Document?.Editor is null || !PopupMenu.Begin($"materialMenu{model}.{material}", context: true)) return;
@@ -109,7 +106,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
     {
         using Section section = Section.Begin("Shader");
         if (!section.Open) return;
-        // The id must not be that of the material's picture above, which is drawn in the same window.
+        // The id must differ from the material picture's above.
         if (Props.Editable("Name", $"materialName{state.Selection.Material?.Model}.{state.Selection.Material?.Material}", material.Name) is { } name && state.Selection.Material is { } picked)
             state.Edit(new RenameMaterial(picked.Model, picked.Material, name));
         Props.Clipped("Archive", material.ShaderArchive);
@@ -118,7 +115,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         Props.Value("Render Info", material.RenderInfoCount.ToString());
     }
 
-    // What the material tells its shader and the engine; a file that cannot be edited shows it greyed. The game's shaders are only read once a section that needs them is open.
+    // Game shaders are only read once a section that needs them is open.
     private void Settings(ModelDocument document, MaterialData material, MaterialSelection selected)
     {
         Func<MaterialShaders?> shaders = () => _shaders.Of(document, material);
@@ -141,7 +138,6 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         Tooltip.End();
     }
 
-    // The texture under the pointer in a slot's list, shown large in the middle of the window over everything with its name, the slot's sampler and the texture's format, size and mips.
     private void FloatingTexture(TextureInfo texture, string sampler)
     {
         const float Box = 360f;
@@ -152,7 +148,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         float lineHeight = ImGui.GetTextLineHeightWithSpacing(), width = Box + 24f, height = Box + 24f + lines.Length * lineHeight + 8f;
         Vector2 min = (screen - new Vector2(width, height)) / 2f, max = min + new Vector2(width, height);
         draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Area with { W = 0.97f }), 8f);
-        draw.AddRect(min, max, ImGui.GetColorU32(Theme.Hex(0x6a6a6a)), 8f);
+        draw.AddRect(min, max, ImGui.GetColorU32(Theme.TileHover), 8f);
         Vector2 boxMin = min + new Vector2(12f), boxMax = boxMin + new Vector2(Box);
         draw.AddRectFilled(boxMin, boxMax, ImGui.GetColorU32(Theme.Field), Theme.WidgetRounding);
         uint handle = renderer.TextureHandle(texture.Name);
@@ -191,9 +187,9 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
             ImGui.PopStyleColor();
             if (ImGui.IsItemHovered() && SamplerHints.Find(texture.Sampler) is { } hint) Explain(hint);
             ImGui.SameLine(Theme.LabelWidth);
-            // The slot's texture is chosen from the file's own, which is how a texture just added is plugged in; a name the file does not carry is kept as it is.
+            // A name the file lacks is kept.
             ImGui.SetNextItemWidth(-1);
-            // The list is as wide as its longest name plus the room for the tag of a game texture, so the tag never sits on a name.
+            // Room for the game texture tag, so it never covers a name.
             float listWidth = (state.Document?.Textures.Select(t => ImGui.CalcTextSize(t.Name).X).DefaultIfEmpty(0f).Max() ?? 0f) + ImGui.CalcTextSize(GameTag).X + 40f;
             ImGui.SetNextWindowSizeConstraints(new Vector2(MathF.Min(listWidth, ImGui.GetIO().DisplaySize.X - 40f), 0f), new Vector2(float.MaxValue, 360f));
             if (ImGui.BeginCombo("##slot", texture.Texture))

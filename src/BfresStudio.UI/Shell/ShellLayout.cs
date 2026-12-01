@@ -12,7 +12,7 @@ public sealed class ShellLayout
 {
     private const float MinSide = 180f, MaxSide = 520f, MinViewport = 320f, Hit = 6f;
 
-    // The widths the user chose (or the defaults). A small window squeezes the sides for as long as it is small, but never changes these, so the sides come back when the window grows.
+    // A small window squeezes the sides without changing these.
     private float _left = 300f, _right = 360f;
 
     public Rect TopBar { get; private set; }
@@ -48,12 +48,12 @@ public sealed class ShellLayout
         Viewport = new Rect(gap * 2f + left, top, viewport, height - (timeline is null ? 0f : lines + gap));
         Timeline = new Rect(Viewport.X, top + height - lines, viewport, lines);
         Right = new Rect(gap * 3f + left + viewport, top, right, height);
-        // Dragging moves from the width the area has now, so a squeezed side follows the pointer instead of jumping back to its chosen width.
+        // Drag from the current width, so a squeezed side doesn't jump.
         if (Drag(Left, ref left, 1f)) _left = left;
         if (Drag(Right, ref right, -1f)) _right = right;
     }
 
-    // The gap just outside an area's inner edge is the handle; direction says which way the mouse must move to widen the area.
+    // The handle is the gap past the inner edge; direction is the way that widens.
     private static bool Drag(Rect area, ref float width, float direction)
     {
         float edge = direction > 0f ? area.X + area.Width : area.X;

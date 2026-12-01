@@ -3,7 +3,8 @@ using BfresStudio;
 
 namespace TextureRules;
 
-/// <summary>usage: TextureRules learn &lt;totk.tsv&gt; &lt;oot.tsv&gt; &lt;out.cs&gt; &lt;botw.tsv&gt; — reads the three dumps, reports how well name and size explain the game's formats, and writes the rules.</summary>
+/// <summary>Learns the texture rules from the games' dumps and writes them as code.</summary>
+/// <remarks><c>TextureRules learn &lt;totk.tsv&gt; &lt;oot.tsv&gt; &lt;out.cs&gt; &lt;botw.tsv&gt;</c> also reports how well name and size explain the formats.</remarks>
 internal static class LearnCommand
 {
     public static void Run(string[] args)
@@ -83,7 +84,7 @@ internal static class LearnCommand
         return samples;
     }
 
-    // "BC3 sRGB", "ASTC_8x5_SRGB", "R16_G16_B16_A16_FLOAT" and the rest as a family and a colour space.
+    // Accepts names like "BC3 sRGB" or "ASTC_8x5_SRGB".
     internal static StoredFormat? Normalize(string format)
     {
         string f = format.Trim().ToUpperInvariant().Replace(' ', '_');

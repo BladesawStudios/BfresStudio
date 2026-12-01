@@ -2,13 +2,12 @@ namespace BfresStudio.Import;
 
 /// <summary>Makes a material clip and a bone visibility clip of what a glTF animation does to the values that travel as shape keys.</summary>
 /// <remarks>
-/// A value gets a curve where the animation takes it from where the model has it, or where the clip being replaced drove it. A sampler shows, at each frame, the texture whose value is highest and at
-/// least a half, and otherwise keeps the one it had. The values of a material that neither the model nor that clip has are another clip's, and are passed over.
-/// A material or bone the file treats just as that clip does keeps the clip's track.
+/// Values differing from the model or the replaced clip get curves. A sampler shows the texture whose value is highest and at least half, else holds. Other clips' values are skipped, and unchanged
+/// materials and bones keep the clip's track.
 /// </remarks>
 internal static class GltfMaterialReader
 {
-    // unchanged says of a material whether the file treats it as the clip being replaced does.
+    // unchanged says whether the file matches the replaced clip for a material.
     public static MaterialClip? Materials(IReadOnlyList<GltfSeries> series, ModelDocument document, ModelData model, MaterialClip? like, string name, Func<string, bool> unchanged)
     {
         List<string> textures = [.. like?.Textures ?? []];
@@ -43,7 +42,7 @@ internal static class GltfMaterialReader
         return new MaterialClip(name, series.Max(s => s.Frames.Length) - 1, like?.Loop ?? false, tracks) { Textures = textures, Images = images };
     }
 
-    // unchanged says of a bone whether the file shows it as the clip being replaced does.
+    // unchanged says whether the file matches the replaced clip for a bone.
     public static VisibilityClip? Bones(IReadOnlyList<GltfSeries> series, VisibilityClip? like, string name, Func<string, bool> unchanged)
     {
         List<BoneVisibilityTrack> tracks = [];
@@ -84,7 +83,7 @@ internal static class GltfMaterialReader
         return integer || series.Stepped || had is { Shape: CurveShape.Step, Keys.Count: > 1 } ? CurveFit.Stepped(samples) : CurveFit.Smooth(samples, tolerance);
     }
 
-    // textures is the clip's list of textures, which a texture chosen for the first time joins.
+    // A newly picked texture joins textures.
     private static PatternTrack? Pattern(string sampler, IEnumerable<GltfSeries> series, ModelData model, string material, MaterialTrack? before, List<string> textures)
     {
         List<GltfSeries> choices = [.. series];

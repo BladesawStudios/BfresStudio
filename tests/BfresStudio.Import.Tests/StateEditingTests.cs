@@ -33,7 +33,6 @@ public sealed class StateEditingTests
         state.Open(Quad());
         int ran = 0;
         state.Unsaved.Guard(() => ran++);
-        // Hiding in the view changes nothing in the file, a refused edit changes nothing, and an edit that is undone leaves nothing.
         state.Visibility.SetShapesHidden([new ShapeSelection(0, 0)], true);
         state.Edit(new RenameShape(0, 0, state.Document!.Models[0].Shapes[0].Name));
         state.Unsaved.Guard(() => ran++);

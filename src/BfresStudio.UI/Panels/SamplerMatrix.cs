@@ -13,14 +13,13 @@ public sealed class SamplerMatrix
     private const float RowHeight = 22f, CellWidth = 28f, Inset = 10f;
     private const int MostLayers = 3;
 
-    // A type the game has, the most layers of it one material has (capped at the last column) and whether some material has none of it.
+    // Layers is capped at the last column; CanLack when some material has none.
     private readonly record struct Row(SamplerType Type, int Layers, bool CanLack);
 
     private readonly List<Row> _rows = [];
 
     public bool IsEmpty => _rows.Count == 0;
 
-    // The height that shows every row and the title without scrolling.
     public float Height => (_rows.Count + 2) * RowHeight + 12f;
 
     public void Read(MaterialCatalogue catalogue)

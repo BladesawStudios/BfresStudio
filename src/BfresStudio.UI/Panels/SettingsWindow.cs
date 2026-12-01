@@ -15,7 +15,7 @@ public sealed class SettingsWindow(StudioState state)
     private readonly Dialog _window = new(Theme.PreferencesMinimum, Vector2.Zero);
     private int _category;
 
-    // free: nothing else is being asked of the user.
+    // free means no other window is waiting on the user.
     public void Draw(Vector2 window, bool free)
     {
         if (!state.SettingsOpen || !free)
@@ -36,7 +36,7 @@ public sealed class SettingsWindow(StudioState state)
         _window.End(MathF.Max(sidebar, page));
     }
 
-    // The categories; returns the height they need.
+    // Returns the height needed.
     private float Sidebar()
     {
         Pane.Begin("categories", new Vector2(Theme.SidebarWidth, 0f), Theme.TabIdle, Theme.PagePadding);
@@ -56,7 +56,7 @@ public sealed class SettingsWindow(StudioState state)
         return needed;
     }
 
-    // The picked category's settings; returns the height they need.
+    // Returns the height needed.
     private float Page()
     {
         Pane.Begin("page" + _category, Vector2.Zero, Theme.TabBody, Theme.PagePadding);

@@ -1,9 +1,10 @@
 namespace BfresStudio;
 
-/// <summary>Which shapes and bones of a model hang together, for the eyes of the outliner.</summary>
+/// <summary>Works out what hiding in the view takes with it.</summary>
+/// <remarks>A material goes unseen when all its shapes are hidden, and a bone is shown or hidden with the branch below it.</remarks>
 public static class ViewVisibility
 {
-    /// <summary>The materials a renderer that hides by material leaves out: the hidden ones, and each one whose every shape is hidden.</summary>
+    // Hidden materials, plus those whose every shape is hidden.
     public static HashSet<MaterialSelection> UnseenMaterials(this ModelDocument document, IReadOnlySet<MaterialSelection> hidden, IReadOnlySet<ShapeSelection> hiddenShapes)
     {
         HashSet<MaterialSelection> unseen = [.. hidden];
@@ -13,7 +14,7 @@ public static class ViewVisibility
         return unseen;
     }
 
-    /// <summary>The bone and every bone below it, in a model's skeleton; a malformed file whose bones name each other does not loop.</summary>
+    // Safe against parent cycles.
     public static List<int> Branch(IReadOnlyList<BoneData> bones, int root)
     {
         List<int> result = [];

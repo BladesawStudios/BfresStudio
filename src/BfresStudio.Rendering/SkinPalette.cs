@@ -10,7 +10,6 @@ namespace BfresStudio.Rendering;
 /// </remarks>
 internal sealed class SkinPalette : IDisposable
 {
-    // The binding of the shader's storage block.
     private const uint Binding = 0;
 
     private readonly GL _gl;
@@ -37,7 +36,6 @@ internal sealed class SkinPalette : IDisposable
         gl.BindBuffer(BufferTargetARB.ShaderStorageBuffer, 0);
     }
 
-    // Where a model's bones are in the list, and how many they are.
     public (int First, int Count) BonesOf(int model) => _models[model];
 
     public void Set(PosedFrame? frame)

@@ -21,11 +21,10 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
     private (ModelDocument Document, int Model, bool Textured)? _beforeShown;
     private int _look;
     private bool _bones = true;
-    // What the pictures are framed on, and their width to height when last fitted to it, or 0 while they are still to be framed.
+    // Aspect 0 means not yet framed.
     private Vector3[] _points = [];
     private Vector3 _center;
     private float _aspect;
-    // How tall the pictures are this frame.
     private float _height;
 
     public void Dispose()
@@ -34,10 +33,9 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
         _after?.Dispose();
     }
 
-    // Shows both pictures anew, which another file calls for.
     public void Forget() => (_shown, _framed, _beforeShown) = (null, null, null);
 
-    // The pictures take the height there is but for their titles, the view's controls under them and what is to follow.
+    // below is reserved for what follows.
     public void Draw(ModelDocument document, ModelImportChoices choices, float below)
     {
         float around = ImGui.GetTextLineHeightWithSpacing() + ImGui.GetFrameHeightWithSpacing() + ImGui.GetStyle().ItemSpacing.Y * 2f;
@@ -76,13 +74,13 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
             _beforeShown = (document, choices.Model, textured);
         }
 
-        // The camera moves only when the model it looks at has changed shape.
+        // The camera moves only when the model changes shape.
         if (_framed == (choices.Readings, choices.Replace, choices.RemoveObjects)) return;
         _framed = (choices.Readings, choices.Replace, choices.RemoveObjects);
         (_points, _aspect) = ([.. ModelImport.Points(before), .. ModelImport.Points(after)], 0f);
     }
 
-    // A change of the pictures' shape moves the camera by as much as that calls for, which leaves the user's own zoom in place.
+    // Keeps the user's zoom.
     private void Fit(float aspect)
     {
         if (_points.Length == 0 || aspect == _aspect) return;
@@ -101,7 +99,7 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
         _camera.FarPlane = _camera.Distance * 50f + 100f;
     }
 
-    // A titled picture that turns, moves and zooms the camera; returns where its picture starts.
+    // Returns where the picture starts.
     private Vector2 View(string title, PreviewPanel panel, float width)
     {
         ImGui.BeginGroup();

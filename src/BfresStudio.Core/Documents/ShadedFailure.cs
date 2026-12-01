@@ -6,7 +6,7 @@ public sealed record ShadedFailure(string Reason, string Detail, bool NothingToS
 {
     private const int ReasonLength = 200;
 
-    // A driver's log runs to pages: its first two lines say what failed.
+    // Driver logs run to pages; the first two lines say what failed.
     public static ShadedFailure Of(Exception e, bool nothingToShow)
     {
         string reason = string.Join(' ', e.Message.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(2));

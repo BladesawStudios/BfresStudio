@@ -22,7 +22,7 @@ internal static class UpdateHandOver
         try
         {
             using Process? started = StudioProcess.Start(build, [Option, Environment.ProcessId.ToString()]);
-            // It has this process to wait for, so one that has ended already could not run.
+            // It waits for this process, so one that already exited has failed.
             return started is not null && !started.WaitForExit(Starting);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception)
@@ -39,7 +39,7 @@ internal static class UpdateHandOver
         if (File.Exists(StudioProcess.Executable(InstallFolder.Default))) StudioProcess.Start(InstallFolder.Default, [])?.Dispose();
     }
 
-    // Null when the build is in place, otherwise why it is not. A file may be held a moment longer than the program that had it, by a virus scan for one.
+    // Null on success. A virus scan or the like may hold a file for a moment.
     private static string? Place(string build)
     {
         if (ReleaseFiles.Read(build) is not { } release) return "The downloaded build has no list of its files.";

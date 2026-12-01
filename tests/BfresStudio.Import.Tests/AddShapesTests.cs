@@ -10,7 +10,7 @@ public sealed class AddShapesTests
         BfresSharp.Model.ResModel model = file.Models.Values[0];
         model.Skeleton.Bones.Add("arm", new BfresSharp.Model.Skeleton.Bone { Name = "arm", ParentIndex = 0, Position = new Vector3(1, 0, 0) });
         model.Skeleton.MatrixToBoneList = [0, 1];
-        // Inverse bind matrices: the bones stand at (0,1,0) and (1,1,0).
+        // Bones at (0,1,0) and (1,1,0).
         model.Skeleton.InverseModelMatrices = [new BfresSharp.Model.Matrix3x4(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 1, 0), new BfresSharp.Model.Matrix3x4(1, 0, 0, -1, 0, 1, 0, -1, 0, 0, 1, 0)];
         return BfresSharp.BfresFile.Write(file);
     }
@@ -42,7 +42,7 @@ public sealed class AddShapesTests
     {
         ModelDocument document = BfresImporter.Read(TwoBoneModel(), "m.bfres");
         IModelEditor editor = document.Editor!;
-        // Half root and half arm for the vertex at x=1; the rest all root. A bone the model lacks ("hand") passes its weight to its ancestor.
+        // A bone the model lacks ("hand") passes its weight to its ancestor.
         NewSkin skin = new(["root", "arm", "hand"], 2, [0, 0, 1, 0, 0, 0, 2, 0], [1, 0, 0.5f, 0.5f, 1, 0, 1, 0]);
         editor.Apply(document, new AddShapes(0, [Quad("Skinned", skin)], 0));
         ShapeData back = BfresImporter.Read(editor.Write(), "m.bfres").Models[0].Shapes[^1];
@@ -57,7 +57,7 @@ public sealed class AddShapesTests
         Assert.Equal(0f, onArm[2], 2);
     }
 
-    // As in the games' own files, a vertex names matrices of the skeleton's palette and the shape lists the bones behind them.
+    // As in game files, vertices name palette matrices and the shape lists their bones.
     [Fact]
     public void AVertexNamesTheMatrixOfItsBoneAndTheShapeNamesTheBone()
     {

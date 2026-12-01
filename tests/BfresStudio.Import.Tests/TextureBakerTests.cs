@@ -4,7 +4,6 @@ namespace BfresStudio.Import.Tests;
 
 public sealed class TextureBakerTests
 {
-    // A smooth ramp: red across, green down, blue constant, alpha opaque.
     private static byte[] Ramp(int size)
     {
         byte[] rgba = new byte[size * size * 4];
@@ -34,7 +33,7 @@ public sealed class TextureBakerTests
         Assert.Equal(64, texture.Width);
         byte[] top = texture.ToRgba8();
         Assert.Equal(64 * 64 * 4, top.Length);
-        // The ramp is smooth, so a block format reads back close to what went in (the channel the format keeps).
+        // Block formats read a smooth ramp back closely.
         int middle = (32 * 64 + 32) * 4;
         if (plan.Packing == TexturePacking.Colour) Assert.InRange(top[middle], 112, 143);
         else Assert.InRange(top[middle], 100, 155);
@@ -103,7 +102,6 @@ public sealed class TextureBakerTests
         Assert.Empty(BfresImporter.Read(editor.Write(), "t.bfres").Textures);
     }
 
-    // A texture the file carries can be removed again (the BNTX goes with its last texture), a texture a material still uses cannot, and undo restores the file byte for byte.
     [Fact]
     public void AnAddedTextureCanBeDeletedUnlessAMaterialUsesItAndUndoRestoresTheFile()
     {
@@ -119,7 +117,6 @@ public sealed class TextureBakerTests
         Assert.Throws<InvalidOperationException>(() => editor.Apply(one, new DeleteTexture("Mt_New_Alb")));
         editor.Undo();
         Assert.Equal(withTwo, editor.Write());
-        // A texture a material uses can be deleted too: the slot is cleared, and undo points it back.
         ModelDocument pointed = editor.Apply(two, new SetMaterialTexture(0, 0, 0, "Mt_New_Alb"));
         byte[] pointedBytes = editor.Write();
         ModelDocument cleared = editor.Apply(pointed, new DeleteTexture("Mt_New_Alb"));
@@ -133,7 +130,6 @@ public sealed class TextureBakerTests
         Assert.Equal(before, editor.Write());
     }
 
-    // A texture of the game's Tex folder is not in the file: deleting it clears the slots that name it and takes it off the list, and the file is otherwise untouched.
     [Fact]
     public void ATextureOfTheGamesTexFolderLosesItsReferencesAndLeavesTheList()
     {
@@ -166,7 +162,6 @@ public sealed class TextureBakerTests
         Assert.Single(BfresImporter.Read(editor.Write(), "t.bfres").Textures);
     }
 
-    // A texture that is already a BNTX is copied into the file as it is, in the format it had, and a name the file has is refused.
     [Fact]
     public void ATextureOfAnExistingBntxIsCopiedAsItIs()
     {
@@ -185,7 +180,6 @@ public sealed class TextureBakerTests
         Assert.Equal(before, editor.Write());
     }
 
-    // A picked game texture file gives its textures: every texture of a BNTX with its bytes, a TXTG as a decoded picture named for the file.
     [Fact]
     public void GameTextureFilesAreReadAsBntxTexturesOrTxtgPictures()
     {

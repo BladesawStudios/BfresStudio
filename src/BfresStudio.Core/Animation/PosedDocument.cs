@@ -6,11 +6,10 @@ namespace BfresStudio;
 /// <remarks>The views draw the model's surface from the file's geometry and the pose, so only these two make a posed copy.</remarks>
 public static class PosedDocument
 {
-    // The document with every posed bone's joint where the pose puts it.
     public static ModelDocument Bones(ModelDocument document, PosedFrame frame) =>
         document with { Models = [.. document.Models.Select((m, i) => frame.Models[i] is { } pose ? MoveBones(m, pose) : m)] };
 
-    // The same with the vertices moved too.
+    // Moves the vertices too.
     public static ModelDocument Whole(ModelDocument document, PosedFrame frame) => document with
     {
         Models = [.. document.Models.Select((m, i) => frame.Models[i] is { } pose ? MoveBones(m, pose) with { Shapes = [.. m.Shapes.Select(s => Move(s, pose.Skin))] } : m)],

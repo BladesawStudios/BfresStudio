@@ -16,13 +16,12 @@ public sealed record ClipPlacement(AnimationClip Clip, string Target);
 /// <remarks>The window raises the requests and the app answers them. Animations go out with their model, through <see cref="ModelExchange"/>. It belongs to the main thread.</remarks>
 public sealed class AnimationExchange
 {
-    // The import waiting in its window, or null.
     public PendingImport? Pending { get; set; }
 
-    // A file to import, or null for the app to ask which; and the model it is for, or null for the app to tell from the file.
+    // A null path asks for a file; a null model is told from the file.
     public event Action<string?, int?>? ImportRequested;
 
-    // The model the clips were read for, and where each is to go.
+    // The model index, and where each clip goes.
     public event Action<int, IReadOnlyList<ClipPlacement>>? ImportAccepted;
 
     public void RequestImport(string? path = null, int? model = null) => ImportRequested?.Invoke(path, model);
@@ -34,6 +33,5 @@ public sealed class AnimationExchange
         ImportAccepted?.Invoke(model, placements);
     }
 
-    // Puts the window away, for what it asks about is gone.
     public void Close() => Pending = null;
 }

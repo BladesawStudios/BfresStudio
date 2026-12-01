@@ -6,7 +6,7 @@ public sealed class ThumbnailModelTests
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
 
-    // The loads are kept to be run by the test, as the thumbnails' thread would run them.
+    // Run by the test, standing in for the thumbnail thread.
     private readonly BlockingCollection<Action> _posted = [];
 
     private readonly List<Exception> _failures = [];

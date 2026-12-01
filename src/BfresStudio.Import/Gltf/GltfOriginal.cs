@@ -4,15 +4,14 @@ namespace BfresStudio.Import;
 
 /// <summary>What exporting one of the game's clips with the model reads back as, which tells what of it an animation of a picked file changes.</summary>
 /// <remarks>
-/// The clip is written and read by the same code the picked file's animation is, so whatever glTF cannot hold exactly falls on both alike. Differences too small to see, which storing floats and another
-/// tool's own arithmetic leave behind, count as none; more of it is allowed in the place of a bone that stands farther from the middle of the model. The file is held against the clip at the moments it
-/// keys, and where it does the same there, its frames are made the clip's own (<see cref="GltfTimeline"/>), whatever rate the file was saved at.
+/// Both sides go through the same code, so glTF's inexactness cancels. Float noise is ignored, more of it for bones far from the origin. Where the file matches at its keys, the clip's frames are used
+/// (<see cref="GltfTimeline"/>), whatever the file's rate.
 /// </remarks>
 internal sealed class GltfOriginal
 {
-    // Late is the part of a frame a time stored as a float may be off by, which moves a value by that part of what it changes in a frame.
+    // Tolerances. Late allows for float time error, as a share of one frame's change.
     private const float Placed = 2e-4f, Far = 2e-6f, Scaled = 5e-5f, Turned = 2e-4f, Late = 1e-3f;
-    // How long after a moment a value that jumps may jump and still count as having done so at it.
+    // How late a jump may land and still count as on time.
     private const float Instant = 1e-4f;
 
     private readonly ModelData _model;
@@ -26,11 +25,11 @@ internal sealed class GltfOriginal
         _values = values.ToDictionary(v => v.Value);
     }
 
-    // Null where the export holds no animation, as where the clip moves nothing of the model.
+    // Null when the export holds no animation.
     public static GltfOriginal? Of(ModelDocument document, int modelIndex, AnimationClip clip, IReadOnlyDictionary<string, GltfValue> known)
     {
         ModelData model = document.Models[modelIndex];
-        // The model's meshes have nothing to say of an animation, and take long to write.
+        // Meshes don't matter here and are slow to write.
         ModelDocument bare = document with { Models = [.. document.Models.Select((m, i) => i == modelIndex ? m with { Shapes = [] } : m)] };
         GltfScene scene = GltfScene.Read(GltfFile.Read(GltfExporter.Write(bare, modelIndex, [clip], textures: false).Bytes, null));
         if (scene.Animations is not [var animation, ..] || animation.Channels.Count == 0) return null;
@@ -41,7 +40,7 @@ internal sealed class GltfOriginal
         return new GltfOriginal(model, document.FramesPerSecond, motion?.With(motion.At(frames)), values);
     }
 
-    // The file's bones at the game's frames, the clip's own wherever the file does what the clip does at the moments it keys.
+    // Where the file matches the clip at its keys, the clip's own frames are used.
     public GltfBoneMotion Mend(GltfBoneMotion file, GltfTimeline timeline, float[] seconds)
     {
         BonePose[]?[] frames = file.At(seconds);
@@ -50,7 +49,7 @@ internal sealed class GltfOriginal
         for (int b = 0; b < frames.Length; b++)
         {
             if (frames[b] is not { } own || _motion.Frames[b] is not { } game || there[b] is not { } held || was[b] is not { } even || straight[b] is not { } direct) continue;
-            // Between two keys a tool may have turned either way.
+            // A tool may have turned either way between keys.
             bool[] kept = timeline.Kept([.. Alike(b, even, held).Zip(Alike(b, direct, held), (a, d) => a || d)], own.Length, game.Length);
             for (int f = 0; f < own.Length; f++)
                 if (kept[f]) own[f] = game[f];
@@ -59,7 +58,7 @@ internal sealed class GltfOriginal
         return file.With(frames);
     }
 
-    // Makes the file's values, read at the game's frames, the clip's own wherever the file does what the clip does at the moments it keys, which there holds.
+    // Where the file matches the clip at its keys, the clip's own values are used.
     public void Mend(IReadOnlyList<GltfSeries> series, GltfTimeline timeline, IReadOnlyList<GltfSeries> there)
     {
         Dictionary<GltfValue, GltfSeries> held = there.ToDictionary(s => s.Value);
@@ -72,14 +71,12 @@ internal sealed class GltfOriginal
         }
     }
 
-    // Whether the file puts a bone where the game's clip does at every frame.
     public bool Same(GltfBoneMotion motion, int bone)
     {
         if (_motion?.Frames[bone] is not { } was) return motion.Frames[bone] is null;
         return motion.Frames[bone] is { } now && now.Length == was.Length && Alike(bone, was, now).All(a => a);
     }
 
-    // Of each time, whether a bone is where it was.
     private bool[] Alike(int bone, BonePose[] was, BonePose[] now)
     {
         Matrix4x4[] turned = [.. was.Select(Linear)];
@@ -92,23 +89,21 @@ internal sealed class GltfOriginal
             Matrix4x4 held = Linear(now[f]);
             alike[f] = Vector3.Distance(was[f].Position, now[f].Position) <= placed + Late * travel && Enumerable.Range(0, 3).All(axis =>
             {
-                Vector3 wanted = Row(turned[f], axis);
-                float swing = MathF.Max(Vector3.Distance(wanted, Row(turned[before], axis)), Vector3.Distance(wanted, Row(turned[after], axis)));
-                return Vector3.Distance(wanted, Row(held, axis)) <= Scaled + Turned * wanted.Length() + Late * swing;
+                Vector3 wanted = BoneMath.Row(turned[f], axis);
+                float swing = MathF.Max(Vector3.Distance(wanted, BoneMath.Row(turned[before], axis)), Vector3.Distance(wanted, BoneMath.Row(turned[after], axis)));
+                return Vector3.Distance(wanted, BoneMath.Row(held, axis)) <= Scaled + Turned * wanted.Length() + Late * swing;
             });
         }
 
         return alike;
     }
 
-    // A bone's scale and rotation as one, since a file may split them between the two otherwise than the game does, as with a scale below zero.
+    // Scale and rotation compared as one, since files may split them differently, as with negative scale.
     private static Matrix4x4 Linear(BonePose pose) => Matrix4x4.CreateScale(pose.Scale) * Matrix4x4.CreateFromQuaternion(pose.Rotation.Quaternion);
-
-    private static Vector3 Row(Matrix4x4 m, int axis) => axis switch { 0 => new(m.M11, m.M12, m.M13), 1 => new(m.M21, m.M22, m.M23), _ => new(m.M31, m.M32, m.M33) };
 
     public bool SameBones(GltfBoneMotion motion) => _motion is not null && Enumerable.Range(0, motion.Frames.Length).All(b => Same(motion, b));
 
-    // Whether the file takes every value the game's clip drives of those picked through the same course, and moves none of those picked besides.
+    // True when the picked values follow the game's clip and nothing else picked moves.
     public bool SameValues(IReadOnlyList<GltfSeries> series, Func<GltfValue, bool> picked)
     {
         Dictionary<GltfValue, GltfSeries> now = series.Where(s => picked(s.Value)).ToDictionary(s => s.Value);
@@ -116,7 +111,7 @@ internal sealed class GltfOriginal
         return _values.Values.Where(v => picked(v.Value)).All(Course) && now.Values.All(s => _values.ContainsKey(s.Value) || !s.Moves || Unpicked(s));
     }
 
-    // Of each moment, whether a value is the clip's there, whether the file holds its values from one frame to the next or goes evenly between them.
+    // Handles both stepped and interpolated files.
     private bool[] Alike(GltfSeries file, GltfSeries game, float[] moments)
     {
         float[] frames = game.Frames;
@@ -137,16 +132,14 @@ internal sealed class GltfOriginal
         return Enumerable.Range(0, wanted.Length).All(f =>
         {
             float change = MathF.Max(MathF.Abs(wanted[f] - wanted[Math.Max(f - 1, 0)]), MathF.Abs(wanted[f] - wanted[Math.Min(f + 1, wanted.Length - 1)]));
-            // A value that jumps is held to its own frame.
             return MathF.Abs(now.Frames[f] - wanted[f]) <= exact + (was.Stepped ? 0f : Late * change);
         });
     }
 
-    // A file made with other clips has keys for textures they put on a sampler. Where this clip chooses the sampler's texture, one of those that is never chosen says nothing.
+    // A file made with other clips keys textures this clip never picks; those say nothing.
     private bool Unpicked(GltfSeries series) => series.Value is GltfPatternValue extra && series.Frames.All(v => v < 0.5f)
         && _values.Keys.OfType<GltfPatternValue>().Any(v => v.Material == extra.Material && v.Sampler == extra.Sampler);
 
-    // Whether the file leaves a clip of values altogether as it is.
     public bool SameValues(IReadOnlyList<GltfSeries> series, ClipKind family) =>
         _values.Count > 0 && SameValues(series, value => (value is GltfBoneShown) == (family == ClipKind.BoneVisibility));
 }

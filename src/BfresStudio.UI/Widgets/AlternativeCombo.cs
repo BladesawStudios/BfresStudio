@@ -8,7 +8,7 @@ internal static class AlternativeCombo
 {
     private const float RightInset = 8f;
 
-    // The alternative picked this frame, or null. A setting that does not choose the shader, or is not known yet, is given as null.
+    // setting is null when unknown or not shader-choosing.
     public static ShaderAlternative? Draw(string label, string current, ShaderSetting? setting, string none)
     {
         string held = setting?.Shown(current) ?? current;
@@ -38,7 +38,6 @@ internal static class AlternativeCombo
         return picked;
     }
 
-    // A value that cannot be changed, dim, saying why when pointed at.
     public static void Fixed(string label, string value, string why)
     {
         SettingRow.Beside(label);

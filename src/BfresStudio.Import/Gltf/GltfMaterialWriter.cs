@@ -45,7 +45,7 @@ internal static class GltfMaterialWriter
         if (images.Count > 0) (root["images"], root["textures"]) = (images, sources);
     }
 
-    // The largest level of a texture as a PNG, its channels taken from where the texture says they are.
+    // The top mip, channels sourced as the texture says.
     private static byte[]? Png(TextureImage image)
     {
         if (image.Levels.Count == 0) return null;

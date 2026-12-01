@@ -31,7 +31,6 @@ internal sealed record GltfTake(string Name, int FrameCount, List<AnimationClip>
         return takes;
     }
 
-    // The name a clip has in the game, from the name of the animation it came in.
     public static string ClipName(string animation)
     {
         foreach ((_, string mark) in Marks)

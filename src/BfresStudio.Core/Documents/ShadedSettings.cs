@@ -13,36 +13,36 @@ public sealed class ShadedSettings
 
     public event Action? Changed;
 
-    /// <summary>Counts every change, so a consumer can compare it with the number it last saw.</summary>
+    // Counts changes.
     public int Version { get; private set; }
 
-    /// <summary>How strong the sun and the character light rig built from it are; 1 is the game's own level.</summary>
+    // 1 is the game's level.
     public float SunStrength { get => _sunStrength; set => Set(ref _sunStrength, Math.Clamp(value, 0f, 8f)); }
 
-    /// <summary>The power of the two lights placed in front of the model at the camera's side, which give the eyes their catchlights.</summary>
+    // The two front lights that give eyes their catchlights.
     public float KeyLight { get => _keyLight; set => Set(ref _keyLight, Math.Clamp(value, 0f, 20f)); }
 
-    /// <summary>Where the sun is around the model in degrees, from -180 to 180: 0 is in front (+Z) and 90 is toward +X.</summary>
+    // Degrees: 0 is in front (+Z), 90 toward +X.
     public float SunAzimuth { get => _sunAzimuth; set => Set(ref _sunAzimuth, Math.Clamp(value, -180f, 180f)); }
 
-    /// <summary>How high the sun stands in degrees: 0 on the horizon, 90 straight overhead.</summary>
+    // Degrees: 0 is the horizon, 90 overhead.
     public float SunElevation { get => _sunElevation; set => Set(ref _sunElevation, Math.Clamp(value, 0f, 90f)); }
 
-    /// <summary>How strongly the sky shows in reflections: 0 none, 1 the sky at full strength. Low keeps skin from glinting.</summary>
+    // 0 to 1. Low keeps skin from glinting.
     public float Reflections { get => _reflections; set => Set(ref _reflections, Math.Clamp(value, 0f, 2f)); }
 
     public float Exposure { get => _exposure; set => Set(ref _exposure, Math.Clamp(value, 0.02f, 1f)); }
 
-    /// <summary>How wet the model looks, from 0 (dry) to 1.</summary>
+    // 0 dry, 1 soaked.
     public float Wetness { get => _wetness; set => Set(ref _wetness, Math.Clamp(value, 0f, 1f)); }
 
-    /// <summary>How thick the distance fog is relative to the place's own; 0 turns it off.</summary>
+    // Relative to the place's own; 0 is off.
     public float FogDensity { get => _fogDensity; set => Set(ref _fogDensity, Math.Clamp(value, 0f, 4f)); }
 
-    /// <summary>How dark ambient occlusion makes creases; 0 turns it off.</summary>
+    // 0 is off.
     public float Occlusion { get => _occlusion; set => Set(ref _occlusion, Math.Clamp(value, 0f, 2f)); }
 
-    /// <summary>How much light skin scatters; 0 turns it off.</summary>
+    // 0 is off.
     public float Subsurface { get => _subsurface; set => Set(ref _subsurface, Math.Clamp(value, 0f, 1f)); }
 
     public void Reset()

@@ -27,7 +27,6 @@ public sealed class SkinBounds
         foreach (var (bone, box) in boxes) _parts.Add((bone, (box.Min + box.Max) / 2f, (box.Max - box.Min) / 2f));
     }
 
-    // The box in the bind pose.
     public (Vector3 Min, Vector3 Max) Bind { get; }
 
     public (Vector3 Min, Vector3 Max) Posed(Matrix4x4[] skin)

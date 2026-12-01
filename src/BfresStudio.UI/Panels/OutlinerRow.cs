@@ -20,7 +20,7 @@ internal static class OutlinerRow
 {
     public const float Indent = 14f;
 
-    // Open is null for a row that cannot open, and eye -1 for a row without one.
+    // open is null for rows that can't open; eye -1 for none.
     public static OutlinerHit Draw(int depth, string id, OutlinerGlyph glyph, string label, string? detail, bool? open, bool selected, string? tip, bool dim = false, bool selectable = false, int eye = -1)
     {
         float height = Theme.RowHeight, width = ImGui.GetContentRegionAvail().X;
@@ -49,15 +49,14 @@ internal static class OutlinerRow
         return new OutlinerHit(clicked, toggled, eyeHit);
     }
 
-    // The highlight, and guide lines, one for each level above this row, so the nesting reads at a glance.
     private static void Backdrop(ImDrawListPtr draw, Vector2 min, Vector2 max, int depth, bool selected, bool hot)
     {
         if (selected) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Accent with { W = 0.75f }), Theme.WidgetRounding);
-        else if (hot) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Hex(0x333333)), Theme.WidgetRounding);
+        else if (hot) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.RowHover), Theme.WidgetRounding);
         for (int level = 1; level < depth; level++)
         {
             float x = min.X + 4f + level * Indent + 1f;
-            draw.AddLine(new Vector2(x, min.Y), new Vector2(x, max.Y), ImGui.GetColorU32(Theme.Hex(0x303030)));
+            draw.AddLine(new Vector2(x, min.Y), new Vector2(x, max.Y), ImGui.GetColorU32(Theme.GuideLine));
         }
     }
 
@@ -73,13 +72,12 @@ internal static class OutlinerRow
         }
     }
 
-    // Groups and the archive are tinted so the kinds of row tell apart: archive and model blue-grey, objects warm, bones cool.
     private static Vector4 Tint(OutlinerGlyph glyph, bool dim) => dim ? Theme.TextDim : glyph switch
     {
-        OutlinerGlyph.Archive => Theme.Hex(0x9bb7e0),
-        OutlinerGlyph.Model => Theme.Hex(0x9bb7e0),
-        OutlinerGlyph.Group => Theme.Hex(0xb8b8b8),
-        OutlinerGlyph.Mesh => Theme.Hex(0xe0a96a),
-        _ => Theme.Hex(0x8fcf9a),
+        OutlinerGlyph.Archive => Theme.ModelTint,
+        OutlinerGlyph.Model => Theme.ModelTint,
+        OutlinerGlyph.Group => Theme.GroupTint,
+        OutlinerGlyph.Mesh => Theme.MeshTint,
+        _ => Theme.BoneTint,
     };
 }

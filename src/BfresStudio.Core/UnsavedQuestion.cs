@@ -9,7 +9,7 @@ public sealed class UnsavedQuestion(StudioState state)
 {
     private Action? _afterSave;
 
-    // What the answer will do, or null when nothing is being asked.
+    // Null when nothing is asked.
     public Action? Pending { get; private set; }
 
     public void Guard(Action proceed)
@@ -33,7 +33,7 @@ public sealed class UnsavedQuestion(StudioState state)
         state.RequestSave();
     }
 
-    // Called when the file was written or could not be: a written file is clean, and what was waiting for the write carries on.
+    // After a successful write, what was waiting carries on.
     public void Saved(bool ok)
     {
         Action? next = _afterSave;

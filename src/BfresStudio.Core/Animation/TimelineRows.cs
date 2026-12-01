@@ -49,7 +49,7 @@ public static class TimelineRows
     private static TimelineRow Keyed(AnimationClip clip, string label, IEnumerable<float> frames) =>
         new(label, [.. frames.Where(f => f >= 0f && f <= clip.FrameCount).Distinct().Order()], []);
 
-    // The curve is read at whole frames, and frames in a row that give the same name make one stretch.
+    // Sampled at whole frames; a run of one name becomes one span.
     private static TimelineRow Held(AnimationClip clip, string label, Curve curve, Func<float, string> name)
     {
         List<TimelineSpan> spans = [];
@@ -61,7 +61,7 @@ public static class TimelineRows
             spans.Add(new TimelineSpan(frame, clip.Length, text));
         }
 
-        // A value first reached where the clip ends takes up no time.
+        // A value reached only at the end takes no time.
         spans.RemoveAll(s => s.End <= s.Start && clip.Length > 0);
         return new TimelineRow(label, [], spans);
     }

@@ -10,9 +10,8 @@ namespace BfresStudio.Import;
 
 /// <summary>Lists the textures a BFRES file carries in its embedded BNTX files and decodes the ones asked for.</summary>
 /// <remarks>
-/// Every texture is described, but only those named in <c>wanted</c> are deswizzled and decoded, since that is the slow part. Decoding is Owl's <see cref="TextureDecoding"/>: block-compressed
-/// formats the GPU reads are passed through and the rest become RGBA8. A texture that cannot be read (an array, a cube, an unknown format) is described but has no image.
-/// A resolved file holding one texture of another name is the stand-in the game keeps for the name asked for, as Ocarina of Time does for its duplicates, and is listed by that name.
+/// Only <c>wanted</c> textures are decoded, as that is slow. <see cref="TextureDecoding"/> passes GPU formats through and converts the rest to RGBA8; arrays, cubes and unknown formats get no image. A
+/// single texture under another name is a stand-in (OoT's duplicates) and takes the wanted name.
 /// </remarks>
 public static class TextureLoader
 {
@@ -33,7 +32,6 @@ public static class TextureLoader
             }
         }
 
-        // A wanted texture the file does not carry is read from its own file in the game's Tex folder, when a resolver is given.
         if (resolver is not null)
             foreach (string name in wanted.Where(w => images.All(i => i.Name != w) && infos.All(i => i.Name != w)))
             {
@@ -41,7 +39,6 @@ public static class TextureLoader
                 try { data = resolver(name); }
                 catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { continue; }
                 if (data is null) continue;
-                // Tears of the Kingdom keeps the textures a model shares in its TexToGo folder as TXTG files.
                 if (DecodeTxtg(name, data) is { } shared)
                 {
                     infos.Add(shared.Info);
@@ -55,7 +52,7 @@ public static class TextureLoader
         return (infos, images);
     }
 
-    // The textures a file of the Tex folder gives: the one asked for, which a file of a single texture may hold under its stand-in's name, and any other that is wanted.
+    // A single-texture file may hold its texture under a stand-in name.
     private static void AddShared(string name, byte[] data, IReadOnlySet<string> wanted, List<TextureInfo> infos, List<TextureImage> images)
     {
         try
@@ -64,24 +61,23 @@ public static class TextureLoader
             foreach (BntxTexture texture in held.Where(t => held.Count == 1 || t.Name == name || wanted.Contains(t.Name)))
             {
                 string listed = held.Count == 1 ? name : texture.Name;
-                infos.Add(Describe(texture, shared: true) with { Name = listed });
+                infos.Add(Describe(texture, shared: true) with { Name = listed, Original = data });
                 if (images.All(i => i.Name != listed) && Decode(texture) is { } image) images.Add(image with { Name = listed });
             }
         }
         catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
     }
 
-    // A texture of the game's Tex folder is not in the file, so its format cannot be changed from here.
     internal static TextureInfo Describe(BntxTexture texture, bool shared = false)
     {
         StoredFormat? stored = TextureBaker.StoredFormatOf(texture);
-        return new(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount, shared, shared ? null : stored)
+        return new(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount, shared, stored)
         {
             Layout = stored is { } format ? new StoredLayout(format, TextureBaker.SwizzleOf(texture)) : null,
         };
     }
 
-    // The selectors of a TXTG are numbers: 0 to 3 are R, G, B and A, 4 is zero and 5 is one.
+    // 0 to 3 are RGBA, 4 is zero, 5 is one.
     private static StoredLayout? LayoutOf(TxtgFile file)
     {
         if (!file.TryGetTextureFormat(out TextureFormat format, out bool srgb) || TextureBaker.FamilyOf(format) is not { } family) return null;
@@ -89,23 +85,23 @@ public static class TextureLoader
         return new StoredLayout(new StoredFormat(family, srgb), new string([.. new[] { red, green, blue, alpha }.Select(selector => "RGBA01"[selector])]));
     }
 
-    // A TXTG file as an image and its description, or null when the bytes are not a TXTG the decoder reads (an array or a cube is described by the file but has no image here).
+    // Arrays and cubes are described but not decoded.
     private static (TextureInfo Info, TextureImage Image)? DecodeTxtg(string name, byte[] data)
     {
         try
         {
             TxtgFile file = TxtgFile.FromBytes(data);
-            TextureInfo info = new(name, file.FormatName, file.Width, file.Height, 1, file.LayerCount, file.MipCount, Shared: true) { Layout = LayoutOf(file) };
+            StoredLayout? layout = LayoutOf(file);
+            TextureInfo info = new(name, file.FormatName, file.Width, file.Height, 1, file.LayerCount, file.MipCount, Shared: true, layout?.Format) { Layout = layout, Original = data };
             if (file.LayerCount > 1 || file.MipCount == 0) return null;
             List<byte[]> levels = [];
             for (int mip = 0; mip < file.MipCount; mip++) levels.Add(file.Render(0, mip));
-            // Red, green, blue and alpha in the channel types the decoder gives an ordinary texture; the swizzle is already applied in the pixels.
+            // RGBA, as the swizzle is already applied.
             uint channels = 2u | 3u << 8 | 4u << 16 | 5u << 24;
             ChannelMap map = file.GetChannelMap();
             TextureImage image = new(name, file.Width, file.Height, file.Format.IsSrgb() ? PixelEncoding.Rgba8Srgb : PixelEncoding.Rgba8, levels, channels)
             {
                 Linear = file.Format is TxtgFormat.Bc4Unorm or TxtgFormat.Bc5Unorm,
-                // The decoder rebuilds blue for exactly these.
                 RebuiltBlue = file.Format == TxtgFormat.Bc5Unorm && map.IsTangentNormal ? map.Blue == ChannelSource.One ? 1 : 0 : null,
             };
             return (info, image);

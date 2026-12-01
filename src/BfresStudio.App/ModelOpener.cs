@@ -5,10 +5,8 @@ namespace BfresStudio;
 
 /// <summary>Opens model files without holding up the frame loop: a file is read on a worker thread and its textures then go to the card over several frames.</summary>
 /// <remarks>
-/// <see cref="Start"/> begins a read, and <see cref="Advance"/>, called once a frame on the thread that owns the state and the GL context, carries it on until the document is opened or the user is
-/// told why it could not be. Until then <see cref="StudioState.Opening"/> names the file and the one that was open stays on screen. Starting another file drops the one in flight. An error that is
-/// not about the file is thrown from <see cref="Advance"/>. When the open file has unsaved changes <see cref="Start"/> asks about them first, and no file arrives while that question is open. A file of
-/// animations opened while there is a model leaves the model up and has its clips listed.
+/// <see cref="Start"/> begins a read and <see cref="Advance"/>, called each frame on the GL thread, finishes it or tells the user why not; the previous file stays up meanwhile. Starting another file
+/// drops the one in flight, and unsaved changes are asked about first. A file of only animations leaves the model up and lists its clips.
 /// </remarks>
 internal sealed class ModelOpener(StudioState state, ViewportRenderer renderer, AnimationLoader animations)
 {
@@ -24,7 +22,7 @@ internal sealed class ModelOpener(StudioState state, ViewportRenderer renderer, 
 
     private void Read(string path)
     {
-        // The romfs paths are copied here: the preferences can change while the worker reads.
+        // Copied here, as the preferences can change while the worker reads.
         string[] romfs = [.. state.Settings.RomfsPaths];
         renderer.DropPrepared();
         _opening = (path, Task.Run(() => BfresImporter.Load(path, romfs)));
@@ -54,8 +52,8 @@ internal sealed class ModelOpener(StudioState state, ViewportRenderer renderer, 
         }
 
         if (document is not null) state.Open(document);
-        state.Message = failure ?? $"Opened {Path.GetFileName(opening.Path)}" + (GameFolders.IsVanilla(opening.Path) ? ". Game file: saving asks for a mod folder." : "");
-        // Whether or not the file opened, a game folder above it is offered as a romfs path the user may not have added yet.
+        state.Message = failure ?? $"Opened {Path.GetFileName(opening.Path)}" + (GameFolders.Protecting(opening.Path, state.Settings.RomfsPaths) is null ? "" : ". Game file: saving asks for a mod folder.");
+        // A game folder above the file is offered as a romfs path, even if the file didn't open.
         if (GameFolders.Find(opening.Path) is { } own) state.RomfsOffer.Offer(own);
     }
 }

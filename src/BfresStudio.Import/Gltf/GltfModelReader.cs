@@ -4,12 +4,9 @@ namespace BfresStudio.Import;
 
 /// <summary>Reads a glTF file, as a GLB or as a text file, into an imported model in the game's space.</summary>
 /// <remarks>
-/// <para>
-/// The model comes out as the file shows it at rest: every mesh stands where its node or its skin puts it, and the bones are where the nodes are. The bones are the joints of the file's skins, with
-/// what hangs from and lies between them. glTF is Y up and in metres as the game is, so the options are only for a file made otherwise. The shape keys object <see cref="GltfExporter"/> adds for
-/// animation values is not part of the model.
-/// </para>
-/// <para>A file that is not glTF 2.0, compresses its meshes or does not read throws <see cref="InvalidDataException"/> with what was wrong.</para>
+/// <para>The model comes out as the file shows it at rest. Bones are the skins' joints plus whatever hangs between and below them. The options are only for files that aren't Y up in metres, and
+/// <see cref="GltfExporter"/>'s value carrier is skipped.</para>
+/// <para>Throws <see cref="InvalidDataException"/> for files that aren't glTF 2.0, are mesh compressed or don't read.</para>
 /// </remarks>
 public static class GltfModelReader
 {

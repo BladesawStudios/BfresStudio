@@ -8,36 +8,34 @@ namespace BfresStudio;
 public sealed class SettingDraft(StudioState state)
 {
     private SetMaterialSetting? _held;
-    // The document the value was held against.
     private ModelDocument? _of;
 
-    // The setting as its controls show it: the held value while it is this one's, else the material's own.
+    // The held value while its controls are in use, else the material's.
     public MaterialSetting Shown(MaterialSelection at, bool renderInfo, MaterialSetting current) =>
         _held is { } held && ReferenceEquals(state.Document, _of) && IsOf(held, at, renderInfo, current.Name) ? held.Setting : current;
 
     public void Hold(MaterialSelection at, bool renderInfo, MaterialSetting changed)
     {
-        // Controls can pass straight from one setting to the next, as with Tab, with no frame between that is without one in use.
+        // Tab moves between settings with no idle frame in between.
         if (_held is { } held && !IsOf(held, at, renderInfo, changed.Name)) Commit();
         if (state.Document is not { } document) return;
         (_held, _of) = (new SetMaterialSetting(at.Model, at.Material, renderInfo, changed), document);
         if (!renderInfo) state.Shaded?.Preview(With(document, _held));
     }
 
-    // Called once a frame, after the controls: with none of them in use, the held value is made an edit.
+    // Called once a frame after the controls. With none in use, the held value becomes an edit.
     public void Settle(bool inUse)
     {
         if (!inUse) Commit();
     }
 
-    // The held value is made an edit if it differs from the material's.
     private void Commit()
     {
         if (_held is not { } held) return;
         ModelDocument? of = _of;
         (_held, _of) = (null, null);
         if (of is null || !ReferenceEquals(state.Document, of)) return;
-        // The view goes back to the document, which the edit then changes before anything is drawn.
+        // The view returns to the document, which the edit changes before anything draws.
         if (!held.RenderInfo) state.Shaded?.Preview(null);
         MaterialData material = of.Models[held.Model].Materials[held.Material];
         MaterialSetting? current = (held.RenderInfo ? material.RenderInfos : material.Parameters)?.FirstOrDefault(s => s.Name == held.Setting.Name);
@@ -47,7 +45,6 @@ public sealed class SettingDraft(StudioState state)
     private static bool IsOf(SetMaterialSetting held, MaterialSelection at, bool renderInfo, string name) =>
         held.Model == at.Model && held.Material == at.Material && held.RenderInfo == renderInfo && held.Setting.Name == name;
 
-    // The document with the one parameter as the change has it; nothing else is made anew.
     private static ModelDocument With(ModelDocument document, SetMaterialSetting change)
     {
         ModelData model = document.Models[change.Model];

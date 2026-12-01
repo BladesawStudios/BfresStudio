@@ -4,8 +4,7 @@ namespace BfresStudio.Import;
 
 /// <summary>Reads a BFRES material animation into the studio's clip.</summary>
 /// <remarks>
-/// For each material the file's entry names the curves and constants that drive each shader parameter, and the curve or constant that picks each sampler's texture; whatever neither claims says whether the
-/// material is drawn. A constant is read as a whole number where it is a texture matrix's mode, a texture's number or a yes or no, and as a float otherwise. Curves that cannot be read are counted on the clip.
+/// Each parameter and sampler takes curves or constants, and leftovers drive visibility. Constants are integers for matrix modes, texture indices and bools. Unreadable curves are counted.
 /// </remarks>
 internal static class MaterialClipReader
 {
@@ -25,7 +24,7 @@ internal static class MaterialClipReader
         return new MaterialTrack(Name(item.Name, item.NameHash, names), parameters, Patterns(item, names, ref unread), Visibility(item, ref unread));
     }
 
-    // A file may leave a name out and give its hash instead.
+    // Files may give a hash instead of a name.
     internal static string Name(string name, ulong hash, IReadOnlyDictionary<ulong, string>? names) =>
         name.Length == 0 && names?.GetValueOrDefault(hash) is { } known ? known : BfresImporter.Named(name, names);
 

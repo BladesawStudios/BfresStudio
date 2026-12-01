@@ -26,7 +26,7 @@ internal sealed class SunLightPass(GL gl) : FullscreenPass(gl, "sun light", Shad
         Bind(1, seen.Normals);
         Bind(2, shadow.Texture);
         _gl.Disable(EnableCap.DepthTest);
-        // The first drawing works both pictures out; the four after it smooth across and down, twice over.
+        // One pass computes, then two horizontal and vertical blur rounds.
         Into(_first!, 0, 0, 0);
         for (int i = 0; i < 2; i++)
         {
@@ -49,7 +49,7 @@ internal sealed class SunLightPass(GL gl) : FullscreenPass(gl, "sun light", Shad
 
     private void Into(PictureTarget target, uint previous, int across, int down)
     {
-        // Unbound before it is drawn into, so no picture is ever read while it is written.
+        // Never read a picture while writing it.
         Bind(3, previous);
         target.Bind();
         Program.Set("acrossStep", across);

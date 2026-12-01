@@ -4,7 +4,7 @@ namespace BfresStudio.Import.Tests;
 
 public sealed class MaterialSettingsTests
 {
-    // A colour whose third word is a number no float arithmetic gives back, a texture matrix, a count and a flag word, a render info of each sort and one option.
+    // The colour's third word is a bit pattern float arithmetic can't reproduce.
     internal static Material Material()
     {
         Material material = new() { Name = "Mt", ShaderParamData = new byte[48] };

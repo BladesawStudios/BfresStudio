@@ -38,7 +38,6 @@ public static class PlacementNotes
         if (added.Length > 0) yield return ($"Adds {string.Join(", ", added)} to {(one ? "the object" : $"the objects that lack {(added.Length == 1 ? "it" : "them")}")}.", Theme.TextDim);
     }
 
-    // 0, 3 or 4.
     private static string Joined(int[] counts, string last) =>
         counts.Length < 2 ? string.Join("", counts) : $"{string.Join(", ", counts[..^1])} {last} {counts[^1]}";
 

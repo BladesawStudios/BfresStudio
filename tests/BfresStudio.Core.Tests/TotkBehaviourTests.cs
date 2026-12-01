@@ -17,7 +17,6 @@ public sealed class TotkBehaviourTests
         Assert.Equal(uv is { } set ? new SurfaceGrain(set, 180, 0.5f, start) : null, TotkSurface.Read(material)!.Grain);
     }
 
-    // A person's eye has two spots, an animal's one.
     [Theory]
     [InlineData("200", 4f, true)]
     [InlineData("0", 2f, false)]

@@ -5,8 +5,8 @@ namespace BfresStudio.UI;
 
 /// <summary>The right column of the Add Material window: everything about the picked material, and the way to take it.</summary>
 /// <remarks>
-/// A picture (<see cref="MaterialPicture"/>) comes over the material's textures, vertex data and options, the vertex data marked against what the objects it is meant for have. Under them is the footer: the
-/// name to give a material that is added, what is said about where it goes (<see cref="PlacementNotes"/>), and the button, which is off while Only compatible is on and the objects cannot take the material.
+/// <see cref="MaterialPicture"/> sits over textures, vertex data (marked against the target objects) and options. The footer holds the name, <see cref="PlacementNotes"/> and the button, disabled when
+/// Only compatible rules the objects out.
 /// </remarks>
 internal sealed class MaterialDetail(MaterialListing listing, MaterialDestination destination, MaterialPicture picture, Action<ModelDocument, MaterialCatalogue> place)
 {
@@ -14,7 +14,7 @@ internal sealed class MaterialDetail(MaterialListing listing, MaterialDestinatio
 
     public void Draw(ModelDocument document, MaterialCatalogue catalogue)
     {
-        // The body takes what the footer under it leaves, so the footer ends where the other columns do; with nothing picked there is no footer.
+        // No footer with nothing picked.
         bool picked = listing.HasPick(catalogue);
         if (picked) destination.Suggest(document, catalogue.Entries[listing.Picked].Name);
         MaterialPlacement placement = destination.Placement(document);
@@ -78,11 +78,10 @@ internal sealed class MaterialDetail(MaterialListing listing, MaterialDestinatio
                     Row(attribute, have is null ? null : there ? "in the object" : made ? "will be added" : "missing", width, have is null ? null : there ? Theme.Good : made ? null : Theme.Bad);
                 }
             }, width);
-        // Options come last: a material can set hundreds, which would bury what it takes.
+        // Options come last, as there can be hundreds.
         if (kind.Options.Count > 0) Group($"Options  {kind.Options.Count}", () => { foreach (var option in kind.Options.OrderBy(o => o.Key, StringComparer.Ordinal)) Row(option.Key, option.Value, width); }, width);
     }
 
-    // The name to give a copy that is added, the notes, and the button.
     private void Footer(ModelDocument document, MaterialCatalogue catalogue, MaterialPlacement placement, (string Text, Vector4 Color)[] notes)
     {
         float width = ImGui.GetContentRegionAvail().X;
@@ -123,7 +122,6 @@ internal sealed class MaterialDetail(MaterialListing listing, MaterialDestinatio
         ImGui.Unindent(12f);
     }
 
-    // A title with a line under it and the group's content beneath, inset from the column's edges.
     private static void Group(string title, Action content, float width)
     {
         ImGui.Dummy(new Vector2(0, 12));
@@ -139,7 +137,6 @@ internal sealed class MaterialDetail(MaterialListing listing, MaterialDestinatio
         });
     }
 
-    // One line of a list: the name on the left and, when there is one, its value in a column on the right.
     private static void Row(string label, string? value, float width, Vector4? valueColor = null)
     {
         float valueWidth = value is null ? 0f : Math.Min(ImGui.CalcTextSize(value).X, width * 0.4f);

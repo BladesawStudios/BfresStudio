@@ -3,7 +3,8 @@ using ImGuiNET;
 
 namespace BfresStudio.UI;
 
-/// <summary>Tooltips with consistent padding and spacing, since the global window padding is zero.</summary>
+/// <summary>Tooltips with their own padding and spacing.</summary>
+/// <remarks>The theme leaves windows without padding, so tooltips that need some go through here.</remarks>
 public static class Tooltip
 {
     private const int Vars = 2;

@@ -9,13 +9,12 @@ public static class GameCache
 {
     public static string Folder => BfShaderSharp.RenderCache.Root;
 
-    // Where the studio kept it before the cache was shared.
+    // Where the cache lived before it was shared.
     private static string Legacy => Path.Combine(UserFolders.Studio, "game");
 
-    /// <summary>The size of the cache's files in bytes, 0 when there is none.</summary>
     public static long Size() => BfShaderSharp.RenderCache.Size() + FolderSize(Legacy);
 
-    /// <summary>Deletes everything in the cache, whichever renderer made it, and what the studio kept before it was shared. Returns how many files could not be deleted (in use by something else).</summary>
+    // Returns how many files couldn't be deleted.
     public static int Clear()
     {
         int failed = BfShaderSharp.RenderCache.Clear();

@@ -7,13 +7,12 @@ namespace BfresStudio.Import;
 
 /// <summary>Reads the curves of a BFRES animation into the studio's keys.</summary>
 /// <remarks>
-/// A cubic curve's file keys are the coefficients of each stretch between two keys, which become the value and slope the stretch leaves one with and arrives at the next with: the same curve exactly.
-/// Linear, baked and step curves of numbers, of whole numbers and of yes and no (read as 1 and 0) are read too, as are Switch 2's compressed curves: its cubic ones, its quaternion ones, and those that
-/// pack one value a key. A curve stored in any other way gives null. Switch 2 keeps the frames of some curves as whole steps from the first, of a length the curve's header gives.
+/// Cubic coefficients become the same curve as values and slopes. Linear, baked and step curves and Switch 2's compressed ones are read too; anything else gives null. Some Switch 2 curves store
+/// frames as whole steps, sized by the header.
 /// </remarks>
 internal static class CurveReader
 {
-    // Marks a curve whose frames are counted in steps.
+    // Frames counted in steps.
     private const ushort Stepped = 0x400;
 
     public static Curve? Values(AnimCurve curve)
@@ -30,7 +29,7 @@ internal static class CurveReader
 
     public static bool IsWhole(AnimCurve curve) => curve.CurveType is AnimCurveType.StepInt or AnimCurveType.BakedInt;
 
-    // The quaternion at each frame of a curve that turns a bone with all four numbers together, or null for a curve of single numbers.
+    // Null for a single-value curve.
     public static RotationCurve? Rotation(AnimCurve curve)
     {
         CurveRecord record = Record(curve);
@@ -49,7 +48,7 @@ internal static class CurveReader
         return Wrapped(curve, shape, keys);
     }
 
-    // A whole number is kept as what it adds to the curve's offset, whose bits are a whole number themselves.
+    // Integer curves store deltas from an integer offset.
     private static Curve? Whole(AnimCurve curve)
     {
         int start = BitConverter.SingleToInt32Bits(curve.Offset);
@@ -58,7 +57,6 @@ internal static class CurveReader
             : Held(curve, curve.Keys.Length, i => start + curve.Keys[i]);
     }
 
-    // A curve that holds each key's value until the next one.
     private static Curve? Held(AnimCurve curve, int count, Func<int, float> value)
     {
         float[] frames = Frames(curve, curve.CurveType is AnimCurveType.BakedInt or AnimCurveType.BakedBool ? count : 0);
@@ -66,11 +64,11 @@ internal static class CurveReader
         return Wrapped(curve, CurveShape.Step, [.. frames.Select((f, i) => CurveKey.Smooth(f, value(i)))]);
     }
 
-    // A baked curve lists no frames: it has a key for every one from its first.
+    // Baked curves have a key on every frame and list none.
     private static float[] Frames(AnimCurve curve, int baked) =>
         curve.Frames.Length > 0 || baked == 0 ? Times(curve) : [.. Enumerable.Range(0, baked).Select(i => curve.StartFrame + i)];
 
-    // The frame of each key. A count of steps is unsigned, in the byte or the two bytes a frame is stored in, and the header's word holds the length of a step as a float.
+    // A step count is unsigned, one or two bytes, with the step length as a float in the header.
     private static float[] Times(AnimCurve curve)
     {
         if ((curve.Flags & Stepped) == 0) return curve.Frames;
@@ -93,7 +91,7 @@ internal static class CurveReader
             ReadOnlySpan<float> c = curve.Keys.AsSpan(i * 4, 4);
             float value = curve.Offset + c[0] * curve.Scale;
             float span = i + 1 < frames.Length ? frames[i + 1] - frames[i] : 0f;
-            // The last key leads nowhere, and a key that shares its frame with the next is only arrived at.
+            // The last key has no outgoing slope; one sharing a frame is only arrived at.
             float leave = span > 0f ? c[1] * curve.Scale / span : slope;
             keys[i] = i == 0 ? CurveKey.Smooth(frames[i], value, leave) : new CurveKey(frames[i], value, arrive, slope, leave);
             arrive = curve.Offset + (c[0] + c[1] + c[2] + c[3]) * curve.Scale;
@@ -103,7 +101,7 @@ internal static class CurveReader
         return keys;
     }
 
-    // A linear key is a value and the step to where its stretch ends; baked and step keys are the value alone.
+    // Linear keys are a value and a delta; baked and step keys just the value.
     private static CurveKey[] Straight(AnimCurve curve, float[] frames, int per)
     {
         CurveKey[] keys = new CurveKey[frames.Length];
@@ -125,7 +123,7 @@ internal static class CurveReader
         return Wrapped(curve, CurveShape.Cubic, [.. keys.Frames.Select((f, i) => CurveKey.Smooth(f, keys.Values[i], keys.Slopes[i]))]);
     }
 
-    // Yes and no are packed a bit a key from the lowest, and numbers a value a key: a float as it is, or a smaller unsigned number that the curve's scale and offset spread out.
+    // Booleans are one bit per key, lowest first; numbers a float or a small unsigned value scaled and offset.
     private static Curve? Packed(AnimCurve curve)
     {
         float[] frames = Times(curve);

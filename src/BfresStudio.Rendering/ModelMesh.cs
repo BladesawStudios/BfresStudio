@@ -4,19 +4,16 @@ namespace BfresStudio.Rendering;
 
 /// <summary>The geometry of a document's shapes on the card: a vertex buffer, a buffer of what bones pull on each vertex and an index buffer, each holding the shapes one after another.</summary>
 /// <remarks>
-/// A vertex is a position, a normal, a uv, a second uv and a tangent, side by side, at attribute locations 0 to 4; a shape with one set of uvs has it twice, and one without tangents gets +X. Locations 5 and 6 are the four matrices of the <see cref="SkinPalette"/> a vertex is moved by and
-/// their weights, which add up to one; a vertex no bone pulls on takes the palette's first, which moves nothing. A shape's indices follow those of the shapes given before it and point at its own vertices.
-/// It owns its buffers and is used from the GL thread only.
+/// Locations 0 to 4 are position, normal, two uvs and tangent (+X when missing); 5 and 6 are <see cref="SkinPalette"/> matrices and weights, with unskinned vertices on the identity first entry.
+/// Shapes pack one after another. GL thread only.
 /// </remarks>
 internal sealed unsafe class ModelMesh : IDisposable
 {
-    // The floats of one vertex.
     private const int Stride = 13;
 
     private readonly GL _gl;
     private readonly uint _vao, _vbo, _ebo, _bones, _weights;
 
-    // Each shape with where its model's bones are in the palette.
     public ModelMesh(GL gl, IReadOnlyList<(ShapeData Shape, (int First, int Count) Bones)> skinned)
     {
         _gl = gl;
@@ -66,7 +63,6 @@ internal sealed unsafe class ModelMesh : IDisposable
         _gl.VertexAttribPointer(location, size, VertexAttribPointerType.Float, false, Stride * sizeof(float), (void*)(first * sizeof(float)));
     }
 
-    // The vertex array being set up is bound.
     private (uint Bones, uint Weights) Skin(IReadOnlyList<(ShapeData Shape, (int First, int Count) Bones)> shapes)
     {
         int total = shapes.Sum(s => s.Shape.VertexCount);

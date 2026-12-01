@@ -1,6 +1,7 @@
 namespace BfresStudio;
 
-/// <summary>Blender's viewport controls: middle mouse (or the right button, for a mouse or pad without a middle one) orbits, with Shift pans and with Ctrl zooms; Alt with the left button orbits for a mouse without a middle button; the wheel zooms.</summary>
+/// <summary>Blender's viewport controls.</summary>
+/// <remarks>The middle or right button orbits, with Shift panning and Ctrl zooming. Alt with the left button does the same, and the wheel zooms.</remarks>
 public sealed class BlenderNavigation : INavigationStyle
 {
     private const float OrbitPerPixel = 0.0065f, ZoomPerPixel = 0.045f;

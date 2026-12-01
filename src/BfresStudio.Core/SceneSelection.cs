@@ -9,7 +9,7 @@ public sealed class SceneSelection(StudioState state)
 {
     private readonly HashSet<ShapeSelection> _shapes = [];
 
-    // The shape the details show: the one picked, or the first of those a material selected.
+    // The picked shape, or the first of a selected material's.
     public ShapeSelection? Shape { get; private set; }
 
     public IReadOnlySet<ShapeSelection> Shapes => _shapes;
@@ -18,7 +18,7 @@ public sealed class SceneSelection(StudioState state)
 
     public MaterialSelection? Material { get; set; }
 
-    // The position of the model the selection is in, or 0 with nothing selected: the one a command means unless the user picks another.
+    // 0 with nothing selected.
     public int Model => Shape?.Model ?? Bone?.Model ?? Material?.Model ?? 0;
 
     public void SelectShape(ShapeSelection? selection)
@@ -68,7 +68,7 @@ public sealed class SceneSelection(StudioState state)
         Material = null;
     }
 
-    // A material or bone that went (or came back) moves the ones after it, so a pick of either is dropped rather than left on the wrong one; so are the shapes when theirs moved.
+    // Deleting or restoring shifts positions, so picks that moved are dropped.
     internal void Follow(ModelDocument previous, ModelDocument next)
     {
         if (!next.Models.Select(m => m.Materials.Count).SequenceEqual(previous.Models.Select(m => m.Materials.Count))) Material = null;

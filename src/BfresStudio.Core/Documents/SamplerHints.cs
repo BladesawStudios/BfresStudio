@@ -22,7 +22,7 @@ public static partial class SamplerHints
         return null;
     }
 
-    /// <summary>The name without its leading underscore and its layer number, lower case.</summary>
+    // Lower case, without the leading underscore or layer number.
     public static string Stem(string sampler)
     {
         string name = sampler.ToLowerInvariant().TrimStart('_');
@@ -30,7 +30,7 @@ public static partial class SamplerHints
         return stem.Length == 0 ? name : stem;
     }
 
-    /// <summary>The layer number a sampler ends in, or -1 when it has none.</summary>
+    // -1 for none.
     public static int LayerOf(string sampler) => Layer().Match(sampler) is { Success: true } m ? int.Parse(m.Value) : -1;
 
     [GeneratedRegex(@"\d+$")]

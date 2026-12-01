@@ -4,13 +4,12 @@ namespace BfresStudio;
 
 /// <summary>Turns an imported model into the objects of a model: which of its meshes to take, the material each gets, and whether they are bound to the model's skeleton.</summary>
 /// <remarks>
-/// The file's bones are added to the model only when the whole skeleton is replaced. Otherwise skin weights are put on the model's bones of the same name (a bone the model skins to nothing of passes
-/// its weight to the nearest bone above it that it does), and weight on a bone the model lacks is dropped (<see cref="UnmatchedBones"/> lists them). Without the skeleton every mesh rides one bone of
-/// the model, at the pose it was exported in.
+/// Bones are only added when replacing the skeleton. Otherwise weights map to same-named bones (unused file bones pass weight up), unmatched weight is dropped (<see cref="UnmatchedBones"/>), and
+/// without a skeleton every mesh rides one bone.
 /// </remarks>
 public static class ModelImport
 {
-    // For each mesh, the index of the model's material that has the name of the mesh's material, or failing that one that differs from it only in case or in a number Blender added to it, or else 0.
+    // Matches by material name, then ignoring case and Blender's number suffix, else material 0.
     public static int[] GuessMaterials(ModelData model, ImportedModel imported) =>
         [.. imported.Meshes.Select(mesh =>
         {
@@ -18,12 +17,12 @@ public static class ModelImport
             List<MaterialData> materials = [.. model.Materials];
             int at = materials.FindIndex(m => m.Name == name);
             if (at < 0) at = materials.FindIndex(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase));
-            // Blender tells two uses of one material apart by ".001" and up.
+            // Blender numbers duplicate materials ".001" and up.
             if (at < 0 && name.Length > 4 && name[^4] == '.' && name[^3..].All(char.IsAsciiDigit)) at = materials.FindIndex(m => m.Name == name[..^4]);
             return Math.Max(at, 0);
         })];
 
-    // The names of the file's bones that pull on some vertex and that the model's skeleton does not have.
+    // Weighted bones the model's skeleton lacks.
     public static IReadOnlyList<string> UnmatchedBones(ModelData model, ImportedModel imported)
     {
         HashSet<string> known = [.. model.Skeleton.Select(b => b.Name)], used = [];
@@ -33,7 +32,7 @@ public static class ModelImport
         return [.. used.Where(n => !known.Contains(n)).Order(StringComparer.Ordinal)];
     }
 
-    // Something about a mesh the user should know before it is added, or null.
+    // A warning to show before the mesh is added, or null.
     public static string? Problem(ImportedMesh mesh, bool useSkeleton, ModelData model)
     {
         if (mesh.Indices.Length < 3) return "no triangles";
@@ -43,7 +42,7 @@ public static class ModelImport
         return null;
     }
 
-    // model is the model as it stands, whose object of a mesh's name, material or failing both whose first says what vertex data the mesh is to have.
+    // Each mesh takes its vertex layout from the object with its name, else its material, else the first.
     public static AddShapes ToEdit(ModelData model, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool useSkeleton, int rigidBone)
     {
         List<NewShape> shapes = [];
@@ -64,8 +63,7 @@ public static class ModelImport
         return new AddShapes(modelIndex, shapes, rigidBone);
     }
 
-    // Every object of the model is deleted, the skeleton is replaced by the file's bones and the chosen meshes are added, skinned to them. It is one edit, so one undo restores the old model. Where the
-    // file's bones are the model's own, the skeleton stays and so does every object the file draws no differently.
+    // Replaces objects and skeleton in one edit. Where the bones are the model's own, the skeleton and every unchanged object stay.
     public static Batch ToReplaceEdit(ModelData model, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, ImportMatch? match = null)
     {
         if (imported.Bones.Count == 0) throw new InvalidOperationException("The file has no bones to make the skeleton from.");
@@ -76,15 +74,14 @@ public static class ModelImport
         return new Batch("Replace Skeleton and Objects", edits);
     }
 
-    // Deletes every object of the model, then adds the chosen meshes; the model's skeleton stays. It is one edit, so one undo brings the old objects back. An object that a chosen mesh draws no differently
-    // is left as it is, with the material chosen for it, and so is one the file could not hold; an edit of nothing means the file is the model as it stands.
+    // Replaces the objects and keeps the skeleton, in one edit; unchanged objects keep their chosen material, as do those the file couldn't hold. An empty edit means nothing differs.
     public static Batch ToReplaceObjectsEdit(ModelData model, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool useSkeleton, int rigidBone, ImportMatch? match = null)
     {
-        // For each chosen mesh that stands for an object as it is, that object. Binding meshes otherwise than to the skeleton changes them all.
+        // Mesh to unchanged object. Binding other than to the skeleton changes them all.
         Dictionary<int, int> kept = [];
         for (int i = 0; i < meshes.Count; i++)
             if (useSkeleton && match is not null && match.Kept.TryGetValue(meshes[i], out int shape)) kept[i] = shape;
-        // Objects with nothing to put in a file go only where the file brings another model altogether.
+        // Objects a file can't hold are dropped only when the file brings a different model altogether.
         HashSet<int> stays = [.. kept.Values.Concat(match is not null && (kept.Count > 0 || match.Relit.Count > 0 || meshes.Count == 0) ? match.Unwritten : [])];
         List<ModelEdit> edits = [.. Enumerable.Range(0, model.Shapes.Count).Reverse().Where(s => !stays.Contains(s)).Select(s => (ModelEdit)new DeleteShape(modelIndex, s))];
         foreach (var (i, shape) in kept.OrderBy(p => p.Value))
@@ -94,8 +91,7 @@ public static class ModelImport
         return new Batch("Replace Objects", edits);
     }
 
-    // A mesh that takes the place of an object of its name hangs from that object's bone, which is what shows and hides it, and keeps to as many bones a vertex as the object had, since its material's
-    // shaders are made for that number.
+    // A mesh replacing a same-named object keeps its bone, which shows and hides it, and its bones per vertex, which the material's shaders are built for.
     private static AddShapes Hung(AddShapes edit, ModelData model) => edit with { Shapes = [.. edit.Shapes.Select(made => Hung(made, model))] };
 
     private static NewShape Hung(NewShape made, ModelData model)
@@ -109,7 +105,7 @@ public static class ModelImport
         return made with { Skin = Widened(new NewSkin([rides], 1, new int[count], [.. Enumerable.Repeat(1f, count)]), had), RigidBoneName = bone };
     }
 
-    // The same skin with room for the number of bones a vertex, those added giving no weight.
+    // The added bones carry no weight.
     private static NewSkin Widened(NewSkin skin, int width)
     {
         if (skin.Influences >= width) return skin;
@@ -125,7 +121,7 @@ public static class ModelImport
         return new NewSkin(skin.BoneNames, width, bones, weights);
     }
 
-    // One model of the document as it would be after the import, alone: with the chosen meshes added (or, when replacing, only the chosen meshes), each with the material it was given.
+    // The one model as the import would leave it.
     public static ModelDocument Preview(ModelDocument document, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool replace, bool withImages, bool removeObjects = false)
     {
         ModelData model = document.Models[modelIndex];
@@ -152,7 +148,7 @@ public static class ModelImport
         return document with { Models = [after], Images = withImages ? document.Images : null, Editor = null };
     }
 
-    // Where the corners of every triangle in a document's models are.
+    // Every triangle corner in the document.
     public static IEnumerable<Vector3> Points(ModelDocument document) => document.Models.SelectMany(m => m.Shapes)
         .SelectMany(s => s.Indices.Distinct().Select(i => new Vector3(s.Positions[i * 3], s.Positions[i * 3 + 1], s.Positions[i * 3 + 2])));
 

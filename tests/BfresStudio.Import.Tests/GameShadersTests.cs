@@ -10,7 +10,7 @@ public sealed class GameShadersTests
         Assert.Contains("romfs", shaders.Note);
     }
 
-    // Every change offered for a game's materials is made, leaves the game a program for the material, and is undone to the same bytes; needs BFRESSTUDIO_ROMFS or BFRESSTUDIO_OOT_ROMFS.
+    // Needs BFRESSTUDIO_ROMFS or BFRESSTUDIO_OOT_ROMFS.
     [Theory]
     [InlineData("BFRESSTUDIO_ROMFS")]
     [InlineData("BFRESSTUDIO_OOT_ROMFS")]

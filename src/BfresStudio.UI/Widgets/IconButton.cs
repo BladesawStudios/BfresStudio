@@ -7,7 +7,6 @@ namespace BfresStudio.UI;
 /// <remarks>It has no face of its own, so it sits on a row or a bar as part of it.</remarks>
 internal static class IconButton
 {
-    // The cross that takes a row away.
     public static bool Cross(string id, Vector2 size, string tip)
     {
         Vector2 min = ImGui.GetCursorScreenPos();

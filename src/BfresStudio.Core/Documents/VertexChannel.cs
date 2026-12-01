@@ -12,11 +12,10 @@ public sealed record VertexChannel(string Name, float[] Values)
 
     public static bool IsColour(string name) => Numbered(name, 'c');
 
-    // The names among some attributes that are channels, in the order a model file holds them: colour sets by number, then texture coordinates by number, then the lightmap's.
+    // Colour sets, then texture coordinates, each by number, then the lightmap's.
     public static IReadOnlyList<string> Ordered(IEnumerable<string> names) =>
         [.. names.Where(n => IsColour(n) || n == Lightmap || Numbered(n, 'u') && n[2] != '0').OrderBy(n => n == Lightmap).ThenBy(n => n, StringComparer.Ordinal)];
 
-    // An object's channels in that order; one that states only a second set of texture coordinates has that.
     public static IReadOnlyList<VertexChannel> Of(ShapeData shape)
     {
         if (shape.Channels is not { } channels) return shape.Uvs1 is { } second ? [new VertexChannel("_u1", second)] : [];

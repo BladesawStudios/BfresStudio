@@ -10,7 +10,7 @@ namespace BfresStudio.UI;
 /// </remarks>
 internal static class VirtualRows
 {
-    // The cursor jumps over the rows above the ones in view.
+    // Skips the cursor past the rows above the view.
     public static (int First, int Last, float Start) Begin(int count, float row)
     {
         float start = ImGui.GetCursorPosY();
@@ -20,7 +20,7 @@ internal static class VirtualRows
         return (first, last, start);
     }
 
-    // The cursor jumps over the rows below, so the scroll bar still spans the whole list.
+    // Skips past the rows below, so the scroll bar spans the list.
     public static void End(int count, float row, float start)
     {
         ImGui.SetCursorPosY(start + count * row);

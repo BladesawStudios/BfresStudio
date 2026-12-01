@@ -6,7 +6,7 @@ public static class ShadedLog
 {
     public static string DefaultPath => Path.Combine(UserFolders.Studio, "shaded.log");
 
-    /// <summary>Adds the failure to the end of the file; returns false when it could not be written.</summary>
+    // False when the file couldn't be written.
     public static bool Append(string path, string card, ShadedFailure failure)
     {
         try

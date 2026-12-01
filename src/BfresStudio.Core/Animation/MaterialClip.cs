@@ -10,7 +10,6 @@ public sealed record ParamTrack(string Param, IReadOnlyList<ParamCurve> Curves)
 {
     public bool IsTextureMatrix => ClipKinds.IsTextureMatrix(Param, Curves.Select(c => c.Offset));
 
-    // What the number at a byte of the parameter is called.
     public string Field(int offset) => IsTextureMatrix
         ? offset switch { 0 => "Mode", 4 => "Scale X", 8 => "Scale Y", 12 => "Rotation", 16 => "Shift X", 20 => "Shift Y", _ => $"+{offset}" }
         : offset switch { 0 => "X", 4 => "Y", 8 => "Z", 12 => "W", _ => $"+{offset}" };

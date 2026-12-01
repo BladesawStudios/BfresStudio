@@ -4,15 +4,14 @@ namespace BfresStudio.Import;
 
 /// <summary>Makes a skeletal clip of where a glTF animation puts a model's bones.</summary>
 /// <remarks>
-/// A bone gets a track where the animation takes it out of its bind pose, or where the clip being replaced had one. Its position, scale and rotation are each kept where they differ from the bind pose or
-/// were kept before; a number that stays the same is a base value, and one that changes has a curve fitted to its frames. Differences too small to see, which storing floats leaves behind, count as none. A
-/// bone the file moves just as that clip does keeps the clip's track.
+/// Bones moved off bind pose, or tracked by the replaced clip, get tracks. Their constant components become base values and changing ones fitted curves, ignoring float noise. Bones matching the clip
+/// keep its track.
 /// </remarks>
 internal static class GltfSkeletalReader
 {
     private const float PositionTolerance = 2e-5f, ScaleTolerance = 5e-5f, AngleTolerance = 1e-4f, TurnTolerance = 5e-5f;
 
-    // unchanged says of a bone whether the file moves it as the clip being replaced does.
+    // unchanged says whether the file matches the replaced clip for a bone.
     public static SkeletalClip? Read(GltfBoneMotion motion, ModelData model, SkeletalClip? like, string name, Func<int, bool> unchanged)
     {
         List<BoneTrack> tracks = [];
@@ -26,7 +25,7 @@ internal static class GltfSkeletalReader
             if ((unchanged(b) ? before : Track(bone, poses, before)) is { } track) tracks.Add(track);
         }
 
-        // A track for a bone this model does not have stays as it was.
+        // Tracks for bones this model lacks are kept.
         if (like is not null)
             tracks.AddRange(like.Tracks.Where(t => model.Skeleton.All(b => b.Name != t.Bone) && (like.FrameCount == frames - 1 || t.Channels.All(c => c.Curve.Keys[^1].Frame <= frames - 1))));
         return tracks.Count == 0 ? null : new SkeletalClip(name, Math.Max(frames - 1, 0), like?.Loop ?? false, tracks);
@@ -73,14 +72,13 @@ internal static class GltfSkeletalReader
         }
     }
 
-    // Each number's value at every frame.
     private static float[][] Numbers(IEnumerable<Vector4> frames, int width)
     {
         Vector4[] all = [.. frames];
         return [.. Enumerable.Range(0, width).Select(c => all.Select(v => v[c]).ToArray())];
     }
 
-    // Puts every sample within the tolerance of the rest value on it exactly, and says whether any lies farther off.
+    // Snaps values within tolerance of rest onto it; true if any are farther.
     private static bool Snap(float[][] numbers, Vector4 rest, float tolerance)
     {
         bool moved = false;
@@ -95,7 +93,6 @@ internal static class GltfSkeletalReader
 
     private static bool Had(BoneTrack? track, BoneChannel from, BoneChannel to) => track?.Channels.Any(c => c.Channel >= from && c.Channel <= to) == true;
 
-    // The channels run in the order their numbers are given, from the first of them.
     private static void Curves(List<ChannelCurve> into, float[][] numbers, BoneChannel first, float tolerance, BoneTrack? like)
     {
         for (int c = 0; c < numbers.Length; c++)

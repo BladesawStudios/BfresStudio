@@ -28,13 +28,13 @@ public sealed class StudioShell
     private readonly WhatsNewDialog _news;
     private readonly ShadedFailureReport _failures;
     private readonly ToastPanel _toast;
-    // A save asked for with the keys in this frame: true to pick where to, null when none was.
+    // True to pick where, false to save in place, null when not asked.
     private bool? _saveAsNew;
 
     public StudioShell(StudioState state, ViewportRenderer renderer, string rendererName)
     {
         _state = state;
-        // The app shows the pointer's shape, which lets a window be resized by its edges. ImGui turns that off in a frame begun before it knows.
+        // Pointer shapes let edges resize; ImGui disables that in a frame begun before it knows.
         ImGuiIOPtr io = ImGui.GetIO();
         io.BackendFlags |= ImGuiBackendFlags.HasMouseCursors;
         io.ConfigWindowsResizeFromEdges = true;
@@ -60,27 +60,27 @@ public sealed class StudioShell
     {
         _layout.Place(window, HasTimeline ? _timeline.Height : null);
         Shortcuts();
-        // Before the panels, so a view turned off is not drawn from again.
+        // Before the panels, so a disabled view isn't drawn again.
         _failures.Follow();
         bool quit = _topBar.Draw(_layout.TopBar);
         _outliner.Draw(_layout.Left);
         if (HasTimeline) _timeline.Draw(_layout.Timeline);
         _inspector.Draw(_layout.Right);
-        // The viewport is drawn after the panels that change what it shows, so a change is asked for in the frame it is made.
+        // Drawn after the panels that change it, so changes show the same frame.
         _viewport.Draw(_layout.Viewport);
         _state.Draft.Settle(ImGui.IsAnyItemActive());
         Save();
         _statusBar.Draw(_layout.StatusBar);
         _toast.Draw(_layout.Viewport);
-        // The preferences stand aside while something else is asked, and come back afterwards.
+        // Preferences step aside while something else asks.
         _settings.Draw(window, !Questioned);
-        // The offer of a romfs path waits for what the user asked for.
+        // The romfs offer waits for the user's own requests.
         _offer.Draw(window, !Requested);
         _unsaved.Draw(window);
         _modelImport.Draw(window);
         _modelExport.Draw(window);
         _animationImport.Draw(window);
-        // What the updater has to say waits until nothing else is asked, and an offer until the news is read.
+        // Update news waits for other windows, and an offer waits for the news.
         bool free = !Asking;
         _news.Draw(window, free);
         _update.Draw(window, free && _state.Updates.News is null);
@@ -90,13 +90,10 @@ public sealed class StudioShell
 
     private bool HasTimeline => _state.Animations.Playback.Clip is not null;
 
-    // True while something the user asked for waits on a window of its own.
     private bool Requested => _state.Unsaved.Pending is not null || _state.Animations.Exchange.Pending is not null || _state.ModelExchange is { ExportOpen: true } or { Pending: not null };
 
-    // True while a window that asks something is up.
     private bool Questioned => _state.RomfsOffer.Folder is not null || Requested;
 
-    // True while a window that asks something, or the preferences, is up.
     private bool Asking => _state.SettingsOpen || Questioned;
 
     private static PointerShape Pointer() => ImGui.GetMouseCursor() switch
@@ -112,7 +109,7 @@ public sealed class StudioShell
         _ => PointerShape.Arrow,
     };
 
-    // The shortcuts work anywhere except while a text field has the keyboard, saving aside, and not under a window that asks something.
+    // Off while typing, except save, and under asking windows.
     private void Shortcuts()
     {
         var io = ImGui.GetIO();
@@ -128,14 +125,14 @@ public sealed class StudioShell
         if (ImGui.IsKeyPressed(ImGuiKey.Y, true)) _state.Redo();
     }
 
-    // The control in use is made to let go, so what was dragged or typed in it is an edit by the time the file is written.
+    // Deactivate the control, so its value is an edit before the file is written.
     private void AskToSave(bool asNew)
     {
         if (ImGui.IsAnyItemActive()) ImGui.SetWindowFocus(null);
         _saveAsNew = asNew;
     }
 
-    // Comes after the controls, and so after the edits they made on letting go.
+    // After the controls, so their final edits are in.
     private void Save()
     {
         if (_saveAsNew is not { } asNew) return;

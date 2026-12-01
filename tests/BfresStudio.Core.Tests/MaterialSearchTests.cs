@@ -42,7 +42,6 @@ public sealed class MaterialSearchTests
         Assert.Equal([1], Wanting(("Roughness", 1), ("Packed RAH", 0)));
     }
 
-    // Tears of the Kingdom and Breath of the Wild keep their transmission maps in _z0.
     [Fact]
     public void TheZSamplerHoldsTransmission() => Assert.Equal(1, Type("Transmission").LayersIn(["_z0"]));
 
@@ -76,7 +75,6 @@ public sealed class MaterialSearchTests
     {
         MaterialSearch search = new(Sample());
         Assert.Equal(3, search.Run("", null, null, false).Count);
-        // "face" is a whole part of Mt_Face and only inside Mt_RockSurface, so both match and the whole-part match comes first.
         IReadOnlyList<MaterialMatch> face = search.Run("face", null, null, false);
         Assert.Equal(2, face.Count);
         Assert.Equal(0, face[0].Entry);
@@ -90,14 +88,12 @@ public sealed class MaterialSearchTests
     public void AMaterialNeedsASkinCountTheGameUsesItWith()
     {
         MaterialSearch search = new(Sample());
-        // An object with no bones fits the kind the game has with none; one with three bones fits the kind that has two to four.
         IReadOnlyList<MaterialMatch> rigid = search.Run("", [0], null, false);
         Assert.Equal(3, rigid.Count);
         Assert.False(rigid[^1].Compatible);
         Assert.Equal(2, search.Run("", [0], null, true).Count);
         Assert.Equal([0], search.Run("", [3], null, true).Select(m => m.Entry));
         Assert.Empty(search.Run("", [6], null, true));
-        // Meant for two objects, a material has to suit both.
         Assert.Equal([0], search.Run("", [2, 3], null, true).Select(m => m.Entry));
         Assert.Empty(search.Run("", [1, 3], null, true));
     }

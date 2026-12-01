@@ -2,14 +2,14 @@ using ImGuiNET;
 
 namespace BfresStudio.UI;
 
-/// <summary>The menu a right click on a texture opens: the format it is stored in, and the ones it can be stored in instead.</summary>
+/// <summary>The menu a right click on a texture opens: the format it is stored in and the ones it can be stored in instead, with <see cref="TextureChannelMenu"/> for its channels.</summary>
 /// <remarks>
 /// Only the formats and colour spaces the game's texture files can hold are listed. A texture added from a picture can also go back to the automatic choice. A texture whose format cannot be changed gets a line saying why.
 /// The edit that was picked is handed back rather than made, so the list being drawn does not change under the loop that draws it.
 /// </remarks>
 public static class TextureFormatMenu
 {
-    // Opens on a right click of the item before it.
+    // Opens on a right click of the previous item.
     public static ModelEdit? Draw(StudioState state, TextureInfo texture, int index)
     {
         if (!PopupMenu.Begin($"textureMenu{index}", 250f, context: true)) return null;
@@ -17,9 +17,8 @@ public static class TextureFormatMenu
         ImGui.Separator();
         ModelEdit? edit = null;
         if (state.Document?.Editor is null) Note("This file cannot be edited.");
-        else if (texture.Shared) Note("Game textures can't be reformatted.");
         else if (texture.Stored is not { } stored) Note("Arrays, volumes and raw data can't be reformatted.");
-        else edit = Formats(state.Game, texture, stored);
+        else edit = Formats(state.Game, texture, stored) ?? Channels(texture, stored);
         PopupMenu.End();
         return edit;
     }
@@ -30,7 +29,7 @@ public static class TextureFormatMenu
         ModelEdit? edit = null;
         if (texture.Source is { HasAutomatic: true } source)
         {
-            bool automatic = current == start;
+            bool automatic = current == start && source.Plan.Swizzle == source.Base.Swizzle;
             if (ImGui.MenuItem("Automatic", Label(start), automatic) && !automatic) edit = new SetTextureFormat(texture.Name, null);
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(source.Base.Why);
             ImGui.Separator();
@@ -49,7 +48,7 @@ public static class TextureFormatMenu
             ImGui.EndMenu();
         }
 
-        // Offered only where the format comes both ways.
+        // Only where the format comes both ways.
         StoredFormat other = current with { Srgb = !current.Srgb };
         if (!FormatChoices.CanStore(game, current) || !FormatChoices.CanStore(game, other)) return edit;
         ImGui.Separator();
@@ -57,7 +56,14 @@ public static class TextureFormatMenu
         return edit;
     }
 
-    // One family with the channels it holds and what a pixel of it costs.
+    private static ModelEdit? Channels(TextureInfo texture, StoredFormat stored)
+    {
+        // A format that cannot be read back has no mapping to change.
+        string? swizzle = texture.Source?.Plan.Swizzle ?? texture.Layout?.Swizzle;
+        if (swizzle is null) return null;
+        return TextureChannelMenu.Draw(texture.Name, (texture.Source?.Plan.Target ?? stored).Family, swizzle);
+    }
+
     private static ModelEdit? Row(TextureGame? game, string name, string family, StoredFormat current, StoredFormat start)
     {
         bool picked = family == current.Family;
@@ -67,7 +73,7 @@ public static class TextureFormatMenu
 
     private static string Label(StoredFormat format) => format.Family.Replace('_', ' ') + (format.Srgb ? " sRGB" : "");
 
-    // A menu sizes itself to what is in it, so its notes wrap at a width of their own.
+    // A menu fits its content, so notes need their own wrap width.
     private static void Note(string text)
     {
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);

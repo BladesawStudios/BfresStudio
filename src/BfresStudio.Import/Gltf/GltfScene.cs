@@ -25,7 +25,7 @@ internal sealed record GltfScene(IReadOnlyList<GltfNode> Nodes, IReadOnlyList<Gl
         return new GltfScene(nodes, [.. file.List("animations").Select((a, i) => Animation(file, a as JsonObject ?? [], i, nodes.Count))]);
     }
 
-    // The nodes of a file alone, which is all that reading its model needs.
+    // Enough for reading a model.
     public static IReadOnlyList<GltfNode> Hierarchy(GltfFile file)
     {
         JsonArray nodes = file.List("nodes"), meshes = file.List("meshes");

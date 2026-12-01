@@ -8,7 +8,8 @@ public sealed class Notice(string title, string body)
     public string Body { get; } = body;
 }
 
-/// <summary>The notice on screen. A newer one takes its place.</summary>
+/// <summary>The notice on screen.</summary>
+/// <remarks>There is room for one, so a newer notice takes its place.</remarks>
 public sealed class Notices
 {
     public Notice? Current { get; private set; }

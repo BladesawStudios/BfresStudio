@@ -8,7 +8,6 @@ public sealed record ModelExportRequest(int Model, bool Textures, IReadOnlyList<
 /// <remarks>The windows raise the requests and the app answers them. It belongs to the main thread.</remarks>
 public sealed class ModelExchange
 {
-    // Whether the export window is open, and whether it was asked for with the animations chosen.
     public bool ExportOpen { get; private set; }
 
     public bool ExportAnimations { get; private set; }
@@ -16,12 +15,12 @@ public sealed class ModelExchange
     // The picked file waiting in the import window, or null.
     public ModelSource? Pending { get; set; }
 
-    // True when the import was asked for to add to the model's objects; otherwise it starts out replacing them.
+    // Otherwise the import starts out replacing the objects.
     public bool Adding { get; private set; }
 
     public event Action<ModelExportRequest>? ExportRequested;
 
-    // A file to import, or null for the app to ask which.
+    // A null path asks for a file.
     public event Action<string?>? ImportRequested;
 
     public void OpenExport(bool animations = false) => (ExportOpen, ExportAnimations) = (true, animations);
@@ -40,7 +39,6 @@ public sealed class ModelExchange
         ImportRequested?.Invoke(path);
     }
 
-    // Puts both windows away, for what they ask about is gone.
     public void Close()
     {
         CloseExport();

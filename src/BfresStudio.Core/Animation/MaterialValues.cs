@@ -11,7 +11,7 @@ public static class MaterialValues
 
     public static string Field(bool matrix, int offset) => (matrix ? Matrix : Vector).FirstOrDefault(f => f.Offset == offset).Name ?? $"+{offset}";
 
-    // The byte a field's name stands for and whether it belongs to a texture matrix, or null for a word that names no field.
+    // Null when the word names no field.
     public static (int Offset, bool Matrix)? At(string field)
     {
         foreach ((int offset, string name) in Matrix)

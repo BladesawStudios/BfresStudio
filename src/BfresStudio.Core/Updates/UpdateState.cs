@@ -13,10 +13,9 @@ public sealed class UpdateState(UpdateSettings settings)
 {
     public UpdateInfo? Offer { get; private set; }
 
-    // True when this copy of the studio can put the offered release in its own place.
     public bool Installable { get; private set; }
 
-    // From 0 to 1 while the offered release is being fetched, otherwise null.
+    // 0 to 1 while downloading, else null.
     public float? Downloaded { get; private set; }
 
     public bool Checking { get; set; }
@@ -25,15 +24,12 @@ public sealed class UpdateState(UpdateSettings settings)
 
     public WhatsNew? News { get; private set; }
 
-    /// <summary>The user asks to look for an update now.</summary>
     public event Action? CheckRequested;
 
-    /// <summary>The user asks for the offered release to be installed.</summary>
     public event Action<UpdateInfo>? InstallRequested;
 
     public event Action? CancelRequested;
 
-    /// <summary>The user asks to see a release's page in the browser.</summary>
     public event Action<string>? PageRequested;
 
     public void RequestCheck()
@@ -59,7 +55,7 @@ public sealed class UpdateState(UpdateSettings settings)
         if (Downloaded is not null) Downloaded = Math.Clamp(done, 0f, 1f);
     }
 
-    // The download ended: the offer stays up to be tried again unless the release is on its way in.
+    // The offer stays up for another try unless the install is under way.
     public void DownloadEnded(bool arrived)
     {
         Downloaded = null;

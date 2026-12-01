@@ -4,11 +4,9 @@ namespace BfresStudio;
 
 /// <summary>The colours a Tears of the Kingdom material brings itself: the one that stands in for its albedo, and the ones its albedo is multiplied by.</summary>
 /// <remarks>
-/// An <c>o_albedo_color</c> from 100 to 105 is the material's colour of that number past 100, and no texture.
-/// Skin (<c>o_material_behave</c> 101) is multiplied by colour 1 where the value is 203 or 207, and for 203 also by colours 2 and 3 where the <c>_t0</c> and <c>_a1</c> slots say so.
-/// A value of 200 is multiplied by colour 1 where the <c>_t0</c> slot is empty, and outside skin the <c>_e0</c> slot too.
-/// Anything else from 201 to 203 that does not emit is dyed: as many of colours 1, 2 and 3 as the value is past 200, each where the <c>_e0</c>, <c>_t0</c> or <c>_a1</c> slot says so.
-/// A colour that is white or brighter than white dyes nothing.
+/// <para><c>o_albedo_color</c> 100 to 105 is material colour 0 to 5 with no texture. Skin (101) is multiplied by colour 1 for 203 and 207, and for 203 by colours 2 and 3 where <c>_t0</c> and
+/// <c>_a1</c> say so. 200 multiplies by colour 1 where <c>_t0</c> is empty, and outside skin <c>_e0</c> too.</para>
+/// <para>Other non-emitting 201 to 203 dye with as many of colours 1 to 3 as the value is past 200, each where <c>_e0</c>, <c>_t0</c> or <c>_a1</c> says so. White or brighter dyes nothing.</para>
 /// </remarks>
 internal static class TotkColour
 {
@@ -23,7 +21,6 @@ internal static class TotkColour
         List<SurfaceDye> dyes = [];
         bool whole = (skin && value is 203 or 207) || (value == 200 && slots[4] is null && (skin || slots[3] is null));
         if (whole && Dyeing(slots, 1) is { } own) dyes.Add(new SurfaceDye(own));
-        // Colour 1 goes through the _e0 slot, 2 through _t0 and 3 through _a1.
         int first = skin ? 2 : 1, last = value is >= 201 and <= 203 && (!skin || value == 203) && !TotkGlow.Emits(material) ? value - 200 : 0;
         for (int number = first; number <= last; number++)
         {

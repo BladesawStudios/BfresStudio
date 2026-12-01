@@ -27,7 +27,7 @@ internal sealed class RenderThread : IDisposable
         _thread.Start();
     }
 
-    // The context, current on this thread; for use by jobs only.
+    // For use by jobs only.
     public IGLContext Context => _context;
 
     public GL Gl => _gl ??= GL.GetApi(_context);
@@ -55,7 +55,6 @@ internal sealed class RenderThread : IDisposable
         lock (_gate) _jobs.Clear();
     }
 
-    // Posts a job and waits for it, for work that must be over before the caller goes on.
     public void Run(Action job, TimeSpan limit)
     {
         ManualResetEventSlim done = new();
@@ -64,7 +63,7 @@ internal sealed class RenderThread : IDisposable
             try { job(); }
             finally { done.Set(); }
         });
-        // The event is left to the collector when the wait gives up, since the job will still set it.
+        // Not disposed on timeout, as the job will still set it.
         if (done.Wait(limit)) done.Dispose();
     }
 
@@ -89,7 +88,7 @@ internal sealed class RenderThread : IDisposable
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
-                // Anything left unhandled on this thread would end the application.
+                // An unhandled exception here would end the app.
                 Console.Error.WriteLine(e);
                 _failed(e);
             }
@@ -100,7 +99,7 @@ internal sealed class RenderThread : IDisposable
         }
     }
 
-    // A thread in the middle of a long job is left behind after a moment; it ends with the process.
+    // A long job is abandoned; it ends with the process.
     public void Dispose()
     {
         lock (_gate)

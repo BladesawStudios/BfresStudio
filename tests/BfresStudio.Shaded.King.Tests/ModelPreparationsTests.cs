@@ -4,7 +4,7 @@ public sealed class ModelPreparationsTests
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
 
-    // The loads are kept to be run by the test, as a render thread would run them.
+    // Run by the test, standing in for the render thread.
     private readonly List<Action> _posted = [];
     private readonly List<Exception> _failures = [];
 

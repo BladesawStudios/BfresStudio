@@ -38,7 +38,7 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
     {
         ShadedGame game = GameOf(document);
         IShadedProvider chosen = game is ShadedGame.Totk or ShadedGame.Botw ? _king : _owl;
-        // The renderer left is told there is no model, so it lets go of what it prepared.
+        // The renderer left behind frees what it prepared.
         if (!ReferenceEquals(chosen, _active)) _active.DocumentChanged(null);
         _active = chosen;
         _active.DocumentChanged(document);
@@ -69,7 +69,7 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
 
     public ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape) => _active.MaterialPreview(model, material, shape);
 
-    // Each game's own renderer draws the pictures of its materials, on a thread apart from the viewport's.
+    // Thumbnails use a separate thread from the viewport.
     private ShadedGame _catalogueGame;
 
     public ShadedFrame? CataloguePreview(CataloguePreviewRequest request)

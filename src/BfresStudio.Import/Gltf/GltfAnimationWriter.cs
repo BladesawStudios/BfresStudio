@@ -13,10 +13,10 @@ internal sealed class GltfAnimationWriter(GltfBuilder builder, ModelData model, 
     private readonly Dictionary<int, int> _times = [];
     private readonly HashSet<string> _inexact = new(StringComparer.Ordinal);
 
-    // The bones written with a scale that is only close, because the scale they compensate for differs between the axes.
+    // Bones whose scale is only approximate, as the parent scale they compensate for is uneven.
     public IReadOnlyCollection<string> Inexact => _inexact;
 
-    // The animation, or null where the model has nothing the take's clips move.
+    // Null when the clips move nothing in the model.
     public JsonObject? Write(GltfTake take)
     {
         (JsonArray channels, JsonArray samplers) = ([], []);
@@ -46,8 +46,7 @@ internal sealed class GltfAnimationWriter(GltfBuilder builder, ModelData model, 
         return _times[frames] = builder.Floats(times, "SCALAR", bounds: true);
     }
 
-    // The seconds a frame is at. A program that works in frames takes them from the seconds as a float, so the time is one that gives the frame itself where there is one. Where there is none it is just short
-    // of the frame, so that a held value starts on time, except for the last, which must not fall short of the clip's end.
+    // Frame times are floats nudged so frame-based programs read the right frame: just early for held values, never short of the end.
     private float Time(int frame, bool last)
     {
         float time = frame / framesPerSecond, under = MathF.BitDecrement(time), over = MathF.BitIncrement(time);

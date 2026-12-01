@@ -12,15 +12,15 @@ public static class BoneMatch
     private const float Moved = 1e-4f, Far = 2e-6f, Turned = 2e-4f;
 
     public static bool Same(IReadOnlyList<ImportedBone> was, IReadOnlyList<ImportedBone> now) =>
-        Each(was, now, (a, b) => Placed(a, b) && Enumerable.Range(0, 3).All(axis => Alike(Row(a.BindWorld, axis), Row(b.BindWorld, axis))));
+        Each(was, now, (a, b) => Placed(a, b) && Enumerable.Range(0, 3).All(axis => Alike(BoneMath.Row(a.BindWorld, axis), BoneMath.Row(b.BindWorld, axis))));
 
-    // Whether the second skeleton is the first with the scale taken out of every bone that had one.
+    // Whether the second skeleton is the first with every bone's scale removed.
     public static bool Unscaled(IReadOnlyList<ImportedBone> was, IReadOnlyList<ImportedBone> now)
     {
         bool dropped = false;
         bool alike = Each(was, now, (a, b) => Placed(a, b) && Enumerable.Range(0, 3).All(axis =>
         {
-            Vector3 had = Row(a.BindWorld, axis), has = Row(b.BindWorld, axis);
+            Vector3 had = BoneMath.Row(a.BindWorld, axis), has = BoneMath.Row(b.BindWorld, axis);
             dropped |= MathF.Abs(had.Length() - 1f) > Turned;
             return had.Length() > 0f && MathF.Abs(has.Length() - 1f) <= Turned && Alike(Vector3.Normalize(had), has);
         }));
@@ -40,6 +40,4 @@ public static class BoneMatch
         Vector3.Distance(a.BindWorld.Translation, b.BindWorld.Translation) <= Moved + Far * a.BindWorld.Translation.Length();
 
     private static bool Alike(Vector3 a, Vector3 b) => Vector3.Distance(a, b) <= Turned * MathF.Max(1f, a.Length());
-
-    private static Vector3 Row(Matrix4x4 m, int axis) => axis switch { 0 => new(m.M11, m.M12, m.M13), 1 => new(m.M21, m.M22, m.M23), _ => new(m.M31, m.M32, m.M33) };
 }

@@ -25,14 +25,13 @@ internal sealed class ViewportPictures(ISharedContexts contexts)
 
     public bool Empty => _pictures.Empty;
 
-    // Forgets the pictures, those being drawn included.
     public void Reset()
     {
         _pictures.Reset();
         _asked = default;
     }
 
-    // The job reads what the picture depends on when it is made, on the caller's thread, and draws into a texture on the render thread.
+    // The job captures its inputs on the caller's thread and draws on the render thread.
     public ShadedFrame? Next(RenderThread thread, Key key, OrbitCamera camera, bool cheaply, Func<OrbitCamera, int, int, bool, Action<uint>> job)
     {
         if (key != _asked || _pictures.Empty && thread.Pending == 0)

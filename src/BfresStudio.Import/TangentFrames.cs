@@ -2,10 +2,11 @@ using System.Numerics;
 
 namespace BfresStudio.Import;
 
-/// <summary>Makes the tangents and bitangents the games' shaders read for normal maps, four floats a vertex.</summary>
+/// <summary>Makes the tangents and bitangents the games' shaders read for normal maps.</summary>
+/// <remarks>Each is four floats a vertex. A vertex whose triangles give no direction gets any one square to its normal.</remarks>
 internal static class TangentFrames
 {
-    // One tangent (xyz, handedness in w) per vertex: the direction U grows along the surface, made square to the normal.
+    // xyz along increasing U, handedness in w.
     public static float[] Tangents(float[] positions, float[] normals, float[] uvs, uint[] indices)
     {
         int count = positions.Length / 3;
@@ -36,7 +37,6 @@ internal static class TangentFrames
         return result;
     }
 
-    // The bitangent is the normal crossed with the tangent, turned by the handedness in the tangent's w.
     public static float[] Bitangents(float[] normals, float[] tangents)
     {
         int count = normals.Length / 3;

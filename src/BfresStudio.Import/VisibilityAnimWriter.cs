@@ -38,6 +38,6 @@ internal static class VisibilityAnimWriter
         };
     }
 
-    // The room the games set aside for a curve once it is baked to a value a frame.
+    // The space reserved to bake a curve to one value per frame.
     private static long BakedSize(AnimCurve curve) => (4 * (long)(curve.EndFrame - curve.StartFrame) + 20 + 7) & ~7L;
 }

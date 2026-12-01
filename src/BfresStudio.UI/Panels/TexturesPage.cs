@@ -6,8 +6,7 @@ namespace BfresStudio.UI;
 
 /// <summary>The Textures tab: every texture the file carries as a grid of thumbnails to click, and the picked one at a larger size with its format, size and mip count.</summary>
 /// <remarks>
-/// The thumbnails are the images the viewport already uploaded, drawn with the channel sources the texture was stored with, so a map reads the way the game reads it. A texture that could not be
-/// decoded (an array, a cube, a format without a decoder) shows its format in place of a picture. Selecting a texture from a material's texture link lands here too, and a right click on one opens <see cref="TextureFormatMenu"/>.
+/// Thumbnails reuse viewport textures with stored channel sources. Undecodable ones show their format. A material's texture link lands here, and right click opens <see cref="TextureFormatMenu"/>.
 /// </remarks>
 public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
 {
@@ -28,7 +27,6 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         Detail(texture);
     }
 
-    // A button that asks for a picture file, and whether to make it better than the game would have.
     private void AddRow(ModelDocument document)
     {
         ImGui.BeginDisabled(document.Editor is null);
@@ -42,7 +40,6 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         ReplaceButton(document);
         DeleteButton(document);
         int quality = state.TextureQualitySteps;
-        // The slider and its label go beside the buttons when they fit, and take a line of their own when they do not; the bar shrinks to the room that is left after the label.
         float label = ImGui.CalcTextSize("Quality").X + ImGui.GetStyle().ItemInnerSpacing.X;
         Flow.Next(80f + label);
         ImGui.SetNextItemWidth(MathF.Max(80f, MathF.Min(130f, ImGui.GetContentRegionAvail().X - label)));
@@ -52,7 +49,6 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         ImGui.Dummy(new Vector2(0, 2));
     }
 
-    // Asks for a picture to put in the picked texture's place.
     private void ReplaceButton(ModelDocument document)
     {
         TextureInfo? picked = Picked(document);
@@ -68,7 +64,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
 
     private TextureInfo? Picked(ModelDocument document) => state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count ? document.Textures[state.SelectedTexture] : null;
 
-    // Removes the picked texture from the list and clears the material slots that name it. A texture of the game's files only loses its references here; those files are never touched.
+    // Game texture files only lose their references; the files aren't touched.
     private void DeleteButton(ModelDocument document)
     {
         TextureInfo? picked = Picked(document);
@@ -89,22 +85,19 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
 
     private bool _exportAll;
 
-    // Writes this file's textures out as image files: the picked one or all of them.
     private void ExportRow(ModelDocument document)
     {
-        bool picked = state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count;
-        bool carried = picked && !document.Textures[state.SelectedTexture].Shared;
-        ImGui.BeginDisabled(document.Editor is null || !carried);
+        bool picked = Picked(document) is not null;
+        ImGui.BeginDisabled(document.Editor is null || !picked);
         if (Flow.Button("Export Selected...", first: true)) { _exportAll = false; ImGui.OpenPopup("export kind"); }
         ImGui.EndDisabled();
-        if (picked && !carried && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Game textures can't be exported here.");
+        if (!picked && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Pick a texture first.");
         ImGui.BeginDisabled(document.Editor is null || document.Textures.Count == 0);
         if (Flow.Button("Export All...")) { _exportAll = true; ImGui.OpenPopup("export kind"); }
         ImGui.EndDisabled();
         ExportKinds();
     }
 
-    // Which kind of image file to write, asked when an export button is pressed, with what each kind is for.
     private void ExportKinds()
     {
         if (!PopupMenu.Begin("export kind")) return;
@@ -154,17 +147,16 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         bool hot = ImGui.IsItemHovered(), picked = index == state.SelectedTexture;
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) state.SelectedTexture = index;
         ModelEdit? chosen = TextureFormatMenu.Draw(state, texture, index);
-        draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Field), Theme.WidgetRounding);
+        Thumbnail.Back(draw, min, max);
         Image(draw, texture, min, max, 4f);
-        if (picked) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Accent), Theme.WidgetRounding, ImDrawFlags.None, 2f);
-        else if (hot) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Hex(0x6a6a6a)), Theme.WidgetRounding, ImDrawFlags.None, 1f);
+        Thumbnail.Outline(draw, min, max, picked, hot);
         if (texture.Shared) draw.AddText(min + new Vector2(5f, 3f), ImGui.GetColorU32(Theme.TextDim), "Game file");
-        if (hot) ImGui.SetTooltip($"{texture.Name}\n{texture.Width} x {texture.Height}  {texture.Format}" + (texture.Shared ? "\nGame texture" : texture.Stored is null ? "" : "\nRight-click to change the format"));
+        if (hot) ImGui.SetTooltip($"{texture.Name}\n{texture.Width} x {texture.Height}  {texture.Format}" + (texture.Shared ? "\nGame texture" : "") + (texture.Stored is null ? "" : "\nRight-click to change the format"));
         if (clicked) state.SelectedTexture = picked ? -1 : index;
         return chosen;
     }
 
-    // The picture fitted into the box with its aspect kept; a texture with no decoded image shows its format instead.
+    // A texture with no decoded image shows its format.
     private void Image(ImDrawListPtr draw, TextureInfo texture, Vector2 min, Vector2 max, float inset)
     {
         uint handle = renderer.TextureHandle(texture.Name);
@@ -200,7 +192,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         using Section section = Section.Begin("Details");
         if (!section.Open) return;
         Props.Clipped("Name", texture.Name);
-        if (texture.Shared) Note.Draw("Game texture: replacing it changes every model that uses it.", Theme.Warn);
+        if (texture.Shared) Note.Draw("Game texture: changes show on every model that uses it.", Theme.Warn);
         Props.Value("Format", texture.Format);
         if (texture.Source is { } source) Props.Value("Chosen", source.HasAutomatic && source.Plan == source.Base ? "automatically" : "by hand");
         Props.Value("Size", $"{texture.Width} x {texture.Height}");

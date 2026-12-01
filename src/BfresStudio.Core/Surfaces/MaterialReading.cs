@@ -14,7 +14,7 @@ internal static class MaterialReading
         return value is null or Unset ? fallback : value;
     }
 
-    // The material's sampler that fills one of the shader's samplers: the one of the same name unless another is assigned.
+    // The same-named material sampler unless another is assigned.
     public static string SamplerFor(this MaterialData material, string shaderSampler)
     {
         string? assigned = material.SamplerAssigns?.FirstOrDefault(a => a.Key == shaderSampler).Value;
@@ -26,10 +26,10 @@ internal static class MaterialReading
 
     public static Vector4? Param(this MaterialData material, string name) => material.Params?.Where(p => p.Key == name).Select(p => (Vector4?)p.Value).FirstOrDefault();
 
-    // The turn of a texture matrix in radians, none where the file says nothing of it.
+    // In radians; zero when the file has none.
     public static float Turn(this MaterialData material, string name) => material.Turns?.FirstOrDefault(p => p.Key == name).Value ?? 0;
 
-    // The matrix a texture matrix parameter lays a texture through, or null where the material has none of that name.
+    // Null when the material has no such parameter.
     public static Matrix3x2? Matrix(this MaterialData material, string name) => material.Param(name) is { } value
         ? TextureMatrix.Of(material.Modes?.FirstOrDefault(p => p.Key == name).Value ?? 0, new Vector2(value.X, value.Y), material.Turn(name), new Vector2(value.Z, value.W))
         : null;

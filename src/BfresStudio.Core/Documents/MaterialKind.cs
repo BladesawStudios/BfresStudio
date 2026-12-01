@@ -9,11 +9,7 @@ public sealed record MaterialKind(
     IReadOnlyDictionary<string, string> Options,
     IReadOnlyList<string> Attributes,
     int Uses,
-    IReadOnlyDictionary<int, int> SkinCounts)
-{
-    /// <summary>A line to find the kind by: its shading model and the options it sets.</summary>
-    public string Summary => Options.Count == 0 ? ShadingModel : $"{ShadingModel}  ({string.Join(", ", Options.Select(o => $"{o.Key}={o.Value}").Take(4))}{(Options.Count > 4 ? ", ..." : "")})";
-}
+    IReadOnlyDictionary<int, int> SkinCounts);
 
 /// <summary>One material of one of the game's models: which kind it is, the model file it is in (an index into <see cref="MaterialCatalogue.Files"/>), the key it has there, its name and the samplers it has (an index into <see cref="MaterialCatalogue.SamplerSets"/>).</summary>
 public sealed record MaterialEntry(int Kind, int File, string Key, string Name, int Samplers);
@@ -24,13 +20,12 @@ public sealed record MaterialCatalogue(IReadOnlyList<MaterialKind> Kinds, IReadO
 {
     public static MaterialCatalogue Empty { get; } = new([], [], [], []);
 
-    /// <summary>The names of a material's samplers, one for each texture it takes.</summary>
     public IReadOnlyList<string> SamplersOf(MaterialEntry entry) => SamplerSets[entry.Samplers];
 
-    /// <summary>The model file (a path in the romfs) an entry was found in.</summary>
+    // A path in the romfs.
     public string FileOf(MaterialEntry entry) => Files[entry.File];
 
-    /// <summary>The model's name as the game's files call it: the file name without its folders and compression suffix.</summary>
+    // The file name without folders or compression ending.
     public string ModelOf(MaterialEntry entry)
     {
         string name = Path.GetFileName(Files[entry.File]);

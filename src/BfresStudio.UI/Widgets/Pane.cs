@@ -13,7 +13,6 @@ internal static class Pane
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, padding);
         ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, 0f);
         ImGui.BeginChild(id, size, ImGuiChildFlags.AlwaysUseWindowPadding);
-        // The pane has taken them by now, and what is in it has the window's own.
         ImGui.PopStyleVar(2);
         ImGui.PopStyleColor();
     }

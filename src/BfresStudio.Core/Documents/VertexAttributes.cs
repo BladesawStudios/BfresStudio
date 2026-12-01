@@ -11,9 +11,8 @@ public static class VertexAttributes
 
     public static bool CanMake(string name) => name is "_t0" or "_b0" || name.Length == 3 && name[0] == '_' && char.IsDigit(name[2]) && (name[1] == 'c' || name[1] == 'u' && name[2] != '0');
 
-    /// <summary>Whether an object with these attributes can be given everything a material reads: each is there, is made, or is covered by the skin count.</summary>
+    // Each attribute is present, can be made, or is covered by the skin count.
     public static bool Satisfied(IEnumerable<string> read, IReadOnlyCollection<string> have) => read.All(a => have.Contains(a) || IsSkin(a) || CanMake(a));
 
-    /// <summary>The attributes that would be made for an object that has these.</summary>
     public static IReadOnlyList<string> Missing(IEnumerable<string> read, IReadOnlyCollection<string> have) => [.. read.Where(a => !have.Contains(a) && !IsSkin(a) && CanMake(a))];
 }

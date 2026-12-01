@@ -4,15 +4,14 @@ namespace BfresStudio;
 
 /// <summary>Says whether a point of a surface may be moved onto a neighbour, and what that costs in shape.</summary>
 /// <remarks>
-/// The cost is how far the neighbour lies from the planes of the triangles and open edges both points stand for, with something more for long edges, thin triangles, and vertices whose normals or
-/// bone weights differ from those they take the place of. It costs more again to take away the last triangle of a separate piece, to give a vertex another's texture coordinates where no triangle says
-/// which, to move an open edge off itself or to pinch the surface. A move that would turn a triangle over is never allowed.
+/// Cost is distance from both points' triangle and edge planes, plus penalties for long edges, slivers, differing normals or weights, removing a whole piece, borrowing texture coordinates, moving
+/// open edges and pinching. Flipping a triangle is never allowed.
 /// </remarks>
 internal sealed class CollapseRules
 {
-    // How much more an open edge or a seam resists moving than the surface itself.
+    // How much harder open edges and seams are to move than the surface.
     private const double EdgeWeight = 10;
-    // The least cosine between the way a triangle faced and the way it faces after a move.
+    // The least cosine between a triangle's facing before and after a move.
     private const float Turned = 0.2f;
     private const double LengthWeight = 1e-3, ThinWeight = 1e-2, NormalWeight = 0.05, SkinWeight = 0.5, PieceWeight = 10;
     private const double SeamWeight = 1, BorderWeight = 1, PinchWeight = 1;
@@ -31,7 +30,6 @@ internal sealed class CollapseRules
             if (!mesh.Removed(t)) Take(t);
     }
 
-    // Takes note of a move that is about to be made: the point moved onto stands for both from then on.
     public void Merge(int from, int to)
     {
         _quadrics[to].Add(_quadrics[from]);
@@ -60,7 +58,7 @@ internal sealed class CollapseRules
         return _quadrics[from].At(at) + _quadrics[to].At(at) + squared * (LengthWeight + ThinWeight * (1 - thinnest)) + PieceWeight * _pieces.Cost(from, between);
     }
 
-    // The vertex each vertex of the moving point becomes, or null where the move is not allowed. The penalty is what the move costs beyond how far it moves the surface.
+    // Null when the move isn't allowed. penalty is its cost beyond surface movement.
     public Dictionary<int, int>? Allowed(int from, int to, out double penalty)
     {
         penalty = 0;
@@ -86,7 +84,7 @@ internal sealed class CollapseRules
         return becomes;
     }
 
-    // What a move costs in the way the surface is lit and bent: nothing where the vertices taken over are alike.
+    // The cost to lighting and bending, zero between alike vertices.
     private double Difference(double length, IReadOnlyDictionary<int, int> becomes)
     {
         double most = 0;
@@ -115,7 +113,7 @@ internal sealed class CollapseRules
         }
     }
 
-    // Whether the edge from a corner to the next is open, or a seam where the triangle across it names other vertices.
+    // An open edge, or a seam where the neighbour uses other vertices.
     private bool Edge(int t, int corner)
     {
         int next = (corner + 1) % 3, p = _mesh.Point(t, corner), q = _mesh.Point(t, next);
@@ -143,7 +141,7 @@ internal sealed class CollapseRules
         return before.LengthSquared() > 0 && (sizes <= 0 || Vector3.Dot(before, after) < Turned * sizes);
     }
 
-    // The vertex at a point that looks most like the one given: closest in texture coordinates, then in normal.
+    // Closest by texture coordinates, then normal.
     private int Nearest(int vertex, int point) =>
         _mesh.Around(point).Select(t => _mesh.Vertex(t, _mesh.Corner(t, point))).Distinct().OrderBy(v => Apart(vertex, v)).ThenBy(v => Bend(vertex, v)).ThenBy(v => v).First();
 
@@ -154,7 +152,7 @@ internal sealed class CollapseRules
         return Vector2.DistanceSquared(new(uvs[a * 2], uvs[a * 2 + 1]), new(uvs[b * 2], uvs[b * 2 + 1]));
     }
 
-    // From 0 for two vertices that face one way to 1 for two that face opposite ways.
+    // 0 facing the same way, 1 opposite.
     private float Bend(int a, int b)
     {
         float[] n = _vertices.Normals;
@@ -162,7 +160,7 @@ internal sealed class CollapseRules
         return (1 - Vector3.Dot(new(n[a * 3], n[a * 3 + 1], n[a * 3 + 2]), new(n[b * 3], n[b * 3 + 1], n[b * 3 + 2]))) / 2;
     }
 
-    // The share of two vertices' weight that is on different bones.
+    // The share of weight on different bones.
     private float Pull(int a, int b)
     {
         if (_vertices.Skin is not { } skin || skin.Weights.Length < _vertices.Count * skin.Influences) return 0;

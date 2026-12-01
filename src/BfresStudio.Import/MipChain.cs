@@ -3,31 +3,29 @@ namespace BfresStudio.Import;
 /// <summary>How the channels of a picture are to be averaged when it is made smaller.</summary>
 public enum MipMode
 {
-    /// <summary>Colour with no alpha: each channel is averaged, in linear light when the texture is sRGB.</summary>
+    // Linear-light averaging for sRGB.
     Colour,
 
-    /// <summary>Colour whose alpha is opacity: a transparent pixel's colour does not bleed into its neighbours, so colour is averaged weighted by alpha.</summary>
+    // Colour weighted by alpha, so transparent pixels don't bleed.
     ColourAlpha,
 
-    /// <summary>Channels that hold data (masks, brightness, other values): each is averaged on its own, as stored.</summary>
+    // Each channel averaged on its own.
     Data,
 
-    /// <summary>A normal map kept as X in red and Y in green: the normals are averaged as vectors and made unit length again, so the lower levels do not go flat.</summary>
+    // X in red, Y in green, renormalised per level.
     NormalXY,
 
-    /// <summary>A normal map kept as X in red and Y in alpha.</summary>
+    // X in red, Y in alpha.
     NormalXA,
 
-    /// <summary>A normal map kept as X, Y and Z in red, green and blue (as the games keep many of theirs in BC1).</summary>
+    // X, Y, Z in RGB, as many of the games' BC1 normals are.
     NormalXYZ,
 }
 
 /// <summary>Resizes a picture and makes its mip chain, each level from the one above it, with the channels averaged the way what they hold needs.</summary>
 /// <remarks>
-/// The filter is a triangle that widens as the picture shrinks, so every source pixel counts, with the edges clamped. Levels are kept as floats between steps so that rounding does not build up, and each is written
-/// to 8 bits only for the encoder. Sizes halve rounding down, to a least one pixel, as the games' own chains do.
-/// A cut-out picture (alpha that is nearly all opaque or clear, tested against a cutoff) would thin out as it shrinks, because averaging pulls its edges below the cutoff: the leaves of a tree turn to twigs at a distance. So the alpha
-/// of each lower level is scaled until the share of pixels that pass the cutoff is the share the first level had (<see cref="PreserveCoverage"/>).
+/// A widening triangle filter with clamped edges, kept in floats between levels so rounding doesn't build up. Sizes halve rounding down, to at least one pixel, like the games'. Cut-outs get each
+/// level's alpha rescaled (<see cref="PreserveCoverage"/>), or distant leaves thin to twigs.
 /// </remarks>
 public static class MipChain
 {
@@ -43,10 +41,9 @@ public static class MipChain
         return v <= 0.0031308f ? v * 12.92f : 1.055f * MathF.Pow(v, 1f / 2.4f) - 0.055f;
     }
 
-    /// <summary>The alpha a pixel needs for a cut-out test to pass it.</summary>
     public const float Cutoff = 0.5f;
 
-    /// <summary>Whether the alpha of the picture (0 to 1, a value for each pixel) is a cut-out: some of it clear, some opaque, and little in between.</summary>
+    // Mostly opaque or clear, with little between.
     public static bool IsCutout(IReadOnlyList<float> alpha)
     {
         if (alpha.Count == 0) return false;
@@ -61,7 +58,7 @@ public static class MipChain
         return clear * 50 >= alpha.Count && solid * 50 >= alpha.Count && between * 100 < alpha.Count * 20;
     }
 
-    /// <summary>Scales the alpha of a level (and the premultiplied colour with it) so that the share of pixels at or above <see cref="Cutoff"/> is <paramref name="coverage"/>, as near as can be had.</summary>
+    // Scales alpha so coverage at the cutoff stays as close to the target as possible.
     public static void PreserveCoverage(float[] level, float coverage)
     {
         int pixels = level.Length / 4;
@@ -96,14 +93,16 @@ public static class MipChain
         return n / (float)Math.Max(1, level.Length / 4);
     }
 
-    /// <summary>The picture at <paramref name="width"/> by <paramref name="height"/> and then <paramref name="count"/> - 1 levels below it, as RGBA8.</summary>
+    // The base level at width by height, then count - 1 mips, as RGBA8.
     public static List<byte[]> Build(byte[] rgba, int sourceWidth, int sourceHeight, int width, int height, int count, MipMode mode, bool srgb)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
         bool linear = srgb && mode is MipMode.Colour or MipMode.ColourAlpha;
         float[] level = ToFloats(rgba, sourceWidth * sourceHeight, mode, linear);
-        if (sourceWidth != width || sourceHeight != height) level = Resize(level, sourceWidth, sourceHeight, width, height);
-        List<byte[]> chain = [ToBytes(level, mode, linear)];
+        bool resized = sourceWidth != width || sourceHeight != height;
+        if (resized) level = Resize(level, sourceWidth, sourceHeight, width, height);
+        // A picture kept at its size is stored as it is, colour under clear pixels included.
+        List<byte[]> chain = [resized ? ToBytes(level, mode, linear) : rgba[..(width * height * 4)]];
         float coverage = 0f;
         bool cutout = false;
         if (mode == MipMode.ColourAlpha)
@@ -128,7 +127,7 @@ public static class MipChain
         return chain;
     }
 
-    // Four floats a pixel: colour (premultiplied when its alpha is opacity, in linear light when sRGB), data as 0..1, or a normal as x, y, z and the spare channel.
+    // Colour premultiplied when alpha is opacity and linear when sRGB; normals as XYZ.
     private static float[] ToFloats(byte[] rgba, int pixels, MipMode mode, bool linear)
     {
         float[] f = new float[pixels * 4];
@@ -209,7 +208,7 @@ public static class MipChain
         }
     }
 
-    // For each output position, the first input position and the weights of the triangle filter around it; shrinking widens the filter so every input pixel counts, enlarging is bilinear.
+    // Triangle filter taps, widened when shrinking.
     private static (int[] First, float[][] Weights) Taps(int source, int target)
     {
         float scale = source / (float)target, radius = MathF.Max(1f, scale);

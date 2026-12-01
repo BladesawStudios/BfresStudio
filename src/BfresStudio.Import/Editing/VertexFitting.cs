@@ -12,7 +12,7 @@ namespace BfresStudio.Import;
 /// </remarks>
 internal sealed record VertexFitting(Shape Shape, int SkinCount, string[] Attributes, Action Revert, Action Reapply)
 {
-    // Raises the object's skin count to the one asked for (-1 keeps it) and makes the vertex data a material reads that it lacks. The change is made at once.
+    // A skin of -1 keeps the count. Applies at once.
     public static VertexFitting Of(ResModel model, Shape shape, int skin, IEnumerable<string> read)
     {
         if (shape.Cluster is { } cluster) return Unfitted(shape, cluster, skin, read);
@@ -45,7 +45,7 @@ internal sealed record VertexFitting(Shape Shape, int SkinCount, string[] Attrib
         }, reapply);
     }
 
-    // A clustered object's vertex data is packed in its block, which the studio does not write, so it takes only a material that needs nothing added to it.
+    // Clustered vertex data isn't written, so only materials needing nothing new fit.
     private static VertexFitting Unfitted(Shape shape, ClusterMesh cluster, int skin, IEnumerable<string> read)
     {
         string[] has = [.. ClusterBuffers.Unpack(cluster).Buffer.Attributes.Keys];
@@ -56,13 +56,12 @@ internal sealed record VertexFitting(Shape Shape, int SkinCount, string[] Attrib
         return new VertexFitting(shape, shape.VertexSkinCount, has, () => { }, () => { });
     }
 
-    // The attributes a material reads that the object lacks and the studio can make (see VertexAttributes), each as a stream of its own at the end of the object's vertex buffer. They are made from the object's own
-    // vertex data, in the space it is stored in: a tangent and a bitangent from positions, normals and texture coordinates, white for a vertex colour and a copy of the first texture coordinates for another set.
+    // Missing attributes the studio can make, appended as new streams: tangents from positions, normals and UVs, white colours, copies of the first UVs.
     private static List<(string Name, VertexAttrib Attrib, VertexStream Stream)> MakeAttributes(Shape shape, VertexBuffer buffer, IEnumerable<string> read)
     {
         List<(string, VertexAttrib, VertexStream)> made = [];
         int count = (int)buffer.VertexCount;
-        // An object with no vertices (the games keep some as placeholders) has nothing to give data to.
+        // Placeholder objects have no vertices.
         if (count == 0) return made;
         float[]? positions = null, normals = null, uvs = null, tangents = null;
         uint access = buffer.Streams.Count > 0 ? buffer.Streams[0].GpuAccessFlags : 0;

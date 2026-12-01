@@ -13,14 +13,13 @@ public enum MeshLikeness
 
 /// <summary>Compares the surfaces two imported meshes draw: their triangles, and how those are lit, textured and skinned.</summary>
 /// <remarks>
-/// Triangles are matched by where their corners are, so it does not matter how either mesh numbers, splits or orders them, and one too thin to cover anything need not have a like. Positions, normals,
-/// texture coordinates, colours and bone weights agree within what another tool's own storing of them changes. A mesh may follow fewer bones than the original where those it leaves out are the
-/// weakest, and may lack colour sets the original has, but has none of its own besides.
+/// Triangles are matched by corner position, so numbering, splits and order don't matter; slivers need no match. Values agree within what tools change on saving. A mesh may drop the weakest bones or
+/// some colour sets, but add none.
 /// </remarks>
 public static class MeshMatch
 {
     private const float Place = 1e-4f, Direction = 2e-2f, Texture = 2e-4f, Weight = 6e-3f;
-    // The side of a cell triangles are filed in by their middles, which must be larger than any two matching ones lie apart.
+    // Triangles are filed by their middles in cells this wide, which must exceed the distance between matching ones.
     private const float Cell = 1e-3f;
 
     private readonly record struct Corner(Vector3 Position, Vector3 Normal, int Vertex);
@@ -34,14 +33,13 @@ public static class MeshMatch
         if (seen.Count == 0 || shown.Count == 0)
             return seen.Count == shown.Count && was.Indices.Length == now.Indices.Length && was.Positions.SequenceEqual(now.Positions) ? MeshLikeness.Same : MeshLikeness.Different;
         Dictionary<int, Dictionary<string, float>> wasPulls = [], nowPulls = [];
-        // Whether a corner of the original and one of the changed mesh are textured, coloured and skinned alike.
+        // Whether two corners share texture coordinates, colours and skinning.
         bool Dressed(Corner a, Corner b) => Mapped(was, a.Vertex, now, b.Vertex) && Painted(was, a.Vertex, colours, b.Vertex)
             && Weights(Pulls(original, was, a.Vertex, wasPulls), Pulls(changed, now, b.Vertex, nowPulls));
         bool Both(bool lit) => Covered(seen, after, lit, Dressed) && Covered(shown, before, lit, (a, b) => Dressed(b, a));
         return Both(true) ? MeshLikeness.Same : Both(false) ? MeshLikeness.Relit : MeshLikeness.Different;
     }
 
-    // Whether a triangle is wider across its longest side than two places are apart that count as one.
     private static bool Covers(Corner[] triangle)
     {
         Vector3 a = triangle[1].Position - triangle[0].Position, b = triangle[2].Position - triangle[0].Position;
@@ -66,7 +64,7 @@ public static class MeshMatch
         return triangles;
     }
 
-    // Whether every triangle of the first has a like one, wound the same way, among the second's.
+    // Every triangle needs a like one with the same winding.
     private static bool Covered(List<Corner[]> these, List<Corner[]> those, bool lit, Func<Corner, Corner, bool> dressed)
     {
         Dictionary<(long, long, long), List<Corner[]>> filed = [];
@@ -118,7 +116,7 @@ public static class MeshMatch
 
     private static bool Near(Vector2 a, Vector2 b, float within) => Vector2.DistanceSquared(a, b) <= within * within;
 
-    // A vertex's weights by the bones' names. A mesh that rides a bone follows it alone.
+    // Weights by bone name. A mesh riding a bone follows that bone alone.
     private static Dictionary<string, float> Pulls(ImportedModel model, ImportedMesh mesh, int vertex, Dictionary<int, Dictionary<string, float>> made)
     {
         if (made.TryGetValue(vertex, out Dictionary<string, float>? pulls)) return pulls;
@@ -134,7 +132,7 @@ public static class MeshMatch
         return pulls;
     }
 
-    // A weight too small to tell from none may be left out, and so may the weakest where the rest are what they were of the whole.
+    // A negligible weight may be missing, and so may the weakest if the rest keep their proportions.
     private static bool Weights(Dictionary<string, float> was, Dictionary<string, float> now)
     {
         if (now.Keys.Any(bone => !was.ContainsKey(bone) && now[bone] > Weight)) return false;

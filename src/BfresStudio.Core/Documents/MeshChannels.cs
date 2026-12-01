@@ -4,18 +4,17 @@ namespace BfresStudio;
 
 /// <summary>Gives an imported mesh the colour sets and further texture coordinates of the object it replaces, or else of the one it is laid out after.</summary>
 /// <remarks>
-/// A model file does not name its sets, so they take the object's names in the order of <see cref="VertexChannel.Ordered"/>. A set the file lacks keeps the replaced object's values; a mesh that
-/// replaces nothing gets white for a colour and its first texture coordinates for another set. A colour that comes back as another tool keeps one (held to 0..1, rounded to a byte, perhaps without
-/// its alpha) is stored as the replaced object had it.
+/// Files don't name sets, so they take the object's names in <see cref="VertexChannel.Ordered"/> order. Missing sets keep the replaced values, else white or the first uvs. Colours a tool clamped or
+/// rounded are restored.
 /// </remarks>
 public static class MeshChannels
 {
     private const float ColourStep = 6e-3f, AlphaStep = 3e-3f;
 
-    // The file's colour sets, without the white one a tool may put first when a mesh's material draws none of its colours.
+    // Drops the white colour set a tool may put first when the material draws none of the mesh's colours.
     public static IReadOnlyList<ColorSet> Colours(ImportedMesh mesh, int expected) => mesh.Colors.Length > expected && mesh.Colors[0].White ? mesh.Colors[1..] : mesh.Colors;
 
-    // Whether a colour read from a file is a stored one, as it is or as another tool keeps it.
+    // Whether a read colour is the stored one, as it was or as another tool keeps it.
     public static bool Alike(Vector4 stored, Vector4 read, bool alpha)
     {
         Vector4 held = Vector4.Clamp(stored, Vector4.Zero, Vector4.One);
@@ -23,7 +22,7 @@ public static class MeshChannels
         return Close(0, ColourStep) && Close(1, ColourStep) && Close(2, ColourStep) && (!alpha || Close(3, AlphaStep));
     }
 
-    // layout is the object whose sets the mesh is to have: the replaced one where there is one, and null for a model with no objects, which is given both colour sets the games use.
+    // layout is the object whose vertex sets to match. It is null for a model with no objects, which gets both colour sets the games use.
     public static IReadOnlyList<VertexChannel> Of(ImportedMesh mesh, ShapeData? layout, ShapeData? replaced)
     {
         IReadOnlyList<VertexChannel> had = layout is null ? [] : VertexChannel.Of(layout);
@@ -41,7 +40,6 @@ public static class MeshChannels
         ];
     }
 
-    // Adds names for the sets a file has beyond those the object had.
     private static void Name(List<string> names, int wanted, char kind, int first)
     {
         for (int k = first; names.Count < wanted && k < 10; k++)
@@ -68,7 +66,7 @@ public static class MeshChannels
         return values;
     }
 
-    // Of the stored colours the read one may be, the nearest it: one stored as read before a brighter one that another tool would have held down to it.
+    // Prefers a colour stored exactly as read over a brighter one a tool would have clamped to it.
     private static Vector4? Kept(IEnumerable<Vector4> stored, Vector4 read, bool alpha)
     {
         float Apart(Vector4 colour) => Vector4.DistanceSquared(colour, alpha ? read : new Vector4(read.X, read.Y, read.Z, colour.W));

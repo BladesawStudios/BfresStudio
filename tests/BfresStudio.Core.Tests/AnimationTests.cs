@@ -4,7 +4,7 @@ namespace BfresStudio.Core.Tests;
 
 public sealed class AnimationTests
 {
-    // A root at the origin and a child one unit along X from it, and a triangle that follows the child.
+    // A root, a child one unit along X, and a triangle following the child.
     private static ModelDocument Document()
     {
         BoneData root = new("root", -1, default, default, Vector3.One, default), arm = new("arm", 0, Vector3.UnitX, default, Vector3.One, Vector3.UnitX);
@@ -12,7 +12,6 @@ public sealed class AnimationTests
         return new ModelDocument("Player.bfres", "", "", [new ModelData("m", [shape], [], [root, arm])], []);
     }
 
-    // Turns the root a quarter about Z over ten frames.
     private static SkeletalClip Quarter(string name = "turn")
     {
         Curve angle = new(CurveShape.Linear, [CurveKey.Smooth(0, 0), CurveKey.Smooth(10, MathF.PI / 2f)]);

@@ -5,7 +5,6 @@ using BfresSharp.Model;
 
 namespace BfresStudio.Import.Tests;
 
-// What is exported and imported back as it was leaves a file as it was.
 public sealed class UnchangedImportTests
 {
     private static SkeletalClip Walk()
@@ -89,12 +88,12 @@ public sealed class UnchangedImportTests
         Assert.Equal<ushort>([0], shape.SkinBoneIndices);
         var buffer = model.VertexBuffers[shape.VertexBufferIndex];
         Assert.False(buffer.Attributes.ContainsKey("_w0"));
-        // The vertices are stored in the bone's space and stand where they were in the model's.
+        // Vertices are stored in bone space.
         Assert.Equal(rides.Positions, BfresImporter.Read(saved, "m.bfres").Models[0].Shapes[^1].Positions);
         Assert.Equal(0f, BitConverter.ToSingle(buffer.Streams[buffer.Attributes["_p0"].BufferIndex].Data.ToArray(), 4), 5);
     }
 
-    // Models of the game go out as glTF and come back over themselves; the file written is the file as it was. Needs BFRESSTUDIO_ROMFS.
+    // Needs BFRESSTUDIO_ROMFS.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -7,14 +7,14 @@ namespace BfresStudio;
 /// </remarks>
 public static class DetailLevels
 {
-    // The edit with every object it adds given its levels, going by the model as it is before the edit.
+    // Gives every added object its detail levels, judged by the model as it was before the edit.
     public static ModelEdit Given(ModelEdit edit, ModelData model)
     {
         IReadOnlyList<float> usual = Usual(model);
         return Given(edit, model, usual);
     }
 
-    // The levels most of the model's objects have; where as many have one number of levels as another, the greater.
+    // The most common level count, the larger one on a tie.
     public static IReadOnlyList<float> Usual(ModelData model)
     {
         var common = model.Shapes.Where(s => s.Indices.Length >= 3).Select(s => s.Levels ?? []).GroupBy(l => l.Count).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key).FirstOrDefault();

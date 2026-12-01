@@ -29,7 +29,7 @@ internal sealed class PictureNames
         Version++;
     }
 
-    // Takes the parameters from this document in place of the opened one until told otherwise; null goes back.
+    // Null goes back.
     public void Preview(ModelDocument? shown)
     {
         _previewed = shown;
@@ -42,7 +42,7 @@ internal sealed class PictureNames
         Version++;
     }
 
-    // The pose to draw a model in, with its changed parameters; null when there is neither.
+    // Null with neither a pose nor changed parameters.
     public NamedPose? Posed(ModelDocument? document, PreparedState? prepared, int model)
     {
         if (_posed.TryGetValue(model, out NamedPose? known)) return known;
@@ -50,10 +50,8 @@ internal sealed class PictureNames
         return _posed[model] = NamedPose.Over(pose, Changes(document, prepared, model));
     }
 
-    // The document pictures show: the one previewed, else the opened one.
     public ModelDocument? Shown(ModelDocument? opened) => _previewed ?? opened;
 
-    // The names of the materials of a model left out, as the document is now and its pose has them.
     public string[] Hidden(ModelDocument? document, PreparedState? prepared, int model)
     {
         if (document is null || (uint)model >= (uint)document.Models.Count) return [];

@@ -6,7 +6,7 @@ namespace BfresStudio.UI;
 /// <remarks>A file of one model has nothing to choose, so nothing is drawn for it. <see cref="Row"/> is the choice with its label, as a window over the interface shows it.</remarks>
 internal static class ModelCombo
 {
-    // True when another model was picked this frame.
+    // True when the pick changed.
     public static bool Row(ModelDocument document, ref int model, float column = Theme.DialogLabelWidth)
     {
         if (document.Models.Count < 2) return false;
@@ -14,7 +14,7 @@ internal static class ModelCombo
         return Draw(document, ref model, MathF.Min(Theme.ComboWidth, ImGui.GetContentRegionAvail().X - Props.RightInset));
     }
 
-    // The list alone, with no label. True when another model was picked this frame.
+    // True when the pick changed.
     public static bool Draw(ModelDocument document, ref int model, float? width = null)
     {
         if (document.Models.Count < 2) return false;

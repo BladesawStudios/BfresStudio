@@ -4,9 +4,8 @@ namespace BfresStudio.Rendering;
 
 /// <summary>Hands pictures from a thread that draws them to the window's thread that shows them, as textures the two contexts share.</summary>
 /// <remarks>
-/// Three textures go round: the one on screen, the newest finished one and the one being drawn, so neither thread waits for the other to be done with a picture. <see cref="Draw"/> is called on
-/// the drawing thread and returns once the card has finished the picture; the other members are called on the window's thread. <see cref="Latest"/> returns the same frame object until a newer
-/// picture is there, and a frame stays whole until the call after the one that replaces it.
+/// Three textures rotate (shown, finished, drawing), so neither thread waits. <see cref="Draw"/> runs on the drawing thread; the rest on the window's. <see cref="Latest"/> returns the same frame
+/// until a newer one, which stays whole for one more call.
 /// </remarks>
 public sealed class SharedPictures(ISharedContexts contexts)
 {
@@ -14,7 +13,7 @@ public sealed class SharedPictures(ISharedContexts contexts)
     {
         public uint Texture;
         public int Width, Height;
-        // Signalled when the window's context is done reading the picture last shown from here.
+        // Signalled once the window context has read the last picture shown.
         public nint Release;
         public ShadedFrame? Frame;
     }
@@ -27,7 +26,6 @@ public sealed class SharedPictures(ISharedContexts contexts)
     private ShadedFrame? _current;
     private int _generation;
 
-    // Pictures drawn for an earlier generation than this are dropped.
     public int Generation
     {
         get
@@ -44,7 +42,6 @@ public sealed class SharedPictures(ISharedContexts contexts)
         }
     }
 
-    // Forgets the pictures, those being drawn included.
     public void Reset()
     {
         lock (_gate)
@@ -89,7 +86,7 @@ public sealed class SharedPictures(ISharedContexts contexts)
             if (_ready is null) return _current;
             if (_shown is not null)
             {
-                // The flush lets the drawing context see the fence.
+                // The flush makes the fence visible to the drawing context.
                 _shown.Release = contexts.Window.FenceSync(SyncCondition.SyncGpuCommandsComplete, SyncBehaviorFlags.None);
                 contexts.Window.Flush();
             }
@@ -105,15 +102,12 @@ public sealed class SharedPictures(ISharedContexts contexts)
         if (slot.Texture == 0) slot.Texture = gl.GenTexture();
         gl.BindTexture(TextureTarget.Texture2D, slot.Texture);
         gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, (uint)width, (uint)height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, null);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
+        TextureSetup.Clamped(gl);
         gl.BindTexture(TextureTarget.Texture2D, 0);
         (slot.Width, slot.Height) = (width, height);
     }
 
-    // Waiting here keeps one picture in flight and lets the window's thread use a published one with no wait of its own.
+    // Keeps one picture in flight, so the window thread never waits.
     private static void Finish(GL gl)
     {
         nint done = gl.FenceSync(SyncCondition.SyncGpuCommandsComplete, SyncBehaviorFlags.None);

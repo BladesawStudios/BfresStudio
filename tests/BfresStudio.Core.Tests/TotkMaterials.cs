@@ -5,7 +5,6 @@ namespace BfresStudio.Core.Tests;
 
 internal static class TotkMaterials
 {
-    // The samplers and textures are given as "name=value" pairs.
     public static MaterialData Material(string textures, string assigns = "", string options = "")
     {
         static List<KeyValuePair<string, string>> Pairs(string text) =>

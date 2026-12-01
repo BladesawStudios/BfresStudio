@@ -48,7 +48,7 @@ public sealed class AnimationImportDialog(StudioState state)
         _window.End();
     }
 
-    // Another model has the file read again for it; the window comes back with what that one takes.
+    // Rereads the file for another model; the window returns with what that one takes.
     private void ReadFor(AnimationExchange exchange, PendingImport pending)
     {
         int model = pending.Model;

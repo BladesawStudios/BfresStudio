@@ -16,7 +16,7 @@ internal sealed class NearestPoint
         Sort(0, points.Length, 0);
     }
 
-    // -1 where there are no points.
+    // -1 with no points.
     public int Nearest(Vector3 at)
     {
         int best = -1;

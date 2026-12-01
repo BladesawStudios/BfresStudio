@@ -16,42 +16,45 @@ public static class Theme
     public static readonly Vector4 Accent = Hex(0x4772b3), AccentHover = Hex(0x5580c4), AccentActive = Hex(0x3a62a0);
     public static readonly Vector4 Text = Hex(0xd4d4d4), TextDim = Hex(0x8c8c8c), TextBright = Hex(0xf2f2f2), Outline = Hex(0x0f0f0f), Separator = Hex(0x1a1a1a);
     public static readonly Vector4 Good = Hex(0x8fcf9a), Bad = Hex(0xe58b8b), Warn = Hex(0xffcc66), KeyMark = Hex(0xd8a64a);
+    public static readonly Vector4 RowHover = Hex(0x333333), RowStripe = Hex(0x272727), SectionHover = Hex(0x383838), TileHover = Hex(0x6a6a6a), GuideLine = Hex(0x303030), PictureBack = Hex(0x1b1b1b);
+    // The outliner's rows by kind.
+    public static readonly Vector4 ModelTint = Hex(0x9bb7e0), GroupTint = Hex(0xb8b8b8), MeshTint = Hex(0xe0a96a), BoneTint = Hex(0x8fcf9a);
+    public static readonly Vector4 CloseHover = Hex(0xe81123), ClosePressed = Hex(0xb00f1c);
+    // Over the viewport.
+    public static readonly Vector4 AxisX = Hex(0xd9485f), AxisY = Hex(0x8fc247), AxisZ = Hex(0x4a8bdc), GizmoHover = new(1, 1, 1, 0.06f), GizmoLabel = new(0.08f, 0.08f, 0.08f, 1f), TextBacking = new(0, 0, 0, 0.55f);
+    // Packed ABGR, as the draw list takes them.
+    public const uint CardShadow = 0x66000000, FadedPicture = 0x55FFFFFF;
 
     public const float AreaRounding = 7f, WidgetRounding = 4f, ListRounding = 1f, GapSize = 3f;
     public const float HeaderHeight = 30f, StatusHeight = 24f, TopBarHeight = 30f, RowHeight = 22f, LabelWidth = 118f;
 
-    // The windows over the interface: the frame every one has, the room kept around it, and the smallest it is made.
+    // Shared by every dialog window.
     public static readonly Vector4 DialogBorder = Hex(0x3f3f3f);
     public static readonly Vector2 DialogPadding = new(16, 14), DialogTitlePadding = new(12, 7), DialogMinimum = new(360, 160);
     public const float DialogMargin = 32f, DialogShortest = 60f, DialogLabelWidth = 112f;
 
-    // The size each window opens at (a height of 0 fits the content) and the smallest it is made, the room under a list for what follows it, and their buttons.
+    // Dialog sizes (height 0 fits content) and minimums, room under lists, and buttons.
     public static readonly Vector2 QuestionDialog = new(460, 0), OfferDialog = new(520, 0), UpdateDialog = new(640, 0), UpdateMinimum = new(480, 200);
     public static readonly Vector2 ExportDialog = new(620, 640), ExportSummary = new(620, 0), ExportMinimum = new(480, 320), ImportDialog = new(880, 520), ImportMinimum = new(640, 320);
     public static readonly Vector2 DialogButton = new(110, 0), DialogWideButton = new(210, 0), DialogGap = new(0, 6);
     public const float DialogFooter = 76f, DialogButtonRow = 32f, NotesHeight = 320f, TooltipWidth = 360f;
 
-    // The preferences: their window, the list of categories and the column the controls of a way of navigating are listed in.
     public static readonly Vector2 PreferencesDialog = new(760, 440), PreferencesMinimum = new(560, 280), PagePadding = new(8, 8);
     public const float SidebarWidth = 150f, SidebarRowHeight = 26f, BindingColumn = 188f, SmallButton = 22f;
 
-    // The material browser's window.
     public static readonly Vector2 PickerDialog = new(1240, 720), PickerMinimum = new(900, 480), PickerPadding = new(14, 12);
 
-    // The window an imported model is looked over in: its size, the column of settings at its right, the strip of buttons under it, the least height of its two pictures and the widths of its fields.
     public static readonly Vector2 ModelImportDialog = new(1280, 820), ModelImportMinimum = new(960, 560);
     public const float ImportSidebar = 320f, ImportLabelWidth = 80f, ImportFooter = 48f;
     public const float PreviewHeight = 160f, PreviewSpacing = 8f, ComboWidth = 260f, ShortFieldWidth = 170f, NumberWidth = 110f;
 
-    // The columns of the list of meshes: their widths, the room between them and the colour mark of each row.
-    public const float MeshTrianglesWidth = 70f, MeshMaterialWidth = 240f, MeshMaterialLeast = 120f, MeshStatusWidth = 220f, MeshStatusLeast = 140f, MeshColumnGap = 12f, Swatch = 14f;
+    public const float MeshTrianglesWidth = 70f, MeshMaterialWidth = 240f, MeshMaterialLeast = 120f, MeshStatusWidth = 220f, MeshStatusLeast = 140f, MeshColumnGap = 12f, Swatch = 14f, ChannelPickerWidth = 70f;
 
-    // The notice in the viewport's corner.
     public const float ToastWidth = 460f, ToastMargin = 12f;
 
     public static Vector4 Hex(int rgb, float alpha = 1f) => new(((rgb >> 16) & 0xff) / 255f, ((rgb >> 8) & 0xff) / 255f, (rgb & 0xff) / 255f, alpha);
 
-    // A colour for the thing at a place in a list, far from those of its neighbours.
+    // Distinct from its neighbours' colours.
     public static Vector3 Distinct(int place)
     {
         float hue = place * 0.618034f % 1f;
@@ -115,7 +118,7 @@ public static class Theme
         c[(int)ImGuiCol.Separator] = Separator;
         c[(int)ImGuiCol.SeparatorHovered] = Accent;
         c[(int)ImGuiCol.SeparatorActive] = Accent;
-        // Only the windows over the interface can be resized, so only they show a grip.
+        // Only dialog windows resize, so only they show a grip.
         c[(int)ImGuiCol.ResizeGrip] = Hex(0x3f3f3f);
         c[(int)ImGuiCol.ResizeGripHovered] = Accent;
         c[(int)ImGuiCol.ResizeGripActive] = AccentHover;

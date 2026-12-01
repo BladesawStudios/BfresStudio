@@ -15,7 +15,6 @@ internal sealed class ThumbnailModel : IDisposable
     private volatile Offered? _offered;
     private RenderThread? _thread;
 
-    // A copy that cannot be loaded is passed to failed. The loads are posted to the render thread, unless another way to run them is given.
     public ThumbnailModel(Func<RenderThread> start, Action<Exception> failed, Action<Action>? post = null)
     {
         _start = start;
@@ -25,15 +24,13 @@ internal sealed class ThumbnailModel : IDisposable
 
     public RenderThread Renderer => _thread ??= _start();
 
-    // What the copy was prepared from, or null while there is none.
     public PreparedState? Loaded => _loads.Loaded;
 
-    // True while a copy is being read from the cache, which nothing may rewrite meanwhile.
+    // Nothing may rewrite the cache while a copy loads.
     public bool Loading => _loads.Running;
 
     public void Offer(PreparedState state, Action<CancellationToken> load) => _offered = new Offered(state, load);
 
-    // Loads the offered copy if it is of the model given, the one the viewport shows.
     public void Follow(PreparedState? shown)
     {
         if (_offered is not { } offered || !ReferenceEquals(offered.State, shown)) return;
@@ -47,13 +44,11 @@ internal sealed class ThumbnailModel : IDisposable
 
     public bool Has(string model, string material) => Loaded?.Has(model, material) == true;
 
-    // What a thumbnail of this material of one of the document's models is drawn from now.
     public MaterialStamp Stamp(ModelDocument document, int model, int material) => MaterialStamp.Of(Loaded, document.Models[model], material);
 
-    // The pose that writes the parameters of a model the document has changed since the copy was prepared, or null when it has changed none.
+    // Null when nothing changed.
     public NamedPose? Changes(ModelDocument document, int model) => NamedPose.Over(null, Loaded?.Changes(document.Models[model]) ?? []);
 
-    // Gives up the copy and what is waiting to be drawn, for another file.
     public void Forget()
     {
         _thread?.Clear();
@@ -61,7 +56,6 @@ internal sealed class ThumbnailModel : IDisposable
         _loads.Forget();
     }
 
-    // Forgets the copy and has it closed on its thread, once any load has ended.
     public void Release(Action close, TimeSpan limit)
     {
         Forget();

@@ -30,7 +30,6 @@ internal sealed class AnimatedValues(StudioState state)
         Props.Clipped(pattern.Sampler, (uint)index < (uint)clip.Textures.Count ? clip.Textures[index] : $"texture {index}");
     }
 
-    // A parameter the material does not list is said to be so, since the view then has nothing to change.
     private static void Param(MaterialData material, ParamTrack param, float frame)
     {
         bool listed = material.Params?.Any(p => p.Key == param.Param) == true;

@@ -14,7 +14,7 @@ internal sealed class GltfBoneMotion
     private readonly ModelData _model;
     private readonly SkeletalClip? _like;
     private readonly float _start;
-    // The bones, each after the one it hangs from.
+    // Parents first.
     private readonly int[] _order;
     private readonly bool _straight;
 
@@ -31,16 +31,15 @@ internal sealed class GltfBoneMotion
         (Frames, _straight) = (frames, straight);
     }
 
-    // For each bone, the file's node for it, or -1.
+    // -1 where the file has none.
     public int[] Nodes { get; }
 
-    // The times of the keys that move the bones, in seconds from the animation's start.
+    // In seconds.
     public float[] Keys { get; }
 
-    // Each bone's pose at every frame of the game, once they are given.
     public BonePose[]?[] Frames { get; }
 
-    // Null where the animation moves none of the model's bones, nor anything they hang from.
+    // Null when it moves none of the bones.
     public static GltfBoneMotion? Read(GltfScene scene, GltfAnimation animation, ModelData model, SkeletalClip? like, float start)
     {
         Dictionary<(int, string), GltfSampler> moved = [];
@@ -54,12 +53,12 @@ internal sealed class GltfBoneMotion
         return new GltfBoneMotion(scene, moved, model, like, start, nodes, keys);
     }
 
-    // The same motion with rotations that go straight from the numbers of one key to those of the next, as Blender turns between keys.
+    // Linear rotation interpolation, as Blender does between keys.
     public GltfBoneMotion Straight => new(this, Frames, true);
 
     public GltfBoneMotion With(BonePose[]?[] frames) => new(this, frames, _straight);
 
-    // Each bone's pose at each of the times, in seconds from the start; null for a bone the file does not have.
+    // Null for bones the file lacks.
     public BonePose[]?[] At(IReadOnlyList<float> seconds)
     {
         BonePose[]?[] poses = [.. Nodes.Select(n => n < 0 ? null : new BonePose[seconds.Count])];
@@ -69,13 +68,12 @@ internal sealed class GltfBoneMotion
 
     private static int[] Match(GltfScene scene, ModelData model, HashSet<int> moved)
     {
-        // Of nodes sharing a name, a joint comes before one that is not, and one the animation moves before one it leaves.
+        // Among same-named nodes, joints and animated nodes win.
         ILookup<string, int> named = Enumerable.Range(0, scene.Nodes.Count).Where(i => scene.Nodes[i].Joint || scene.Nodes[i].Mesh < 0)
             .OrderByDescending(i => scene.Nodes[i].Joint).ThenByDescending(moved.Contains).ToLookup(i => scene.Nodes[i].Name, StringComparer.Ordinal);
         return [.. model.Skeleton.Select(b => named[b.Name].Select(i => (int?)i).FirstOrDefault() ?? -1)];
     }
 
-    // A node and those above it.
     private static IEnumerable<int> Chain(GltfScene scene, int node)
     {
         for (int steps = 0; node >= 0 && steps <= scene.Nodes.Count; node = scene.Nodes[node].Parent, steps++) yield return node;
@@ -108,7 +106,6 @@ internal sealed class GltfBoneMotion
         }
     }
 
-    // A node's transform within the node that stands for the model's parent bone (or within the model, for a bone without one).
     private (Vector3, Quaternion, Vector3) Within(int node, int parent, bool hasParent, float time)
     {
         int above = _scene.Nodes[node].Parent;
@@ -119,7 +116,6 @@ internal sealed class GltfBoneMotion
         return Matrix4x4.Decompose(within, out Vector3 scale, out Quaternion rotation, out Vector3 position) ? (scale, rotation, position) : Local(node, time);
     }
 
-    // True for a node that changes nothing below it.
     private bool Still(int node)
     {
         GltfNode n = _scene.Nodes[node];

@@ -1,5 +1,7 @@
 using BfresSharp;
 using BfresSharp.Model;
+using BfresSharp.Model.Geometry;
+using Material = BfresSharp.Model.Material.Material;
 
 namespace BfresStudio.Import;
 
@@ -19,13 +21,24 @@ internal sealed class EditedFile(ResFile file, IReadOnlyDictionary<ulong, string
 
     public ResModel ModelAt(int index) => (uint)index < (uint)file.Models.Count ? file.Models.Values[index] : throw new InvalidOperationException("That model is not in the file.");
 
+    public Material MaterialAt(int model, int material)
+    {
+        ResModel found = ModelAt(model);
+        return (uint)material < (uint)found.Materials.Count ? found.Materials.Values[material] : throw new InvalidOperationException("That material is not in the file.");
+    }
+
+    public Shape ShapeAt(int model, int shape)
+    {
+        ResModel found = ModelAt(model);
+        return (uint)shape < (uint)found.Shapes.Count ? found.Shapes.Values[shape] : throw new InvalidOperationException("That object is not in the file.");
+    }
+
     public List<int> ShapeOrder(int model) => Order(_shapes, model, ModelAt(model).Shapes.Count);
 
     public List<int> MaterialOrder(int model) => Order(_materials, model, ModelAt(model).Materials.Count);
 
     public List<int>? KeptMaterialOrder(int model) => _materials.GetValueOrDefault(model);
 
-    // The positions in the opened file of the objects deleted from a model, to be added to or taken from.
     public HashSet<int> Removed(int model) => _removed.TryGetValue(model, out HashSet<int>? set) ? set : _removed[model] = [];
 
     public IReadOnlySet<int> RemovedShapes(int model) => _removed.TryGetValue(model, out HashSet<int>? set) ? set : new HashSet<int>();

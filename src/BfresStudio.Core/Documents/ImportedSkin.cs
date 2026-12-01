@@ -7,7 +7,7 @@ namespace BfresStudio;
 /// </remarks>
 public sealed record ImportedSkin(int Influences, int[] Bones, float[] Weights, int RigidBone)
 {
-    // vertices gives each vertex's bones and their weights, and is null for a mesh the file does not skin. hangs is the bone the mesh hangs from, or -1.
+    // vertices is null for an unskinned mesh; hangs is -1 for none.
     public static ImportedSkin Of(IReadOnlyList<IReadOnlyList<(int Bone, float Weight)>>? vertices, int maxInfluences, int hangs)
     {
         if (vertices is null) return new ImportedSkin(0, [], [], hangs);

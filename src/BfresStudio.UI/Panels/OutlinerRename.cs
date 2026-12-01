@@ -10,14 +10,14 @@ internal sealed class OutlinerRename
     private string _text = "";
     private bool _focus;
 
-    // F2 on the row that is the selection, or a double click on a row that did something else with neither click, starts renaming it.
+    // Starts on F2, or a double click the row used for nothing else.
     public void Offer(string id, string current, bool selected, bool taken)
     {
         if (selected && ImGui.IsKeyPressed(ImGuiKey.F2, false) && !ImGui.GetIO().WantTextInput) Start(id, current);
         if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && !taken) Start(id, current);
     }
 
-    // Draws the text field in place of the row being renamed. Returns true while it is the one being renamed; newName is set on the frame the name is committed.
+    // True while renaming; newName is set on commit.
     public bool Draw(string id, string current, int depth, out string? newName)
     {
         newName = null;

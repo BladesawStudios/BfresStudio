@@ -5,12 +5,9 @@ namespace BfresStudio.Rendering;
 
 /// <summary>Draws the opened model's shapes in the chosen <see cref="RenderMode"/>, with the selected shape in the wireframe colour (the other modes mark it with the outline pass).</summary>
 /// <remarks>
-/// <see cref="Load(ModelDocument?)"/> puts a document on the card as <see cref="ModelPieces"/> (taking a <see cref="TextureSet"/> that is already there) and drops what was uploaded before.
-/// Clay and textured shading use a headlight with a sky-and-ground ambient term, so the form reads from any side without a light rig; faces are drawn from both
-/// sides since the importer does not know a file's winding. Textured draws each material's picked albedo texture and falls back to clay colour for a material without one. Wireframe draws the
-/// edges of every triangle in one colour, with nothing hidden behind a face.
-/// In the textured mode a material of a game that has a shader of its own is drawn by <see cref="GameShading"/> instead, and one that shader finds see-through is drawn after all the others, over them.
-/// Where that shader has a sun, <see cref="SunPasses"/> first draws its view of what is solid and shown, and the model is drawn twice as fine through <see cref="FinePass"/>.
+/// <see cref="Load(ModelDocument?)"/> uploads a document as <see cref="ModelPieces"/>. Clay and textured use a headlight with sky and ground ambient, drawing both sides since file winding is unknown;
+/// wireframe draws all edges with nothing hidden. In textured mode, games with a shader of their own go through <see cref="GameShading"/>, see-through materials last, and a sun adds
+/// <see cref="SunPasses"/> and a twice-fine <see cref="FinePass"/>.
 /// </remarks>
 public sealed class ModelPass : IDisposable
 {
@@ -61,17 +58,16 @@ public sealed class ModelPass : IDisposable
 
     public void Load(ModelDocument? document) => Load(document, null);
 
-    // A set handed in is this document's and becomes the pass's; whatever of it is not on the card yet goes up now.
+    // The pass takes ownership of a given texture set.
     internal void Load(ModelDocument? document, TextureSet? textures)
     {
         Release();
         if (document is not null) _model = new ModelPieces(_gl, document, textures);
     }
 
-    /// <summary>Draws the loaded document in this pose from now on, or as the file has it for null.</summary>
     public void Pose(PosedFrame? frame) => _model?.Pose(frame, _shading.Forget);
 
-    // materialTint gives a colour to draw the shapes of a material in (lit like clay), or null for the mode's own look. A game given here is followed instead of the one the document was detected as.
+    // materialTint colours a material's shapes, lit like clay. A given game overrides the detected one.
     public void Draw(in Matrix4x4 viewProjection, Vector3 eye, RenderMode mode, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden, Vector3 selectionColor, Func<int, Vector3?>? materialTint = null, IReadOnlySet<ShapeSelection>? hiddenShapes = null, TextureGame? game = null)
     {
         if (_model is not { Mesh: { } mesh, Palette: { } palette, Textures: var textures }) return;
@@ -91,7 +87,6 @@ public sealed class ModelPass : IDisposable
         TextureGame? followed = game ?? _model.Game;
         ModelPiece[] shown = [.. _model.All.Where(p => IsShown(p, hidden, hiddenShapes))];
         SunView? sun = mode == RenderMode.Textured ? LightFrom(shown, followed, materialTint, viewProjection, eye) : null;
-        // The sun's passes draw with vertices and a program of their own.
         mesh.Bind();
         _program.Use();
         _gl.ActiveTexture(TextureUnit.Texture0);
@@ -134,7 +129,6 @@ public sealed class ModelPass : IDisposable
         _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
     }
 
-    /// <summary>Draws just the selected shape as solid white, for the outline's mask; no lighting, no depth.</summary>
     public void DrawMask(in Matrix4x4 viewProjection, IReadOnlySet<ShapeSelection> selected, IReadOnlySet<MaterialSelection> hidden, IReadOnlySet<ShapeSelection>? hiddenShapes = null)
     {
         if (_model is not { Mesh: { } mesh, Palette: { } palette }) return;
@@ -152,7 +146,6 @@ public sealed class ModelPass : IDisposable
         _gl.Enable(EnableCap.DepthTest);
     }
 
-    /// <summary>The GL texture of the decoded image with this name, with its channel sources applied, or 0 when the file's texture could not be decoded.</summary>
     public uint TextureHandle(string name) => _model?.Textures.Handle(name) ?? 0;
 
     public void Dispose()
@@ -164,7 +157,7 @@ public sealed class ModelPass : IDisposable
         _program.Dispose();
     }
 
-    // See-through pieces hide nothing that is drawn after them, and cover the picture only as far as they cover what is behind them.
+    // See-through pieces hide nothing drawn after them.
     private void DrawOver(IReadOnlyList<(ModelPiece Piece, MaterialBlend Blend)> pieces, TextureGame? game, TextureSet textures, in Matrix4x4 viewProjection, Vector3 eye, SunView? sun)
     {
         if (pieces.Count == 0) return;
@@ -185,7 +178,6 @@ public sealed class ModelPass : IDisposable
     private static bool IsShown(in ModelPiece piece, IReadOnlySet<MaterialSelection> hidden, IReadOnlySet<ShapeSelection>? hiddenShapes) =>
         !hidden.Contains(new MaterialSelection(piece.Model, piece.Material)) && hiddenShapes?.Contains(new ShapeSelection(piece.Model, piece.Shape)) != true;
 
-    // Where one of the pieces about to be drawn is shaded by a sun: turns drawing to the fine picture, and returns the sun's view of the solid pieces in it.
     private SunView? LightFrom(IReadOnlyList<ModelPiece> pieces, TextureGame? game, Func<int, Vector3?>? materialTint, in Matrix4x4 viewProjection, Vector3 eye)
     {
         Vector3? sun = null;

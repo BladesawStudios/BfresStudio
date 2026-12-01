@@ -32,7 +32,6 @@ public sealed record AnimationEntry(string Path, long Length, long Written, IRea
         return new AnimationEntry(path, length, written, rigs, listed);
     }
 
-    // The listing of clips that are already read, for a file that is not indexed.
     public static AnimationEntry Of(string path, IEnumerable<AnimationClip> clips) =>
         Of(path, 0, 0, clips.Select(c => (c.Name, c.FrameCount, c.Loop, c.Kind, c.Targets)));
 }

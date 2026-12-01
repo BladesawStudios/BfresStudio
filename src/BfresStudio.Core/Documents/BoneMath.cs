@@ -23,16 +23,18 @@ public readonly record struct BoneLocal(int Parent, Vector3 Scale, Matrix4x4 Rot
 /// <remarks>Matrices are row-vector ones, as <see cref="Matrix4x4"/> makes them, so a bone's place is its local matrix times its parent's.</remarks>
 public static class BoneMath
 {
-    /// <summary>The angles about X, Y and Z (radians) whose rotations applied in that order make this matrix, as the file's Euler bones compose them (row-vector convention).</summary>
+    public static Vector3 Row(Matrix4x4 m, int axis) => axis switch { 0 => new(m.M11, m.M12, m.M13), 1 => new(m.M21, m.M22, m.M23), _ => new(m.M31, m.M32, m.M33) };
+
+    // Euler XYZ in radians, composed as the file's bones compose them (row vectors).
     public static Vector3 EulerXyz(Matrix4x4 m)
     {
-        // Taken with the cosine as well as the sine, the middle angle stays exact where it nears a right angle.
+        // Using the cosine as well keeps the middle angle exact near a right angle.
         float b = MathF.Atan2(-m.M13, MathF.Sqrt(m.M11 * m.M11 + m.M12 * m.M12));
         if (MathF.Abs(m.M13) < 0.99999f) return new Vector3(MathF.Atan2(m.M23, m.M33), b, MathF.Atan2(m.M12, m.M11));
         return new Vector3(MathF.Atan2(-m.M32, m.M22), b, 0f);
     }
 
-    // Every bone's matrix in model space, in the order the bones are given, whatever order their parents come in.
+    // Bones may be listed before their parents.
     public static Matrix4x4[] World(IReadOnlyList<BoneLocal> bones, BoneScaling scaling)
     {
         Matrix4x4[] world = new Matrix4x4[bones.Count];
@@ -62,7 +64,7 @@ public static class BoneMath
         return world[index] = local;
     }
 
-    // Divides the three basis rows of a world matrix by a scale, leaving its translation alone.
+    // Removes the scale from the three basis rows, keeping the translation.
     private static Matrix4x4 Descale(Matrix4x4 m, Vector3 scale)
     {
         if (scale == Vector3.One) return m;

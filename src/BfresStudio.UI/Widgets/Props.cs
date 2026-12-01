@@ -9,7 +9,7 @@ public static class Props
 {
     internal const float RightInset = 8f;
 
-    // The sliders being dragged, as of the last frame: the bar is drawn before the widget runs, so it reads the state the widget left.
+    // As of last frame, since the bar is drawn before the widget runs.
     private static readonly HashSet<uint> _dragging = [];
 
     public static bool Check(string label, ref bool value)
@@ -29,7 +29,7 @@ public static class Props
         Vector2 origin = ImGui.GetCursorScreenPos(), corner = origin + new Vector2(width, height);
         uint id = ImGui.GetID("##value");
         bool active = _dragging.Contains(id), hot = active || ImGui.IsMouseHoveringRect(origin, corner);
-        // The bar fills to the value and brightens when the pointer is over it and again while it is being dragged, so a grab is visible; ImGui's own grab and frame are left invisible.
+        // Our own bar; ImGui's grab and frame are invisible.
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         draw.AddRectFilled(origin, corner, ImGui.GetColorU32(hot ? Theme.FieldHover : Theme.Field), Theme.WidgetRounding);
         float fraction = max > min ? Math.Clamp((value - min) / (max - min), 0f, 1f) : 0f;
@@ -68,17 +68,16 @@ public static class Props
         if (shown != text && ImGui.IsItemHovered()) ImGui.SetTooltip(text);
     }
 
-    // What has been typed into the fields in use, by their ids.
+    // Text typed into active fields, by ID.
     private static readonly Dictionary<string, string> _typing = [];
 
-    /// <summary>A name that can be typed over: returns the new name when Enter is pressed or the field is left after a change, else null. The field follows <paramref name="current"/> while it is not being edited, so undo shows.</summary>
+    // Returns the new name on commit, else null.
     public static string? Editable(string label, string id, string current)
     {
         Row(label);
         return Field(id, current);
     }
 
-    // The field of Editable without a label, at the cursor.
     internal static string? Field(string id, string current)
     {
         string buffer = _typing.GetValueOrDefault(id, current);
@@ -91,7 +90,7 @@ public static class Props
         return (enter || left) && typed.Length > 0 && typed != current ? typed : null;
     }
 
-    // A value that may be wider than the row: it is cut from the left with dots (the end of a path or name is the part that matters) and shows in full as a tooltip.
+    // Cut from the left, as the end matters; the tooltip has it all.
     public static void Clipped(string label, string text)
     {
         Row(label);
@@ -100,7 +99,7 @@ public static class Props
         if (shown != text && ImGui.IsItemHovered()) ImGui.SetTooltip(text);
     }
 
-    /// <summary>The text cut from the left with dots until it fits the width; unchanged when it already does.</summary>
+    // Cuts from the left with dots to fit.
     public static string Fit(string text, float room)
     {
         int cut = 0;
@@ -117,15 +116,6 @@ public static class Props
         return changed;
     }
 
-    /// <summary>The natural width of a strip of joined buttons with these labels.</summary>
-    public static float StripWidth(ReadOnlySpan<string> options)
-    {
-        float total = 0f;
-        foreach (string option in options) total += ImGui.CalcTextSize(option).X + 26f;
-        return total;
-    }
-
-    /// <summary>A labelled row holding the render mode icons.</summary>
     public static bool RenderModeRow(string label, ref RenderMode mode)
     {
         Row(label);
@@ -135,7 +125,7 @@ public static class Props
         return changed;
     }
 
-    /// <summary>The four render modes as a row of joined sphere icons, one lit; the caller owns the ID scope. Each icon says its name in a tooltip.</summary>
+    // The caller owns the ID scope.
     public static bool ShadingStrip(ref RenderMode mode, float segment = 32f)
     {
         Vector2 origin = ImGui.GetCursorScreenPos();
@@ -166,12 +156,11 @@ public static class Props
         return changed;
     }
 
-    /// <summary>A row of joined buttons, one selected, drawn at the cursor and filling <paramref name="width"/>; the caller owns the ID scope.</summary>
+    // The caller owns the ID scope.
     public static bool Strip(float width, ref int selected, ReadOnlySpan<string> options, string[]? tips = null)
     {
         Vector2 origin = ImGui.GetCursorScreenPos();
         float height = ImGui.GetFrameHeight();
-        // Each segment is as wide as its label plus padding, scaled so the row fills the field.
         float texts = options.ToArray().Sum(o => ImGui.CalcTextSize(o).X), pad = Math.Clamp((width - texts) / Math.Max(options.Length, 1), 3f, 26f);
         float[] weights = [.. options.ToArray().Select(o => ImGui.CalcTextSize(o).X + pad)];
         float scale = width / weights.Sum(), at = 0f;
@@ -199,7 +188,7 @@ public static class Props
             draw.AddText(min + (new Vector2(each, height) - text) / 2f, ImGui.GetColorU32(on ? Theme.TextBright : Theme.Text), shown);
         }
 
-        // The cursor ends just after the strip on its line, so a caller may continue the line with SameLine or start the next one.
+        // Lets a caller continue the line with SameLine.
         ImGui.SetCursorScreenPos(new Vector2(origin.X + width, origin.Y));
         ImGui.Dummy(new Vector2(0, height));
         return changed;
@@ -207,7 +196,7 @@ public static class Props
 
     private static void Fill() => ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - RightInset);
 
-    // A row's dim label, leaving the cursor where its control goes, a label column's width in.
+    // Leaves the cursor at the control.
     internal static void Row(string label, float column = Theme.LabelWidth)
     {
         ImGui.AlignTextToFramePadding();
@@ -219,7 +208,7 @@ public static class Props
         ImGui.SameLine(column);
     }
 
-    /// <summary>The text cut from the right with dots until it fits the width; unchanged when it already does. Used wherever text shares a line with a control, so it can never run under it.</summary>
+    // Cuts from the right with dots to fit.
     public static string Elide(string text, float room)
     {
         if (ImGui.CalcTextSize(text).X <= room) return text;

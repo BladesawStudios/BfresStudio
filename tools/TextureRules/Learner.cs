@@ -17,9 +17,8 @@ internal sealed record Sample(string Name, int Width, int Height, StoredFormat T
 
 /// <summary>Learns, per texture role, a small decision tree over the prefix of the name and the size that reproduces the formats the game chose, and writes it as C#.</summary>
 /// <remarks>
-/// Besides the name and the size, a split may ask what the picture is like (its alpha, greyness, detail, contrast and colour, measured as the studio measures a picture it is given), because the Switch 2 game's tool picks its
-/// formats from the picture too. A split is kept only when it makes at least <see cref="MinGain"/> more of the textures come out right and leaves at least <see cref="MinLeaf"/> in each branch, so the rules stay few and do not memorise names.
-/// What the tree cannot explain is not in the name or the size; it is the game's tool choosing a bit rate from the picture.
+/// Splits may also use the picture's traits, since the Switch 2 tool picks formats from them. A split must gain <see cref="MinGain"/> and leave <see cref="MinLeaf"/> per branch, so the rules don't
+/// memorise names.
 /// </remarks>
 internal static class Learner
 {
@@ -31,7 +30,7 @@ internal static class Learner
 
     internal sealed record Split(string Test, string Value, Node Yes, Node No) : Node;
 
-    // Whether a split may ask about the picture; the rules used for a picture that was not measured are learnt without.
+    // False when learning rules for unmeasured pictures.
     private static bool _picture = true;
 
     public static Dictionary<string, Node> Learn(IReadOnlyList<Sample> samples) =>
@@ -108,7 +107,7 @@ internal static class Learner
         }
     }
 
-    /// <summary>The fraction of <paramref name="test"/> the rules learnt from <paramref name="train"/> get right, falling back to the game-wide majority for a role with no tree.</summary>
+    // Roles without a tree fall back to the game-wide majority.
     public static double Accuracy(IReadOnlyList<Sample> train, IReadOnlyList<Sample> test)
     {
         Dictionary<string, Node> trees = Learn(train);
@@ -116,7 +115,7 @@ internal static class Learner
         return test.Count(s => (trees.TryGetValue(s.Role, out Node? t) ? Predict(t, s) : fallback) == s.Target) / (double)test.Count;
     }
 
-    /// <summary>The fraction right with the role alone, to show what the splits add.</summary>
+    // Shows what the splits add.
     public static double RoleOnlyAccuracy(IReadOnlyList<Sample> train, IReadOnlyList<Sample> test)
     {
         Dictionary<string, StoredFormat> byRole = train.GroupBy(s => s.Role).ToDictionary(g => g.Key, g => Majority([.. g]));
@@ -124,7 +123,7 @@ internal static class Learner
         return test.Count(s => byRole.GetValueOrDefault(s.Role, fallback) == s.Target) / (double)test.Count;
     }
 
-    /// <summary>The channel selectors the game gave textures of each role in each format ("RGBA", "RRR1", "RG11"), where a role and format has at least eight to go on; the format's own majority otherwise.</summary>
+    // Needs eight samples of a role and format, else the format's majority.
     public static string EmitSwizzles(string game, IReadOnlyList<Sample> samples)
     {
         StringBuilder code = new();
@@ -153,7 +152,7 @@ internal static class Learner
         return code.ToString();
     }
 
-    /// <summary>The fraction of <paramref name="test"/> whose selectors the rules learnt from <paramref name="train"/> give right, once the format is known.</summary>
+    // Given the format.
     public static double SwizzleAccuracy(IReadOnlyList<Sample> train, IReadOnlyList<Sample> test)
     {
         Dictionary<(string, string), string> byRole = train.GroupBy(s => (s.Role, s.Target.Family)).Where(g => g.Count() >= 8).ToDictionary(g => g.Key, g => g.GroupBy(s => s.Swizzle).OrderByDescending(x => x.Count()).First().Key);

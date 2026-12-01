@@ -10,10 +10,10 @@ public sealed class SamplerFilter
 
     public string Key => string.Join(';', _wanted.Select(w => $"{w.Key.Name}={w.Value}").Order(StringComparer.Ordinal));
 
-    // The layers wanted of the type: 0 for none of it, null when there is no preference.
+    // 0 for none of the type; null for no preference.
     public int? Wanted(SamplerType type) => _wanted.TryGetValue(type, out int layers) ? layers : null;
 
-    // Asking again for what is already asked lets the type go.
+    // Asking twice removes the filter.
     public void Toggle(SamplerType type, int layers)
     {
         if (Wanted(type) == layers) _wanted.Remove(type);

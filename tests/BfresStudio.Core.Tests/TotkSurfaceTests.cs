@@ -22,7 +22,7 @@ public sealed class TotkSurfaceTests
         Assert.Equal(new SurfaceMap("A_Alb", Uv: 1) { Transform = TextureMatrix.Of(0, new Vector2(2, 2), 0, Vector2.Zero) }, albedo);
     }
 
-    // The yellow normal maps: the second slot is filled by the material's normal sampler, and its blue is the shine mask.
+    // Yellow normal maps keep the shine mask in blue.
     [Fact]
     public void ANormalMapInTheSecondSlotCanHoldTheShineInItsBlue()
     {
@@ -40,7 +40,6 @@ public sealed class TotkSurfaceTests
         Assert.Equal(new SurfaceMap("A_Mtl", 0), surface.Metal);
     }
 
-    // With no options the normal map is the third slot, and nothing is shiny or metal.
     [Fact]
     public void UnsetOptionsTakeTheShadersDefaults()
     {
@@ -48,7 +47,6 @@ public sealed class TotkSurfaceTests
         Assert.Equal(("A_Alb", "A_Nrm"), (surface.Albedo!.Texture, surface.Normal!.Texture));
         Assert.Null(surface.Specular);
         Assert.Null(surface.Metal);
-        // An option the file leaves at its default says the same.
         MaterialData written = Material("_a0=A_Alb _n0=A_Nrm") with { Options = [new("o_normal_color", "<Default Value>"), new("o_metal_color", "<Default Value>")] };
         Assert.Equal(surface, TotkSurface.Read(written));
     }
@@ -72,7 +70,6 @@ public sealed class TotkSurfaceTests
     public void AComputedMetalKeptInAGreenIsReadFromTheSpm() =>
         Assert.Equal(new SurfaceMap("A_Spm", 1), TotkSurface.Read(Material("_a0=A_Alb _s0=A_Spm", options: "o_metal_color=203 o_metal_channel=20"))!.Metal);
 
-    // Link's hood: the colour lies on the first texture coordinates, the normal map and the _Spm on the second.
     [Fact]
     public void ASlotOnTheSecondTextureCoordinatesSaysSo()
     {
@@ -101,7 +98,6 @@ public sealed class TotkSurfaceTests
         Assert.Equal((all, (SurfaceMap?)null), (surface.AllMetal, surface.Metal));
     }
 
-    // Occlusion is read only where it is turned on and comes from a slot.
     [Theory]
     [InlineData("o_enable_ao=1 o_ao_color=4", true)]
     [InlineData("o_ao_color=4", false)]

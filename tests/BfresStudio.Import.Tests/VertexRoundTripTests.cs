@@ -4,7 +4,7 @@ using BfresSharp.Model.Geometry;
 
 namespace BfresStudio.Import.Tests;
 
-// Reads TotK models (mesh section included), writes them back and compares every vertex stream and index buffer byte for byte.
+// Compares every vertex stream and index buffer byte for byte.
 public sealed class VertexRoundTripTests
 {
     [Fact]

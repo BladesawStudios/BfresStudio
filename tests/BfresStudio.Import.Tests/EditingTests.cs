@@ -8,7 +8,7 @@ public sealed class EditingTests
 {
     private static ModelDocument Quad() => BfresImporter.Read(BfresImporterTests.TexturedQuad(), "q.bfres");
 
-    // Another model's material, to copy from: it has a normal map of its own and an albedo sampler written without the underscore.
+    // Its albedo sampler is written without the underscore.
     private static byte[] Source()
     {
         ResFile file = BfresFile.Read(BfresImporterTests.TexturedQuad());

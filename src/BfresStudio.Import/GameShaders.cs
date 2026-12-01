@@ -35,7 +35,6 @@ public sealed class GameShaders(Func<IReadOnlyList<string>> romfsPaths) : IShade
         }
     }
 
-    // An archive's file is named for it: material.Product...bfsha holds the archive material.
     private static ProgramVariants? Read(string romfs, string archive, string model)
     {
         using RomfsFiles files = new(romfs);

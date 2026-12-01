@@ -18,9 +18,8 @@ public sealed record FoundAnimations(AnimationEntry Entry, IReadOnlyList<ClipEnt
 
 /// <summary>Finds the animations to list for a document.</summary>
 /// <remarks>
-/// The model's files are those <see cref="GameAnimations"/> names for it, and where no actor shows the model, those named for it. Their clips are listed if they move half of the bones they animate, or any
-/// of the materials, since one file serves every variant. Other files are listed by how well their clips fit, if the scope reaches them. The open file's own clips and the files the user opened come first and
-/// are listed whole. The text, when there is any, has to be part of the clip's name or of its file's, and a kind, when one is given, has to be the clip's.
+/// The model's own files come from <see cref="GameAnimations"/>, else by name, and their clips are listed when they move half their bones or any material. Other files are ranked by fit, within the
+/// scope. Open and user-added files come first, whole. Text matches clip or file names.
 /// </remarks>
 public static class AnimationSearch
 {
@@ -67,7 +66,6 @@ public static class AnimationSearch
         return [.. found.OrderByDescending(f => f.Kin).ThenByDescending(f => f.Best).ThenBy(f => Path.GetFileName(f.Entry.Path), StringComparer.OrdinalIgnoreCase)];
     }
 
-    // A file's name up to its first dot, without the ending that marks an animation file.
     private static string Stem(string path)
     {
         string stem = GameAnimations.NameOf(path);

@@ -8,7 +8,7 @@ public sealed class WhatsNewDialog(StudioState state)
 {
     private readonly Dialog _window = new(Theme.UpdateMinimum);
 
-    // free: nothing else is being asked of the user.
+    // free means no other window is waiting on the user.
     public void Draw(System.Numerics.Vector2 window, bool free)
     {
         if (state.Updates.News is not { } news || !free)

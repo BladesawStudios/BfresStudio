@@ -7,7 +7,6 @@ namespace BfresStudio.Import.Tests;
 
 public sealed class GltfAnimationTests
 {
-    // A model of one material, with a colour and a texture matrix, on a triangle that follows the bone "lid".
     private static ModelDocument Document()
     {
         MaterialData material = new("Mt_Body", "", "", [], [new MaterialTexture("_a0", "Body_Alb")], 0, 0,

@@ -6,7 +6,6 @@ public sealed class ScenePickerTests
 {
     private static readonly Vector2 Size = new(200, 200);
 
-    // A square in the plane z = 0 spanning -1..1, and a camera on +Z looking at it.
     private static ModelDocument Document(params BoneData[] bones)
     {
         ShapeData shape = new("quad", 0, [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], [], [], [0, 1, 2, 0, 2, 3], new Vector3(-1, -1, 0), new Vector3(1, 1, 0));
@@ -36,7 +35,7 @@ public sealed class ScenePickerTests
     {
         BoneData root = new("root", -1, default, default, Vector3.One, new Vector3(-0.5f, 0, 1)), child = new("child", 0, default, default, Vector3.One, new Vector3(0.5f, 0, 1));
         Pick pick = ScenePicker.Pick(Document(root, child), Camera(), Size, new Vector2(100, 100), true);
-        // The root's bone reaches to its child, so the span between them is the root's.
+        // The root's bone reaches its child, so that span is the root's.
         Assert.Equal(new BoneSelection(0, 0), pick.Bone);
         Assert.Null(pick.Shape);
     }

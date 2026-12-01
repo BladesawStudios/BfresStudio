@@ -29,17 +29,16 @@ internal sealed class ShapeLevels
         foreach (float share in source.Levels ?? [])
         {
             int wanted = Math.Max((int)MathF.Round(share * (source.Indices.Length / 3)), 1);
-            if (wanted < triangles.Length / 3) triangles = MeshSimplifier.Reduce(surface, triangles, wanted);
+            if (wanted < triangles.Length / 3) triangles = Simplificator.Reduce(surface, triangles, wanted);
             made.Add(triangles);
         }
 
         return made;
     }
 
-    // The vertices of a level, by the object's.
     public IEnumerable<int> Of(int level) => _vertices.Skip(_levels[level].First).Take(_levels[level].Count);
 
-    // Lays the buffer's streams out level by level; they come holding one row for each of the object's vertices.
+    // Streams come in with one row per vertex.
     public void Arrange(VertexBuffer buffer)
     {
         foreach (VertexStream stream in buffer.Streams)

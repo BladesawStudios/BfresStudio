@@ -18,7 +18,7 @@ internal sealed class GltfSkeleton
 
     public Matrix4x4[] World { get; }
 
-    // The bone of a node, or of the nearest node above it that has one; -1 where there is none.
+    // -1 for none.
     public int At(int node)
     {
         for (int at = node, depth = 0; at >= 0 && depth <= _nodes.Count; at = _nodes[at].Parent, depth++)
@@ -47,7 +47,7 @@ internal sealed class GltfSkeleton
         Bones.Add(ImportedBone.At(name, parent, space.ToGame(World[node]), parent < 0 ? Matrix4x4.Identity : Bones[parent].BindWorld));
     }
 
-    // The nodes above a node, nearest first. A file whose nodes hang from each other in a circle is cut off.
+    // Cycles are cut off.
     private static IEnumerable<int> Above(IReadOnlyList<GltfNode> nodes, int node)
     {
         for (int at = nodes[node].Parent, depth = 0; at >= 0 && at != node && depth < nodes.Count; at = nodes[at].Parent, depth++) yield return at;

@@ -32,7 +32,6 @@ public sealed record Curve(CurveShape Shape, IReadOnlyList<CurveKey> Keys, Curve
 {
     public static Curve Constant(float value) => new(CurveShape.Step, [CurveKey.Smooth(0f, value)]);
 
-    // For a curve of yes and no, which holds 1 and 0.
     public bool IsOn(float frame) => At(frame) >= 0.5f;
 
     public float At(float frame)
@@ -55,7 +54,6 @@ public sealed record Curve(CurveShape Shape, IReadOnlyList<CurveKey> Keys, Curve
         return Between(Keys[at], Keys[at + 1], frame) + gained;
     }
 
-    // The index of the last key at or before a frame that lies inside the keys.
     private int KeyAt(float frame)
     {
         int low = 0, high = Keys.Count - 1;

@@ -8,7 +8,7 @@ public sealed class UpdateDialog(StudioState state)
 {
     private readonly Dialog _window = new(Theme.UpdateMinimum);
 
-    // free: nothing else is being asked of the user.
+    // free means no other window is waiting on the user.
     public void Draw(System.Numerics.Vector2 window, bool free)
     {
         UpdateState updates = state.Updates;
@@ -20,7 +20,7 @@ public sealed class UpdateDialog(StudioState state)
 
         if (!_window.Begin("Update Available", window, Theme.UpdateDialog, updates.Downloaded is null))
         {
-            // A download goes on whatever happens to the window, so then it is opened again.
+            // A download outlives the window, so reopen it.
             if (updates.Downloaded is null) updates.Later();
             return;
         }

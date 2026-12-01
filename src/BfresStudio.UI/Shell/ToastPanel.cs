@@ -36,7 +36,7 @@ internal sealed class ToastPanel(Notices notices)
         if (_left <= 0f) notices.Dismiss();
     }
 
-    // Unformatted, since a driver's log may hold percent signs.
+    // Unformatted, since driver logs may hold percent signs.
     private static void Wrapped(string text, Vector4 colour)
     {
         ImGui.PushStyleColor(ImGuiCol.Text, colour);

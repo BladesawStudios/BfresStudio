@@ -4,18 +4,16 @@ namespace BfresStudio.Rendering;
 
 /// <summary>Gives <c>Totk.frag</c> the textures and values of a Tears of the Kingdom surface.</summary>
 /// <remarks>
-/// A shine, metal or opacity with no texture on the card takes a plain value, and an eye takes its spots in place of a shine. A colour is taken as sRGB, and as linear from a texture of one or two channels. The shader has room for as many dyes as the game's reading gives. The sun stands still over the model, as it does over the
-/// game's own preview of one, 0.6 radians above the horizon toward +X, and casts shadows.
+/// Missing shine, metal or opacity textures take plain values; eyes use spots instead of shine. Colour is sRGB, or linear from one and two channel textures. The sun is fixed 0.6 radians up toward +X,
+/// like the game's preview.
 /// </remarks>
 internal static class TotkShading
 {
-    // The mask of an absent scalar is zero, and this is the shine of a material with no mask for it.
     private const float PlainSpecular = 0.2f;
     private const int Dyes = 3;
     private static readonly Vector3 ToSun = new(MathF.Cos(0.6f), MathF.Sin(0.6f), 0);
-    // A spot of no scale, two units off, is seen nowhere.
     private static readonly Vector2 NoSpot = new(0, 2);
-    // A person's pair of spots shows a fifth of its strength in shade and half in the sun; an animal's lone spot shows all of it in either.
+    // A person's two spots show 0.2 in shade and 0.5 in sun; an animal's one shows fully.
     private static readonly Vector2 PairShown = new(0.2f, 0.5f), LoneShown = Vector2.One;
 
     public static ShadingBinding Bind(Surface surface, TextureSet textures)
@@ -34,11 +32,11 @@ internal static class TotkShading
             program.Set("albedoCurved", colour is { Linear: true } ? 0f : 1f);
             program.Set("albedoBlue", Blue(colour));
             program.Set("glowBlue", Blue(light));
-            // Below zero says there is no colour, and the shader then shows clay.
+            // Below zero shows clay.
             program.Set("plainColour", surface.Colour ?? -Vector3.One);
             for (int i = 0; i < Dyes; i++) Dye(program, dyes[i], surface.Dyes.ElementAtOrDefault(i));
             program.Set("hasNormal", normal.Texture != 0 ? 1f : 0f);
-            // An eye catches the light in its spots, and takes no shine besides.
+            // Eyes glint through their spots only.
             program.Set("specularMask", surface.Glint is null ? specular.Mask : Vector4.Zero);
             program.Set("specularBase", specular.Texture != 0 || surface.Glint is not null ? 0f : PlainSpecular);
             program.Set("metalMask", metal.Mask);
@@ -60,10 +58,10 @@ internal static class TotkShading
         }, surface.Blend) { Sun = ToSun };
     }
 
-    // What the sampled blue is multiplied by and what is then added: the file's own value where the picture's blue was rebuilt.
+    // Restores the file's blue where it was rebuilt for display.
     private static Vector3 Blue(TextureImage? image) => image?.RebuiltBlue is { } own ? new Vector3(0, own, 0) : Vector3.UnitX;
 
-    // The axis points across the stripes and is as long as there are stripes in a unit; a surface with no grain takes none of it.
+    // The axis crosses the stripes; its length is stripes per unit.
     private static void Grain(ShaderProgram program, SurfaceGrain? grain)
     {
         var (sin, cos) = MathF.SinCos(grain?.Turn ?? 0);
@@ -87,7 +85,7 @@ internal static class TotkShading
 
     private static Vector2 Spot(SurfaceSpot? spot) => spot is null ? NoSpot : new Vector2(spot.Scale, spot.Offset);
 
-    // A dye with no mask covers the whole surface, and one whose mask is not on the card covers none of it.
+    // An unmasked dye covers everything; a mask not uploaded covers nothing.
     private static void Dye(ShaderProgram program, ShadingTexture mask, SurfaceDye? dye)
     {
         program.Set($"{mask.Part}Colour", dye?.Colour ?? Vector3.One);

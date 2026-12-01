@@ -15,7 +15,6 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
 
     private KingSession Session => _session ??= new KingSession(Renderer);
 
-    // The session of the thumbnails' thread.
     private KingSession Copy => _copy ??= new KingSession(Thumbnails.Renderer);
 
     protected override bool Available => KingSession.Available;
@@ -25,15 +24,17 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
     protected override Func<CancellationToken, ModelLoads> Opening(ModelDocument document, string romfs)
     {
         ShadedGame game = GameFolders.Of(romfs);
-        // A model with edits that are not saved is prepared from the file as it would be written, so what is drawn is what the document shows.
-        byte[]? edited = document.Editor is { } editor && (editor.Dirty || document.HasHeldTextures) ? editor.WritePreview(document) : null;
+        // Unsaved edits are prepared from the file as it would be written.
+        byte[]? edited = Unsaved(document);
         string path = document.Path;
+        string? mod = GameFolders.ModRoot(path);
         IReadOnlyList<string> sources = Settings.RomfsPaths;
         KingSession session = Session, copy = Copy;
         return cancel =>
         {
-            (string name, string file) = KingModelSource.Write(game, path, edited ?? ModelFiles.ReadBytes(path, sources));
-            string cache = KingModelSource.Cache(game), model = session.Prepare(game, romfs, cache, name, file, Report, cancel);
+            byte[] plain = edited ?? ModelFiles.ReadBytes(path, sources);
+            string name = KingModelSource.NameOf(path, plain, mod), file = KingModelSource.Write(game, name, plain);
+            string cache = KingModelSource.Cache(game), model = session.Prepare(game, romfs, cache, name, file, mod, Report, cancel);
             return new ModelLoads(() =>
             {
                 Report("Loading the model");
@@ -71,7 +72,7 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
         HiddenShapes = pose.HiddenShapes,
     };
 
-    // The thumbnails of a whole grid ask in one frame; each is posted once and the pictures come back as they are drawn, the old one staying up until then.
+    // A grid asks in one frame; old pictures stay up until new ones arrive.
     public override ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape)
     {
         if (!HasMaterial(model, material)) return null;

@@ -66,11 +66,10 @@ internal sealed class ObjectEdits(EditedFile edited)
     public FileChange Delete(ModelDocument doc, DeleteShape e)
     {
         ResModel model = edited.ModelAt(e.Model);
-        if ((uint)e.Shape >= (uint)model.Shapes.Count) throw new InvalidOperationException("That object is not in the file.");
+        Shape shape = edited.ShapeAt(e.Model, e.Shape);
         List<int> order = edited.ShapeOrder(e.Model);
         HashSet<int> removed = edited.Removed(e.Model);
         string key = model.Shapes.Keys[e.Shape];
-        Shape shape = model.Shapes.Values[e.Shape];
         ulong? hash = model.Shapes.HashOf(e.Shape);
         int original = order[e.Shape];
         int buffer = shape.VertexBufferIndex;
@@ -81,7 +80,7 @@ internal sealed class ObjectEdits(EditedFile edited)
             model.Shapes.RemoveAt(e.Shape);
             order.RemoveAt(e.Shape);
             if (original >= 0) removed.Add(original);
-            // The vertex buffer goes with its last shape; the shapes after it in the buffer list move up one.
+            // The vertex buffer goes with its last shape, and later buffers shift up.
             if ((uint)buffer < (uint)model.VertexBuffers.Count && !model.Shapes.Values.Any(s => s.VertexBufferIndex == buffer))
             {
                 orphan = model.VertexBuffers[buffer];

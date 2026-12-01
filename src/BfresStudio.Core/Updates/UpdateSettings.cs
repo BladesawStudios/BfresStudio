@@ -16,21 +16,21 @@ public sealed class UpdateSettings
         set => Set(ref _checkAtStart, value);
     }
 
-    // When GitHub last answered, in UTC.
+    // UTC.
     public DateTime? LastChecked
     {
         get => _lastChecked;
         set => Set(ref _lastChecked, value);
     }
 
-    // The version the user asked not to be told of again.
+    // The version the user chose to skip.
     public string? Skipped
     {
         get => _skipped;
         set => Set(ref _skipped, value);
     }
 
-    // The version that last ran, so that what changed is shown once after another one takes its place.
+    // The last version run, so release notes show once after an update.
     public string? Seen
     {
         get => _seen;

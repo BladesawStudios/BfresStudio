@@ -10,7 +10,6 @@ namespace BfresStudio.UI;
 /// </remarks>
 internal static class ModelImportMeshes
 {
-    // Where each column starts, from the left of a row.
     private readonly record struct Columns(float Name, float Triangles, float Material, float Status, float Width)
     {
         public static Columns Across(float width)
@@ -22,14 +21,13 @@ internal static class ModelImportMeshes
         }
     }
 
-    // The height the list asks for out of the room there is: its headings and rows, but no more rows than fill a share of the room and no fewer than two.
+    // At least two rows, and no more than a share of the room.
     public static float Height(int meshes, float room)
     {
         float row = ImGui.GetFrameHeightWithSpacing(), headings = ImGui.GetTextLineHeightWithSpacing() + ImGui.GetStyle().ItemSpacing.Y * 2f;
         return headings + MathF.Max(2f * row, MathF.Min(meshes * row, room * 0.35f));
     }
 
-    // Fills the room there is left.
     public static void Draw(ModelData model, ModelImportChoices choices)
     {
         ImportedModel imported = choices.Imported!;
@@ -80,7 +78,6 @@ internal static class ModelImportMeshes
         ImGui.Combo("##material", ref choices.Material[i], materials, materials.Length);
     }
 
-    // What is to be said of a mesh, at the end of its row.
     private static void Status(Columns columns, ModelData model, ImportedMesh mesh, ModelImportChoices choices, int i, bool skinned)
     {
         float left = ImGui.GetCursorPosX();
@@ -104,14 +101,13 @@ internal static class ModelImportMeshes
         }
     }
 
-    // Goes on along the line just drawn, from this far across.
     private static void At(float x)
     {
         ImGui.SameLine();
         ImGui.SetCursorPosX(x);
     }
 
-    // Text cut to the room it has, whole in a tooltip when it was cut.
+    // Cut text shows whole in a tooltip.
     private static void Fitted(string text, float room)
     {
         string shown = Props.Elide(text, room);

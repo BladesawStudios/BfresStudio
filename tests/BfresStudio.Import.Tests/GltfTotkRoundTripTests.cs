@@ -2,7 +2,6 @@ using System.Numerics;
 
 namespace BfresStudio.Import.Tests;
 
-// A TotK model exported to glTF and imported back over itself must keep every shape's vertices where they were.
 public sealed class GltfTotkRoundTripTests
 {
     [Theory]
@@ -31,7 +30,7 @@ public sealed class GltfTotkRoundTripTests
             {
                 ShapeData? twin = reloaded.Models[0].Shapes.FirstOrDefault(s => s.Name == shape.Name);
                 if (twin is null || twin.Indices.Length != shape.Indices.Length) { bad.Add($"{Path.GetFileName(path)} {shape.Name}: {shape.Indices.Length / 3} triangles -> {twin?.Indices.Length / 3}"); continue; }
-                // The vertices may be numbered anew, so the triangles are compared corner by corner.
+                // Vertices may be renumbered, so compare by corner.
                 static Vector3 At(ShapeData d, uint i) => new(d.Positions[i * 3], d.Positions[i * 3 + 1], d.Positions[i * 3 + 2]);
                 float off = shape.Indices.Select((v, i) => Vector3.Distance(At(shape, v), At(twin, twin.Indices[i]))).DefaultIfEmpty().Max();
                 if (off > 1e-4f) bad.Add($"{Path.GetFileName(path)} {shape.Name}: a corner is {off} from where it was");

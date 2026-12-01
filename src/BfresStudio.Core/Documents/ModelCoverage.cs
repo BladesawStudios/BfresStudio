@@ -18,7 +18,6 @@ public sealed record ModelCoverage(string Name, Dictionary<string, (int Vertices
     private static string Values(IReadOnlyList<MaterialSetting>? settings) =>
         string.Join(',', (settings ?? []).Select(s => $"{s.Name}={string.Join(' ', s.Numbers)}{string.Join(' ', s.Words)}"));
 
-    // True when everything in the other coverage is in this one.
     public bool Covers(ModelCoverage now) =>
         now.Skeleton == Skeleton
         && now.Materials.All(m => Materials.TryGetValue(m.Key, out string? sig) && sig == m.Value)

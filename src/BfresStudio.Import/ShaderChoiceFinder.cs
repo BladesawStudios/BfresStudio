@@ -31,7 +31,7 @@ internal sealed class ShaderChoiceFinder
             if (IndexOf(rule, _words[rule.RenderInfo]) is { } choice) _choices[rule.Option] = choice;
     }
 
-    // A game that writes options left at the default as such (every one but Breath of the Wild) can be given the default back.
+    // Every game but Breath of the Wild writes defaults, so can be set back to them.
     public static MaterialShaders Of(ProgramVariants variants, MaterialData material, bool writesDefault)
     {
         ShaderChoiceFinder finder = new(variants, material, writesDefault);
@@ -69,7 +69,7 @@ internal sealed class ShaderChoiceFinder
         List<ShaderAlternative> alternatives = [];
         foreach (string word in rule.Words.Union(RenderInfoWords.Of(rule.RenderInfo)))
         {
-            // A word the engine's list lacks leaves the option to the material's own choice, or the default.
+            // An unknown word falls back to the material's own choice, or the default.
             string choice = IndexOf(rule, word) ?? (_held.GetValueOrDefault(rule.Option) is { } own and not Default ? MaterialShaderSelector.ChoiceOf(own) : _variants.DefaultOf(rule.Option)!);
             if (word != now && Linked(rule.Option, choice, current) is { } also) alternatives.Add(new ShaderAlternative(word, [new SettingChange(rule.RenderInfo, true, word), .. also]));
         }
@@ -77,7 +77,7 @@ internal sealed class ShaderChoiceFinder
         return new ShaderSetting(rule.RenderInfo, true, alternatives);
     }
 
-    // The other changes that giving an option a choice needs: none for the choice it has, null where no program has it or a change cannot be made.
+    // Empty for the current choice; null when impossible.
     private List<SettingChange>? Linked(string option, string choice, string current)
     {
         if (choice == current) return [];
@@ -99,7 +99,7 @@ internal sealed class ShaderChoiceFinder
 
     private string Current(string option) => _choices.GetValueOrDefault(option) ?? _variants.DefaultOf(option)!;
 
-    // A choice as a material holds it: True and False where it already does, or where it left an on-off option at the default in a game that writes them so.
+    // Games that write defaults keep the held spelling of True and False.
     private string Written(string option, string held, string choice)
     {
         bool words = held is "True" or "False" || held == Default && _writesDefault && _variants.ChoicesOf(option) is ["0", "1"] or ["1", "0"];

@@ -2,9 +2,8 @@ namespace BfresStudio;
 
 /// <summary>What becomes of a material's textures when another material takes its place: which each sampler of the new one is bound to, and which are left without a sampler.</summary>
 /// <remarks>
-/// A sampler takes the texture of the old sampler of the same name, or else of one with the same stem and layer (<c>rgh0</c> and <c>_rgh0</c>). Textures are never moved between different stems: a packed
-/// texture keeps other things in its channels than a plain one. <see cref="Textures"/> follows the new samplers, with null where one keeps the texture it came with, either because the old material had no
-/// such sampler or because it was empty. <see cref="Dropped"/> holds the old bindings whose texture no sampler takes.
+/// A sampler takes the texture of the old same-named sampler, else same stem and layer, never across stems, since packed channels differ. <see cref="Textures"/> follows the new samplers, null where
+/// one keeps its own; <see cref="Dropped"/> holds textures nothing takes.
 /// </remarks>
 public sealed record TexturePort(IReadOnlyList<string?> Textures, IReadOnlyList<MaterialTexture> Dropped)
 {

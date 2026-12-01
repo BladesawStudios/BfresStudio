@@ -27,7 +27,7 @@ internal sealed class GltfCarrier
 
     public IReadOnlyList<GltfValue> Values => _values;
 
-    // The values a clip drives. A sampler whose texture a clip changes has a value for each texture the clip picks from.
+    // A swapped sampler gets a value per texture it can pick.
     public static IEnumerable<GltfValue> Driven(AnimationClip clip) => clip switch
     {
         MaterialClip material => material.Tracks.SelectMany(track => Driven(material, track)),
@@ -46,7 +46,6 @@ internal sealed class GltfCarrier
         if (track.Visibility is not null) yield return new GltfMaterialShown(track.Material);
     }
 
-    // The value the model itself has.
     public static float Rest(ModelData model, GltfValue value)
     {
         MaterialData? Material(string name) => model.Materials.FirstOrDefault(m => m.Name == name);
@@ -60,7 +59,6 @@ internal sealed class GltfCarrier
         };
     }
 
-    // Whether a clip holds every value it drives where the model has it.
     public static bool Rests(ModelData model, AnimationClip clip)
     {
         GltfCarrier carrier = new(model, [clip]);
@@ -75,7 +73,7 @@ internal sealed class GltfCarrier
         return true;
     }
 
-    // Adds the mesh and its node, and returns the node's number, or null where there is nothing to carry. The mesh is one triangle of no size.
+    // A zero-size triangle. Returns the node, or null with nothing to carry.
     public int? Write(GltfBuilder builder, JsonObject root, JsonArray nodes, JsonArray roots)
     {
         if (_values.Count == 0) return null;
@@ -98,7 +96,7 @@ internal sealed class GltfCarrier
         return nodes.Count - 1;
     }
 
-    // Where every slider stands at a frame of the clips, in the order the shape keys come.
+    // In shape key order.
     public void Sliders(IReadOnlyList<AnimationClip> clips, float frame, Span<float> into)
     {
         Sample(clips, frame, into);
@@ -118,7 +116,7 @@ internal sealed class GltfCarrier
         return [.. least.Select((low, i) => GltfRange.Around(low, most[i]))];
     }
 
-    // Every value at a frame as the clips have it. A value no clip drives rests.
+    // Undriven values rest.
     private void Sample(IReadOnlyList<AnimationClip> clips, float frame, Span<float> into)
     {
         for (int i = 0; i < _values.Count; i++) into[i] = Rest(_model, _values[i]);

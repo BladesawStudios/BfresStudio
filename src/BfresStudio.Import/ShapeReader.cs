@@ -10,9 +10,8 @@ namespace BfresStudio.Import;
 
 /// <summary>Reads a shape of a BFRES model into <see cref="ShapeData"/>, posed in the bind pose.</summary>
 /// <remarks>
-/// Vertex attributes are decoded with the content library's <see cref="VertexDecoder"/>, so every format the game's models use reads the same here as it does in the renderer. A shape draws its first mesh
-/// (the highest level of detail) as triangle lists, and a clustered one what its block unpacks to. A shape with no bone binding (skin count 0) is moved by its own bone's world matrix, a rigidly skinned one
-/// (count 1) by the bone each vertex names, and a smoothly skinned one (two or more) is already in model space. Normals are rotated by the same matrix.
+/// Attributes are decoded by <see cref="VertexDecoder"/>, matching the renderer. Only the first mesh (top detail) or unpacked clusters are drawn. Skin count 0 uses the shape's bone, 1 the vertex's
+/// bone, and 2+ is already in model space.
 /// </remarks>
 internal static class ShapeReader
 {
@@ -21,7 +20,7 @@ internal static class ShapeReader
         if (shape.VertexBufferIndex >= model.VertexBuffers.Count) throw new InvalidDataException($"Shape {shape.Name} uses vertex buffer {shape.VertexBufferIndex} of {model.VertexBuffers.Count}.");
         VertexBuffer buffer = model.VertexBuffers[shape.VertexBufferIndex];
         Mesh? full = shape.Meshes.FirstOrDefault();
-        // A clustered shape's own buffer is empty; its vertices and triangles are in its block.
+        // Clustered shapes keep geometry in their block.
         if (shape.Cluster is { } cluster) (buffer, full) = ClusterBuffers.Unpack(cluster);
         int count = (int)buffer.VertexCount;
         var positions = new float[count * 3];
@@ -43,7 +42,7 @@ internal static class ShapeReader
             Matrix4x4 matrix = own;
             if (shape.VertexSkinCount == 1)
             {
-                // A rigid shape rides one bone of its skin list; a file that gives each vertex an index names it there, otherwise it is the list's first.
+                // Rigid shapes follow a per-vertex bone index, else the first of the skin list.
                 int slot = -1;
                 if (index is { } i)
                 {
@@ -72,7 +71,6 @@ internal static class ShapeReader
         return new ShapeData(shape.Name, shape.MaterialIndex, positions, normals, uvs, indices, min, max, [.. buffer.Attributes.Keys], SkinReader.Skin(model, shape, buffer, count, index, Find(buffer, "_w0")), shape.VertexSkinCount, channels.Find(c => c.Name == "_u1")?.Values, tangents, shape.BoneIndex < model.Skeleton.Bones.Count ? shape.BoneIndex : -1, Levels(shape), channels);
     }
 
-    // Each further level's triangles as a share of the full level's.
     private static float[]? Levels(Shape shape)
     {
         long[] sizes = shape.Cluster is { } cluster ? [.. cluster.Offsets.Select(triangles => (long)triangles)] : [.. shape.Meshes.Select(m => (long)m.IndexCount)];
@@ -88,7 +86,6 @@ internal static class ShapeReader
         }
     }
 
-    // The triangles of one level of detail.
     internal static uint[] Indices(Mesh mesh, int vertexCount)
     {
         if (mesh.PrimitiveType != GX2PrimitiveType.Triangles) return [];
@@ -98,7 +95,7 @@ internal static class ShapeReader
         for (int t = 0; t < count; t += 3)
         {
             uint a = Index(data, size, t, mesh.FirstVertex), b = Index(data, size, t + 1, mesh.FirstVertex), c = Index(data, size, t + 2, mesh.FirstVertex);
-            // A triangle that names a vertex the buffer lacks would read outside it on the GPU, so the file's broken triangles are dropped.
+            // Out-of-range triangles would crash the GPU, so drop them.
             if (a < vertexCount && b < vertexCount && c < vertexCount) kept.AddRange([a, b, c]);
         }
 

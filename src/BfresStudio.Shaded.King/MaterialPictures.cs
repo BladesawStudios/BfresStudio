@@ -11,7 +11,7 @@ internal sealed class MaterialPictures<TKey, TStamp> where TKey : notnull
 
     public (TStamp Stamp, ShadedFrame Frame)? Latest(TKey key) => _drawn.TryGetValue(key, out var drawn) ? drawn : null;
 
-    // True when this picture has not been asked for with this stamp, which it then has been.
+    // True the first time a picture is asked for with this stamp.
     public bool Ask(TKey key, TStamp stamp)
     {
         if (_asked.TryGetValue(key, out TStamp? asked) && EqualityComparer<TStamp>.Default.Equals(asked, stamp)) return false;

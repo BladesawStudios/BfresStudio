@@ -7,10 +7,9 @@ namespace BfresStudio.UI;
 /// <remarks>Dragging goes to whole frames and stops playing. Marks closer together than they can be told apart are drawn once.</remarks>
 internal sealed class Scrubber
 {
-    // How far in from the ruler's ends the timeline's first and last frames stand.
+    // Inset of the first and last frames from the ruler's ends.
     public const float Edge = 14f;
 
-    // The least room between two numbered ticks.
     private const float TickRoom = 48f, MarkHeight = 7f;
 
     private AnimationClip? _keyedFor;
@@ -41,7 +40,7 @@ internal sealed class Scrubber
 
     private static void Ticks(ImDrawListPtr draw, Rect rect, TimelineScale scale, float head)
     {
-        // The first of 1, 2, 5, 10, 20, 50, ... frames that leaves the numbers room.
+        // The first of 1, 2, 5, 10, 20, 50... frames that gives the numbers room.
         int step = 1;
         for (int i = 0; step * scale.PerFrame < TickRoom && step < scale.Last; i++) step = i % 3 == 1 ? step / 2 * 5 : step * 2;
         uint line = ImGui.GetColorU32(Theme.Separator), text = ImGui.GetColorU32(Theme.TextDim);
@@ -51,7 +50,7 @@ internal sealed class Scrubber
             draw.AddLine(new Vector2(x, rect.Y + 16f), new Vector2(x, rect.Y + rect.Height - 3f), line);
             string label = frame.ToString();
             float half = ImGui.CalcTextSize(label).X / 2f;
-            // A number the playhead's own label would run into is left out.
+            // Skip numbers the playhead label would hit.
             if (MathF.Abs(x - head) > half * 2f + 8f) draw.AddText(new Vector2(x - half, rect.Y + 1f), text, label);
         }
     }

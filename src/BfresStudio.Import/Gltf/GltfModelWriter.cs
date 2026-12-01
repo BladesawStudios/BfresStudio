@@ -10,7 +10,7 @@ namespace BfresStudio.Import;
 /// </remarks>
 internal static class GltfModelWriter
 {
-    // Returns the nodes written, which a scene's list of roots is added to the root object with.
+    // Returns the nodes and the roots to add to the scene.
     public static (JsonArray Nodes, JsonArray Roots) Write(GltfBuilder builder, JsonObject root, ModelData model)
     {
         (JsonArray nodes, JsonArray roots) = ([], []);
@@ -55,11 +55,11 @@ internal static class GltfModelWriter
         for (int i = 0; i < bones.Count; i++)
         {
             Matrix4x4 world = locals[i];
-            // The depth guard stops a malformed file whose bones name each other as parents.
+            // The depth guard stops files whose bones name each other as parents.
             int depth = 0;
             for (int at = i; Parent(bones, at) is { } parent && depth < bones.Count; at = parent, depth++) world *= locals[parent];
             inverse[i] = Matrix4x4.Invert(world, out Matrix4x4 back) ? back : Matrix4x4.Identity;
-            // The last column of a joint's matrix is stated exactly, as tools check for it.
+            // Tools check that the last column is exact.
             (inverse[i].M14, inverse[i].M24, inverse[i].M34, inverse[i].M44) = (0f, 0f, 0f, 1f);
         }
 
@@ -90,7 +90,7 @@ internal static class GltfModelWriter
         root["meshes"] = meshes;
     }
 
-    // The colour sets, and the texture coordinates after the first, each numbered in the order VertexChannel gives them.
+    // In the order VertexChannel gives them.
     private static void Channels(GltfBuilder builder, JsonObject attributes, ShapeData shape)
     {
         int colours = 0, coordinates = 1;
@@ -101,7 +101,7 @@ internal static class GltfModelWriter
         }
     }
 
-    // The bones that pull on each vertex, strongest first and adding up to one, four to a set.
+    // Strongest first, summing to one, four per set.
     private static void Weights(GltfBuilder builder, JsonObject attributes, ShapeData shape, int bones)
     {
         int n = shape.VertexCount, sets = Math.Max(1, ((shape.Skin?.Influences ?? 1) + 3) / 4);

@@ -11,21 +11,18 @@ public abstract record AnimationClip(string Name, int FrameCount, bool Loop)
 
     public abstract ClipKind Kind { get; }
 
-    // One frame more than FrameCount where a held value is first reached at the last frame and so needs a frame of its own to be seen.
+    // One frame longer where a held value first arrives on the last frame and needs a frame to be seen.
     public int Length => FrameCount > 0 && Held().Any(ChangesAtTheEnd) ? FrameCount + 1 : FrameCount;
 
-    // Whether every curve of the clip holds its value from one key to the next, so that what a frame shows lasts until the next frame.
+    // Every curve holds its value until the next key.
     public bool Stepped => Held().Any() && Held().All(c => c.Shape == CurveShape.Step);
 
-    // The names of the bones or materials the clip moves.
     public abstract IEnumerable<string> Targets { get; }
 
-    // The frames anything in the clip is keyed at, each once and in order.
     public IReadOnlyList<float> KeyFrames => [.. Keyed().Distinct().Order()];
 
     protected abstract IEnumerable<float> Keyed();
 
-    // The curves of the clip that may hold one value until the next.
     protected virtual IEnumerable<Curve> Held() => [];
 
     // A looping clip that ends on the value it starts with shows it when it comes round.

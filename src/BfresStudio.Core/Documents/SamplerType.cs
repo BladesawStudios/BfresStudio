@@ -2,9 +2,8 @@ namespace BfresStudio;
 
 /// <summary>A type of texture a material can take, such as a normal map or roughness, and the sampler names that hold it.</summary>
 /// <remarks>
-/// A material's own sampler names say what its textures are (<c>_n0</c> is a normal map), which the shader's slot names do not: Tears of the Kingdom feeds its slot <c>_s0</c> a normal map. A type lists the
-/// stems (<see cref="SamplerHints.Stem"/>) of every sampler that holds it, so a packed texture counts for each thing packed in it: <c>_rah0</c> is roughness, ambient occlusion and height. A material has as many
-/// layers of a type as there are different layer numbers among those samplers, so <c>_rgh0</c> and <c>rgh0</c> are one layer of roughness. <see cref="All"/> is in the order the types are listed to the user.
+/// Shader slot names don't say what textures are (TotK's <c>_s0</c> gets a normal map), but material sampler names do. A type lists the stems (<see cref="SamplerHints.Stem"/>) holding it, so packed
+/// textures count for each part (<c>_rah0</c> is roughness, occlusion and height). Layers are distinct layer numbers, and <see cref="All"/> is in display order.
 /// </remarks>
 public sealed record SamplerType(string Name, IReadOnlyList<string> Stems)
 {

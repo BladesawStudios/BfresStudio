@@ -10,7 +10,7 @@ namespace BfresStudio;
 internal static class VertexSources
 {
     private const float Place = 1e-4f;
-    // Coordinates that more vertices than this share say too little to find one by.
+    // Coordinates shared by more vertices than this can't identify one.
     private const int Shared = 64;
 
     public static int[][] Of(ShapeData was, ImportedMesh now)

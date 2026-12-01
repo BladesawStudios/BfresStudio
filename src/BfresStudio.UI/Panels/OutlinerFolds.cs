@@ -6,7 +6,7 @@ internal sealed class OutlinerFolds
 {
     private readonly HashSet<string> _open = [], _seen = [];
 
-    // What is typed in the filter; a field so that a text box writes into it.
+    // A field, so a text box can write to it.
     public string Filter = "";
 
     public bool Filtering => Filter.Length > 0;

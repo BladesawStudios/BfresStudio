@@ -45,6 +45,9 @@ public sealed record ReplaceTexture(string Name, int Width, int Height, byte[] R
 /// <summary>Stores a texture the file carries in the format picked for it, or in the rules' own choice when <paramref name="Format"/> is null. It is encoded again from the picture it was added from where there is one, else from what it holds.</summary>
 public sealed record SetTextureFormat(string Name, StoredFormat? Format) : ModelEdit("Change Texture Format");
 
+/// <summary>Reads a texture through another channel mapping, four letters of <c>RGBA01</c>, and packs its picture so that the shader gets the same values where the mapping can hold them.</summary>
+public sealed record SetTextureChannels(string Name, string Swizzle) : ModelEdit("Change Texture Channels");
+
 /// <summary>Adds a texture that already exists as a BNTX (a game's Tex file, or another model's): <paramref name="Bntx"/> is the whole BNTX and <paramref name="Name"/> picks the texture in it. It is copied as it is, not re-encoded. <paramref name="InTextureFile"/> is as for <see cref="AddTexture"/>.</summary>
 public sealed record AddGameTexture(string Name, byte[] Bntx, bool InTextureFile = false) : ModelEdit("Add Texture");
 
@@ -52,7 +55,10 @@ public sealed record AddGameTexture(string Name, byte[] Bntx, bool InTextureFile
 public sealed record DeleteTexture(string Name) : ModelEdit("Delete Texture");
 
 /// <summary>An object to put into a model: triangles in the model's space with their normals and texture coordinates, the material it uses (an index into the model's materials), and the skin weights when it is bound to bones.</summary>
-/// <remarks>Normals and Uvs may be empty (then zeros are written). Positions are as the object stands in the bind pose; for an object that is not skinned they are turned into its bone's space when it is added. Each of <paramref name="Levels"/> is a further level of detail made for it, as the share of its triangles the level keeps. <paramref name="Channels"/> are its colour sets and further texture coordinates (null for white colours), and <paramref name="Frames"/> names the tangent space attributes beyond <c>_t0</c> to make for it.</remarks>
+/// <remarks>
+/// <paramref name="Levels"/> is each extra detail level's share of triangles. Positions are in bind pose and moved to bone space for unskinned objects; empty normals or uvs write zeros. Null
+/// <paramref name="Channels"/> means white; <paramref name="Frames"/> names tangent attributes past <c>_t0</c> to make.
+/// </remarks>
 public sealed record NewShape(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, NewSkin? Skin = null, string? RigidBoneName = null, IReadOnlyList<float>? Levels = null,
     IReadOnlyList<VertexChannel>? Channels = null, IReadOnlyList<string>? Frames = null);
 
@@ -83,7 +89,7 @@ public interface IModelEditor
 {
     ModelDocument Apply(ModelDocument current, ModelEdit edit);
 
-    /// <summary>The label of the edit Undo would take back, or null when there is none.</summary>
+    // Null when there is nothing to undo.
     string? UndoLabel { get; }
 
     string? RedoLabel { get; }
@@ -92,21 +98,19 @@ public interface IModelEditor
 
     ModelDocument Redo();
 
-    /// <summary>True when the file differs from what was last written or opened.</summary>
     bool Dirty { get; }
 
-    /// <summary>The positions, in the file as it was opened, of the shapes of a model that have been deleted, so a picture made from the opened file can leave them out.</summary>
+    // By position in the file as opened, so a picture made from that file can leave them out.
     IReadOnlySet<int> RemovedShapes(int model);
 
-    /// <summary>The position in the file as it was opened of the material now at <paramref name="index"/>, so a picture made from the opened file can find it after materials were deleted.</summary>
+    // The material's position in the file as opened, for pictures made from that file.
     int OriginalMaterial(int model, int index);
 
-    /// <summary>The file as it would be written now, not compressed.</summary>
+    // Uncompressed.
     byte[] Write();
 
-    /// <summary>The file as <see cref="Write"/> gives it, with the textures the document holds for other files put in, for a renderer to draw them from.</summary>
+    // With the held textures put in, for a renderer.
     byte[] WritePreview(ModelDocument document) => Write();
 
-    /// <summary>Says the current state is the one on disk.</summary>
     void MarkSaved();
 }

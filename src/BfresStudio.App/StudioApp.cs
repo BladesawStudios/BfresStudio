@@ -15,8 +15,8 @@ namespace BfresStudio;
 
 /// <summary>The application: creates the window and the OpenGL context, starts ImGui and runs the frame loop.</summary>
 /// <remarks>
-/// Each frame carries on a file that is being opened (<see cref="ModelOpener"/>), updates ImGui, lets the shell lay out and draw the interface (which renders the viewport into its own image), then clears the window and has ImGui draw.
-/// The window is created on a core context of <see cref="GraphicsRequirement"/> with vertical sync, and the user is told when there is none to be had. However the window is asked to close, unsaved changes are asked about first; the process then ends, which releases everything.
+/// Each frame advances <see cref="ModelOpener"/>, updates ImGui, draws the shell and renders. The window needs <see cref="GraphicsRequirement"/>'s core context, with vsync, and the user is told if
+/// there is none. Closing asks about unsaved changes first.
 /// </remarks>
 internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupMode)
 {
@@ -52,7 +52,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         {
             if (paths.Length > 0) new DroppedFiles(_state, _opener).Take(paths[0]);
         };
-        // The system's close (Alt+F4, the taskbar) is refused here, and Quit ends the process once there is nothing left to ask.
+        // Alt+F4 and the taskbar's close are refused; Quit ends the process once nothing is left to ask.
         _window.Closing += () =>
         {
             _window.IsClosing = false;
@@ -90,7 +90,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         float scale = _window.FramebufferSize.X / (float)Math.Max(_window.Size.X, 1);
         _imgui = new ImGuiController(_gl, _window, _input, null, () =>
         {
-            // No imgui.ini: the shell places every area itself, so there is nothing to remember.
+            // No imgui.ini, as the shell places every area.
             ImGui.GetIO().NativePtr->IniFilename = null;
             Fonts.Load(scale);
         });
@@ -127,7 +127,6 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _window.IsVisible = true;
     }
 
-    // The open file and its textures: saved, added to and written out as images.
     private void WriteFiles(ModFolder mods)
     {
         ModelSaving saving = new(_state, mods);
@@ -137,10 +136,9 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.AddTextureRequested += textures.AddPictures;
         _state.AddGameTexturesRequested += textures.AddGameFiles;
         _state.ReplaceTextureRequested += textures.Replace;
-        _state.ExportImagesRequested += new ImageExporting(_state).Export;
+        _state.ExportImagesRequested += new ImageExporting(_state, mods).Export;
     }
 
-    // Models and animations that go out to other tools and come back.
     private void ExchangeFiles(ModFolder mods)
     {
         _exchange = new BackgroundJob(_state);
@@ -153,7 +151,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.DocumentChanged += _state.Animations.Exchange.Close;
     }
 
-    // The dialog blocks until it closes; the frame loop resumes afterwards.
+    // The dialog blocks the frame loop until it closes.
     private void PickFile()
     {
         DialogResult result = Dialog.FileOpen("bfres,sbfres,zs,mc", _state.Document is null ? null : Path.GetDirectoryName(_state.Document.Path));
@@ -175,7 +173,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         else _state.Message = "That folder has no Pack/ZsDic.pack.zs or Pack/Bootup.pack: pick the game's romfs folder.";
     }
 
-    // Like Blender, the pointer disappears while a drag moves the camera and comes back where it was; disabled mode also keeps the drag going past the screen's edge.
+    // As in Blender, the pointer hides during a camera drag, which also lets the drag run past the screen edge.
     private void HidePointerWhileDragging()
     {
         if (_input.Mice.Count == 0) return;
@@ -190,7 +188,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _animations.Advance();
         _exchange.Advance();
         _updates.Advance();
-        // A frame held up, by a dialog for one, moves the playing clip no further than a slow frame would.
+        // A stall, such as a dialog, advances the clip by one slow frame at most.
         _state.Animations.Playback.Advance(Math.Min((float)delta, 0.1f), _state.Document?.FramesPerSecond ?? Playback.FramesPerSecond);
         _imgui.Update((float)delta);
         _state.Window.Maximized = _window.WindowState == WindowState.Maximized;
@@ -206,7 +204,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _imgui.Render();
     }
 
-    // Every way of closing comes here. A minimised window is brought back so that the question about unsaved changes can be seen.
+    // A minimised window is restored so the unsaved changes question shows.
     private void Quit()
     {
         if (_state.Dirty)
@@ -218,8 +216,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.Unsaved.Guard(Exit);
     }
 
-    // The window goes at once and the process ends without releasing the GPU objects one by one: the game renderers hold thousands of them, and the operating system and the driver reclaim all of it
-    // when the process exits. The render threads are stopped first, so none is ended inside the driver. Preferences are saved as they change, so nothing is lost.
+    // Ends without freeing GPU objects: the game renderers hold thousands and the OS reclaims them. Render threads stop first, so none dies inside the driver.
     private void Exit()
     {
         _window.IsVisible = false;

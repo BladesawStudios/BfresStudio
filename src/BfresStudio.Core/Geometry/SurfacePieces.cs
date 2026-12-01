@@ -38,7 +38,6 @@ internal sealed class SurfacePieces
             if (_left[p] > 0) _worth[p] *= Vector3.DistanceSquared(min[p], max[p]);
     }
 
-    // What taking this many triangles from the piece of a point costs: nothing while the piece keeps one.
     public double Cost(int point, int triangles) => triangles >= _left[_piece[point]] ? _worth[_piece[point]] : 0;
 
     public void Lose(int point, int triangles) => _left[_piece[point]] -= triangles;

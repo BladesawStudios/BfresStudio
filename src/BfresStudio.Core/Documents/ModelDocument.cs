@@ -4,9 +4,8 @@ namespace BfresStudio;
 
 /// <summary>What one opened model file holds, in the form the panels and the renderer read: the file's identity, its models, and its textures.</summary>
 /// <remarks>
-/// <see cref="Images"/> holds the decoded pixels of the textures the file carries and of those its materials name, for the textured view and the texture list.
-/// It is plain data built by the importer; an edit makes a new document through <see cref="Editor"/>, which holds the file the document was read from. Geometry is posed in the skeleton's bind pose, in model space; an animation moves it from there by each shape's <see cref="SkinData"/>,
-/// at <see cref="FramesPerSecond"/> frames a second, the rate of the file's game.
+/// Plain data from the importer; edits make a new document through <see cref="Editor"/>. <see cref="Images"/> holds decoded textures the file carries or names. Geometry is in bind pose and model
+/// space, moved by <see cref="SkinData"/> at <see cref="FramesPerSecond"/>.
 /// </remarks>
 public sealed record ModelDocument(string Path, string Platform, string Version, IReadOnlyList<ModelData> Models, IReadOnlyList<TextureInfo> Textures, IReadOnlyList<TextureImage>? Images = null, IModelEditor? Editor = null, IReadOnlyList<AnimationClip>? Animations = null)
 {
@@ -14,7 +13,7 @@ public sealed record ModelDocument(string Path, string Platform, string Version,
 
     public string Name => System.IO.Path.GetFileName(Path);
 
-    // True when a texture the model file does not hold was added or replaced here, so the file alone does not show the model as it is.
+    // True when a texture kept outside the model file was changed, so the file alone doesn't show the model.
     public bool HasHeldTextures => Textures.Any(t => t.Held is not null);
 
     public int ShapeCount => Models.Sum(m => m.Shapes.Count);
@@ -23,7 +22,7 @@ public sealed record ModelDocument(string Path, string Platform, string Version,
 
     public int TriangleCount => Models.Sum(m => m.Shapes.Sum(s => s.Indices.Length / 3));
 
-    /// <summary>The box around every shape of every model; a degenerate box at the origin when the file draws nothing.</summary>
+    // A zero box at the origin when nothing is drawn.
     public (Vector3 Min, Vector3 Max) Bounds
     {
         get
@@ -48,10 +47,13 @@ public sealed record BoneData(string Name, int Parent, Vector3 Position, BoneRot
 }
 
 /// <summary>One drawable piece: interleaved-free vertex arrays (three floats a position and a normal, two a uv) and triangle indices.</summary>
-/// <remarks><see cref="Uvs1"/> is the second set of texture coordinates, and <see cref="Tangents"/> the xyz tangent vectors, both null when absent. <see cref="Bone"/> is the skeleton's bone the shape hangs from, or -1 for none. <see cref="Indices"/> are those of the full level of detail, and <see cref="Levels"/> states each further level as the share of those triangles it draws. <see cref="Channels"/> holds the colour sets and the texture coordinates after the first, the second set among them.</remarks>
+/// <remarks>
+/// <see cref="Uvs1"/> and <see cref="Tangents"/> are null when absent; <see cref="Bone"/> is -1 for none. <see cref="Indices"/> is full detail, <see cref="Levels"/> each lower level's share of
+/// triangles, and <see cref="Channels"/> the colour sets and later uvs.
+/// </remarks>
 public sealed record ShapeData(string Name, int MaterialIndex, float[] Positions, float[] Normals, float[] Uvs, uint[] Indices, Vector3 Min, Vector3 Max, IReadOnlyList<string>? VertexAttributes = null, SkinData? Skin = null, int SkinCount = 0, float[]? Uvs1 = null, float[]? Tangents = null, int Bone = -1, IReadOnlyList<float>? Levels = null, IReadOnlyList<VertexChannel>? Channels = null)
 {
-    /// <summary>The names of the vertex attributes the shape carries (<c>_p0</c>, <c>_n0</c>, ...); empty when unknown.</summary>
+    // _p0, _n0 and so on; empty when unknown.
     public IReadOnlyList<string> Attributes => VertexAttributes ?? [];
 
     public int VertexCount => Positions.Length / 3;
@@ -62,9 +64,9 @@ public sealed record SkinData(int Influences, int[] Bones, float[] Weights);
 
 /// <summary>One material of a model: its shader, options and the textures bound to its samplers.</summary>
 /// <remarks>
-/// <see cref="Source"/> names the game's material this one was copied from since the file was opened, and is null for the file's own, so that two materials alike in everything else listed here are still told apart.
-/// <see cref="SamplerAssigns"/> pairs each of the shader's samplers with the material's sampler that fills it, and <see cref="Params"/> holds the material's one- and four-component float parameters, a single value in X, and its texture matrices as scale X, scale Y, shift X and shift Y. <see cref="Turns"/> holds the turn of each texture matrix, in radians, and <see cref="Modes"/> the convention each is written in, as <see cref="TextureMatrix"/> numbers them.
-/// <see cref="Parameters"/> and <see cref="RenderInfos"/> hold every shader parameter and render info whole, as an editor shows them.
+/// <see cref="Source"/> is the game material this was copied from since opening (null for the file's own), telling identical materials apart. <see cref="SamplerAssigns"/> maps shader samplers to
+/// material samplers. <see cref="Params"/> holds 1 and 4 component floats (single values in X) and texture matrices as scale XY and shift XY, with <see cref="Turns"/> in radians and
+/// <see cref="Modes"/> as <see cref="TextureMatrix"/> numbers them. <see cref="Parameters"/> and <see cref="RenderInfos"/> are whole, for editing.
 /// </remarks>
 public sealed record MaterialData(string Name, string ShaderArchive, string ShadingModel, IReadOnlyList<KeyValuePair<string, string>> Options, IReadOnlyList<MaterialTexture> Textures, int ParameterCount, int RenderInfoCount, bool Visible = true, AlphaClip? AlphaClip = null, string? Source = null,
     IReadOnlyList<KeyValuePair<string, string>>? SamplerAssigns = null, IReadOnlyList<KeyValuePair<string, Vector4>>? Params = null, MaterialBlend Blend = MaterialBlend.Opaque, IReadOnlyList<KeyValuePair<string, float>>? Turns = null, IReadOnlyList<KeyValuePair<string, int>>? Modes = null,
@@ -92,9 +94,12 @@ public sealed record MaterialTexture(string Sampler, string Texture);
 /// </remarks>
 public sealed record TextureInfo(string Name, string Format, int Width, int Height, int Depth, int ArrayLength, int MipCount, bool Shared = false, StoredFormat? Stored = null, TextureSource? Source = null)
 {
-    // How the texture is stored, for a picture put in its place to be stored the same way.
+    // A replacement picture is stored the same way.
     public StoredLayout? Layout { get; init; }
 
-    // A BNTX with the texture in it, for a shared texture added or replaced here: nothing on disk has it yet in this form.
+    // A BNTX holding a shared texture added or changed here, which nothing on disk has yet.
     public byte[]? Held { get; init; }
+
+    // The game's BNTX or TXTG a shared texture was read from.
+    public byte[]? Original { get; init; }
 }

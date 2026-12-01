@@ -16,6 +16,6 @@ public static class AppVersion
         return true;
     }
 
-    // A number left off counts as 0, so that 1.2 and 1.2.0 are one version.
+    // So 1.2 equals 1.2.0.
     private static Version Filled(Version v) => new(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
 }

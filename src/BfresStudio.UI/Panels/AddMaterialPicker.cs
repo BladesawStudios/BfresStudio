@@ -6,14 +6,12 @@ namespace BfresStudio.UI;
 
 /// <summary>The window that browses every material of the game's models, to pick one to add to a model of the open file or to put in the place of one of its materials.</summary>
 /// <remarks>
-/// A header (<see cref="MaterialPickerHeader"/>) says what is searched for and where the pick goes, over three columns: the textures and models to narrow by (<see cref="MaterialFacets"/>), the materials
-/// (<see cref="MaterialList"/>), and everything about the picked one with the button that takes it (<see cref="MaterialDetail"/>). What is listed is a <see cref="MaterialListing"/> and where the pick goes a
-/// <see cref="MaterialDestination"/>.
-/// The window adds a material to the object chosen at the top, or, opened to replace one (<see cref="OpenReplace"/>), puts the picked material in that one's place.
+/// <see cref="MaterialPickerHeader"/> sits over three columns: <see cref="MaterialFacets"/>, <see cref="MaterialList"/> and <see cref="MaterialDetail"/>. <see cref="MaterialListing"/> decides what is
+/// listed and <see cref="MaterialDestination"/> where the pick goes: added to the chosen object, or replacing a material (<see cref="OpenReplace"/>).
 /// </remarks>
 public sealed class AddMaterialPicker
 {
-    // What follows ### names the popup, so its title can say what it is doing.
+    // The ### suffix keeps the popup's ID while its title changes.
     private const string PopupName = "###materialPicker";
     private const float DetailWidth = 360f, FacetWidth = 250f;
 
@@ -44,7 +42,6 @@ public sealed class AddMaterialPicker
         _destination.Add(_state.Selection.Model);
     }
 
-    // Opens the window to put the picked material in the place of one a model has.
     public void OpenReplace(int model, int material)
     {
         Open();
@@ -90,7 +87,6 @@ public sealed class AddMaterialPicker
         ImGui.PopStyleVar();
     }
 
-    // Until the game's materials are read there is nothing to browse; the status says how far it is, or what to add.
     private void Waiting()
     {
         Vector2 size = ImGui.GetContentRegionAvail();
@@ -101,7 +97,6 @@ public sealed class AddMaterialPicker
         if (ImGui.Button("Close", new Vector2(90, 0))) ImGui.CloseCurrentPopup();
     }
 
-    // Puts the picked material where it is meant to go, and closes the window.
     private void Place(ModelDocument document, MaterialCatalogue catalogue)
     {
         if (!_listing.HasPick(catalogue)) return;

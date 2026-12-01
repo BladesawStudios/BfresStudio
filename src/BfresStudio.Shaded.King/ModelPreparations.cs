@@ -2,9 +2,8 @@ namespace BfresStudio.Shaded.King;
 
 /// <summary>Prepares models away from the render thread, one at a time, and has each loaded on it.</summary>
 /// <remarks>
-/// <see cref="Loaded"/> says what the open model was prepared from. It changes only once a newer model is loaded, so the one before can be drawn until then, and a preparation or load that fails
-/// leaves it as it was. <see cref="Forget"/> gives up what is under way along with what was loaded, for another file. A load runs on the thread <paramref name="onRenderer"/> posts to; the other
-/// members are called from the window's thread.
+/// <see cref="Loaded"/> only changes once a newer model loads, so the old one stays on failure. <see cref="Forget"/> drops everything for another file. Loads run via <paramref name="onRenderer"/>;
+/// the rest on the window thread.
 /// </remarks>
 internal sealed class ModelPreparations(Action<Action> onRenderer)
 {
@@ -14,12 +13,12 @@ internal sealed class ModelPreparations(Action<Action> onRenderer)
     private volatile PreparedState? _loaded;
     private volatile bool _running;
 
-    // False only once Loaded holds what the latest preparation left, so read it first.
+    // Read Loaded after this is false.
     public bool Running => _running;
 
     public PreparedState? Loaded => _loaded;
 
-    // The preparation runs on a worker, after any before it, and returns the load to run on the render thread. A failure is reported from whichever of the two threads it happened on.
+    // prepare runs on a worker and returns the load for the render thread. Failures from either are reported.
     public void Start(PreparedState state, Func<CancellationToken, Action> prepare, Action<Exception> failed)
     {
         CancellationToken cancel = _cancel.Token;
@@ -55,7 +54,7 @@ internal sealed class ModelPreparations(Action<Action> onRenderer)
         End(cancel, () => _loaded = state);
     }
 
-    // Records how a preparation ended, unless it has been given up since.
+    // Ignored if cancelled.
     private void End(CancellationToken cancel, Action outcome)
     {
         lock (_gate)
@@ -77,6 +76,5 @@ internal sealed class ModelPreparations(Action<Action> onRenderer)
         }
     }
 
-    // Waits for the worker to be done, whether its preparation was given up or not.
     public bool Wait(TimeSpan limit) => _last.Wait(limit);
 }

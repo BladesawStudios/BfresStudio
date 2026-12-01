@@ -5,9 +5,8 @@ namespace BfresStudio.UI;
 
 /// <summary>Reads the mouse and keyboard over the viewport and hands them to the navigation style the settings choose.</summary>
 /// <remarks>
-/// The style (Blender or Unity) decides what each button and modifier does; this class only turns ImGui's state into a <see cref="NavigationInput"/> and handles the keys both styles share.
-/// The numpad snaps to the axis views (Ctrl for the opposite side), 5 switches the lens, Home resets the view and F frames the model, or the selected shape. Keys act only while the
-/// pointer is over the viewport, so typing into a field never moves the camera. WASD, Q and E fly the camera while the right button is held in the Unity style.
+/// The style (Blender or Unity) interprets a <see cref="NavigationInput"/>. Shared keys: numpad views (Ctrl flips), 5 lens, Home reset, F frame. Keys only act over the viewport. Unity style flies
+/// with WASD, Q and E while right is held.
 /// </remarks>
 public sealed class ViewportNavigation(StudioState state)
 {

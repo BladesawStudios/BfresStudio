@@ -33,7 +33,7 @@ public sealed class UnsavedDialog(StudioState state)
         if (ImGui.Button("Cancel", Theme.DialogButton)) answer = UnsavedAnswer.Cancel;
         if (answer is not null) _window.Close();
         _window.End();
-        // Answered once the window is done with, since the answer may ask something of its own.
+        // Answered after the window is done, as the answer may ask something itself.
         if (answer is { } chosen) state.Unsaved.Answer(chosen);
     }
 }

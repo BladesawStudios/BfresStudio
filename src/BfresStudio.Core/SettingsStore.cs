@@ -31,8 +31,8 @@ public static class SettingsStore
             if (stored.Supersampling is { } supersampling) settings.Supersampling = supersampling;
             if (stored.FieldHaze is { } haze) settings.FieldHaze = haze;
             settings.GameOverride = Enum.TryParse(stored.GameOverride, out TextureGame game) ? game : null;
-            foreach (string source in (stored.RomfsPaths ?? []).Concat(stored.DictionarySources ?? [])) settings.AddRomfsPath(source); // DictionarySources: the name an earlier version used
-            if (stored.RomfsPath is { } romfs) settings.AddRomfsPath(romfs); // written by an earlier version, which kept one game folder
+            foreach (string source in (stored.RomfsPaths ?? []).Concat(stored.DictionarySources ?? [])) settings.AddRomfsPath(source); // Read under an older name
+            if (stored.RomfsPath is { } romfs) settings.AddRomfsPath(romfs); // Older settings held a single game folder
             if (stored.CheckForUpdates is { } check) settings.Updates.CheckAtStart = check;
             (settings.Updates.LastChecked, settings.Updates.Skipped, settings.Updates.Seen) = (stored.LastUpdateCheck, stored.SkippedVersion, stored.SeenVersion);
         }
@@ -41,7 +41,7 @@ public static class SettingsStore
         }
     }
 
-    /// <summary>Writes the settings; returns false when the file could not be written.</summary>
+    // False when the file couldn't be written.
     public static bool Save(StudioSettings settings, string path)
     {
         try

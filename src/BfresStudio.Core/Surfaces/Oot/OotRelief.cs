@@ -4,19 +4,18 @@ namespace BfresStudio;
 
 /// <summary>Reads the parts of an Ocarina of Time surface that shape the light on it: normal maps, roughness, metal and occlusion.</summary>
 /// <remarks>
-/// Each part is taken from the slot or parameter its select option names. Where the shader computes it, the textures of the fitting kind stand in: roughness from an <c>_Rgh</c>, <c>_RAH</c> or <c>_RMH</c> texture, metal from an <c>_Mtl</c> or <c>_RMH</c>, occlusion from the <c>_AO</c> textures or an <c>_RAH</c>.
-/// The combined maps hold roughness in red, and occlusion (<c>_RAH</c>) or metal (<c>_RMH</c>) in green.
-/// A second normal map in the fourth or fifth slot is laid over the first, unless the fourth holds the colour of a second layer; of layered surfaces only the first layer is read.
+/// Each part follows its select option. Computed ones fall back on fitting textures: roughness from <c>_Rgh</c>, <c>_RAH</c> or <c>_RMH</c>, metal from <c>_Mtl</c> or <c>_RMH</c>, occlusion from
+/// <c>_AO</c> or <c>_RAH</c>, where combined maps hold roughness in red and occlusion (<c>_RAH</c>) or metal (<c>_RMH</c>) in green. A second normal map in slot four or five is layered on unless slot
+/// four holds a second layer's colour; only the first layer is read.
 /// </remarks>
 internal static class OotRelief
 {
-    // The roughness of a surface that says nothing of it.
     private const float PlainRoughness = 0.6f;
 
     public static Surface Apply(MaterialData material, OotSlots slots, Surface surface) =>
         Occlusion(material, slots, Metal(material, slots, Roughness(material, slots, Normals(material, slots, surface))));
 
-    // The value of a select code that names a parameter; a single value is in X.
+    // The parameter a select code names; single values are in X.
     public static Vector4? Constant(MaterialData material, string code) =>
         code.Length == 3 && code[0] == '1' && code[1] is '0' or '1' ? material.Param($"ns_param_{(code[1] == '0' ? "scalar" : "color")}{code[2]}") : null;
 
@@ -65,7 +64,7 @@ internal static class OotRelief
         return surface with { Occlusion = slots.OfKind("RAH").FirstOrDefault() is { } combined ? combined with { Channel = 1 } : null };
     }
 
-    // A texture that can hold a single value; a colour or a normal map picked for one is the work of a computation this reading does not follow.
+    // A colour or normal map used as a single value implies a computation this doesn't follow.
     private static SurfaceMap? Packed(SurfaceMap? map) => OotSlots.Is(map, "Alb", "Nrm") ? null : map;
 
     private static int Channel(MaterialData material, string option) => int.TryParse(material.Option(option, "0"), out int channel) && channel is >= 0 and <= 3 ? channel : 0;

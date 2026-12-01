@@ -15,9 +15,9 @@ public sealed class NavigationGizmo
 
     private static readonly (Vector3 Axis, string Label, Vector4 Color, ViewPreset View)[] Balls =
     [
-        (Vector3.UnitX, "X", Theme.Hex(0xd9485f), ViewPreset.Right), (-Vector3.UnitX, "", Theme.Hex(0xd9485f), ViewPreset.Left),
-        (Vector3.UnitY, "Y", Theme.Hex(0x8fc247), ViewPreset.Top), (-Vector3.UnitY, "", Theme.Hex(0x8fc247), ViewPreset.Bottom),
-        (Vector3.UnitZ, "Z", Theme.Hex(0x4a8bdc), ViewPreset.Front), (-Vector3.UnitZ, "", Theme.Hex(0x4a8bdc), ViewPreset.Back),
+        (Vector3.UnitX, "X", Theme.AxisX, ViewPreset.Right), (-Vector3.UnitX, "", Theme.AxisX, ViewPreset.Left),
+        (Vector3.UnitY, "Y", Theme.AxisY, ViewPreset.Top), (-Vector3.UnitY, "", Theme.AxisY, ViewPreset.Bottom),
+        (Vector3.UnitZ, "Z", Theme.AxisZ, ViewPreset.Front), (-Vector3.UnitZ, "", Theme.AxisZ, ViewPreset.Back),
     ];
 
     public bool Draw(ImDrawListPtr draw, Rect viewport, OrbitCamera camera)
@@ -25,7 +25,7 @@ public sealed class NavigationGizmo
         Vector2 centre = new(viewport.X + viewport.Width - Radius - Margin, viewport.Y + Radius + Margin);
         Vector2 mouse = ImGui.GetIO().MousePos;
         bool over = Vector2.DistanceSquared(mouse, centre) <= Radius * Radius;
-        if (over) draw.AddCircleFilled(centre, Radius, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.06f)), 48);
+        if (over) draw.AddCircleFilled(centre, Radius, ImGui.GetColorU32(Theme.GizmoHover), 48);
 
         Vector3 right = camera.Right, up = camera.Up, toward = camera.Backward;
         var placed = Balls.Select(b => (Ball: b, Offset: new Vector2(Vector3.Dot(b.Axis, right), -Vector3.Dot(b.Axis, up)) * Reach, Depth: Vector3.Dot(b.Axis, toward)))
@@ -55,6 +55,6 @@ public sealed class NavigationGizmo
         if (hovered) draw.AddCircle(at, radius + 1.5f, ImGui.GetColorU32(Theme.TextBright), 24, 1.5f);
         if (!positive) return;
         Vector2 text = ImGui.CalcTextSize(ball.Label);
-        draw.AddText(at - text / 2f, ImGui.GetColorU32(new Vector4(0.08f, 0.08f, 0.08f, 1f)), ball.Label);
+        draw.AddText(at - text / 2f, ImGui.GetColorU32(Theme.GizmoLabel), ball.Label);
     }
 }

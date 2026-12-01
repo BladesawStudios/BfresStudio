@@ -19,7 +19,6 @@ internal sealed class FailureReports
         }
     }
 
-    // The failure waiting, once.
     public ShadedFailure? Take()
     {
         lock (_gate)
