@@ -32,6 +32,10 @@ public sealed class StudioShell
     public StudioShell(StudioState state, ViewportRenderer renderer, string rendererName)
     {
         _state = state;
+        // The app shows the pointer's shape, which lets a window be resized by its edges. ImGui turns that off in a frame begun before it knows.
+        ImGuiIOPtr io = ImGui.GetIO();
+        io.BackendFlags |= ImGuiBackendFlags.HasMouseCursors;
+        io.ConfigWindowsResizeFromEdges = true;
         _failures = new ShadedFailureReport(state, state.Notices, rendererName, ShadedLog.DefaultPath);
         _toast = new ToastPanel(state.Notices);
         _topBar = new TopBar(state, renderer.Logo.Handle);
@@ -75,6 +79,7 @@ public sealed class StudioShell
         bool free = !Asking;
         _news.Draw(window, free);
         _update.Draw(window, free && _state.Updates.News is null);
+        _state.Window.Pointer = Pointer();
         return quit;
     }
 
@@ -83,6 +88,19 @@ public sealed class StudioShell
     // True while a window that asks something, or the preferences, is up.
     private bool Asking => _state.SettingsOpen || _state.RomfsOffer.Folder is not null || _state.Unsaved.Pending is not null
         || _state.Animations.Exchange.Pending is not null || _state.ModelExchange is { ExportOpen: true } or { Pending: not null };
+
+    private static PointerShape Pointer() => ImGui.GetMouseCursor() switch
+    {
+        ImGuiMouseCursor.TextInput => PointerShape.Text,
+        ImGuiMouseCursor.Hand => PointerShape.Hand,
+        ImGuiMouseCursor.ResizeAll => PointerShape.Move,
+        ImGuiMouseCursor.ResizeEW => PointerShape.ResizeAcross,
+        ImGuiMouseCursor.ResizeNS => PointerShape.ResizeUpDown,
+        ImGuiMouseCursor.ResizeNESW => PointerShape.ResizeRisingDiagonal,
+        ImGuiMouseCursor.ResizeNWSE => PointerShape.ResizeFallingDiagonal,
+        ImGuiMouseCursor.NotAllowed => PointerShape.NotAllowed,
+        _ => PointerShape.Arrow,
+    };
 
     // The shortcuts work anywhere except while a text field has the keyboard, and not under a window that asks something.
     private void Shortcuts()
