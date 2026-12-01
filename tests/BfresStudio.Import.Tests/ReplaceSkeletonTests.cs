@@ -58,7 +58,7 @@ public sealed class ReplaceSkeletonTests
     public void EulerAnglesRebuildTheRotationTheyCameFrom()
     {
         Matrix4x4 m = Matrix4x4.CreateRotationX(0.3f) * Matrix4x4.CreateRotationY(-0.7f) * Matrix4x4.CreateRotationZ(1.1f);
-        Vector3 e = BfresEditor.EulerXyz(m);
+        Vector3 e = BoneMath.EulerXyz(m);
         Matrix4x4 again = Matrix4x4.CreateRotationX(e.X) * Matrix4x4.CreateRotationY(e.Y) * Matrix4x4.CreateRotationZ(e.Z);
         Assert.Equal(m.M11, again.M11, 4);
         Assert.Equal(m.M23, again.M23, 4);
@@ -84,7 +84,7 @@ public sealed class ReplaceSkeletonTests
                 Matrix4x4[] world = BfresImporter.WorldMatrices(skeleton);
                 for (int k = 0; k < skeleton.InverseModelMatrices.Count && k < skeleton.MatrixToBoneList.Count; k++)
                 {
-                    float[] stored = skeleton.InverseModelMatrices[k].ToArray(), mine = BfresEditor.InverseOf(world[skeleton.MatrixToBoneList[k]]).ToArray();
+                    float[] stored = skeleton.InverseModelMatrices[k].ToArray(), mine = SkeletonEdits.InverseOf(world[skeleton.MatrixToBoneList[k]]).ToArray();
                     for (int c = 0; c < 12; c++) Assert.InRange(MathF.Abs(stored[c] - mine[c]), 0f, 0.02f);
                     checkedOnes++;
                 }

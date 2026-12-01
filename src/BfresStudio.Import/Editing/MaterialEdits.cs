@@ -1,15 +1,15 @@
 using BfresSharp;
 using BfresSharp.Model;
 using BfresSharp.Model.Geometry;
-using BfresSharp.Switch.Clusters;
+using static BfresStudio.Import.DocumentChanges;
 using Material = BfresSharp.Model.Material.Material;
 
 namespace BfresStudio.Import;
 
-// Materials copied in from the game's models, and which objects are drawn with them.
-public sealed partial class BfresEditor
+/// <summary>Copies materials in from the game's models, deletes them, sets their textures and picks which one an object is drawn with.</summary>
+/// <remarks>A copied material is read from the game's model it was found in. Its textures are named, not carried, so they resolve from the game as they did there.</remarks>
+internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? readModel)
 {
-    // The material is read from the game's model it was found in. Its textures are named, not carried, so they resolve from the game as they did there.
     private Material FromGame(string path, string key)
     {
         byte[] bytes = readModel?.Invoke(path) ?? throw new InvalidOperationException("The game's model files are needed to copy a material; add the romfs folder in Preferences.");
@@ -19,12 +19,12 @@ public sealed partial class BfresEditor
         throw new InvalidOperationException($"{key} is no longer in {path}.");
     }
 
-    private MaterialData Copied(Material material, string path, string key) => BfresImporter.Material(material, names) with { Source = $"{path}|{key}" };
+    private MaterialData Copied(Material material, string path, string key) => BfresImporter.Material(material, edited.Names) with { Source = $"{path}|{key}" };
 
     // The copy goes at the end of the model's materials under its new name.
-    private (ModelDocument, Action, Action) AddMaterialTo(ModelDocument doc, AddMaterial e)
+    public FileChange Add(ModelDocument doc, AddMaterial e)
     {
-        ResModel model = ModelAt(e.Model);
+        ResModel model = edited.ModelAt(e.Model);
         string name = e.Name.Trim();
         if (name.Length == 0) throw new InvalidOperationException("A material needs a name.");
         if (model.Materials.ContainsKey(name)) throw new InvalidOperationException($"\"{name}\" is already used.");
@@ -32,10 +32,11 @@ public sealed partial class BfresEditor
         material.Name = name;
         material.Visible = true;
         int index = model.Materials.Count;
-        if (_materialOrder.TryGetValue(e.Model, out List<int>? order)) order.Add(-1);
+        List<int>? order = edited.KeptMaterialOrder(e.Model);
+        order?.Add(-1);
         model.Materials.Insert(index, name, material);
         MaterialData data = Copied(material, e.File, e.Key) with { Name = name };
-        return (With(doc, e.Model, m => m with { Materials = [.. m.Materials, data] }), () =>
+        return new(With(doc, e.Model, m => m with { Materials = [.. m.Materials, data] }), () =>
         {
             model.Materials.RemoveAt(index);
             order?.RemoveAt(order.Count - 1);
@@ -47,9 +48,9 @@ public sealed partial class BfresEditor
     }
 
     // The copy takes the entry of the old material (its position, key, name and visible bit), so the objects and anything that names it find the new one.
-    private (ModelDocument, Action, Action) ReplaceMaterialOf(ModelDocument doc, ReplaceMaterialWith e)
+    public FileChange Replace(ModelDocument doc, ReplaceMaterialWith e)
     {
-        ResModel model = ModelAt(e.Model);
+        ResModel model = edited.ModelAt(e.Model);
         if ((uint)e.Material >= (uint)model.Materials.Count) throw new InvalidOperationException("That material is not in the file.");
         Shape[] users = [.. model.Shapes.Values.Where(s => s.MaterialIndex == e.Material)];
         if (users.Any(s => s.VertexBufferIndex >= model.VertexBuffers.Count)) throw new InvalidOperationException("An object that uses the material has no vertex data.");
@@ -59,7 +60,7 @@ public sealed partial class BfresEditor
         material.Name = old.Name;
         material.Visible = old.Visible;
         Action<bool> swap = Swapper(model, e.Model, e.Material, material);
-        List<Fitting> fits = [.. users.Select(s => Fit(model, s, e.SkinCounts is null ? -1 : SkinFit.Target(e.SkinCounts, s.VertexSkinCount) ?? -1, e.Attributes ?? []))];
+        List<VertexFitting> fits = [.. users.Select(s => VertexFitting.Of(model, s, e.SkinCounts is null ? -1 : SkinFit.Target(e.SkinCounts, s.VertexSkinCount) ?? -1, e.Attributes ?? []))];
         swap(true);
         MaterialData data = Copied(material, e.File, e.Key) with { Name = was.Name };
         ModelDocument next = With(doc, e.Model, m => m with
@@ -67,21 +68,21 @@ public sealed partial class BfresEditor
             Materials = [.. m.Materials.Select((x, i) => i == e.Material ? data : x)],
             Shapes = [.. m.Shapes.Select((s, i) => fits.Find(f => f.Shape == model.Shapes.Values[i]) is { } fit ? s with { SkinCount = fit.SkinCount, VertexAttributes = fit.Attributes } : s)],
         });
-        return (next, () =>
+        return new(next, () =>
         {
             for (int i = fits.Count - 1; i >= 0; i--) fits[i].Revert();
             swap(false);
         }, () =>
         {
             swap(true);
-            foreach (Fitting fit in fits) fit.Reapply();
+            foreach (VertexFitting fit in fits) fit.Reapply();
         });
     }
 
     // Binds the textures of the replaced material to the samplers of the new one that take them.
     private void Port(MaterialData old, Material material)
     {
-        TexturePort port = TexturePort.Plan(old.Textures, [.. BfresImporter.Material(material, names).Textures.Select(t => t.Sampler)]);
+        TexturePort port = TexturePort.Plan(old.Textures, [.. BfresImporter.Material(material, edited.Names).Textures.Select(t => t.Sampler)]);
         for (int slot = 0; slot < port.Textures.Count; slot++)
             if (port.Textures[slot] is { } texture) material.TextureRefs[slot] = texture;
     }
@@ -92,7 +93,7 @@ public sealed partial class BfresEditor
         Material old = model.Materials.Values[index];
         string key = model.Materials.Keys[index];
         ulong? hash = model.Materials.HashOf(index);
-        if (!_materialOrder.TryGetValue(modelIndex, out List<int>? order)) _materialOrder[modelIndex] = order = [.. Enumerable.Range(0, model.Materials.Count)];
+        List<int> order = edited.MaterialOrder(modelIndex);
         int original = order[index];
         return forward =>
         {
@@ -102,18 +103,66 @@ public sealed partial class BfresEditor
         };
     }
 
-    // The object is drawn with another material of the model; the file's shape holds the material by position.
-    private (ModelDocument, Action, Action) SetShapeMaterialOf(ModelDocument doc, SetShapeMaterial e)
+    public FileChange Delete(ModelDocument doc, DeleteMaterial e)
     {
-        ResModel model = ModelAt(e.Model);
+        ResModel model = edited.ModelAt(e.Model);
+        if ((uint)e.Material >= (uint)model.Materials.Count) throw new InvalidOperationException("That material is not in the file.");
+        int users = model.Shapes.Values.Count(s => s.MaterialIndex == e.Material);
+        if (users > 0) throw new InvalidOperationException($"{users} object{(users == 1 ? " uses" : "s use")} this material; delete {(users == 1 ? "it" : "them")} first.");
+        List<int> order = edited.MaterialOrder(e.Model);
+        string key = model.Materials.Keys[e.Material];
+        Material material = model.Materials.Values[e.Material];
+        ulong? hash = model.Materials.HashOf(e.Material);
+        int original = order[e.Material];
+        Action reapply = () =>
+        {
+            model.Materials.RemoveAt(e.Material);
+            order.RemoveAt(e.Material);
+            foreach (Shape shape in model.Shapes.Values)
+                if (shape.MaterialIndex > e.Material) shape.MaterialIndex--;
+        };
+        reapply();
+        return new(With(doc, e.Model, m => m with
+        {
+            Materials = [.. m.Materials.Where((_, i) => i != e.Material)],
+            Shapes = [.. m.Shapes.Select(s => s.MaterialIndex > e.Material ? s with { MaterialIndex = s.MaterialIndex - 1 } : s)],
+        }), () =>
+        {
+            foreach (Shape shape in model.Shapes.Values)
+                if (shape.MaterialIndex >= e.Material) shape.MaterialIndex++;
+            model.Materials.Insert(e.Material, key, material, hash);
+            order.Insert(e.Material, original);
+        }, reapply);
+    }
+
+    // Points one texture slot of a material at another texture by name; the name need not be in this file (the game finds it in its own folders).
+    public FileChange SetTexture(ModelDocument doc, SetMaterialTexture e)
+    {
+        ResModel model = edited.ModelAt(e.Model);
+        if ((uint)e.Material >= (uint)model.Materials.Count) throw new InvalidOperationException("That material is not in the file.");
+        Material material = model.Materials.Values[e.Material];
+        if ((uint)e.Slot >= (uint)material.TextureRefs.Count) throw new InvalidOperationException("That texture slot is not in the material.");
+        string name = e.Texture.Trim();
+        if (name.Length == 0) throw new InvalidOperationException("A texture needs a name.");
+        string was = material.TextureRefs[e.Slot];
+        if (was == name) throw new InvalidOperationException("The slot already has that texture.");
+        material.TextureRefs[e.Slot] = name;
+        return new(ReplaceMaterial(doc, e.Model, e.Material, m => m with { Textures = [.. m.Textures.Select((t, i) => i == e.Slot ? t with { Texture = name } : t)] }),
+            () => material.TextureRefs[e.Slot] = was, () => material.TextureRefs[e.Slot] = name);
+    }
+
+    // The object is drawn with another material of the model; the file's shape holds the material by position.
+    public FileChange SetOnShape(ModelDocument doc, SetShapeMaterial e)
+    {
+        ResModel model = edited.ModelAt(e.Model);
         if ((uint)e.Shape >= (uint)model.Shapes.Count) throw new InvalidOperationException("That object is not in the file.");
         if ((uint)e.Material >= (uint)model.Materials.Count) throw new InvalidOperationException("That material is not in the file.");
         Shape shape = model.Shapes.Values[e.Shape];
         int was = shape.MaterialIndex, now = e.Material;
         if (was == now) throw new InvalidOperationException("The object already has that material.");
-        Fitting fit = Fit(model, shape, e.SkinCount, e.Attributes ?? []);
+        VertexFitting fit = VertexFitting.Of(model, shape, e.SkinCount, e.Attributes ?? []);
         shape.MaterialIndex = (ushort)now;
-        return (With(doc, e.Model, m => m with { Shapes = [.. m.Shapes.Select((s, i) => i == e.Shape ? s with { MaterialIndex = now, SkinCount = fit.SkinCount, VertexAttributes = fit.Attributes } : s)] }), () =>
+        return new(With(doc, e.Model, m => m with { Shapes = [.. m.Shapes.Select((s, i) => i == e.Shape ? s with { MaterialIndex = now, SkinCount = fit.SkinCount, VertexAttributes = fit.Attributes } : s)] }), () =>
         {
             shape.MaterialIndex = (ushort)was;
             fit.Revert();
@@ -122,52 +171,5 @@ public sealed partial class BfresEditor
             shape.MaterialIndex = (ushort)now;
             fit.Reapply();
         });
-    }
-
-    // What was done to an object's vertex data to suit a material: what it has now, and the steps back and forward.
-    private sealed record Fitting(Shape Shape, int SkinCount, string[] Attributes, Action Revert, Action Reapply);
-
-    // Raises the object's skin count to the one asked for (-1 keeps it) and makes the vertex data a material reads that it lacks. The change is made at once.
-    private static Fitting Fit(ResModel model, Shape shape, int skin, IEnumerable<string> read)
-    {
-        if (shape.Cluster is { } cluster) return Unfitted(shape, cluster, skin, read);
-        if (shape.VertexBufferIndex >= model.VertexBuffers.Count) throw new InvalidOperationException("The object has no vertex data.");
-        VertexBuffer buffer = model.VertexBuffers[shape.VertexBufferIndex];
-        int skinWas = shape.VertexSkinCount, skinNow = skin < 0 ? skinWas : skin;
-        if (skinNow != skinWas && (skinNow < skinWas || skinNow > SkinFit.Ceiling(skinWas))) throw new InvalidOperationException($"An object with {skinWas} bones per vertex cannot be given {skinNow}.");
-        byte bufferSkinWas = buffer.VertexSkinCount;
-        List<(string Name, VertexAttrib Attrib, VertexStream Stream)> made = MakeAttributes(shape, buffer, read);
-        Action reapply = () =>
-        {
-            shape.VertexSkinCount = (byte)skinNow;
-            if (skinNow != skinWas) buffer.VertexSkinCount = (byte)skinNow;
-            foreach (var m in made)
-            {
-                buffer.Attributes.Add(m.Name, m.Attrib);
-                buffer.Streams.Add(m.Stream);
-            }
-        };
-        reapply();
-        return new Fitting(shape, skinNow, [.. buffer.Attributes.Keys], () =>
-        {
-            shape.VertexSkinCount = (byte)skinWas;
-            buffer.VertexSkinCount = bufferSkinWas;
-            for (int i = made.Count - 1; i >= 0; i--)
-            {
-                buffer.Streams.Remove(made[i].Stream);
-                buffer.Attributes.Remove(made[i].Name);
-            }
-        }, reapply);
-    }
-
-    // A clustered object's vertex data is packed in its block, which the studio does not write, so it takes only a material that needs nothing added to it.
-    private static Fitting Unfitted(Shape shape, ClusterMesh cluster, int skin, IEnumerable<string> read)
-    {
-        string[] has = [.. ClusterBuffers.Unpack(cluster).Buffer.Attributes.Keys];
-        string cannot = $"{shape.Name} is a clustered object, whose vertex data the studio cannot change";
-        if (skin >= 0 && skin != shape.VertexSkinCount) throw new InvalidOperationException($"{cannot}, so it cannot be skinned. Import a model to replace the object.");
-        IReadOnlyList<string> lacking = VertexAttributes.Missing(read, has);
-        if (lacking.Count > 0) throw new InvalidOperationException($"{cannot}, and the material reads {string.Join(", ", lacking)}, which it lacks. Import a model to replace the object.");
-        return new Fitting(shape, shape.VertexSkinCount, has, () => { }, () => { });
     }
 }
