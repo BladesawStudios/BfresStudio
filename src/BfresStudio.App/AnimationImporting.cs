@@ -111,16 +111,17 @@ internal sealed class AnimationImporting(StudioState state, BackgroundJob job, A
         string[] romfs = [.. state.Settings.RomfsPaths, .. (GameFolders.Find(document.Path) is { } own ? new[] { own } : [])];
         job.Start("Writing animations...", () =>
         {
+            List<PackedSave> packs = [];
             foreach (var (source, target, clips) in files)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(target))!);
-                AnimationSaver.Save(source, target, document, model, clips, romfs);
+                if (AnimationSaver.Save(source, target, document, model, clips, romfs) is { } pack) packs.Add(pack);
             }
 
             return () =>
             {
                 int count = files.Sum(f => f.Clips.Length);
-                string said = $"Saved {count} animation{(count == 1 ? "" : "s")} into {string.Join(", ", files.Select(f => f.Target))}.";
+                string said = $"Saved {count} animation{(count == 1 ? "" : "s")} into {string.Join(", ", files.Select(f => f.Target))}." + string.Concat(packs.Distinct().Select(SaveNotes.Of));
                 foreach (var (_, target, clips) in files)
                     loader.Add(target, () =>
                     {

@@ -45,11 +45,11 @@ internal sealed class ModelSaving(StudioState state, ModFolder mods)
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-            ModelSaver.Save(document, path, [.. state.Settings.RomfsPaths, .. (GameFolders.Find(document.Path) is { } own ? new[] { own } : [])]);
+            PackedSave? pack = ModelSaver.Save(document, path, [.. state.Settings.RomfsPaths, .. (GameFolders.Find(document.Path) is { } own ? new[] { own } : [])], modRoot);
             (int files, string? folder) = GameTextureFiles.Write(document, state.Game, path, modRoot, state.Settings.RomfsPaths);
             if (target is not null) state.SetPath(path);
             state.Unsaved.Saved(true);
-            state.Message = $"Saved {Path.GetFileName(path)}" + (files == 0 ? "." : $" and {files} texture file{(files == 1 ? "" : "s")} in {folder}.");
+            state.Message = $"Saved {Path.GetFileName(path)}" + (files == 0 ? "." : $" and {files} texture file{(files == 1 ? "" : "s")} in {folder}.") + SaveNotes.Of(pack);
         }
         catch (Exception e) when (e is InvalidDataException or InvalidOperationException or IOException or NotSupportedException or UnauthorizedAccessException)
         {

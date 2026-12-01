@@ -11,7 +11,7 @@ namespace BfresStudio.Import;
 public static class AnimationSaver
 {
     // source and target may be the same. The clips were made for that model of the document.
-    public static void Save(string source, string target, ModelDocument document, int modelIndex, IReadOnlyList<AnimationClip> clips, IEnumerable<string> romfsPaths)
+    public static PackedSave? Save(string source, string target, ModelDocument document, int modelIndex, IReadOnlyList<AnimationClip> clips, IEnumerable<string> romfsPaths)
     {
         IReadOnlyList<string> folders = [.. romfsPaths];
         byte[] bytes = ModelFiles.ReadBytes(source, folders);
@@ -21,6 +21,7 @@ public static class AnimationSaver
         string? romfs = GameFolders.For(source, bytes, folders);
         using TextureSources? sources = romfs is null ? null : new TextureSources(document.Path, romfs, folders);
         foreach (AnimationClip clip in clips) AnimationWriter.Put(file, clip, document.Models[modelIndex].Scaling, sources?.Names);
-        BfresOutput.Write(() => BfresFile.Write(file), target, document, folders);
+        byte[] written = BfresOutput.Write(() => BfresFile.Write(file), target, document, folders);
+        return BotwPacks.Follow(document, target, written, null, folders);
     }
 }

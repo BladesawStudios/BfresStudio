@@ -3,7 +3,6 @@ using BfresSharp.Errors;
 using BfresSharp.Model;
 using BfShaderSharp.Assets;
 using BntxSharp;
-using SarcSharp;
 
 namespace BfresStudio.Import;
 
@@ -56,7 +55,7 @@ internal static class BotwTextureFiles
         foreach (var pack in changed.Where(s => InPack(s, modRoot)).GroupBy(s => PackedFiles.Split(s).Pack))
         {
             string target = Path.Combine(modRoot!, "Pack", Path.GetFileName(pack.Key));
-            WritePack(files.Resolve(pack.Key)!, target, pack.ToDictionary(s => PackedFiles.Split(s).Entry, s => BfresOutput.Packed(() => BfresFile.Write(read[s]), s, document, configured)));
+            BotwPacks.Write(files.Resolve(pack.Key)!, target, pack.ToDictionary(s => PackedFiles.Split(s).Entry, s => BfresOutput.Packed(() => BfresFile.Write(read[s]), s, document, configured)));
             folders.Add(Path.GetDirectoryName(target)!);
         }
 
@@ -66,15 +65,6 @@ internal static class BotwTextureFiles
 
     // With no mod folder to hold a copy of the pack, a packed file is written loose like any other.
     private static bool InPack(string source, string? modRoot) => modRoot is not null && PackedFiles.IsNested(source);
-
-    // The pack at from, with these entries in place of its own, written to target.
-    private static void WritePack(string from, string target, Dictionary<string, byte[]> entries)
-    {
-        SarcFile pack = SarcFile.FromFile(from);
-        foreach ((string name, byte[] data) in entries) pack.Set(name, data);
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        BfresOutput.Replace(target, pack.Write());
-    }
 
     // A texture made from a picture is stored into the one it replaces, which keeps what else that one carries; one copied from another file takes its place whole.
     private static void Put(ResFile file, TextureInfo texture, string name)

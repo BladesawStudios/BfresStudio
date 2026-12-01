@@ -11,7 +11,12 @@ namespace BfresStudio.Import;
 internal static class BfresOutput
 {
     // document supplies the game whose dictionaries compress the file.
-    public static void Write(Func<byte[]> contents, string path, ModelDocument document, IEnumerable<string> romfsPaths) => Replace(path, Packed(contents, path, document, romfsPaths));
+    public static byte[] Write(Func<byte[]> contents, string path, ModelDocument document, IEnumerable<string> romfsPaths)
+    {
+        byte[] bytes = Packed(contents, path, document, romfsPaths);
+        Replace(path, bytes);
+        return bytes;
+    }
 
     // Verified by reading back, then compressed as the path's extension asks.
     public static byte[] Packed(Func<byte[]> contents, string path, ModelDocument document, IEnumerable<string> romfsPaths)
