@@ -197,6 +197,10 @@ public sealed class TextureBakerTests
             (string name, LoadedPicture picture) = Assert.Single(txtg.Pictures);
             Assert.Equal("Mt_Other_Alb", name);
             Assert.Equal((32, 32), (picture.Width, picture.Height));
+            File.WriteAllBytes(Path.Combine(folder, "Model.Tex.sbfres"), Yaz0Sharp.Yaz0.Compress(BfresImporterTests.TexturedQuad()));
+            (string held, byte[] holding) = Assert.Single(TextureBaker.ReadGameFile(Path.Combine(folder, "Model.Tex.sbfres"), []).Bntx);
+            Assert.Equal("checker", held);
+            Assert.True(BntxSharp.BntxFile.IsBntx(holding));
             File.WriteAllText(Path.Combine(folder, "notes.bntx"), "nope");
             Assert.ThrowsAny<Exception>(() => TextureBaker.ReadGameFile(Path.Combine(folder, "notes.bntx"), []));
         }

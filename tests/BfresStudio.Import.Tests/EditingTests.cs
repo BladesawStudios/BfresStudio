@@ -44,6 +44,65 @@ public sealed class EditingTests
     }
 
     [Fact]
+    public void ACopiedMaterialListsTheTexturesItNamesAsReopeningWould()
+    {
+        TexturePlan plan = TextureRules.Plan(TextureGame.Oot, "other_albedo", 16, 16, new PictureTraits(false, false, false));
+        byte[] bntx = TextureExport.Bntx("other_albedo", plan, new byte[16 * 16 * 4], 16, 16);
+        List<string> asked = [];
+        ModelDocument document = BfresImporter.Read(BfresImporterTests.TexturedQuad(), "q.bfres", readExample: _ => Source(), findTextures: (path, copiedFrom, wanted) =>
+        {
+            asked.AddRange(wanted.Order().Prepend(copiedFrom).Prepend(path));
+            (List<TextureInfo> infos, List<TextureImage> images) = TextureLoader.Load(new ResFile(), wanted, name => name == "other_albedo" ? bntx : null);
+            return new FoundTextures(infos, images, []);
+        });
+        IModelEditor editor = document.Editor!;
+        ModelDocument added = editor.Apply(document with { Path = "mod/q.bfres" }, new AddMaterial(0, "o.bfres", "other", "Mt_Added"));
+        Assert.Equal(["mod/q.bfres", "o.bfres", "other_albedo", "other_normal"], asked);
+        TextureInfo found = added.Textures.Single(t => t.Name == "other_albedo");
+        Assert.True(found.Shared);
+        Assert.Null(found.Source);
+        Assert.Contains(added.Images!, i => i.Name == "other_albedo");
+        Assert.DoesNotContain(added.Textures, t => t.Name == "other_normal");
+        Assert.DoesNotContain(editor.Undo().Textures, t => t.Name == "other_albedo");
+
+        // Its own slots keep their textures, so a replacement asks only for what is new to the file.
+        asked.Clear();
+        ModelDocument replaced = editor.Apply(document, new ReplaceMaterialWith(0, 0, "o.bfres", "other", ["_p0", "_t0"]));
+        Assert.Equal(replaced.Models[0].Materials[0].Textures.Select(t => t.Texture).Except(document.Textures.Select(t => t.Name)).Order().Prepend("o.bfres").Prepend("q.bfres"), asked);
+    }
+
+    [Fact]
+    public void TexturesOnlyTheModelCopiedFromHasAreBroughtAlongForTheTextureFile()
+    {
+        TexturePlan plan = TextureRules.Plan(TextureGame.Botw, "other_albedo", 16, 16, new PictureTraits(false, false, false));
+        byte[] bntx = TextureExport.Bntx("other_albedo", plan, new byte[16 * 16 * 4], 16, 16);
+        // A file that carries no textures of its own, as a BotW model does not.
+        ResFile bare = BfresFile.Read(BfresImporterTests.TexturedQuad());
+        bare.ExternalFiles.Clear();
+        ModelDocument document = BfresImporter.Read(BfresFile.Write(bare), "q.bfres", readExample: _ => Source(), findTextures: (_, _, _) => new FoundTextures([], [], [("other_albedo", bntx)]));
+        IModelEditor editor = document.Editor!;
+        byte[] before = editor.Write();
+        ModelDocument added = editor.Apply(document, new AddMaterial(0, "o.bfres", "other", "Mt_Added"));
+        Assert.NotNull(added.Textures.Single(t => t.Name == "other_albedo").Held);
+        Assert.Contains(added.Images!, i => i.Name == "other_albedo");
+        Assert.Equal(document, editor.Undo());
+        Assert.Equal(before, editor.Write());
+        Assert.NotNull(editor.Redo().Textures.Single(t => t.Name == "other_albedo").Held);
+        Assert.Equal(2, BfresImporter.Read(editor.Write(), "q.bfres").Models[0].Materials.Count);
+    }
+
+    [Fact]
+    public void AMaterialWhoseTexturesCannotBeBroughtIsNotAdded()
+    {
+        ModelDocument document = BfresImporter.Read(BfresImporterTests.TexturedQuad(), "q.bfres", readExample: _ => Source(), findTextures: (_, _, _) => new FoundTextures([], [], [("other_albedo", [1, 2, 3])]));
+        IModelEditor editor = document.Editor!;
+        byte[] before = editor.Write();
+        Assert.ThrowsAny<Exception>(() => editor.Apply(document, new AddMaterial(0, "o.bfres", "other", "Mt_Added")));
+        Assert.Equal(before, editor.Write());
+        Assert.Null(editor.UndoLabel);
+    }
+
+    [Fact]
     public void AReplacementThatCannotBeReadChangesNothing()
     {
         ModelDocument document = BfresImporter.Read(BfresImporterTests.TexturedQuad(), "q.bfres", readExample: _ => Source());

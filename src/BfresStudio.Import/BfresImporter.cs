@@ -27,7 +27,7 @@ public static class BfresImporter
         string? romfs = GameFolders.For(path, bytes, folders);
         if (romfs is null) return Read(bytes, path);
         using TextureSources sources = new(path, romfs, folders);
-        return Read(bytes, path, sources.Find, sources.Names, ReadModel(romfs));
+        return Read(bytes, path, sources.Find, sources.Names, ReadModel(romfs), CopiedTextureSearch.In(romfs, folders));
     }
 
     private static Func<string, byte[]?> ReadModel(string romfs)
@@ -41,7 +41,9 @@ public static class BfresImporter
         };
     }
 
-    public static ModelDocument Read(byte[] bytes, string path, Func<string, byte[]?>? external = null, IReadOnlyDictionary<ulong, string>? names = null, Func<string, byte[]?>? readExample = null)
+    // findTextures gives a copied material's textures, for the file's path at the time.
+    public static ModelDocument Read(byte[] bytes, string path, Func<string, byte[]?>? external = null, IReadOnlyDictionary<ulong, string>? names = null, Func<string, byte[]?>? readExample = null,
+        TextureFinder? findTextures = null)
     {
         ResFile file;
         try { file = BfresFile.Read(bytes); }
@@ -60,7 +62,7 @@ public static class BfresImporter
         var (infos, images) = TextureLoader.Load(file, wanted, external);
         // Switch 2 games animate at twice the Switch rate.
         float rate = file.Platform == BfresPlatform.Switch2 ? 2f * Playback.FramesPerSecond : Playback.FramesPerSecond;
-        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images, new BfresEditor(file, readExample, names), clips) { FramesPerSecond = rate };
+        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images, new BfresEditor(file, readExample, names, findTextures), clips) { FramesPerSecond = rate };
     }
 
     private static ModelData Model(ResModel model, IReadOnlyDictionary<ulong, string>? names)

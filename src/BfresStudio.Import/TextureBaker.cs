@@ -1,3 +1,5 @@
+using BfresSharp;
+using BfresSharp.Errors;
 using BntxSharp;
 using StbImageSharp;
 using TexSharp;
@@ -24,25 +26,36 @@ public static class TextureBaker
         }
     }
 
-    // BNTX textures come with the whole file's bytes, to copy as is; a TXTG is decoded to be encoded again.
+    // BNTX textures come with the whole BNTX's bytes, to copy as is, also those a BFRES holds; a TXTG is decoded to be encoded again.
     public static (List<(string Name, byte[] Bntx)> Bntx, List<(string Name, LoadedPicture Picture)> Pictures) ReadGameFile(string path, IEnumerable<string> romfsPaths)
     {
         List<(string, byte[])> bntx = [];
         List<(string, LoadedPicture)> pictures = [];
         string name = Path.GetFileName(path);
         byte[] bytes = ModelFiles.ReadBytes(path, romfsPaths);
-        if (BntxFile.IsBntx(bytes))
+        if (BntxFile.IsBntx(bytes) || bytes.AsSpan().StartsWith("FRES"u8))
         {
-            foreach (BntxTexture texture in BntxFile.Load(bytes).Textures) bntx.Add((texture.Name, bytes));
+            foreach (byte[] held in BntxFile.IsBntx(bytes) ? [bytes] : CarriedBy(bytes, name))
+                foreach (BntxTexture texture in BntxFile.Load(held).Textures) bntx.Add((texture.Name, held));
         }
         else if (name.Contains(".txtg", StringComparison.OrdinalIgnoreCase))
         {
             TxtgSharp.TxtgFile file = TxtgSharp.TxtgFile.FromBytes(bytes);
             pictures.Add((Path.GetFileNameWithoutExtension(name.Replace(".zs", "", StringComparison.OrdinalIgnoreCase)), new LoadedPicture(file.Width, file.Height, TxtgSharp.TxtgFileTexExtensions.Render(file, 0, 0))));
         }
-        else throw new InvalidDataException($"{name} is not a BNTX or TXTG texture file.");
+        else throw new InvalidDataException($"{name} is not a BNTX, TXTG or BFRES file.");
 
         return (bntx, pictures);
+    }
+
+    // The BNTX files in a BFRES, as BotW's Tex.sbfres keeps its textures.
+    private static List<byte[]> CarriedBy(byte[] bfres, string name)
+    {
+        try { return [.. BfresFile.Read(bfres).ExternalFiles.Values.Where(e => BntxFile.IsBntx(e.Data.Span)).Select(e => e.Data.ToArray())]; }
+        catch (Exception e) when (e is BfresFormatException or ArgumentException or IndexOutOfRangeException)
+        {
+            throw new InvalidDataException($"{name} could not be read: {e.Message}", e);
+        }
     }
 
     // BC6H holds HDR, which an 8-bit picture can't fill.

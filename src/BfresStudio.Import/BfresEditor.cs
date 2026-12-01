@@ -20,15 +20,16 @@ public sealed class BfresEditor : IModelEditor
     private readonly TextureEdits _textures;
     private readonly AnimationEdits _animations;
 
-    public BfresEditor(ResFile file, Func<string, byte[]?>? readModel = null, IReadOnlyDictionary<ulong, string>? names = null)
+    public BfresEditor(ResFile file, Func<string, byte[]?>? readModel = null, IReadOnlyDictionary<ulong, string>? names = null,
+        TextureFinder? findTextures = null)
     {
         _file = new(file, names);
         _entries = new(_file);
         _objects = new(_file);
         _skeletons = new(_file);
-        _materials = new(_file, readModel);
-        _settings = new(_file);
         _textures = new(_file);
+        _materials = new(_file, readModel, new CopiedTextures(_textures, findTextures));
+        _settings = new(_file);
         _animations = new(_file);
     }
 
