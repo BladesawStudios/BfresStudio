@@ -31,6 +31,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     private ModelOpener _opener = null!;
     private AnimationLoader _animations = null!;
     private BackgroundJob _exchange = null!;
+    private UpdateSession _updates = null!;
     private bool _opened; // true once there is a window with its context
 
     public void Run()
@@ -119,6 +120,8 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.Animations.ClipRequested += _animations.Play;
         _state.Animations.OpenFileRequested += PickAnimations;
         ExchangeFiles(mods);
+        _updates = new UpdateSession(_state, Exit);
+        _updates.Start();
         if (startupMode is { } mode) _state.Viewport.Mode = mode;
         if (startupFile is not null) _opener.Start(startupFile);
         _window.IsVisible = true;
@@ -185,6 +188,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _opener.Advance();
         _animations.Advance();
         _exchange.Advance();
+        _updates.Advance();
         // A frame held up, by a dialog for one, moves the playing clip no further than a slow frame would.
         _state.Animations.Playback.Advance(Math.Min((float)delta, 0.1f), _state.Document?.FramesPerSecond ?? Playback.FramesPerSecond);
         _imgui.Update((float)delta);
