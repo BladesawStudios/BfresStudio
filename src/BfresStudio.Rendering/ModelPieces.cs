@@ -71,13 +71,19 @@ internal sealed class ModelPieces : IDisposable
         Palette?.Dispose();
     }
 
-    private ModelPiece Dressed(ModelPiece piece, MaterialData? material) => piece with
+    private ModelPiece Dressed(ModelPiece piece, MaterialData? material)
     {
-        Data = material,
-        Albedo = ShadingTexture.Of("albedo", material is null ? null : AlbedoLayout.Of(material), Textures),
-        AlphaFunction = AlphaFunctionNumber(material?.AlphaClip),
-        AlphaReference = material?.AlphaClip?.Reference ?? 0f,
-    };
+        FaceOpenings? openings = material is null ? null : FaceOpenings.Of(material);
+        return piece with
+        {
+            Data = material,
+            Albedo = ShadingTexture.Of("albedo", material is null ? null : AlbedoLayout.Of(material), Textures),
+            AlphaFunction = AlphaFunctionNumber(material?.AlphaClip),
+            AlphaReference = material?.AlphaClip?.Reference ?? 0f,
+            Lash = ShadingTexture.Of("lash", openings?.Lash, Textures),
+            Brow = ShadingTexture.Of("brow", openings?.Brow, Textures),
+        };
+    }
 
     // 0 is no test; 1 to 8 are never to always, in GL order.
     private static int AlphaFunctionNumber(AlphaClip? clip) => clip is null ? 0 : clip.Function switch

@@ -12,6 +12,23 @@ public sealed class AlbedoPickerTests
     }
 
     [Fact]
+    public void ABotwMaterialsAssignedColourTextureWinsOverTheSamplerCalledA0()
+    {
+        MaterialData face = Material(("_a0", "UMii_Hylia_Lash_000_Alb"), ("_a2", "UMii_Hylia_Face_M_000_Alb")) with { ShadingModel = "uking_mat", SamplerAssigns = [new("_a0", "_a2")] };
+
+        Assert.Equal("UMii_Hylia_Face_M_000_Alb", AlbedoPicker.Pick(face));
+        Assert.Equal("UMii_Hylia_Lash_000_Alb", AlbedoPicker.Pick(face with { ShadingModel = "material" }));
+    }
+
+    [Fact]
+    public void ABotwMaterialGivingItsFirstColourAnotherKindOfMapKeepsTheSamplerCalledA0()
+    {
+        MaterialData ice = Material(("_a0", "Ice_Alb"), ("_n0", "Ice_Nrm")) with { ShadingModel = "uking_mat", SamplerAssigns = [new("_a0", "_n0")] };
+
+        Assert.Equal("Ice_Alb", AlbedoPicker.Pick(ice));
+    }
+
+    [Fact]
     public void WithoutA0ATextureNamedLikeAnAlbedoIsPicked()
     {
         Assert.Equal("Link_Face_Alb", AlbedoPicker.Pick(Material(("_s0", "Link_Face_Spm"), ("x", "Link_Face_Alb"))));

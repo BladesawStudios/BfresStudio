@@ -8,7 +8,7 @@ namespace BfresStudio.Import;
 
 /// <summary>Writes the textures added to or replaced in a Breath of the Wild model into the model's texture files.</summary>
 /// <remarks>
-/// BotW keeps textures and their mips in <c>Model/Name.Tex.sbfres</c> (Yaz0 BFRES with a BNTX), and <c>Name-01</c> also reads <c>Name</c>'s. New textures join the first file. Files inside
+/// BotW keeps textures and their mips in <c>Model/Name.Tex.sbfres</c> (Yaz0 BFRES with a BNTX), and <c>Name-01</c> also reads <c>Name</c>'s, as numbered Hylia faces read the shared faces'. New textures join the first file. Files inside
 /// <c>TitleBG.pack</c> or <c>Bootup_Graphics.pack</c> are written into the mod's copy of the pack. The mod's file is the starting point, else the game's.
 /// </remarks>
 internal static class BotwTextureFiles

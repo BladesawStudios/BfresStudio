@@ -5,7 +5,7 @@ namespace BfresStudio;
 
 /// <summary>Asks for picture files or the game's own texture files, and adds their textures to the open file or puts one in the place of another.</summary>
 /// <remarks>
-/// One pick is one undoable edit. Pictures are stored as the game stores that name, with duplicates numbered. Game BNTXs are copied as is, TXTGs re-encoded, and existing names skipped with a message.
+/// One pick is one undoable edit. Pictures are stored as the game stores that name, with duplicates numbered. Game BNTXs, loose or in a BFRES, are copied as is, TXTGs re-encoded, and existing names skipped with a message.
 /// Replacements keep the format where possible.
 /// </remarks>
 internal sealed class TextureAdding(StudioState state)
@@ -45,7 +45,7 @@ internal sealed class TextureAdding(StudioState state)
     public void AddGameFiles()
     {
         if (state.Document is not { Editor: not null } document) return;
-        DialogResult result = Dialog.FileOpenMultiple("bntx,txtg,zs", Path.GetDirectoryName(document.Path));
+        DialogResult result = Dialog.FileOpenMultiple("bntx,txtg,zs,sbfres,bfres", Path.GetDirectoryName(document.Path));
         if (!result.IsOk) return;
         List<ModelEdit> edits = [];
         HashSet<string> had = [.. document.Textures.Select(t => t.Name)], added = [];

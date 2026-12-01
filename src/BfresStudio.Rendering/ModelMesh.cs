@@ -4,12 +4,12 @@ namespace BfresStudio.Rendering;
 
 /// <summary>The geometry of a document's shapes on the card: a vertex buffer, a buffer of what bones pull on each vertex and an index buffer, each holding the shapes one after another.</summary>
 /// <remarks>
-/// Locations 0 to 4 are position, normal, two uvs and tangent (+X when missing); 5 and 6 are <see cref="SkinPalette"/> matrices and weights, with unskinned vertices on the identity first entry.
-/// Shapes pack one after another. GL thread only.
+/// Locations 0 to 4 are position, normal, two uvs and tangent (+X when missing); 5 and 6 are <see cref="SkinPalette"/> matrices and weights, with unskinned vertices on the identity first entry; 7 is the
+/// third and fourth uvs. Shapes pack one after another. GL thread only.
 /// </remarks>
 internal sealed unsafe class ModelMesh : IDisposable
 {
-    private const int Stride = 13;
+    private const int Stride = 17;
 
     private readonly GL _gl;
     private readonly uint _vao, _vbo, _ebo, _bones, _weights;
@@ -42,6 +42,7 @@ internal sealed unsafe class ModelMesh : IDisposable
         Attribute(2, 2, 6);
         Attribute(3, 2, 8);
         Attribute(4, 3, 10);
+        Attribute(7, 4, 13);
         (_bones, _weights) = Skin(skinned);
         gl.BindVertexArray(0);
     }
@@ -103,8 +104,11 @@ internal sealed unsafe class ModelMesh : IDisposable
         for (int k = 0; k < 4; k++) weights[k] /= total;
     }
 
+    private static float[] Later(ShapeData shape, string name) => shape.Channels?.FirstOrDefault(c => c.Name == name)?.Values ?? shape.Uvs;
+
     private static void Interleave(ShapeData shape, Span<float> into)
     {
+        float[] third = Later(shape, "_u2"), fourth = Later(shape, "_u3");
         for (int v = 0; v < shape.VertexCount; v++)
         {
             Span<float> one = into.Slice(v * Stride, Stride);
@@ -114,6 +118,8 @@ internal sealed unsafe class ModelMesh : IDisposable
             (shape.Uvs1 ?? shape.Uvs).AsSpan(v * 2, 2).CopyTo(one[8..]);
             if (shape.Tangents is { } tangents) tangents.AsSpan(v * 3, 3).CopyTo(one[10..]);
             else (one[10], one[11], one[12]) = (1f, 0f, 0f);
+            third.AsSpan(v * 2, 2).CopyTo(one[13..]);
+            fourth.AsSpan(v * 2, 2).CopyTo(one[15..]);
         }
     }
 }

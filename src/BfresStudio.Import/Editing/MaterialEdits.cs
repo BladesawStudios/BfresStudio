@@ -7,8 +7,8 @@ using Material = BfresSharp.Model.Material.Material;
 namespace BfresStudio.Import;
 
 /// <summary>Copies materials in from the game's models, deletes them, sets their textures and picks which one an object is drawn with.</summary>
-/// <remarks>A copied material is read from the game's model it was found in. Its textures are named, not carried, so they resolve from the game as they did there.</remarks>
-internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? readModel)
+/// <remarks>A copied material is read from the game's model it was found in. Its textures are named, not carried, so <see cref="CopiedTextures"/> brings the document those it lacks.</remarks>
+internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? readModel, CopiedTextures textures)
 {
     private Material FromGame(string path, string key)
     {
@@ -36,7 +36,7 @@ internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? re
         order?.Add(-1);
         model.Materials.Insert(index, name, material);
         MaterialData data = Copied(material, e.File, e.Key) with { Name = name };
-        return new(With(doc, e.Model, m => m with { Materials = [.. m.Materials, data] }), () =>
+        FileChange added = new(With(doc, e.Model, m => m with { Materials = [.. m.Materials, data] }), () =>
         {
             model.Materials.RemoveAt(index);
             order?.RemoveAt(order.Count - 1);
@@ -45,6 +45,7 @@ internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? re
             model.Materials.Insert(index, name, material);
             order?.Add(-1);
         });
+        return textures.With(added, data, e.File);
     }
 
     // Takes the old material's slot, key, name and visible bit, so references find it.
@@ -68,7 +69,7 @@ internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? re
             Materials = [.. m.Materials.Select((x, i) => i == e.Material ? data : x)],
             Shapes = [.. m.Shapes.Select((s, i) => fits.Find(f => f.Shape == model.Shapes.Values[i]) is { } fit ? s with { SkinCount = fit.SkinCount, VertexAttributes = fit.Attributes } : s)],
         });
-        return new(next, () =>
+        FileChange replaced = new(next, () =>
         {
             for (int i = fits.Count - 1; i >= 0; i--) fits[i].Revert();
             swap(false);
@@ -77,6 +78,7 @@ internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? re
             swap(true);
             foreach (VertexFitting fit in fits) fit.Reapply();
         });
+        return textures.With(replaced, data, e.File);
     }
 
     private void Port(MaterialData old, Material material)

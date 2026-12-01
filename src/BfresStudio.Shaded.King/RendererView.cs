@@ -165,7 +165,8 @@ internal abstract class RendererView : IShadedProvider, IDisposable
             return false;
         }
 
-        if (_failed) return false;
+        // A file with no model has nothing to prepare.
+        if (_failed || Document.Models.Count == 0) return false;
         Follow(Document);
         return _model.State is not null;
     }

@@ -309,7 +309,7 @@ void main()
     vec4 sampled = texture(albedoMap, on(albedoUv, albedoTransform));
     float mask = dot(texture(specularMap, on(specularUv, specularTransform)), specularMask) + specularBase;
     float metal = smoothstep(0.35, 0.65, dot(texture(metalMap, on(metalUv, metalTransform)), metalMask) + metalBase);
-    float opacity = dot(texture(opacityMap, on(opacityUv, opacityTransform)), opacityMask) + opacityBase;
+    float opacity = opened(dot(texture(opacityMap, on(opacityUv, opacityTransform)), opacityMask) + opacityBase);
     // The game takes what an emission texture holds as linear light.
     vec3 glow = held(texture(glowMap, on(glowUv, glowTransform)), glowBlue) * (dot(texture(glowMaskMap, on(glowMaskUv, glowMaskTransform)), glowMaskChannel) + glowMaskBase);
     vec3 base = surfaceColour(sampled);
