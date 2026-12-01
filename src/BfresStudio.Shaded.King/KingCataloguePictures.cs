@@ -33,22 +33,9 @@ internal sealed class KingCataloguePictures(StudioSettings settings, ISharedCont
         byte[] plain = AsWritten(document, sources);
         string? mod = GameFolders.ModRoot(document.Path);
         string name = KingModelSource.NameOf(document.Path, plain, mod);
-        bool known = KingModelSource.Prepared(game, name);
-        string file = KingModelSource.Write(game, name, plain);
-        token.ThrowIfCancellationRequested();
         if (_open == name) return;
         _open = null;
-        try
-        {
-            session.Open(game, romfs, KingModelSource.Cache(game), name, file, mod, Report, token);
-        }
-        catch (Exception e) when (token.IsCancellationRequested && !known && e is OperationCanceledException or InvalidOperationException or IOException)
-        {
-            session.Close();
-            KingModelSource.Discard(game, name);
-            throw;
-        }
-
+        session.Open(game, romfs, name, plain, mod, Report, token);
         _open = name;
     }
 

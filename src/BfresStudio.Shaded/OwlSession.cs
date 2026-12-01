@@ -30,6 +30,8 @@ internal sealed class OwlSession(RenderThread thread)
     public (string Pack, string Shaders, string Name) Prepare(string romfs, string modelFile, IReadOnlyList<string> romfsPaths, byte[]? edited, string? mod, Action<string> status, CancellationToken cancel = default)
     {
         _preparer ??= new ModelPreparer(ModelPreparer.ExecutableUnder(AppContext.BaseDirectory));
+        // The preparer names a model's files after its file's stem.
+        using PreparationTurn turn = PreparationTurn.Wait("owl/" + KingModelSource.StemOf(modelFile), cancel);
         string? editedFile = WriteEdited(edited);
         try
         {

@@ -40,13 +40,12 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
         return cancel =>
         {
             byte[] plain = edited ?? ModelFiles.ReadBytes(path, sources);
-            string name = KingModelSource.NameOf(path, plain, mod), file = KingModelSource.Write(game, name, plain);
-            string cache = KingModelSource.Cache(game), model = session.Prepare(game, romfs, cache, name, file, mod, Report, cancel);
+            string model = session.Prepare(game, romfs, KingModelSource.NameOf(path, plain, mod), plain, mod, Report, cancel);
             return new ModelLoads(() =>
             {
                 Report("Loading the model");
-                session.Load(game, romfs, cache, model);
-            }, _ => copy.Load(game, romfs, cache, model));
+                session.Load(game, romfs, model);
+            }, _ => copy.Load(game, romfs, model));
         };
     }
 
