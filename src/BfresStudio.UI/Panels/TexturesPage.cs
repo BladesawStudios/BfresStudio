@@ -150,7 +150,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         Thumbnail.Back(draw, min, max);
         Image(draw, texture, min, max, 4f);
         Thumbnail.Outline(draw, min, max, picked, hot);
-        if (texture.Shared) draw.AddText(min + new Vector2(5f, 3f), ImGui.GetColorU32(Theme.TextDim), "Game file");
+        if (texture.Shared) draw.AddText(min + new Vector2(5f, 3f), ImGui.GetColorU32(Theme.TextDim), "Shared");
         if (hot) ImGui.SetTooltip($"{texture.Name}\n{texture.Width} x {texture.Height}  {texture.Format}" + (texture.Shared ? "\nGame texture" : "") + (texture.Stored is null ? "" : "\nRight-click to change the format"));
         if (clicked) state.SelectedTexture = picked ? -1 : index;
         return chosen;
