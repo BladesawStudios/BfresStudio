@@ -99,8 +99,10 @@ public static class MipChain
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
         bool linear = srgb && mode is MipMode.Colour or MipMode.ColourAlpha;
         float[] level = ToFloats(rgba, sourceWidth * sourceHeight, mode, linear);
-        if (sourceWidth != width || sourceHeight != height) level = Resize(level, sourceWidth, sourceHeight, width, height);
-        List<byte[]> chain = [ToBytes(level, mode, linear)];
+        bool resized = sourceWidth != width || sourceHeight != height;
+        if (resized) level = Resize(level, sourceWidth, sourceHeight, width, height);
+        // A picture kept at its size is stored as it is, colour under clear pixels included.
+        List<byte[]> chain = [resized ? ToBytes(level, mode, linear) : rgba[..(width * height * 4)]];
         float coverage = 0f;
         bool cutout = false;
         if (mode == MipMode.ColourAlpha)

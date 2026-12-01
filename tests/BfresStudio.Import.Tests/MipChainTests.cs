@@ -117,6 +117,13 @@ public sealed class MipChainTests
     }
 
     [Fact]
+    public void APictureKeptAtItsSizeKeepsTheColourUnderClearPixels()
+    {
+        byte[] rgba = [200, 100, 50, 0, 10, 20, 30, 255, 40, 50, 60, 128, 70, 80, 90, 0];
+        Assert.Equal(rgba, MipChain.Build(rgba, 2, 2, 2, 2, 2, MipMode.ColourAlpha, true)[0]);
+    }
+
+    [Fact]
     public void ASizeChangeComesBeforeTheChain()
     {
         byte[] rgba = Checker(16, 40, 40);
