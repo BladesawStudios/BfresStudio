@@ -27,7 +27,7 @@ public static class GltfModelReader
     {
         if (file.List("extensionsRequired").Any(e => e?.GetValue<string>() is { } needed && needed.Contains("compression", StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("The file's meshes are compressed. Export it again without compression.");
-        ImportSpace space = new(Matrix4x4.CreateRotationX(float.DegreesToRadians(options.RotateXDegrees)), options.ScaleMultiplier);
+        ImportSpace space = new(BoneRotation.Euler(options.TurnDegrees * (MathF.PI / 180f)).Matrix, options.ScaleMultiplier);
         IReadOnlyList<GltfNode> nodes = GltfScene.Hierarchy(file);
         GltfSkeleton skeleton = GltfSkeleton.Read(nodes, space);
         GltfSurfaces surfaces = new(file);

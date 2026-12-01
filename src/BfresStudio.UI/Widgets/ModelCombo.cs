@@ -7,11 +7,11 @@ namespace BfresStudio.UI;
 internal static class ModelCombo
 {
     // True when another model was picked this frame.
-    public static bool Row(ModelDocument document, ref int model)
+    public static bool Row(ModelDocument document, ref int model, float column = Theme.DialogLabelWidth)
     {
         if (document.Models.Count < 2) return false;
-        Props.Row("Model", Theme.DialogLabelWidth);
-        return Draw(document, ref model);
+        Props.Row("Model", column);
+        return Draw(document, ref model, MathF.Min(Theme.ComboWidth, ImGui.GetContentRegionAvail().X - Props.RightInset));
     }
 
     // The list alone, with no label. True when another model was picked this frame.

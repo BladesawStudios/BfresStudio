@@ -38,10 +38,13 @@ public static class Theme
     // The material browser's window.
     public static readonly Vector2 PickerDialog = new(1240, 720), PickerMinimum = new(900, 480), PickerPadding = new(14, 12);
 
-    // The window an imported model is looked over in: its size, the least height of its two pictures, the widths of its fields and the place and colour mark of each mesh's row.
-    public static readonly Vector2 ModelImportDialog = new(1040, 820), ModelImportMinimum = new(720, 560);
+    // The window an imported model is looked over in: its size, the column of settings at its right, the strip of buttons under it, the least height of its two pictures and the widths of its fields.
+    public static readonly Vector2 ModelImportDialog = new(1280, 820), ModelImportMinimum = new(960, 560);
+    public const float ImportSidebar = 320f, ImportLabelWidth = 80f, ImportFooter = 48f;
     public const float PreviewHeight = 160f, PreviewSpacing = 8f, ComboWidth = 260f, ShortFieldWidth = 170f, NumberWidth = 110f;
-    public const float MeshNameWidth = 300f, MeshMaterialAt = 380f, Swatch = 14f;
+
+    // The columns of the list of meshes: their widths, the room between them and the colour mark of each row.
+    public const float MeshTrianglesWidth = 70f, MeshMaterialWidth = 240f, MeshMaterialLeast = 120f, MeshStatusWidth = 220f, MeshStatusLeast = 140f, MeshColumnGap = 12f, Swatch = 14f;
 
     // The notice in the viewport's corner.
     public const float ToastWidth = 460f, ToastMargin = 12f;

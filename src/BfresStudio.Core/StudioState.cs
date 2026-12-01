@@ -41,10 +41,10 @@ public sealed class StudioState
 
     private RomfsOffer? _romfsOffer;
 
-    // The shader parameter being dragged or typed.
-    public ParameterDraft Parameters => _parameters ??= new ParameterDraft(this);
+    // The material setting being dragged or typed.
+    public SettingDraft Draft => _draft ??= new SettingDraft(this);
 
-    private ParameterDraft? _parameters;
+    private SettingDraft? _draft;
 
     public ModelDocument? Document { get; private set; }
 

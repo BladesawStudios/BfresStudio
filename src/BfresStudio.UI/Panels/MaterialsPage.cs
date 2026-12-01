@@ -109,7 +109,8 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
     {
         using Section section = Section.Begin("Shader");
         if (!section.Open) return;
-        if (Props.Editable("Name", $"material{state.Selection.Material?.Model}.{state.Selection.Material?.Material}", material.Name) is { } name && state.Selection.Material is { } picked)
+        // The id must not be that of the material's picture above, which is drawn in the same window.
+        if (Props.Editable("Name", $"materialName{state.Selection.Material?.Model}.{state.Selection.Material?.Material}", material.Name) is { } name && state.Selection.Material is { } picked)
             state.Edit(new RenameMaterial(picked.Model, picked.Material, name));
         Props.Clipped("Archive", material.ShaderArchive);
         Props.Clipped("Shading Model", material.ShadingModel);

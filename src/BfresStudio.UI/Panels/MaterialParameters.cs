@@ -3,7 +3,7 @@ using ImGuiNET;
 namespace BfresStudio.UI;
 
 /// <summary>The Materials tab's section of shader parameters: every number the material gives its shader, each in controls to change it.</summary>
-/// <remarks>A filter narrows the list by name. A value shows in the shaded view as it is dragged or typed, and becomes an edit when that ends (<see cref="ParameterDraft"/>).</remarks>
+/// <remarks>A filter narrows the list by name. A value shows in the shaded view as it is dragged or typed, and becomes an edit when that ends (<see cref="SettingDraft"/>).</remarks>
 internal sealed class MaterialParameters(StudioState state)
 {
     private string _filter = "";
@@ -19,7 +19,7 @@ internal sealed class MaterialParameters(StudioState state)
         {
             if (!parameter.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase)) continue;
             ImGui.PushID($"{at.Model}.{at.Material}.{parameter.Name}");
-            if (SettingFields.Draw(state.Parameters.Shown(at, parameter)) is { } changed) state.Parameters.Hold(at, changed);
+            if (SettingFields.Draw(state.Draft.Shown(at, false, parameter)) is { } changed) state.Draft.Hold(at, false, changed);
             ImGui.PopID();
         }
     }

@@ -152,13 +152,9 @@ public static class ModelImport
         return document with { Models = [after], Images = withImages ? document.Images : null, Editor = null };
     }
 
-    // The corners of the box that holds a document's models, or null when they have no triangles.
-    public static (Vector3 Min, Vector3 Max)? Bounds(ModelDocument document)
-    {
-        List<ShapeData> shapes = [.. document.Models.SelectMany(m => m.Shapes).Where(s => s.Indices.Length > 0)];
-        if (shapes.Count == 0) return null;
-        return (shapes.Select(s => s.Min).Aggregate(Vector3.Min), shapes.Select(s => s.Max).Aggregate(Vector3.Max));
-    }
+    // Where the corners of every triangle in a document's models are.
+    public static IEnumerable<Vector3> Points(ModelDocument document) => document.Models.SelectMany(m => m.Shapes)
+        .SelectMany(s => s.Indices.Distinct().Select(i => new Vector3(s.Positions[i * 3], s.Positions[i * 3 + 1], s.Positions[i * 3 + 2])));
 
     private static float[] Flatten(Vector3[] values)
     {

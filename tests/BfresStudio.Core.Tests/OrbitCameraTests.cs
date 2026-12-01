@@ -60,6 +60,21 @@ public sealed class OrbitCameraTests
         Assert.Equal(persp.Y / persp.W, ortho.Y / ortho.W, 3);
     }
 
+    [Theory]
+    [InlineData(0.4f)]
+    [InlineData(1f)]
+    [InlineData(2.5f)]
+    public void AFittedPictureHoldsEveryPointAndOneOfThemNearItsEdge(float aspect)
+    {
+        Vector3[] points = [new(-1f, 0f, -4f), new(1f, 0f, -4f), new(-1f, 2f, 4f), new(1f, 2f, 4f), new(0f, 3f, 0f)];
+        Vector3 center = new(0f, 1.5f, 0f);
+        OrbitCamera camera = new() { Target = center, NearPlane = 0.001f };
+        camera.Distance = camera.DistanceToFit(center, points, aspect);
+        Matrix4x4 viewProjection = camera.View * camera.Projection(aspect);
+        float furthest = points.Select(p => Vector4.Transform(new Vector4(p, 1f), viewProjection)).Max(c => MathF.Max(MathF.Abs(c.X / c.W), MathF.Abs(c.Y / c.W)));
+        Assert.Equal(1f / OrbitCamera.FitRoom, furthest, 3);
+    }
+
     [Fact]
     public void ThePitchStopsAtThePoles()
     {

@@ -8,7 +8,7 @@ internal static class FilePath
 {
     public static void Draw(string path)
     {
-        string shown = Props.Fit(path, ImGui.GetContentRegionAvail().X);
+        string shown = Props.Fit(path, ImGui.GetContentRegionAvail().X - Props.RightInset);
         GeneralPage.Dim(shown);
         if (shown != path && ImGui.IsItemHovered()) Tooltip.Show(path);
     }

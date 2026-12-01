@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace BfresStudio.UI;
 
 /// <summary>What the user has chosen in the import window for the file that waits there: which model it is for, how it is read, what the import does, and which meshes come with which materials.</summary>
@@ -10,8 +12,8 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding, int pr
     // The position of the model the import is for.
     public int Model = preferred;
 
-    // How the file is read.
-    public int Turn;
+    // How the file is read: the turn is in degrees about each axis.
+    public Vector3 Turn;
     public float Scale = 1f;
 
     // What the import does.
@@ -21,7 +23,7 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding, int pr
     public int[] Material = [];
     public bool[] Relight = [];
 
-    private (int Model, int Turn, float Scale)? _readWith;
+    private (int Model, Vector3 Turn, float Scale)? _readWith;
     private ImportedModel? _original;
     // The model the original is of, or -1 before the file has told which it is for.
     private int _originalOf = -1;
@@ -45,7 +47,7 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding, int pr
         var now = (Model, Turn, Scale);
         if (_readWith == now) return;
         Readings++;
-        ModelImportOptions options = new(Scale, Turn switch { 1 => 90f, 2 => -90f, 3 => 180f, _ => 0f });
+        ModelImportOptions options = new(Scale, Turn);
         try
         {
             ImportedModel read = source.Read(options);

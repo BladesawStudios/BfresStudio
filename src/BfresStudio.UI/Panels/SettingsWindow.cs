@@ -39,10 +39,7 @@ public sealed class SettingsWindow(StudioState state)
     // The categories; returns the height they need.
     private float Sidebar()
     {
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.TabIdle);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Theme.PagePadding);
-        ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, 0f);
-        ImGui.BeginChild("categories", new Vector2(Theme.SidebarWidth, 0f), ImGuiChildFlags.AlwaysUseWindowPadding);
+        Pane.Begin("categories", new Vector2(Theme.SidebarWidth, 0f), Theme.TabIdle, Theme.PagePadding);
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         Vector2 size = new(ImGui.GetContentRegionAvail().X, Theme.SidebarRowHeight);
         for (int i = 0; i < Categories.Length; i++)
@@ -55,26 +52,19 @@ public sealed class SettingsWindow(StudioState state)
         }
 
         float needed = Categories.Length * (Theme.SidebarRowHeight + ImGui.GetStyle().ItemSpacing.Y) + Theme.PagePadding.Y * 2f;
-        ImGui.EndChild();
-        ImGui.PopStyleVar(2);
-        ImGui.PopStyleColor();
+        Pane.End();
         return needed;
     }
 
     // The picked category's settings; returns the height they need.
     private float Page()
     {
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.TabBody);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Theme.PagePadding);
-        ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, 0f);
-        ImGui.BeginChild("page" + _category, Vector2.Zero, ImGuiChildFlags.AlwaysUseWindowPadding);
+        Pane.Begin("page" + _category, Vector2.Zero, Theme.TabBody, Theme.PagePadding);
         if (_category == 0) NavigationPage.Draw(state.Settings);
         else if (_category == 1) GamePage.Draw(state);
         else UpdatesPage.Draw(state);
         float needed = ImGui.GetCursorPosY() - ImGui.GetStyle().ItemSpacing.Y + Theme.PagePadding.Y;
-        ImGui.EndChild();
-        ImGui.PopStyleVar(2);
-        ImGui.PopStyleColor();
+        Pane.End();
         return needed;
     }
 }

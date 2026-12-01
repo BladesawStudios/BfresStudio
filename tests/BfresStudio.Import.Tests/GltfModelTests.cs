@@ -63,6 +63,17 @@ public sealed class GltfModelTests
     }
 
     [Fact]
+    public void ATurnedFileIsTurnedAboutXThenYThenZ()
+    {
+        GltfExport export = GltfExporter.Write(Document(), 0, []);
+        ImportedModel read = GltfModelReader.Read(export.Bytes, "back.glb", new ModelImportOptions(TurnDegrees: new Vector3(90, 90, 90)));
+        // The corner at X is turned about X onto itself, about Y to -Z and about Z, which leaves it there.
+        Assert.True(Vector3.Distance(read.Meshes[0].Positions[1], -Vector3.UnitZ) < 1e-5f);
+        // The second bone, up Y, goes to Z, about Y to X and about Z back to Y.
+        Assert.True(Vector3.Distance(read.Bones[1].BindWorld.Translation, Vector3.UnitY) < 1e-5f);
+    }
+
+    [Fact]
     public void AFileThatCannotBeReadSaysWhy()
     {
         byte[] compressed = Encoding.UTF8.GetBytes("""{"asset":{"version":"2.0"},"extensionsRequired":["KHR_draco_mesh_compression"]}""");

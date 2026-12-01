@@ -28,6 +28,8 @@ public sealed class StudioShell
     private readonly WhatsNewDialog _news;
     private readonly ShadedFailureReport _failures;
     private readonly ToastPanel _toast;
+    // A save asked for with the keys in this frame: true to pick where to, null when none was.
+    private bool? _saveAsNew;
 
     public StudioShell(StudioState state, ViewportRenderer renderer, string rendererName)
     {
@@ -66,7 +68,8 @@ public sealed class StudioShell
         _inspector.Draw(_layout.Right);
         // The viewport is drawn after the panels that change what it shows, so a change is asked for in the frame it is made.
         _viewport.Draw(_layout.Viewport);
-        _state.Parameters.Settle(ImGui.IsAnyItemActive());
+        _state.Draft.Settle(ImGui.IsAnyItemActive());
+        Save();
         _statusBar.Draw(_layout.StatusBar);
         _toast.Draw(_layout.Viewport);
         // The preferences stand aside while something else is asked, and come back afterwards.
@@ -109,19 +112,36 @@ public sealed class StudioShell
         _ => PointerShape.Arrow,
     };
 
-    // The shortcuts work anywhere except while a text field has the keyboard, and not under a window that asks something.
+    // The shortcuts work anywhere except while a text field has the keyboard, saving aside, and not under a window that asks something.
     private void Shortcuts()
     {
         var io = ImGui.GetIO();
-        if (io.WantTextInput || Asking || _state.Updates.Offer is not null || _state.Updates.News is not null) return;
+        if (Asking || _state.Updates.Offer is not null || _state.Updates.News is not null) return;
+        if (io.KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.S, false)) AskToSave(io.KeyShift);
+        if (io.WantTextInput) return;
         if (ImGui.IsKeyPressed(ImGuiKey.Delete, false)) DeleteSelection.Run(_state);
         if (HasTimeline) PlaybackKeys(_state.Animations.Playback);
         if (!io.KeyCtrl) return;
         if (ImGui.IsKeyPressed(ImGuiKey.O, false)) _state.RequestOpen();
         if (ImGui.IsKeyPressed(ImGuiKey.Comma, false)) _state.SettingsOpen = true;
-        if (ImGui.IsKeyPressed(ImGuiKey.S, false)) { if (io.KeyShift) _state.RequestSaveAs(); else _state.RequestSave(); }
         if (ImGui.IsKeyPressed(ImGuiKey.Z, true)) { if (io.KeyShift) _state.Redo(); else _state.Undo(); }
         if (ImGui.IsKeyPressed(ImGuiKey.Y, true)) _state.Redo();
+    }
+
+    // The control in use is made to let go, so what was dragged or typed in it is an edit by the time the file is written.
+    private void AskToSave(bool asNew)
+    {
+        if (ImGui.IsAnyItemActive()) ImGui.SetWindowFocus(null);
+        _saveAsNew = asNew;
+    }
+
+    // Comes after the controls, and so after the edits they made on letting go.
+    private void Save()
+    {
+        if (_saveAsNew is not { } asNew) return;
+        _saveAsNew = null;
+        if (asNew) _state.RequestSaveAs();
+        else _state.RequestSave();
     }
 
     private static void PlaybackKeys(Playback playback)

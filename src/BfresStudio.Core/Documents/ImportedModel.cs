@@ -122,7 +122,19 @@ public sealed class ImportedMaterial
 
 /// <summary>How a model file is read: what to turn, scale and limit, for the files whose own settings are not enough.</summary>
 /// <remarks>
-/// The defaults suit a file made as glTF says, Y up and in metres. RotateX turns the model about X in degrees (the game's rotate-90 options) and ScaleMultiplier scales it, for a file made otherwise.
+/// The defaults suit a file made as glTF says, Y up and in metres. TurnDegrees turns the model about X, then Y, then Z, and ScaleMultiplier scales it, for a file made otherwise.
 /// MaxInfluences limits the bones that pull on a vertex, and GenerateNormals makes the normals a file lacks.
 /// </remarks>
-public sealed record ModelImportOptions(float ScaleMultiplier = 1f, float RotateXDegrees = 0f, int MaxInfluences = 4, bool GenerateNormals = true, bool SmoothNormals = true);
+public sealed record ModelImportOptions(float ScaleMultiplier = 1f, Vector3 TurnDegrees = default, int MaxInfluences = 4, bool GenerateNormals = true, bool SmoothNormals = true)
+{
+    // The finest turn the studio offers.
+    public const float TurnStep = 45f;
+
+    // An angle as the nearest step of a turn, over -180 and no more than 180 degrees.
+    public static float Stepped(float degrees)
+    {
+        // The zero added keeps a negative zero, which would show as -0, out of the result.
+        float turned = MathF.Round(degrees / TurnStep) * TurnStep % 360f + 0f;
+        return turned > 180f ? turned - 360f : turned <= -180f ? turned + 360f : turned;
+    }
+}
