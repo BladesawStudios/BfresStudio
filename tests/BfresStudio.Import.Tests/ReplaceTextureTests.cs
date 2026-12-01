@@ -1,5 +1,6 @@
 using BfresSharp;
 using BntxSharp;
+using SarcSharp;
 using Yaz0Sharp;
 
 namespace BfresStudio.Import.Tests;
@@ -109,9 +110,11 @@ public sealed class ReplaceTextureTests : IDisposable
         return (romfs, tex);
     }
 
-    private static List<BntxTexture> Held(string file)
+    private static List<BntxTexture> Held(string file) => Held(File.ReadAllBytes(file));
+
+    private static List<BntxTexture> Held(byte[] file)
     {
-        var read = BfresFile.Read(Yaz0.Decompress(File.ReadAllBytes(file)));
+        var read = BfresFile.Read(Yaz0.Decompress(file));
         return [.. read.ExternalFiles.Values.Where(e => BntxFile.IsBntx(e.Data.Span)).SelectMany(e => BntxFile.Load(e.Data.Span).Textures)];
     }
 
@@ -140,6 +143,40 @@ public sealed class ReplaceTextureTests : IDisposable
         GameTextureFiles.Write(again, TextureGame.Botw, model, null, [romfs]);
         saved = Held(written);
         Assert.Equal((128, 32), (saved.First(t => t.Name == "Rock_Alb").Width, saved.First(t => t.Name == "Rock_Nrm").Width));
+        Assert.Equal(original, File.ReadAllBytes(source));
+    }
+
+    [Fact]
+    public void BreathOfTheWildTexturesOfAPackGoIntoTheModsCopyOfThatPack()
+    {
+        (string romfs, string loose) = Dump();
+        string source = Path.Combine(romfs, "Pack", "TitleBG.pack");
+        SarcFile pack = new();
+        pack.Set("Model/Rock.Tex.sbfres", File.ReadAllBytes(loose));
+        pack.Set("Actor/Other.bin", [1, 2, 3]);
+        pack.WriteTo(source);
+        File.Delete(loose);
+        byte[] original = File.ReadAllBytes(source);
+        string mod = Path.Combine(_folder, "mod"), model = Path.Combine(mod, "Model", "Rock.sbfres"), written = Path.Combine(mod, "Pack", "TitleBG.pack");
+        ModelDocument changed = Add(Triangle(Path.Combine(romfs, "Model", "Rock.sbfres")), TextureGame.Botw, "Rock_Alb", 128, inTextureFile: true);
+
+        Assert.Equal((1, Path.Combine(mod, "Pack")), GameTextureFiles.Write(changed, TextureGame.Botw, model, mod, [romfs]));
+
+        SarcFile saved = SarcFile.FromFile(written);
+        Assert.Equal(128, Held(saved["Model/Rock.Tex.sbfres"]!.Data).First(t => t.Name == "Rock_Alb").Width);
+        Assert.Equal([1, 2, 3], saved["Actor/Other.bin"]!.Data);
+        Assert.False(File.Exists(Path.Combine(mod, "Model", "Rock.Tex.sbfres")));
+        Assert.Equal(original, File.ReadAllBytes(source));
+
+        // A later save builds on the mod's pack, whatever else the mod has changed in it.
+        saved.Set("Actor/Other.bin", [4]);
+        saved.WriteTo(written);
+        ModelDocument again = Add(Triangle(model), TextureGame.Botw, "Rock_Nrm", 32, inTextureFile: true);
+        GameTextureFiles.Write(again, TextureGame.Botw, model, null, [romfs]);
+        saved = SarcFile.FromFile(written);
+        List<BntxTexture> textures = Held(saved["Model/Rock.Tex.sbfres"]!.Data);
+        Assert.Equal((128, 32), (textures.First(t => t.Name == "Rock_Alb").Width, textures.First(t => t.Name == "Rock_Nrm").Width));
+        Assert.Equal([4], saved["Actor/Other.bin"]!.Data);
         Assert.Equal(original, File.ReadAllBytes(source));
     }
 

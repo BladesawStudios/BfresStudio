@@ -3,17 +3,19 @@ using BfresSharp.Errors;
 using BfresSharp.Model;
 using BfShaderSharp.Assets;
 using BntxSharp;
+using SarcSharp;
 
 namespace BfresStudio.Import;
 
 /// <summary>Writes the textures added to or replaced in a Breath of the Wild model into the model's texture files.</summary>
 /// <remarks>
 /// The Switch game keeps a model's textures, every mip level with them, in Model/Name.Tex.sbfres: a Yaz0 packed BFRES holding a BNTX. A numbered model, Name-01, also reads those of Name. A texture takes its
-/// place in the file that has its name, and a new one joins the model's first file. The file written starts as the mod's own where there is one, else as the game's, so every texture not changed stays as it was.
+/// place in the file that has its name, and a new one joins the model's first file. Some files are inside Pack/TitleBG.pack or Pack/Bootup_Graphics.pack, and are written into the mod's copy of that pack,
+/// where the game reads them. What is written starts as the mod's own where there is one, else as the game's, so everything not changed stays as it was.
 /// </remarks>
 internal static class BotwTextureFiles
 {
-    // How many files were written, and the folder they went to, or null with none.
+    // How many texture files were written, and the folder they went to, or null with none.
     public static (int Written, string? Folder) Write(ModelDocument document, string modelPath, string? modRoot, IEnumerable<string> romfsPaths)
     {
         TextureInfo[] pending = [.. document.Textures.Where(t => t.Held is not null)];
@@ -24,15 +26,16 @@ internal static class BotwTextureFiles
         string romfs = GameFolders.For(document, configured) ?? throw new InvalidOperationException("Saving a texture needs the game's romfs folder, which has the model's texture file. Add it in Preferences > Game.");
         using RomfsFiles files = new(romfs, modRoot is null ? [] : [modRoot]);
         string stem = RomfsFiles.StemOf(modelPath);
-        IReadOnlyList<string> sources = files.ModelTextureFiles(stem);
-        if (sources.Count == 0) throw new InvalidOperationException($"The game has no texture file for {stem}, so its textures were not saved.");
+        // A file the game keeps in a pack is read from there, even with a loose file of the same name about.
+        string[] sources = [.. files.ModelTextureFiles(stem).GroupBy(Path.GetFileName).Select(same => same.FirstOrDefault(PackedFiles.IsNested) ?? same.First())];
+        if (sources.Length == 0) throw new InvalidOperationException($"The game has no texture file for {stem}, so its textures were not saved.");
 
-        // What is already in the folder written to is built on, wherever the file was found.
+        // What is already in the folder written to is built on, wherever the file was found. A packed file is found in the mod's pack first.
         Dictionary<string, ResFile> read = [];
         ResFile Open(string source)
         {
             string target = Path.Combine(folder, Path.GetFileName(source));
-            if (!read.TryGetValue(target, out ResFile? file)) read[target] = file = Read(files, File.Exists(target) ? target : source);
+            if (!read.TryGetValue(source, out ResFile? file)) read[source] = file = Read(files, !InPack(source, modRoot) && File.Exists(target) ? target : source);
             return file;
         }
 
@@ -41,12 +44,38 @@ internal static class BotwTextureFiles
         {
             string source = sources.FirstOrDefault(s => Textures(Open(s)).Any(b => b.Bntx.Textures.Any(t => t.Name == texture.Name))) ?? sources[0];
             Put(Open(source), texture, Path.GetFileName(source));
-            changed.Add(Path.Combine(folder, Path.GetFileName(source)));
+            changed.Add(source);
         }
 
-        Directory.CreateDirectory(folder);
-        foreach (string target in changed) BfresOutput.Write(() => BfresFile.Write(read[target]), target, document, configured);
-        return (changed.Count, folder);
+        List<string> folders = [];
+        foreach (string source in changed.Where(s => !InPack(s, modRoot)))
+        {
+            Directory.CreateDirectory(folder);
+            BfresOutput.Write(() => BfresFile.Write(read[source]), Path.Combine(folder, Path.GetFileName(source)), document, configured);
+            folders.Add(folder);
+        }
+
+        foreach (var pack in changed.Where(s => InPack(s, modRoot)).GroupBy(s => PackedFiles.Split(s).Pack))
+        {
+            string target = Path.Combine(modRoot!, "Pack", Path.GetFileName(pack.Key));
+            WritePack(files.Resolve(pack.Key)!, target, pack.ToDictionary(s => PackedFiles.Split(s).Entry, s => BfresOutput.Packed(() => BfresFile.Write(read[s]), s, document, configured)));
+            folders.Add(Path.GetDirectoryName(target)!);
+        }
+
+        // Files written both loose and into packs are told of by the mod's folder.
+        return (changed.Count, folders.Distinct().Count() == 1 ? folders[0] : modRoot);
+    }
+
+    // With no mod folder to hold a copy of the pack, a packed file is written loose like any other.
+    private static bool InPack(string source, string? modRoot) => modRoot is not null && PackedFiles.IsNested(source);
+
+    // The pack at from, with these entries in place of its own, written to target.
+    private static void WritePack(string from, string target, Dictionary<string, byte[]> entries)
+    {
+        SarcFile pack = SarcFile.FromFile(from);
+        foreach ((string name, byte[] data) in entries) pack.Set(name, data);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        BfresOutput.Replace(target, pack.Write());
     }
 
     // A texture made from a picture is stored into the one it replaces, which keeps what else that one carries; one copied from another file takes its place whole.

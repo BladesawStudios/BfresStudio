@@ -3,7 +3,7 @@ using ZsDicSharp;
 
 namespace BfresStudio.Import;
 
-/// <summary>Puts a written BFRES on disk, compressed again when the path asks for it.</summary>
+/// <summary>Puts a written file on disk, a BFRES compressed again when its path asks for it.</summary>
 /// <remarks>
 /// A path inside a game dump is refused. The bytes are read back as a BFRES before anything is written, so a file the writer got wrong never replaces the one on disk. A path ending in <c>.zs</c> is
 /// compressed with the dictionary the game uses for that kind of file, which needs that game's <c>Pack/ZsDic.pack.zs</c> (the romfs above the owning document's file, else a configured path of its game).
@@ -12,16 +12,23 @@ namespace BfresStudio.Import;
 internal static class BfresOutput
 {
     // document is the opened one, whose game the dictionaries are taken from.
-    public static void Write(Func<byte[]> contents, string path, ModelDocument document, IEnumerable<string> romfsPaths)
+    public static void Write(Func<byte[]> contents, string path, ModelDocument document, IEnumerable<string> romfsPaths) => Replace(path, Packed(contents, path, document, romfsPaths));
+
+    // The bytes of a file as the path stores them: read back first, then compressed as its name asks.
+    public static byte[] Packed(Func<byte[]> contents, string path, ModelDocument document, IEnumerable<string> romfsPaths)
     {
-        if (GameFolders.IsVanilla(path)) throw new InvalidOperationException("That path is inside a game dump, which is never written. Save into a mod folder instead.");
         byte[] bytes = contents();
         try { BfresFile.Read(bytes); }
         catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"The edited file could not be read back, so nothing was written: {e.Message}", e); }
         if (path.EndsWith(".zs", StringComparison.OrdinalIgnoreCase)) bytes = Compress(bytes, path, GameFolders.DictionariesFor(GameProfiles.Detect(document), document.Path, romfsPaths));
         else if (ModelFiles.IsMeshCodec(path)) bytes = PackMc(bytes, path);
         else if (path.EndsWith(".sbfres", StringComparison.OrdinalIgnoreCase)) bytes = Yaz0Sharp.Yaz0.Compress(bytes);
+        return bytes;
+    }
 
+    public static void Replace(string path, byte[] bytes)
+    {
+        if (GameFolders.IsVanilla(path)) throw new InvalidOperationException("That path is inside a game dump, which is never written. Save into a mod folder instead.");
         string backup = path + ".bak", temp = path + ".tmp";
         if (File.Exists(path) && !File.Exists(backup)) File.Copy(path, backup);
         File.WriteAllBytes(temp, bytes);
