@@ -13,7 +13,7 @@ public static class SettingsStore
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
 
-    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BfresStudio", "settings.json");
+    public static string DefaultPath => Path.Combine(UserFolders.Studio, "settings.json");
 
     public static void Load(StudioSettings settings, string path)
     {

@@ -4,7 +4,7 @@ namespace BfresStudio;
 /// <remarks>The program has no console, so this is where a driver's log can be read. Failing to write it is not an error: the user has already been told of the failure itself.</remarks>
 public static class ShadedLog
 {
-    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BfresStudio", "shaded.log");
+    public static string DefaultPath => Path.Combine(UserFolders.Studio, "shaded.log");
 
     /// <summary>Adds the failure to the end of the file; returns false when it could not be written.</summary>
     public static bool Append(string path, string card, ShadedFailure failure)

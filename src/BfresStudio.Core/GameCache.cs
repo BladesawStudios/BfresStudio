@@ -10,7 +10,7 @@ public static class GameCache
     public static string Folder => BfShaderSharp.RenderCache.Root;
 
     // Where the studio kept it before the cache was shared.
-    private static string Legacy => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BfresStudio", "game");
+    private static string Legacy => Path.Combine(UserFolders.Studio, "game");
 
     /// <summary>The size of the cache's files in bytes, 0 when there is none.</summary>
     public static long Size() => BfShaderSharp.RenderCache.Size() + FolderSize(Legacy);

@@ -10,9 +10,8 @@ internal static class SavedPerRomfs
 {
     public static string PathOf(string kind, string romfs)
     {
-        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BfresStudio");
         string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(romfs).ToLowerInvariant())))[..12];
-        return Path.Combine(folder, $"{kind}-{key}.json");
+        return Path.Combine(UserFolders.Studio, $"{kind}-{key}.json");
     }
 
     public static T? Load<T>(string path) where T : class
