@@ -61,18 +61,17 @@ public static class TextureLoader
             foreach (BntxTexture texture in held.Where(t => held.Count == 1 || t.Name == name || wanted.Contains(t.Name)))
             {
                 string listed = held.Count == 1 ? name : texture.Name;
-                infos.Add(Describe(texture, shared: true) with { Name = listed });
+                infos.Add(Describe(texture, shared: true) with { Name = listed, Original = data });
                 if (images.All(i => i.Name != listed) && Decode(texture) is { } image) images.Add(image with { Name = listed });
             }
         }
         catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
     }
 
-    // Shared game textures can't have their format changed here.
     internal static TextureInfo Describe(BntxTexture texture, bool shared = false)
     {
         StoredFormat? stored = TextureBaker.StoredFormatOf(texture);
-        return new(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount, shared, shared ? null : stored)
+        return new(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount, shared, stored)
         {
             Layout = stored is { } format ? new StoredLayout(format, TextureBaker.SwizzleOf(texture)) : null,
         };
@@ -92,7 +91,8 @@ public static class TextureLoader
         try
         {
             TxtgFile file = TxtgFile.FromBytes(data);
-            TextureInfo info = new(name, file.FormatName, file.Width, file.Height, 1, file.LayerCount, file.MipCount, Shared: true) { Layout = LayoutOf(file) };
+            StoredLayout? layout = LayoutOf(file);
+            TextureInfo info = new(name, file.FormatName, file.Width, file.Height, 1, file.LayerCount, file.MipCount, Shared: true, layout?.Format) { Layout = layout, Original = data };
             if (file.LayerCount > 1 || file.MipCount == 0) return null;
             List<byte[]> levels = [];
             for (int mip = 0; mip < file.MipCount; mip++) levels.Add(file.Render(0, mip));

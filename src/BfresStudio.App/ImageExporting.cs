@@ -23,7 +23,7 @@ internal sealed class ImageExporting(StudioState state, ModFolder mods)
         try
         {
             List<string> skipped = [];
-            List<string> written = TextureImages.Write(editor.Write(), names, kind, folder.Path, skipped);
+            List<string> written = TextureImages.Write(editor.Write(), names, kind, folder.Path, skipped, document.Textures);
             state.Message = $"Wrote {written.Count} image file{(written.Count == 1 ? "" : "s")} to {folder.Path}." + (skipped.Count == 0 ? "" : $" Skipped {skipped.Count}: {skipped[0]}");
         }
         catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)

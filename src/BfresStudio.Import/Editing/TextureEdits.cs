@@ -8,7 +8,7 @@ namespace BfresStudio.Import;
 /// <summary>Adds textures to a file, replaces them, deletes them and stores them in another format.</summary>
 /// <remarks>
 /// A texture the file carries is in a BNTX among its external files, and an edit changes it there. A texture it does not carry is in a texture file of the game: an edit of such a one leaves this file as it
-/// is and keeps the texture in the document, for the save to write.
+/// is and keeps the texture in the document, for the save to write into the mod.
 /// </remarks>
 internal sealed class TextureEdits(EditedFile edited)
 {
@@ -179,23 +179,27 @@ internal sealed class TextureEdits(EditedFile edited)
     {
         TextureInfo info = Listed(doc, e.Name);
         if (info.Stored is not { } stored) throw new InvalidOperationException($"The format of \"{e.Name}\" cannot be changed here.");
-        (string key, BntxFile bntx) = Carrying(e.Name);
-        BntxTexture texture = bntx.Textures.First(t => t.Name == e.Name);
-        TextureSource source;
+        (string Key, BntxFile Bntx)? carried = info.Shared ? null : Carrying(e.Name);
+        BntxTexture? texture = carried?.Bntx.Textures.First(t => t.Name == e.Name);
         try
         {
-            source = info.Source ?? TextureBaker.SourceOf(texture, stored);
+            TextureSource source = info.Source ?? (texture is null ? GameTexture.Source(info, stored) : TextureBaker.SourceOf(texture, stored));
             TexturePlan plan = Wanted(source, e);
             if (plan.Target == source.Plan.Target) throw new InvalidOperationException("The texture is already stored that way.");
-            TextureBaker.BakeInto(texture, plan, source.Rgba, source.Width, source.Height);
             source = source with { Plan = plan, WriteGameFile = true };
+            if (carried is not { } own || texture is null)
+            {
+                BntxTexture made = TextureBaker.Bake(e.Name, plan, source.Rgba, source.Width, source.Height);
+                return Held(doc, made, source, Alone(made));
+            }
+
+            TextureBaker.BakeInto(texture, plan, source.Rgba, source.Width, source.Height);
+            return Encoded(doc, own.Key, own.Bntx, texture, source);
         }
         catch (NotSupportedException refused)
         {
             throw new InvalidOperationException($"\"{e.Name}\" could not be stored that way: {refused.Message}", refused);
         }
-
-        return Encoded(doc, key, bntx, texture, source);
     }
 
     private FileChange Encoded(ModelDocument doc, string key, BntxFile bntx, BntxTexture texture, TextureSource source)

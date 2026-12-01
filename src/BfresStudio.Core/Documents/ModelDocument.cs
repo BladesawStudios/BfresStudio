@@ -97,6 +97,9 @@ public sealed record TextureInfo(string Name, string Format, int Width, int Heig
     // A replacement picture is stored the same way.
     public StoredLayout? Layout { get; init; }
 
-    // A BNTX holding a shared texture added or replaced here, which nothing on disk has yet.
+    // A BNTX holding a shared texture added or changed here, which nothing on disk has yet.
     public byte[]? Held { get; init; }
+
+    // The game's BNTX or TXTG a shared texture was read from.
+    public byte[]? Original { get; init; }
 }

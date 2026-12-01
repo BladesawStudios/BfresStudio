@@ -87,12 +87,11 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
 
     private void ExportRow(ModelDocument document)
     {
-        bool picked = state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count;
-        bool carried = picked && !document.Textures[state.SelectedTexture].Shared;
-        ImGui.BeginDisabled(document.Editor is null || !carried);
+        bool picked = Picked(document) is not null;
+        ImGui.BeginDisabled(document.Editor is null || !picked);
         if (Flow.Button("Export Selected...", first: true)) { _exportAll = false; ImGui.OpenPopup("export kind"); }
         ImGui.EndDisabled();
-        if (picked && !carried && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Game textures can't be exported here.");
+        if (!picked && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Pick a texture first.");
         ImGui.BeginDisabled(document.Editor is null || document.Textures.Count == 0);
         if (Flow.Button("Export All...")) { _exportAll = true; ImGui.OpenPopup("export kind"); }
         ImGui.EndDisabled();
@@ -152,7 +151,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         Image(draw, texture, min, max, 4f);
         Thumbnail.Outline(draw, min, max, picked, hot);
         if (texture.Shared) draw.AddText(min + new Vector2(5f, 3f), ImGui.GetColorU32(Theme.TextDim), "Game file");
-        if (hot) ImGui.SetTooltip($"{texture.Name}\n{texture.Width} x {texture.Height}  {texture.Format}" + (texture.Shared ? "\nGame texture" : texture.Stored is null ? "" : "\nRight-click to change the format"));
+        if (hot) ImGui.SetTooltip($"{texture.Name}\n{texture.Width} x {texture.Height}  {texture.Format}" + (texture.Shared ? "\nGame texture" : "") + (texture.Stored is null ? "" : "\nRight-click to change the format"));
         if (clicked) state.SelectedTexture = picked ? -1 : index;
         return chosen;
     }
@@ -193,7 +192,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         using Section section = Section.Begin("Details");
         if (!section.Open) return;
         Props.Clipped("Name", texture.Name);
-        if (texture.Shared) Note.Draw("Game texture: replacing it changes every model that uses it.", Theme.Warn);
+        if (texture.Shared) Note.Draw("Game texture: changes show on every model that uses it.", Theme.Warn);
         Props.Value("Format", texture.Format);
         if (texture.Source is { } source) Props.Value("Chosen", source.HasAutomatic && source.Plan == source.Base ? "automatically" : "by hand");
         Props.Value("Size", $"{texture.Width} x {texture.Height}");

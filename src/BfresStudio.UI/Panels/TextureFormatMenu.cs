@@ -17,7 +17,6 @@ public static class TextureFormatMenu
         ImGui.Separator();
         ModelEdit? edit = null;
         if (state.Document?.Editor is null) Note("This file cannot be edited.");
-        else if (texture.Shared) Note("Game textures can't be reformatted.");
         else if (texture.Stored is not { } stored) Note("Arrays, volumes and raw data can't be reformatted.");
         else edit = Formats(state.Game, texture, stored);
         PopupMenu.End();
