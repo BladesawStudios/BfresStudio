@@ -18,6 +18,8 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
     private (ModelDocument Document, int Model, bool Textured)? _beforeShown;
     private int _look;
     private bool _bones = true;
+    // How tall the pictures are this frame.
+    private float _height;
 
     public void Dispose()
     {
@@ -28,8 +30,11 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
     // Shows both pictures anew, which another file calls for.
     public void Forget() => (_shown, _framed, _beforeShown) = (null, null, null);
 
-    public void Draw(ModelDocument document, ModelImportChoices choices)
+    // The pictures take the height there is but for their titles, the settings under them and what is to follow.
+    public void Draw(ModelDocument document, ModelImportChoices choices, float below)
     {
+        float around = ImGui.GetTextLineHeightWithSpacing() + ImGui.GetFrameHeightWithSpacing() + ImGui.GetStyle().ItemSpacing.Y * 2f;
+        _height = MathF.Max(Theme.PreviewHeight, MathF.Floor(ImGui.GetContentRegionAvail().Y - around - below));
         _before ??= renderer.NewPreviewPanel();
         _after ??= renderer.NewPreviewPanel();
         Load(document, choices);
@@ -38,16 +43,15 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
         ImGui.SameLine(0f, Theme.PreviewSpacing);
         Vector2 at = View("After import", _after, width);
         ImportedModel imported = choices.Imported!;
-        string text = $"{choices.Meshes.Length} of {imported.Meshes.Count} meshes, {choices.Meshes.Sum(i => imported.Meshes[i].Indices.Length / 3):N0} triangles";
-        ImGui.GetWindowDrawList().AddText(at + new Vector2(Theme.PreviewSpacing, Theme.PreviewHeight - Theme.RowHeight), ImGui.GetColorU32(Theme.TextBright), text);
+        string text = $"{choices.Meshes.Length} of {Words.Count(imported.Meshes.Count, "mesh", "meshes")}, {Words.Count(choices.Meshes.Sum(i => imported.Meshes[i].Indices.Length / 3), "triangle")}";
+        ImGui.GetWindowDrawList().AddText(at + new Vector2(Theme.PreviewSpacing, _height - Theme.RowHeight), ImGui.GetColorU32(Theme.TextBright), text);
+        Props.Row("Show", Theme.DialogLabelWidth);
         ImGui.SetNextItemWidth(Flow.Fit(Theme.ShortFieldWidth));
-        ImGui.Combo("Show", ref _look, Looks, Looks.Length);
+        ImGui.Combo("##look", ref _look, Looks, Looks.Length);
         ImGui.SameLine();
         ImGui.Checkbox("Bones", ref _bones);
         ImGui.SameLine();
         if (ImGui.Button("Reset view")) Forget();
-        ImGui.SameLine();
-        GeneralPage.Dim("Drag a picture to turn both; scroll to zoom; middle-drag to move.");
     }
 
     private void Load(ModelDocument document, ModelImportChoices choices)
@@ -86,14 +90,14 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
         ImGui.BeginGroup();
         ImGui.TextUnformatted(title);
         Func<int, Vector3?>? tint = _look == Colored ? material => Theme.Distinct(material) : null;
-        uint texture = panel.Render(_camera, _look == Textured ? RenderMode.Textured : RenderMode.Clay, _bones, tint, (int)width, (int)Theme.PreviewHeight);
-        Vector2 at = ImGui.GetCursorScreenPos(), size = new(width, Theme.PreviewHeight);
+        uint texture = panel.Render(_camera, _look == Textured ? RenderMode.Textured : RenderMode.Clay, _bones, tint, (int)width, (int)_height);
+        Vector2 at = ImGui.GetCursorScreenPos(), size = new(width, _height);
         ImGui.InvisibleButton("##" + title, size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonMiddle | ImGuiButtonFlags.MouseButtonRight);
         ImGui.GetWindowDrawList().AddImage((IntPtr)texture, at, at + size, new Vector2(0, 1), new Vector2(1, 0));
         bool hovered = ImGui.IsItemHovered(), active = ImGui.IsItemActive();
         ImGuiIOPtr io = ImGui.GetIO();
         if (active && ImGui.IsMouseDragging(ImGuiMouseButton.Left)) _camera.Orbit(-io.MouseDelta.X * 0.01f, io.MouseDelta.Y * 0.01f);
-        if (active && (ImGui.IsMouseDragging(ImGuiMouseButton.Middle) || ImGui.IsMouseDragging(ImGuiMouseButton.Right))) _camera.Pan(io.MouseDelta.X, io.MouseDelta.Y, Theme.PreviewHeight);
+        if (active && (ImGui.IsMouseDragging(ImGuiMouseButton.Middle) || ImGui.IsMouseDragging(ImGuiMouseButton.Right))) _camera.Pan(io.MouseDelta.X, io.MouseDelta.Y, _height);
         if (hovered && io.MouseWheel != 0f) _camera.Zoom(io.MouseWheel);
         ImGui.EndGroup();
         return at;

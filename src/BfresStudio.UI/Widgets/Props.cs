@@ -7,7 +7,7 @@ namespace BfresStudio.UI;
 /// <remarks>Each row pushes the label as its ID scope, so two panels may use the same label. The controls are flat fields with the theme's rounding; <see cref="Segmented"/> draws a row of joined options.</remarks>
 public static class Props
 {
-    private const float RightInset = 8f;
+    internal const float RightInset = 8f;
 
     // The sliders being dragged, as of the last frame: the bar is drawn before the widget runs, so it reads the state the widget left.
     private static readonly HashSet<uint> _dragging = [];

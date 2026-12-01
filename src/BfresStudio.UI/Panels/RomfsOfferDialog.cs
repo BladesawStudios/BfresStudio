@@ -3,53 +3,39 @@ using ImGuiNET;
 
 namespace BfresStudio.UI;
 
-/// <summary>The question shown when a game folder with ZSTD dictionaries is found above an opened file: add it to the romfs paths or not.</summary>
-/// <remarks>It is a modal popup, so nothing underneath reacts until it is answered. Escape means not now; a no is remembered for the session by the state so the same folder is not asked again. While unsaved changes are being asked about it stays away, and comes back afterwards.</remarks>
+/// <summary>The question shown when a game's romfs folder is found above an opened file: add it to the romfs paths or not.</summary>
+/// <remarks>A <see cref="Dialog"/>, so nothing underneath reacts until it is answered. Shutting it means not now; a no is remembered for the session by the state so the same folder is not asked again. While something the user asked for waits on a window of its own it stays away, and comes back afterwards.</remarks>
 public sealed class RomfsOfferDialog(StudioState state)
 {
-    private const string Title = "Add Romfs Path";
-    private bool _opened;
+    private readonly Dialog _window = new();
 
-    public void Draw(Vector2 window)
+    // free: nothing the user asked for waits on a window.
+    public void Draw(Vector2 window, bool free)
     {
-        if (state.RomfsOffer.Folder is not { } folder || state.Unsaved.Pending is not null)
+        if (state.RomfsOffer.Folder is not { } folder || !free)
         {
-            _opened = false;
+            _window.Away();
             return;
         }
 
-        if (!_opened)
+        if (!_window.Begin("Add Romfs Path", window, Theme.OfferDialog))
         {
-            ImGui.OpenPopup(Title);
-            _opened = true;
+            state.RomfsOffer.Answer(false);
+            return;
         }
 
-        ImGui.SetNextWindowPos(window / 2f, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
-        ImGui.SetNextWindowSize(new Vector2(MathF.Min(520f, window.X - 40f), 0f));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 14));
-        if (ImGui.BeginPopupModal(Title, ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings))
-        {
-            ImGui.TextWrapped("A game romfs folder was found above this file:");
-            ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextBright);
-            ImGui.TextWrapped(folder);
-            ImGui.PopStyleColor();
-            ImGui.Dummy(new Vector2(0, 4));
-            ImGui.TextWrapped(File.Exists(Path.Combine(folder, "Pack", "ZsDic.pack.zs"))
-                ? "Would you like to add it to your romfs paths? Its ZSTD dictionaries open compressed files, and the decompiled view reads the game's shaders and textures from it."
-                : "Would you like to add it to your romfs paths? The decompiled view reads the game's shaders and textures from it.");
-            ImGui.Dummy(new Vector2(0, 8));
-            bool add = ImGui.Button("Add", new Vector2(110, 0));
-            ImGui.SameLine();
-            bool no = ImGui.Button("Not Now", new Vector2(110, 0)) || ImGui.IsKeyPressed(ImGuiKey.Escape);
-            if (add || no)
-            {
-                ImGui.CloseCurrentPopup();
-                state.RomfsOffer.Answer(add);
-            }
-
-            ImGui.EndPopup();
-        }
-
-        ImGui.PopStyleVar();
+        ImGui.TextWrapped("Romfs found above this file:");
+        ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextBright);
+        ImGui.TextWrapped(folder);
+        ImGui.PopStyleColor();
+        ImGui.Dummy(Theme.DialogGap);
+        ImGui.TextWrapped("Add it to your romfs paths?");
+        ImGui.Dummy(Theme.DialogGap);
+        bool add = ImGui.Button("Add", Theme.DialogButton);
+        ImGui.SameLine();
+        bool no = ImGui.Button("Not Now", Theme.DialogButton);
+        if (add || no) _window.Close();
+        _window.End();
+        if (add || no) state.RomfsOffer.Answer(add);
     }
 }

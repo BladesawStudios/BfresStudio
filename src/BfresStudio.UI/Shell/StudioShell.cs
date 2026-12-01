@@ -69,8 +69,10 @@ public sealed class StudioShell
         _state.Parameters.Settle(ImGui.IsAnyItemActive());
         _statusBar.Draw(_layout.StatusBar);
         _toast.Draw(_layout.Viewport);
-        _settings.Draw(window);
-        _offer.Draw(window);
+        // The preferences stand aside while something else is asked, and come back afterwards.
+        _settings.Draw(window, !Questioned);
+        // The offer of a romfs path waits for what the user asked for.
+        _offer.Draw(window, !Requested);
         _unsaved.Draw(window);
         _modelImport.Draw(window);
         _modelExport.Draw(window);
@@ -85,9 +87,14 @@ public sealed class StudioShell
 
     private bool HasTimeline => _state.Animations.Playback.Clip is not null;
 
+    // True while something the user asked for waits on a window of its own.
+    private bool Requested => _state.Unsaved.Pending is not null || _state.Animations.Exchange.Pending is not null || _state.ModelExchange is { ExportOpen: true } or { Pending: not null };
+
+    // True while a window that asks something is up.
+    private bool Questioned => _state.RomfsOffer.Folder is not null || Requested;
+
     // True while a window that asks something, or the preferences, is up.
-    private bool Asking => _state.SettingsOpen || _state.RomfsOffer.Folder is not null || _state.Unsaved.Pending is not null
-        || _state.Animations.Exchange.Pending is not null || _state.ModelExchange is { ExportOpen: true } or { Pending: not null };
+    private bool Asking => _state.SettingsOpen || Questioned;
 
     private static PointerShape Pointer() => ImGui.GetMouseCursor() switch
     {

@@ -7,6 +7,13 @@ namespace BfresStudio.UI;
 /// <remarks>A mesh's colour is that of its material, as the pictures of the import window draw it. A mesh that draws an object no differently is marked as kept, since the object stays as the file has it. One that differs only in its normals is kept too, with a box that brings its normals in.</remarks>
 internal static class ModelImportMeshes
 {
+    // The height the list asks for out of the room there is: its rows, but no more than a share of the room and no less than two.
+    public static float Height(int meshes, float room)
+    {
+        float row = ImGui.GetFrameHeightWithSpacing(), padding = ImGui.GetStyle().WindowPadding.Y * 2f;
+        return MathF.Max(2f * row + padding, MathF.Min(meshes * row + padding, room * 0.35f));
+    }
+
     // Fills the room there is but for what is to follow it.
     public static void Draw(ModelData model, ModelImportChoices choices, float below)
     {
@@ -33,7 +40,7 @@ internal static class ModelImportMeshes
             {
                 ImGui.SameLine();
                 ImGui.Checkbox("Take its normals", ref choices.Relight[i]);
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Only the normals differ from the object's, as they do for some meshes Blender saves again. Off, the object stays as it is; on, it is made anew from the mesh.");
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Only normals differ. Remakes the object.");
             }
 
             if (choices.Keeps(i))

@@ -4,48 +4,36 @@ using ImGuiNET;
 namespace BfresStudio.UI;
 
 /// <summary>The question shown when something that would replace the open file (closing, opening another) is asked for while it has unsaved changes.</summary>
-/// <remarks>A modal popup, so nothing underneath reacts until it is answered. Escape cancels. Saving carries on with what was asked once the file is written; if the write fails, nothing is lost and nothing continues.</remarks>
+/// <remarks>A <see cref="Dialog"/>, so nothing underneath reacts until it is answered. Shutting it cancels. Saving carries on with what was asked once the file is written; if the write fails, nothing is lost and nothing continues.</remarks>
 public sealed class UnsavedDialog(StudioState state)
 {
-    private const string Title = "Unsaved Changes";
-    private bool _opened;
+    private readonly Dialog _window = new();
 
     public void Draw(Vector2 window)
     {
         if (state.Unsaved.Pending is null)
         {
-            _opened = false;
+            _window.Away();
             return;
         }
 
-        if (!_opened)
+        if (!_window.Begin("Unsaved Changes", window, Theme.QuestionDialog))
         {
-            ImGui.OpenPopup(Title);
-            _opened = true;
+            state.Unsaved.Answer(UnsavedAnswer.Cancel);
+            return;
         }
 
-        ImGui.SetNextWindowPos(window / 2f, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
-        ImGui.SetNextWindowSize(new Vector2(MathF.Min(460f, window.X - 40f), 0f));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 14));
-        if (ImGui.BeginPopupModal(Title, ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings))
-        {
-            ImGui.TextWrapped($"{state.Document?.Name ?? "The file"} has changes that are not saved.");
-            ImGui.Dummy(new Vector2(0, 8));
-            UnsavedAnswer? answer = null;
-            if (ImGui.Button("Save", new Vector2(110, 0))) answer = UnsavedAnswer.Save;
-            ImGui.SameLine();
-            if (ImGui.Button("Discard", new Vector2(110, 0))) answer = UnsavedAnswer.Discard;
-            ImGui.SameLine();
-            if (ImGui.Button("Cancel", new Vector2(110, 0)) || ImGui.IsKeyPressed(ImGuiKey.Escape)) answer = UnsavedAnswer.Cancel;
-            if (answer is { } chosen)
-            {
-                ImGui.CloseCurrentPopup();
-                state.Unsaved.Answer(chosen);
-            }
-
-            ImGui.EndPopup();
-        }
-
-        ImGui.PopStyleVar();
+        ImGui.TextWrapped($"{state.Document?.Name ?? "The file"} has changes that are not saved.");
+        ImGui.Dummy(Theme.DialogGap);
+        UnsavedAnswer? answer = null;
+        if (ImGui.Button("Save", Theme.DialogButton)) answer = UnsavedAnswer.Save;
+        ImGui.SameLine();
+        if (ImGui.Button("Discard", Theme.DialogButton)) answer = UnsavedAnswer.Discard;
+        ImGui.SameLine();
+        if (ImGui.Button("Cancel", Theme.DialogButton)) answer = UnsavedAnswer.Cancel;
+        if (answer is not null) _window.Close();
+        _window.End();
+        // Answered once the window is done with, since the answer may ask something of its own.
+        if (answer is { } chosen) state.Unsaved.Answer(chosen);
     }
 }

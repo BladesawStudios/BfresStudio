@@ -39,6 +39,7 @@
 
 - The look follows Blender's dark theme, darker: flat areas with thin gaps, headers, collapsible panels and a status bar. It does not look like a stock ImGui tool.
 - Areas are placed by the shell, not floated: no title bars, no movable windows, no `imgui.ini`.
+- A window over the interface (the preferences, a question, a picker) is a `Dialog`: a title bar to drag it by, a close button, edges to resize it by.
 - Text is a plain system sans (Segoe UI on Windows, DejaVu Sans elsewhere) and a system monospace for numbers. No decorative or icon-style fonts, and no bitmap default font when a system face exists.
 - Every colour, size and spacing comes from `Theme`. A panel never hard-codes one.
 - Panels read state from `StudioState` and hold none of their own beyond what is on screen (a scroll position, an open popup).
