@@ -35,13 +35,20 @@ dotnet run --project src/BfresStudio.App -c Release
 
 Leave off `--recursive`, as with anything that uses our monorepo [Albero](https://github.com/BladesawStudios/Albero).
 
-## Disclaimer
+## Disclaimers
 
-> When you first run this, it automatically installs itself into your `AppData/Local` / `~/.local/share/` directory which allows the app to update itself if you opt-in for that.
+### Installation Disclosure:
+When you first run this, it automatically installs itself into your `AppData/Local` / `~/.local/share/` directory which allows the app to update itself if you opt-in for that.
 
-This app is new. It is bound to have bugs, and I can't possibly predict all of them.
+### Instability Disclosure:
+This app is new. It is bound to have bugs, and it's impossible to predict all of them.
 
 If you run into issues, feel free to contact me on Discord *@strongery08*, or make an issue here!
+
+### AI Disclosure:
+We at Bladesaw Studios use AI (for this project, Claude by Anthropic) as part of our developmental process. We use AI as a tool to assist us, not as a replacement for our own work, knowledge, or creative direction.
+
+We have been developing since long before the AI era, and if any of the previous statements discourage you from using this software, we understand and respect that.
 
 ## Credits
 **The5thTear**: Lead Developer, Graphic Design, Documentation.
