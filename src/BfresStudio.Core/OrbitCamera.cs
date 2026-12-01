@@ -12,6 +12,8 @@ public sealed class OrbitCamera
 {
     public const float MaxPitch = MathF.PI / 2f;
     public const float MinDistance = 0.01f;
+    // How many times as far to the sides a fitted picture reaches as what it holds, so nothing touches its edge.
+    public const float FitRoom = 1.08f;
 
     public Vector3 Target { get; set; }
 
@@ -119,6 +121,21 @@ public sealed class OrbitCamera
     {
         Target = center;
         Distance = MathF.Max(MinDistance, radius / MathF.Sin(FovDegrees * MathF.PI / 360f) * 1.1f);
+    }
+
+    // The distance from a centre at which every point shows in a picture of this width to height, seen the way the camera now looks, with a little room around.
+    public float DistanceToFit(Vector3 center, IReadOnlyList<Vector3> points, float aspect)
+    {
+        float tall = MathF.Tan(FovDegrees * MathF.PI / 360f), wide = tall * aspect, distance = MinDistance;
+        Vector3 backward = Backward, right = Right, up = Up;
+        foreach (Vector3 point in points)
+        {
+            Vector3 from = point - center;
+            float aside = MathF.Max(MathF.Abs(Vector3.Dot(from, right)) / wide, MathF.Abs(Vector3.Dot(from, up)) / tall);
+            distance = MathF.Max(distance, Vector3.Dot(from, backward) + aside * FitRoom);
+        }
+
+        return distance;
     }
 
     public void Reset()
