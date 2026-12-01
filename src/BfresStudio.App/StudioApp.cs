@@ -94,6 +94,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             ImGui.GetIO().NativePtr->IniFilename = null;
             Fonts.Load(scale);
         });
+        ModifierKeys.Follow(_input.Keyboards[0]);
         Theme.Apply();
         _renderer = new ViewportRenderer(_gl);
         _animations = new AnimationLoader(_state);
