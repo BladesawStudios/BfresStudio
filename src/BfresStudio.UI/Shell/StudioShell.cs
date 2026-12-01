@@ -32,9 +32,8 @@ public sealed class StudioShell
     public StudioShell(StudioState state, ViewportRenderer renderer, string rendererName)
     {
         _state = state;
-        Notices notices = new();
-        _failures = new ShadedFailureReport(state, notices, rendererName, ShadedLog.DefaultPath);
-        _toast = new ToastPanel(notices);
+        _failures = new ShadedFailureReport(state, state.Notices, rendererName, ShadedLog.DefaultPath);
+        _toast = new ToastPanel(state.Notices);
         _topBar = new TopBar(state, renderer.Logo.Handle);
         _statusBar = new StatusBar(state, rendererName);
         _outliner = new OutlinerPanel(state);

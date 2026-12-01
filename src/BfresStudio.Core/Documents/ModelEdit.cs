@@ -35,14 +35,18 @@ public sealed record DeleteShape(int Model, int Shape) : ModelEdit("Delete Objec
 /// <summary>Removes a material that no shape uses; the shapes after it keep pointing at the materials they had.</summary>
 public sealed record DeleteMaterial(int Model, int Material) : ModelEdit("Delete Material");
 
-/// <summary>Adds a texture to the BNTX the file carries, made from a picture as <paramref name="Plan"/> says (format, selectors, size, mips). With <paramref name="WriteGameFile"/> it is also written as a game texture file when the model is saved.</summary>
-public sealed record AddTexture(string Name, int Width, int Height, byte[] Rgba, TexturePlan Plan, bool WriteGameFile = true) : ModelEdit("Add Texture");
+/// <summary>Adds a texture made from a picture as <paramref name="Plan"/> says (format, selectors, size, mips) to the BNTX the file carries. With <paramref name="WriteGameFile"/> it is also written as a game texture file when the model is saved.
+/// With <paramref name="InTextureFile"/> a file that carries no textures is left so, and the texture is only written as a game texture file, as Breath of the Wild's are.</summary>
+public sealed record AddTexture(string Name, int Width, int Height, byte[] Rgba, TexturePlan Plan, bool WriteGameFile = true, bool InTextureFile = false) : ModelEdit("Add Texture");
+
+/// <summary>Puts a picture, stored as <paramref name="Plan"/> says, in the place of a texture: its name and the slots that use it stay. A texture the file does not carry is only written as a game texture file when the model is saved.</summary>
+public sealed record ReplaceTexture(string Name, int Width, int Height, byte[] Rgba, TexturePlan Plan) : ModelEdit("Replace Texture");
 
 /// <summary>Stores a texture the file carries in the format picked for it, or in the rules' own choice when <paramref name="Format"/> is null. It is encoded again from the picture it was added from where there is one, else from what it holds.</summary>
 public sealed record SetTextureFormat(string Name, StoredFormat? Format) : ModelEdit("Change Texture Format");
 
-/// <summary>Adds a texture that already exists as a BNTX (a game's Tex file, or another model's): <paramref name="Bntx"/> is the whole BNTX and <paramref name="Name"/> picks the texture in it. It is copied as it is, not re-encoded.</summary>
-public sealed record AddGameTexture(string Name, byte[] Bntx) : ModelEdit("Add Texture");
+/// <summary>Adds a texture that already exists as a BNTX (a game's Tex file, or another model's): <paramref name="Bntx"/> is the whole BNTX and <paramref name="Name"/> picks the texture in it. It is copied as it is, not re-encoded. <paramref name="InTextureFile"/> is as for <see cref="AddTexture"/>.</summary>
+public sealed record AddGameTexture(string Name, byte[] Bntx, bool InTextureFile = false) : ModelEdit("Add Texture");
 
 /// <summary>Removes a texture from the list: every material slot that names it is cleared, and a texture the file carries also leaves the BNTX that holds it (a BNTX left with no texture is removed from the file with it). A texture of the game's Tex folder only loses its references; the game's files are never touched.</summary>
 public sealed record DeleteTexture(string Name) : ModelEdit("Delete Texture");
@@ -99,6 +103,9 @@ public interface IModelEditor
 
     /// <summary>The file as it would be written now, not compressed.</summary>
     byte[] Write();
+
+    /// <summary>The file as <see cref="Write"/> gives it, with the textures the document holds for other files put in, for a renderer to draw them from.</summary>
+    byte[] WritePreview(ModelDocument document) => Write();
 
     /// <summary>Says the current state is the one on disk.</summary>
     void MarkSaved();

@@ -64,6 +64,20 @@ public static class FormatChoices
         return start with { Target = format, Swizzle = swizzle, Packing = packing, LinearLight = linear, IsNormalMap = normal, Why = "chosen by hand" };
     }
 
+    // The plan for a picture that takes a texture's place: that texture's format and selectors where a picture can be stored so, else the rules' own choice.
+    public static TexturePlan Keep(TexturePlan rules, StoredLayout? kept, TextureGame game, string name, PictureTraits picture)
+    {
+        if (kept is null || !TextureRules.IsMakeable(kept.Format.Family) || !CanStore(game, kept.Format) || !Packs(kept)) return rules;
+        TexturePacking packing = TextureRules.PackingOf(kept.Format.Family, kept.Swizzle);
+        (bool linear, bool normal) = TextureRules.Averaging(packing, kept.Format, TextureName.Role(name), picture);
+        int mips = TextureRules.MipCount(game, name, kept.Format, rules.Width, rules.Height);
+        return rules with { Target = kept.Format, Swizzle = kept.Swizzle, Mips = mips, Packing = packing, LinearLight = linear, IsNormalMap = normal, Why = "as the texture it replaces" };
+    }
+
+    // Whether the encoder puts a picture's channels where these selectors read them from; a format of one channel holds the brightness, wherever it is read.
+    private static bool Packs(StoredLayout layout) => Channels(layout.Format.Family) == 1 ? layout.Swizzle.Contains('R')
+        : layout.Swizzle is "RRR1" or "RRRR" or "R000" or "RG11" or "RG01" or "RGGG" or "RA01" || layout.Swizzle.StartsWith("RGB", StringComparison.Ordinal);
+
     // The selectors for the picked family: the starting plan's own where the channels it stores fit, else as near as the family's channels allow.
     private static string Layout(TexturePlan start, string family, PictureTraits picture)
     {

@@ -14,6 +14,9 @@ public sealed record ModelDocument(string Path, string Platform, string Version,
 
     public string Name => System.IO.Path.GetFileName(Path);
 
+    // True when a texture the model file does not hold was added or replaced here, so the file alone does not show the model as it is.
+    public bool HasHeldTextures => Textures.Any(t => t.Held is not null);
+
     public int ShapeCount => Models.Sum(m => m.Shapes.Count);
 
     public int MaterialCount => Models.Sum(m => m.Materials.Count);
@@ -83,5 +86,15 @@ public sealed record AlphaClip(string Function, float Reference);
 public sealed record MaterialTexture(string Sampler, string Texture);
 
 /// <summary>One texture a file uses, as the panels list it.</summary>
-/// <remarks><see cref="Stored"/> is the format it can be changed from, and null when it cannot be changed here. <see cref="Source"/> is held for a texture added or changed since the file was opened.</remarks>
-public sealed record TextureInfo(string Name, string Format, int Width, int Height, int Depth, int ArrayLength, int MipCount, bool Shared = false, StoredFormat? Stored = null, TextureSource? Source = null);
+/// <remarks>
+/// A <see cref="Shared"/> texture is not held by the model file: the game keeps it in a texture file of its own. <see cref="Stored"/> is the format it can be changed from, and null when it cannot be changed here.
+/// <see cref="Source"/> is held for a texture made from a picture, or stored again, since the file was opened.
+/// </remarks>
+public sealed record TextureInfo(string Name, string Format, int Width, int Height, int Depth, int ArrayLength, int MipCount, bool Shared = false, StoredFormat? Stored = null, TextureSource? Source = null)
+{
+    // How the texture is stored, for a picture put in its place to be stored the same way.
+    public StoredLayout? Layout { get; init; }
+
+    // A BNTX with the texture in it, for a shared texture added or replaced here: nothing on disk has it yet in this form.
+    public byte[]? Held { get; init; }
+}

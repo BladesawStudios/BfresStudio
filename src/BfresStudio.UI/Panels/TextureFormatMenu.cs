@@ -17,7 +17,7 @@ public static class TextureFormatMenu
         ImGui.Separator();
         ModelEdit? edit = null;
         if (state.Document?.Editor is null) Note("This file cannot be edited.");
-        else if (texture.Shared) Note("This texture is in the game's Tex folder, not in this file, so its format cannot be changed here.");
+        else if (texture.Shared) Note("This texture is in the game's texture files, not in this file, so its format cannot be changed here.");
         else if (texture.Stored is not { } stored) Note("This texture's format cannot be changed: it is an array, a volume, or data a picture cannot hold.");
         else edit = Formats(state.Game, texture, stored);
         PopupMenu.End();

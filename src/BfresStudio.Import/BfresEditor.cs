@@ -44,6 +44,8 @@ public sealed class BfresEditor : IModelEditor
 
     public byte[] Write() => BfresFile.Write(_file.File);
 
+    public byte[] WritePreview(ModelDocument document) => _textures.Preview(document, Write);
+
     public void MarkSaved() => _history.MarkSaved();
 
     public ModelDocument Apply(ModelDocument current, ModelEdit edit)
@@ -79,6 +81,7 @@ public sealed class BfresEditor : IModelEditor
         AddGameTexture e => _textures.AddFromGame(doc, e),
         DeleteTexture e => _textures.Delete(doc, e),
         SetTextureFormat e => _textures.SetFormat(doc, e),
+        ReplaceTexture e => _textures.Replace(doc, e),
         ImportAnimations e => _animations.Import(doc, e),
         Batch e => Several(doc, e),
         _ => throw new InvalidOperationException("That edit is not supported."),

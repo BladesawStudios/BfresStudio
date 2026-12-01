@@ -37,7 +37,7 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
     protected override Func<CancellationToken, ModelLoads> Opening(ModelDocument document, string romfs)
     {
         // A model with edits that are not saved is prepared from the file as it would be written, so what is drawn is what the document shows.
-        byte[]? edited = document.Editor is { Dirty: true } editor ? editor.Write() : null;
+        byte[]? edited = document.Editor is { } editor && (editor.Dirty || document.HasHeldTextures) ? editor.WritePreview(document) : null;
         string path = document.Path;
         IReadOnlyList<string> sources = Settings.RomfsPaths;
         Look lighting = OwlSession.LookOf(look);
