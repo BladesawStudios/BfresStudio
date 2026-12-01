@@ -18,7 +18,8 @@ internal sealed class MaterialPickerHeader(StudioState state, MaterialListing li
         ImGui.SetNextItemWidth(MathF.Max(120f, width - 160f - targetWidth - 10f - (modelWidth > 0f ? modelWidth + 8f : 0f)));
         ImGui.InputTextWithHint("##filter", "Search materials and models   (@model  #shader)", ref listing.Filter, 128);
         ImGui.SameLine();
-        if (modelWidth > 0f) ModelChoice(document, modelWidth);
+        // Another model has other objects and materials than what was meant a moment ago.
+        if (modelWidth > 0f && ModelChoice(document, modelWidth)) meant = destination.Settle(document, state.SelectedShapes);
         ImGui.SetNextItemWidth(targetWidth);
         if (meant.Replaces) ReplacedChoice(document, meant.Replaced);
         else ObjectChoice(destination.In(document));
@@ -41,12 +42,15 @@ internal sealed class MaterialPickerHeader(StudioState state, MaterialListing li
         GeneralPage.Dim($"{game}: {listing.Matches.Count:N0} of {catalogue.Entries.Count:N0} materials" + (all ? "." : $", {listing.Matches.Count(m => m.Compatible):N0} can draw {subject}."));
     }
 
-    private void ModelChoice(ModelDocument document, float width)
+    // True when another model was picked this frame.
+    private bool ModelChoice(ModelDocument document, float width)
     {
         int model = destination.Model;
-        if (ModelCombo.Draw(document, ref model, "##model", width)) destination.Move(model);
+        bool changed = ModelCombo.Draw(document, ref model, "##model", width);
+        if (changed) destination.Move(model);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("The model of the file the material is for.");
         ImGui.SameLine();
+        return changed;
     }
 
     private void ObjectChoice(ModelData model)
