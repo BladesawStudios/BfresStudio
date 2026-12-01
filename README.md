@@ -1,0 +1,36 @@
+<p align="center"><img src="src/BfresStudio.App/Assets/icon256.png" width="192" alt="BfresStudio logo"></p>
+
+# BfresStudio
+
+---
+
+A viewer and editor for the BFRES models of Breath of the Wild (Switch), Tears of the Kingdom and Ocarina of Time (Switch 2)
+
+- Shows models and their animations, up to the games' own decompiled shaders (Breath of the Wild's are far from finished)
+- Imports and exports models and animations as glTF
+- Edits materials, textures, objects and skeletons
+- Saves into a mod folder, never into a game dump
+
+## Running it
+
+Download the zip from [Releases](https://github.com/BladesawStudios/BfresStudio/releases), unpack it and run `BfresStudio.exe`. It needs 64-bit Windows, the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and a graphics card with OpenGL 4.5.
+
+Add your own romfs dump in Preferences, so textures, animations and materials can be found.
+
+## Building it
+
+With the .NET 10 SDK:
+
+```sh
+git clone https://github.com/BladesawStudios/BfresStudio
+cd BfresStudio
+git submodule update --init vendor/albero
+git -C vendor/albero submodule update --init
+dotnet run --project src/BfresStudio.App -c Release
+```
+
+Leave off `--recursive`, as with anything that uses [Albero](https://github.com/BladesawStudios/Albero).
+
+---
+
+&copy; Bladesaw Studios. 2026 &mdash; [AGPL-3.0](./LICENSE)
