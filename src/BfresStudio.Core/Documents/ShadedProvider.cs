@@ -20,7 +20,8 @@ public sealed record ShadedFrame(int Width, int Height, byte[] Rgba)
 /// <param name="Material">The name of the material to see: in that file, or, with a target, in the copy of the open model once the edit is made.</param>
 /// <param name="Target">The open model, or null for the material on its own model.</param>
 /// <param name="Placement">The edit that puts the material into the open model; the picture is made from a copy of the model with it applied, so the open model is never changed.</param>
-public sealed record CataloguePreviewRequest(string Key, string ModelPath, string Material, ModelDocument? Target = null, ModelEdit? Placement = null)
+/// <param name="TargetModel">The position in the target of the model the edit puts the material in.</param>
+public sealed record CataloguePreviewRequest(string Key, string ModelPath, string Material, ModelDocument? Target = null, ModelEdit? Placement = null, int TargetModel = 0)
 {
     /// <summary>The name a material added for a picture is given, which nothing in a model is called.</summary>
     /// <remarks>A material that takes another's place keeps that one's name instead.</remarks>
@@ -63,8 +64,8 @@ public interface IShadedProvider
     /// <summary>Draws the parameters as this document has them, from the next picture on and without taking it as the opened one, until the next call or edit; null goes back to the opened document. Material thumbnails follow it as they are drawn.</summary>
     void Preview(ModelDocument? shown);
 
-    /// <summary>Sets which materials of the first model (by their position in the document now) <see cref="Render"/> leaves out; the next picture is drawn without their shapes.</summary>
-    void SetHiddenMaterials(IReadOnlyCollection<int> materials);
+    /// <summary>Sets which materials (by their position in the document now) <see cref="Render"/> leaves out; the next picture is drawn without their shapes.</summary>
+    void SetHiddenMaterials(IReadOnlyCollection<MaterialSelection> materials);
 
     /// <summary>Draws the open model in this pose from the next picture on, or as the file has it for null; material thumbnails and catalogue pictures stay unposed.</summary>
     void Pose(PosedFrame? frame);

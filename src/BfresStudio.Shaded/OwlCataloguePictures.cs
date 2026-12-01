@@ -22,7 +22,7 @@ internal sealed class OwlCataloguePictures(StudioSettings settings, ShadedSettin
         OwlSession session = _session ??= new OwlSession(Renderer);
         return token =>
         {
-            (ModelDocument document, string material) = CataloguePreviewModel.Build(request, sources);
+            (ModelDocument document, _, string material) = CataloguePreviewModel.Build(request, sources);
             token.ThrowIfCancellationRequested();
             byte[] plain = document.Editor is { Dirty: true } editor ? editor.Write() : ModelFiles.ReadBytes(document.Path, sources);
             string identity = document.Path + "|" + Convert.ToHexString(SHA256.HashData(plain));

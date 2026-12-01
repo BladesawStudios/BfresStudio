@@ -11,7 +11,8 @@ public sealed class PreparedStateTests
         PreparedState state = PreparedState.Of(Document("one", "two"));
         Assert.True(state.Covers(Document("one")));
         Assert.False(state.Covers(Document("one", "three")));
-        Assert.True(state.Has("two"));
-        Assert.False(state.Has("three"));
+        Assert.True(state.Has("m", "two"));
+        Assert.False(state.Has("m", "three"));
+        Assert.False(state.Has("other", "two"));
     }
 }

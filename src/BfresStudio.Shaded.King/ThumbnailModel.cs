@@ -45,14 +45,13 @@ internal sealed class ThumbnailModel : IDisposable
         });
     }
 
-    public bool Has(string material) => Loaded?.Has(material) == true;
+    public bool Has(string model, string material) => Loaded?.Has(model, material) == true;
 
-    // What a thumbnail of this material of the document's first model is drawn from now.
-    public MaterialStamp Stamp(ModelDocument document, int material) => MaterialStamp.Of(Loaded, document.Models[0], material);
+    // What a thumbnail of this material of one of the document's models is drawn from now.
+    public MaterialStamp Stamp(ModelDocument document, int model, int material) => MaterialStamp.Of(Loaded, document.Models[model], material);
 
-    // The pose that writes the parameters the document has changed since the copy was prepared, or null when it has changed none.
-    public NamedPose? Changes(ModelDocument document) =>
-        NamedPose.Over(null, Loaded is { } loaded ? ParameterChanges.Between(loaded.Materials, document.Models[0].Materials) : []);
+    // The pose that writes the parameters of a model the document has changed since the copy was prepared, or null when it has changed none.
+    public NamedPose? Changes(ModelDocument document, int model) => NamedPose.Over(null, Loaded?.Changes(document.Models[model]) ?? []);
 
     // Gives up the copy and what is waiting to be drawn, for another file.
     public void Forget()

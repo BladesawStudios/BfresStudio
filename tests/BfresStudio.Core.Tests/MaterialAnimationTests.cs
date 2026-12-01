@@ -203,7 +203,7 @@ public sealed class MaterialAnimationTests
         MaterialData first = document.Models[0].Materials[0];
         var clip = new MaterialClip("clip", 10, false,
             [new MaterialTrack(first.Name, [new ParamTrack("absent", [new ParamCurve(4, Curve.Constant(2f)), new ParamCurve(0, Curve.Constant(3f), Integer: true)])], [], Curve.Constant(0f))]);
-        NamedPose pose = NamedPose.Of(document, PosedFrame.Of(document, clip, 0)!);
+        NamedPose pose = NamedPose.Of(document, PosedFrame.Of(document, clip, 0)!, 0);
         Assert.Equal([new NamedWrite(first.Name, "absent", 4, BitConverter.SingleToUInt32Bits(2f)), new NamedWrite(first.Name, "absent", 0, 3u)], pose.Values);
         Assert.Equal([new KeyValuePair<string, bool>(first.Name, false)], pose.Visibility);
         Assert.Empty(pose.Textures);
@@ -215,7 +215,7 @@ public sealed class MaterialAnimationTests
         MaterialData file = new("Mt", "", "", [], [new MaterialTexture("_a0", "first")], 0, 0, SamplerAssigns: [new("_albedo", "_a0"), new("_shade", "_a0")]);
         ModelDocument document = Document() with { Models = [Document().Models[0] with { Materials = [file] }] };
         PosedFrame frame = new([null]) { Materials = new Dictionary<MaterialSelection, MaterialData> { [new(0, 0)] = file with { Textures = [new MaterialTexture("_a0", "second")] } } };
-        Assert.Equal([new NamedSwap("Mt", "_albedo", "second"), new NamedSwap("Mt", "_shade", "second")], NamedPose.Of(document, frame).Textures);
+        Assert.Equal([new NamedSwap("Mt", "_albedo", "second"), new NamedSwap("Mt", "_shade", "second")], NamedPose.Of(document, frame, 0).Textures);
     }
 
     [Fact]

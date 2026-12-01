@@ -13,6 +13,13 @@ public static class GltfImporter
     // Whether a file has any animation at all, which tells one meant for animations from one that only holds a model.
     public static bool HasAnimations(byte[] bytes) => GltfFile.Read(bytes, null).List("animations").Count > 0;
 
+    // Which model of the document the file's animations are for, told by the names of its nodes; the preferred one where the names do not tell.
+    public static int ModelOf(byte[] bytes, string path, ModelDocument document, int preferred)
+    {
+        GltfFile file = GltfFile.Read(bytes, Path.GetDirectoryName(Path.GetFullPath(path)));
+        return ModelMatch.Best(document, GltfScene.Hierarchy(file).Select(n => n.Name).ToHashSet(StringComparer.Ordinal), preferred);
+    }
+
     // like gives the clip of a name and family that the game already has, if any.
     public static AnimationImport Read(byte[] bytes, string path, ModelDocument document, int modelIndex, Func<string, ClipKind, AnimationClip?> like)
     {

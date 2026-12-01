@@ -53,9 +53,9 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
     {
         OwlSession session = Session;
         // Only the document's shapes are drawn, so a deleted shape is not.
-        string[] hidden = HiddenNames(), shapes = Shapes;
+        string[] hidden = HiddenNames(0), shapes = Shapes;
         Look lighting = OwlSession.LookOf(look);
-        ModelPose? pose = Posed is { } posed ? PoseOf(posed) : null;
+        ModelPose? pose = Posed(0) is { } posed ? PoseOf(posed) : null;
         int samples = !cheap && Settings.Supersampling ? 2 : 1;
         return texture =>
         {
@@ -89,9 +89,9 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
 
         // A material no shape uses (after an import that replaced the objects) has nothing to show as a mesh, so it is drawn as a sphere on any shape's vertex layout.
         if (!data.Shapes.Any(s => s.MaterialIndex == material && s.Indices.Length > 0)) shape = PreviewShape.Sphere;
-        bool ready = ThumbnailReady(name);
+        bool ready = ThumbnailReady(data.Name, name);
         var cached = _previews.Latest((name, shape));
-        (MaterialStamp Material, int Look) stamp = (Thumbnails.Stamp(shown, material), look.Version);
+        (MaterialStamp Material, int Look) stamp = (Thumbnails.Stamp(shown, 0, material), look.Version);
         bool settling = _clock.ElapsedMilliseconds - _lookChangedAt < PreviewSettleMilliseconds;
         if (cached is { } kept && kept.Stamp.Material == stamp.Material && (kept.Stamp.Look == stamp.Look || settling)) return kept.Frame;
         if (!ready) return cached?.Frame;
@@ -112,7 +112,7 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
         Camera? mesh = shape == PreviewShape.Mesh ? OwlSession.MeshCamera(data, material) : null;
         Look lighting = OwlSession.LookOf(look);
         string[] shapes = Shapes;
-        ModelPose? pose = Thumbnails.Changes(shown) is { } changed ? PoseOf(changed) : null;
+        ModelPose? pose = Thumbnails.Changes(shown, 0) is { } changed ? PoseOf(changed) : null;
         OwlSession session = Copy;
         Thumbnails.Renderer.Post(() =>
         {

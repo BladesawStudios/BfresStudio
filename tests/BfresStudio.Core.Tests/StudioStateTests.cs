@@ -53,6 +53,21 @@ public sealed class StudioStateTests
     }
 
     [Fact]
+    public void TheSelectedModelIsTheOneTheSelectionIsIn()
+    {
+        StudioState state = new();
+        ModelDocument one = Document();
+        state.Open(one with { Models = [one.Models[0], one.Models[0] with { Name = "n" }] });
+        Assert.Equal(0, state.SelectedModel);
+        state.SelectShape(new ShapeSelection(1, 0));
+        Assert.Equal(1, state.SelectedModel);
+        state.SelectMaterial(new MaterialSelection(0, 0));
+        Assert.Equal(0, state.SelectedModel);
+        state.SelectBone(new BoneSelection(1, 0));
+        Assert.Equal(1, state.SelectedModel);
+    }
+
+    [Fact]
     public void SelectingAShapeSelectsItsMaterial()
     {
         StudioState state = new();

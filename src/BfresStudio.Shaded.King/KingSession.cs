@@ -22,6 +22,10 @@ internal sealed class KingSession(RenderThread thread)
 
     public ModelView View => _view ?? throw new InvalidOperationException("No model is open.");
 
+    // The part of the open view that draws a model of the document. The only model of a file goes by the name it was prepared under, so it is taken whatever it is called.
+    public ModelPart? Part(string model, bool onlyModel) =>
+        View.Parts.FirstOrDefault(p => p.Name == model) ?? (onlyModel && View.Parts.Count == 1 ? View.Parts[0] : null);
+
     public void Open(ShadedGame game, string romfs, string cache, string name, string file, Action<string> status, CancellationToken cancel = default)
     {
         string model = Prepare(game, romfs, cache, name, file, status, cancel);

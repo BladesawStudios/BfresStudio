@@ -38,11 +38,11 @@ public sealed class ThumbnailModelTests
         thumbnails.Follow(state);
         thumbnails.Follow(state);
         Assert.True(thumbnails.Loading);
-        Assert.False(thumbnails.Has("mat"));
+        Assert.False(thumbnails.Has("m", "mat"));
         RunPosted();
         Assert.Equal(1, loads);
         Assert.False(thumbnails.Loading);
-        Assert.True(thumbnails.Has("mat"));
+        Assert.True(thumbnails.Has("m", "mat"));
         Assert.Same(state, thumbnails.Loaded);
     }
 
@@ -54,9 +54,9 @@ public sealed class ThumbnailModelTests
         thumbnails.Offer(state, _ => { });
         thumbnails.Follow(state);
         RunPosted();
-        Assert.Null(thumbnails.Changes(Document(1)));
-        Assert.Equal("rough", Assert.Single(thumbnails.Changes(Document(2))!.Values).Param);
-        Assert.Same(state, thumbnails.Stamp(Document(2), 0).Model);
+        Assert.Null(thumbnails.Changes(Document(1), 0));
+        Assert.Equal("rough", Assert.Single(thumbnails.Changes(Document(2), 0)!.Values).Param);
+        Assert.Same(state, thumbnails.Stamp(Document(2), 0, 0).Model);
     }
 
     [Fact]

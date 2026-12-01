@@ -94,11 +94,11 @@ internal abstract class RendererView : IShadedProvider, IDisposable
         if (_preparations.Loaded is null) _status = status;
     }
 
-    // The names of the materials of the first model left out, as the document is now and its pose has them.
-    protected string[] HiddenNames() => _names.Hidden(Document, _model.State);
+    // The names of the materials of a model left out, as the document is now and its pose has them.
+    protected string[] HiddenNames(int model) => _names.Hidden(Document, _model.State, model);
 
-    // The pose to draw in, by names, with the parameters changed since the model was prepared; null when there is neither.
-    protected NamedPose? Posed => _names.Posed(Document, _model.State);
+    // The pose to draw a model in, by names, with the parameters changed since it was prepared; null when there is neither.
+    protected NamedPose? Posed(int model) => _names.Posed(Document, _model.State, model);
 
     public void Pose(PosedFrame? frame) => _names.Pose(frame);
 
@@ -147,7 +147,7 @@ internal abstract class RendererView : IShadedProvider, IDisposable
         _names.Preview(null);
     }
 
-    public void SetHiddenMaterials(IReadOnlyCollection<int> materials) => _names.Hide(materials);
+    public void SetHiddenMaterials(IReadOnlyCollection<MaterialSelection> materials) => _names.Hide(materials);
 
     // True when there is a model to draw; otherwise the status says what is missing or being made.
     protected bool Ready()
@@ -225,17 +225,21 @@ internal abstract class RendererView : IShadedProvider, IDisposable
 
     public abstract ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape);
 
-    protected bool HasMaterial(int model, int material) => Document is { } document && model == 0 && document.Models.Count > 0 && (uint)material < (uint)document.Models[0].Materials.Count;
+    protected bool HasMaterial(int model, int material) =>
+        Document is { } document && (uint)model < (uint)document.Models.Count && Draws(model) && (uint)material < (uint)document.Models[model].Materials.Count;
+
+    // Whether the renderer draws this model of a file.
+    protected virtual bool Draws(int model) => model == 0;
 
     // The document pictures show, which is the opened one but while a value is previewed; for use once there is a document.
     protected ModelDocument Shown => _names.Shown(Document)!;
 
     // True when the thumbnails' copy holds this material; asking has the copy brought up to the viewport's model.
-    protected bool ThumbnailReady(string material)
+    protected bool ThumbnailReady(string model, string material)
     {
         if (!Ready()) return false;
         Thumbnails.Follow(_preparations.Running ? null : _model.State);
-        return Thumbnails.Has(material);
+        return Thumbnails.Has(model, material);
     }
 
     public ShadedFrame? CataloguePreview(CataloguePreviewRequest request) => (_catalogue ??= NewCatalogue(_contexts)).Get(request);
