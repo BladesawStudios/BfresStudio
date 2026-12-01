@@ -95,14 +95,7 @@ public sealed class OutlinerPanel(StudioState state)
         Centered("or drop a file on the window", Theme.TextDim, width);
     }
 
-    private static void Centered(string text, Vector4 color, float width)
-    {
-        string shown = Props.Elide(text, width);
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0f, (width - ImGui.CalcTextSize(shown).X) / 2f));
-        ImGui.PushStyleColor(ImGuiCol.Text, color);
-        ImGui.TextUnformatted(shown);
-        ImGui.PopStyleColor();
-    }
+    private static void Centered(string text, Vector4 color, float width) => CenteredText.Draw(text, color, ImGui.GetCursorPosX(), width, width);
 
     private void Tree(ModelDocument document)
     {
