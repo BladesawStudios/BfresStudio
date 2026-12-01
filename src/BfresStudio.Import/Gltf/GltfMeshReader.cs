@@ -44,7 +44,7 @@ internal sealed class GltfMeshReader(GltfFile file, IReadOnlyList<GltfNode> node
             }
         }
 
-        if (skipped > 0) _notes.Add($"Left out {skipped:N0} part(s) that are not made of triangles.");
+        if (skipped > 0) _notes.Add($"Left out {Words.Count(skipped, "part")} not made of triangles.");
         if (morphs) _notes.Add("Shape keys of the meshes are not imported.");
         if (made) _notes.Add("Some meshes had no normals, so they were made from the triangles.");
         return meshes;

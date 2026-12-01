@@ -27,7 +27,7 @@ public sealed class ImportedModel
 
     // The sentence that says what a file held, which a reader puts among its notes.
     public static string Counted(int bones, IReadOnlyList<ImportedMesh> meshes, int materials) =>
-        $"{bones:N0} bone(s), {meshes.Count:N0} mesh(es), {meshes.Sum(m => m.Indices.Length / 3):N0} triangles, {materials:N0} material(s).";
+        $"{Words.Count(bones, "bone")}, {Words.Count(meshes.Count, "mesh", "meshes")}, {Words.Count(meshes.Sum(m => m.Indices.Length / 3), "triangle")}, {Words.Count(materials, "material")}.";
 }
 
 /// <summary>One bone of an imported skeleton: its pose under its parent and its world pose at rest.</summary>
