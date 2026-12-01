@@ -34,7 +34,7 @@ public static class AnimationReader
             ResFile file = BfresFile.Read(bytes);
             return new AnimationFile(path, WithPictures(Clips(file, names), file, textures, have));
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"{Path.GetFileName(path)} could not be read for animations: {e.Message}", e); }
+        catch (Exception e) when (e is not OutOfMemoryException) { throw new DamagedFileException(path, e); }
     }
 
     internal static List<AnimationClip> Clips(ResFile file, IReadOnlyDictionary<ulong, string>? names) =>

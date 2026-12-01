@@ -32,7 +32,7 @@ internal sealed class BackgroundJob(StudioState state)
         }
         catch (Exception e) when (e is InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
-            state.Message = e.Message;
+            state.Failed(e);
         }
     }
 }

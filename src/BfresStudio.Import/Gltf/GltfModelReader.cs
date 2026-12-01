@@ -6,18 +6,15 @@ namespace BfresStudio.Import;
 /// <remarks>
 /// <para>The model comes out as the file shows it at rest. Bones are the skins' joints plus whatever hangs between and below them. The options are only for files that aren't Y up in metres, and
 /// <see cref="GltfExporter"/>'s value carrier is skipped.</para>
-/// <para>Throws <see cref="InvalidDataException"/> for files that aren't glTF 2.0, are mesh compressed or don't read.</para>
+/// <para>Throws <see cref="DamagedFileException"/> for broken files, and <see cref="InvalidDataException"/> for ones that aren't glTF 2.0 or are mesh compressed.</para>
 /// </remarks>
 public static class GltfModelReader
 {
     public static ImportedModel Read(byte[] bytes, string path, ModelImportOptions? options = null)
     {
         options ??= new ModelImportOptions();
-        try { return Model(GltfFile.Read(bytes, Path.GetDirectoryName(Path.GetFullPath(path))), Path.GetFileNameWithoutExtension(path), options); }
-        catch (Exception e) when (e is InvalidOperationException or FormatException or ArgumentException or OverflowException or IOException)
-        {
-            throw new InvalidDataException($"The glTF file could not be read: {e.Message}", e);
-        }
+        try { return GltfReading.Of(path, () => Model(GltfFile.Read(bytes, Path.GetDirectoryName(Path.GetFullPath(path))), Path.GetFileNameWithoutExtension(path), options)); }
+        catch (IOException e) when (e is not DamagedFileException) { throw new InvalidDataException($"The glTF file could not be read: {e.Message}", e); }
     }
 
     private static ImportedModel Model(GltfFile file, string name, ModelImportOptions options)

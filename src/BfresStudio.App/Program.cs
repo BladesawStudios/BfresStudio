@@ -1,3 +1,5 @@
+using BfresStudio.Import;
+
 namespace BfresStudio;
 
 /// <summary>The entry point: runs the application and writes any unhandled exception to a log beside the executable before it exits.</summary>
@@ -9,6 +11,9 @@ internal static class Program
 {
     private static int Main(string[] args)
     {
+        if (args is [MeshCodecProcess.Argument]) return MeshCodecProcess.Serve(Console.OpenStandardInput(), Console.OpenStandardOutput());
+        // Run through the dotnet host, which can't be started this way, models are unpacked in this process.
+        if (Environment.ProcessPath is { } own && Path.GetFileNameWithoutExtension(own) != "dotnet") MeshCodecProcess.Helper = own;
         try
         {
             AppIdentity.Register();

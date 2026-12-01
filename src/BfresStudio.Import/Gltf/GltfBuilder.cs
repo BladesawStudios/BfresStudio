@@ -100,5 +100,5 @@ internal sealed class GltfBuilder
         return accessor;
     }
 
-    public static int Width(string type) => type switch { "SCALAR" => 1, "VEC2" => 2, "VEC3" => 3, "VEC4" or "MAT2" => 4, "MAT3" => 9, "MAT4" => 16, _ => throw new InvalidDataException($"Unknown glTF type {type}.") };
+    public static int Width(string type) => type switch { "SCALAR" => 1, "VEC2" => 2, "VEC3" => 3, "VEC4" or "MAT2" => 4, "MAT3" => 9, "MAT4" => 16, _ => throw new FormatException($"Unknown glTF type {type}.") };
 }

@@ -36,6 +36,7 @@ public sealed class RomfsChoiceTests : IDisposable
         Directory.CreateDirectory(Path.Combine(root, "Shader"));
         File.WriteAllBytes(Path.Combine(root, "Pack", "ZsDic.pack.zs"), Archive("zs.zsdic", dictionary));
         File.WriteAllBytes(Path.Combine(root, "Shader", $"Model.product.{shaderTarget}.bfsha.zs"), [0]);
+        FakeDump.Mark(root);
         return root;
     }
 
@@ -105,6 +106,7 @@ public sealed class RomfsChoiceTests : IDisposable
         string botw = Path.Combine(_folder, "botw"), mod = Path.Combine(_folder, "mod", "Model");
         Directory.CreateDirectory(Path.Combine(botw, "Pack"));
         File.WriteAllBytes(Path.Combine(botw, "Pack", "Bootup.pack"), [0]);
+        FakeDump.Mark(botw);
         string[] listed = [botw, _totk, _oot];
         Assert.Equal(_oot, GameFolders.For(Path.Combine(mod, "a.bfres.zs"), Header(0x000A0400), listed));
         Assert.Equal(_totk, GameFolders.For(Path.Combine(mod, "a.bfres.mc"), Header(0x000A0000), [_oot, botw, _totk]));

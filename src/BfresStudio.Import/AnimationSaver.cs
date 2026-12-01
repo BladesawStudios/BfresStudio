@@ -17,7 +17,7 @@ public static class AnimationSaver
         byte[] bytes = ModelFiles.ReadBytes(source, folders);
         ResFile file;
         try { file = BfresFile.Read(bytes); }
-        catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"{Path.GetFileName(source)} could not be read: {e.Message}", e); }
+        catch (Exception e) when (e is not OutOfMemoryException) { throw new DamagedFileException(source, e); }
         string? romfs = GameFolders.For(source, bytes, folders);
         using TextureSources? sources = romfs is null ? null : new TextureSources(document.Path, romfs, folders);
         foreach (AnimationClip clip in clips) AnimationWriter.Put(file, clip, document.Models[modelIndex].Scaling, sources?.Names);

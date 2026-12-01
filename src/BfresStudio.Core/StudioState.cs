@@ -60,6 +60,14 @@ public sealed class StudioState
 
     public string? RedoLabel => Document?.Editor?.RedoLabel;
 
+    // A damaged file gets a notice; any other failure is said in Message.
+    public void Failed(Exception e)
+    {
+        bool damaged = e is DamagedFileException;
+        Message = damaged ? null : e.Message;
+        if (damaged) Notices.Show(new Notice("That file is damaged!", e.Message));
+    }
+
     // A refused edit, such as a taken name, changes nothing and says why in Message.
     public void Edit(ModelEdit edit)
     {
@@ -76,7 +84,7 @@ public sealed class StudioState
         }
 
         try { Replace(editor.Apply(document, edit), document); }
-        catch (InvalidOperationException e) { Message = e.Message; }
+        catch (Exception e) when (e is InvalidOperationException or InvalidDataException or IOException or UnauthorizedAccessException) { Failed(e); }
     }
 
     public void Undo()

@@ -95,7 +95,7 @@ public sealed class BfresImporterTests
     [Fact]
     public void BytesThatAreNotAModelFileAreRejectedWithAReadableMessage()
     {
-        InvalidDataException error = Assert.Throws<InvalidDataException>(() => BfresImporter.Read([1, 2, 3, 4, 5, 6, 7, 8], "C:/x/junk.bfres"));
+        DamagedFileException error = Assert.Throws<DamagedFileException>(() => BfresImporter.Read([1, 2, 3, 4, 5, 6, 7, 8], "C:/x/junk.bfres"));
         Assert.Contains("junk.bfres", error.Message);
     }
 

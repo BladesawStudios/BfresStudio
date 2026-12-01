@@ -90,7 +90,7 @@ internal sealed class AnimationLoader(StudioState state)
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            state.Message = e.Message;
+            state.Failed(e);
             return null;
         }
     }

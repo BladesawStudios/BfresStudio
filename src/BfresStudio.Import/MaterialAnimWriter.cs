@@ -55,7 +55,7 @@ internal static class MaterialAnimWriter
     private static int[] Chosen(IReadOnlyList<string> clip, List<string> file) => [.. clip.Select(t => file.IndexOf(t))];
 
     // The size the game reserves to bake a curve.
-    private static long BakedSize(AnimCurve curve)
+    internal static long BakedSize(AnimCurve curve)
     {
         long frames = (long)(curve.EndFrame - curve.StartFrame);
         int width = curve.KeyType switch { AnimCurveKeyType.SByte => 1, AnimCurveKeyType.Int16 => 2, _ => 4 };

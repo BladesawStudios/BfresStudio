@@ -4,14 +4,16 @@ namespace BfresStudio.Import;
 
 /// <summary>Finds the romfs folder of a game dump a model file sits in and tells which game it is.</summary>
 /// <remarks>
-/// A Tears of the Kingdom or Switch 2 dump holds Pack/ZsDic.pack.zs and a Breath of the Wild dump Pack/Bootup.pack. The Switch 2 game is told apart by its shader archives, which are named for
-/// the Switch 2 graphics target (Nin_Ounce_NVN2), where the Switch 1 game's name Nin_NX_NVN.
+/// A dump holds System/RegionLangMask.txt beside Pack/ZsDic.pack.zs (Tears of the Kingdom and the Switch 2 game) or Pack/Bootup.pack (Breath of the Wild). Mods ship either pack but not that file. The
+/// Switch 2 game's shader archives are named for its graphics target (Nin_Ounce_NVN2), where the Switch 1 game's name Nin_NX_NVN.
 /// </remarks>
 public static class GameFolders
 {
     private const string Switch2Target = "Nin_Ounce_NVN2";
 
-    public static bool Is(string folder) => ModelFiles.HasDictionaries(folder) || File.Exists(Path.Combine(folder, "Pack", "Bootup.pack"));
+    public static bool Is(string folder) => (ModelFiles.HasDictionaries(folder) || HasBootup(folder)) && File.Exists(Path.Combine(folder, "System", "RegionLangMask.txt"));
+
+    private static bool HasBootup(string folder) => File.Exists(Path.Combine(folder, "Pack", "Bootup.pack"));
 
     public static string? Find(string path) => Folders.Above(path).Select(dir => dir.FullName).FirstOrDefault(Is);
 
@@ -60,6 +62,6 @@ public static class GameFolders
             return switch2 ? ShadedGame.Oot : ShadedGame.Totk;
         }
 
-        return File.Exists(Path.Combine(folder, "Pack", "Bootup.pack")) ? ShadedGame.Botw : ShadedGame.Unknown;
+        return HasBootup(folder) ? ShadedGame.Botw : ShadedGame.Unknown;
     }
 }

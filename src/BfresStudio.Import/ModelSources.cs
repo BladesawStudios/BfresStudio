@@ -12,6 +12,9 @@ public static class ModelSources
     public static ModelSource Open(string path)
     {
         byte[] bytes = File.ReadAllBytes(path);
+        // A damaged file is told of at once; other trouble shows in the window, where its options may mend it.
+        try { GltfModelReader.Read(bytes, path); }
+        catch (InvalidDataException) { }
         return new ModelSource(path, options => GltfModelReader.Read(bytes, path, options), Exported);
     }
 
