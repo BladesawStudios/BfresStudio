@@ -1,4 +1,3 @@
-using System.Numerics;
 using BfresStudio.Shaded.King;
 using OwlRenderingSharp;
 using OwlRenderingSharp.Games.Oot.Viewing;
@@ -88,29 +87,18 @@ internal sealed class OwlSession(RenderThread thread)
     public static Look LookOf(ShadedSettings s) =>
         new(s.SunStrength, s.KeyLight, s.SunAzimuth, s.SunElevation, s.Reflections, s.Exposure, s.Wetness, s.FogDensity, s.Occlusion, s.Subsurface);
 
-    public static Camera CameraOf(OrbitCamera camera) => CameraOf(camera.Eye, camera.Target, camera.Up, camera.FovDegrees, camera.NearPlane, camera.FarPlane);
-
-    // A front-right three-quarter view fitting the shapes; null when none uses the material.
-    public static Camera? MeshCamera(ModelData model, int material)
+    public static Camera CameraOf(OrbitCamera camera) => new()
     {
-        List<ShapeData> shapes = [.. model.Shapes.Where(s => s.MaterialIndex == material && s.Indices.Length > 0)];
-        if (shapes.Count == 0) return null;
-        Vector3 min = shapes.Select(s => s.Min).Aggregate(Vector3.Min), max = shapes.Select(s => s.Max).Aggregate(Vector3.Max);
-        Vector3 center = (min + max) / 2f;
-        float radius = MathF.Max((max - min).Length() / 2f, 1e-3f), fovDegrees = 30f, distance = radius / MathF.Sin(float.DegreesToRadians(fovDegrees) / 2f) * 0.95f;
-        Vector3 eye = center + Vector3.Normalize(new Vector3(0.55f, 0.4f, 1f)) * distance;
-        return CameraOf(eye, center, Vector3.UnitY, fovDegrees, MathF.Max(distance * 0.1f, 0.01f), distance + radius * 3f);
-    }
-
-    private static Camera CameraOf(Vector3 eye, Vector3 target, Vector3 up, float fovDegrees, float near, float far) => new()
-    {
-        Eye = eye,
-        Target = target,
-        Up = up,
-        FovRadians = float.DegreesToRadians(fovDegrees),
-        NearPlane = MathF.Max(near, 0.01f),
-        FarPlane = far,
+        Eye = camera.Eye,
+        Target = camera.Target,
+        Up = camera.Up,
+        FovRadians = float.DegreesToRadians(camera.FovDegrees),
+        NearPlane = MathF.Max(camera.NearPlane, 0.01f),
+        FarPlane = camera.FarPlane,
     };
+
+    // Null when no shape uses the material.
+    public static Camera? MeshCamera(ModelData model, int material) => MaterialFraming.Of(model, material) is { } framed ? CameraOf(framed) : null;
 
     private static string? WriteEdited(byte[]? edited)
     {
