@@ -34,11 +34,11 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         ImGui.BeginDisabled(document.Editor is null);
         if (Flow.Button("Add Textures...", first: true)) state.RequestAddTexture();
         ImGui.EndDisabled();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Pick pictures to add to this file's textures, in the formats the game uses for their names.");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Formats are picked from the names.");
         ImGui.BeginDisabled(document.Editor is null);
         if (Flow.Button("Add Game Files...")) state.RequestAddGameTextures();
         ImGui.EndDisabled();
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Add textures from the game's own texture files (.bntx, .bntx.zs or .txtg), such as ones in its Tex or TexToGo folder. A BNTX is copied as it is; a TXTG is decoded and stored again in the format the game uses for its name.");
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Add .bntx or .txtg files from the game.");
         ReplaceButton(document);
         DeleteButton(document);
         int quality = state.TextureQualitySteps;
@@ -47,7 +47,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         Flow.Next(80f + label);
         ImGui.SetNextItemWidth(MathF.Max(80f, MathF.Min(130f, ImGui.GetContentRegionAvail().X - label)));
         if (ImGui.SliderInt("Quality", ref quality, TextureQuality.Lowest, TextureQuality.Highest, TextureQuality.Describe(quality))) state.TextureQualitySteps = TextureQuality.Clamp(quality);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("How the format of a new texture compares with the one the game uses for that kind of texture.\nHigher: a smaller ASTC block, BC7 for colour the game kept in BC1 or BC3 (sharper, bigger).\nLower: a larger ASTC block, BC1 for BC7 colour (smaller, blurrier).");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Higher is sharper and bigger.");
         ExportRow(document);
         ImGui.Dummy(new Vector2(0, 2));
     }
@@ -63,7 +63,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         if (ImGui.Button("Replace Selected...") && picked is not null) state.RequestReplaceTexture(picked.Name);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip(why ?? $"Put a picture in the place of {picked!.Name}. The name, every slot that uses it and, where a picture can be stored so, the format stay." + (picked.Shared ? " The game's own file is not touched." : ""));
+            ImGui.SetTooltip(why ?? "Swaps the picture, keeps the name.");
     }
 
     private TextureInfo? Picked(ModelDocument document) => state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count ? document.Textures[state.SelectedTexture] : null;
@@ -83,10 +83,8 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         }
 
         ImGui.EndDisabled();
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip(why ?? (picked!.Shared
-                ? $"Remove {picked.Name} from the list and clear the {users} material slot{(users == 1 ? "" : "s")} that use it. The game's own file is not touched. Undo brings it back."
-                : $"Remove {picked.Name} from this file" + (users == 0 ? "." : $" and clear the {users} material slot{(users == 1 ? "" : "s")} that use it.") + " Undo brings it back."));
+        string? tip = why ?? (users == 0 ? null : $"Clears {Words.Count(users, "material slot")}.");
+        if (tip is not null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(tip);
     }
 
     private bool _exportAll;
@@ -99,7 +97,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         ImGui.BeginDisabled(document.Editor is null || !carried);
         if (Flow.Button("Export Selected...", first: true)) { _exportAll = false; ImGui.OpenPopup("export kind"); }
         ImGui.EndDisabled();
-        if (picked && !carried && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This texture is in the game's texture files, not in this file; export it from there.");
+        if (picked && !carried && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Game textures can't be exported here.");
         ImGui.BeginDisabled(document.Editor is null || document.Textures.Count == 0);
         if (Flow.Button("Export All...")) { _exportAll = true; ImGui.OpenPopup("export kind"); }
         ImGui.EndDisabled();
@@ -109,12 +107,12 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
     // Which kind of image file to write, asked when an export button is pressed, with what each kind is for.
     private void ExportKinds()
     {
-        if (!PopupMenu.Begin("export kind", 320f)) return;
+        if (!PopupMenu.Begin("export kind")) return;
         ImGui.TextDisabled(_exportAll ? "Export all textures as" : "Export the selected texture as");
         ImGui.Separator();
-        if (PopupMenu.Item("PNG, as the game shows it", "An ordinary picture with the texture's channel selectors applied: open it in any image editor.")) Export(ImageFileKind.Png);
-        if (PopupMenu.Item("PNG, channels as stored", "The channels exactly as the file keeps them, so a packed map (roughness, occlusion and height in one) shows its raw channels.")) Export(ImageFileKind.PngStored);
-        if (PopupMenu.Item("DDS, every mip level", "Keeps the stored format and all mip levels, for tools that read DDS.")) Export(ImageFileKind.Dds);
+        if (PopupMenu.Item("PNG, as the game shows it", "For editing.")) Export(ImageFileKind.Png);
+        if (PopupMenu.Item("PNG, channels as stored", "Raw channels, for packed maps.")) Export(ImageFileKind.PngStored);
+        if (PopupMenu.Item("DDS, every mip level", "Keeps the stored format.")) Export(ImageFileKind.Dds);
         PopupMenu.End();
     }
 
@@ -161,7 +159,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         if (picked) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Accent), Theme.WidgetRounding, ImDrawFlags.None, 2f);
         else if (hot) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Hex(0x6a6a6a)), Theme.WidgetRounding, ImDrawFlags.None, 1f);
         if (texture.Shared) draw.AddText(min + new Vector2(5f, 3f), ImGui.GetColorU32(Theme.TextDim), "Game file");
-        if (hot) ImGui.SetTooltip($"{texture.Name}\n{texture.Width} x {texture.Height}  {texture.Format}" + (texture.Shared ? "\nIn the game's texture files" : texture.Stored is null ? "" : "\nRight-click to change the format"));
+        if (hot) ImGui.SetTooltip($"{texture.Name}\n{texture.Width} x {texture.Height}  {texture.Format}" + (texture.Shared ? "\nGame texture" : texture.Stored is null ? "" : "\nRight-click to change the format"));
         if (clicked) state.SelectedTexture = picked ? -1 : index;
         return chosen;
     }
@@ -202,12 +200,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         using Section section = Section.Begin("Details");
         if (!section.Open) return;
         Props.Clipped("Name", texture.Name);
-        if (texture.Shared)
-        {
-            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.8f, 0.4f, 1f));
-            ImGui.TextWrapped("This texture is not stored in this file: the game reads it from its own texture files by name, and other models may use the same texture (the Cmn textures are shared by many). Replacing it changes every model that uses it, not just this one.");
-            ImGui.PopStyleColor();
-        }
+        if (texture.Shared) Note.Draw("Game texture: replacing it changes every model that uses it.", Theme.Warn);
         Props.Value("Format", texture.Format);
         if (texture.Source is { } source) Props.Value("Chosen", source.HasAutomatic && source.Plan == source.Base ? "automatically" : "by hand");
         Props.Value("Size", $"{texture.Width} x {texture.Height}");

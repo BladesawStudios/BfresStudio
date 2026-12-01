@@ -24,9 +24,7 @@ internal sealed class MaterialOptions(StudioState state)
 
         MaterialShaders? shaders = read();
         bool loaded = shaders is { Note: null };
-        ImGui.PushTextWrapPos(0f);
-        GeneralPage.Dim(shaders is null ? "Reading the game's shaders..." : shaders.Note ?? "Only values the game has a shader for are offered.");
-        ImGui.PopTextWrapPos();
+        Note.Draw(shaders is null ? "Reading the game's shaders..." : shaders.Note ?? "Only values the game has a shader for are offered.");
         ImGui.InputTextWithHint("##option filter", "Filter", ref _filter, 64);
         if (loaded) ImGui.Checkbox("Show those that cannot change", ref _all);
         int shown = 0;

@@ -53,7 +53,7 @@ public readonly struct Section : IDisposable
         ImGui.SetCursorScreenPos(new Vector2(min.X + Inset, max.Y + Inset));
         ImGui.BeginGroup();
         ImGui.PushItemWidth(width - Inset * 2f);
-        return new Section(true, draw, max, width);
+        return new Section(true, draw, new Vector2(min.X, max.Y), width);
     }
 
     public void Dispose()

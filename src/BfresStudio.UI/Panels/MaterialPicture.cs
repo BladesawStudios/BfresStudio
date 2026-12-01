@@ -52,9 +52,9 @@ internal sealed class MaterialPicture(StudioState state, FrameImage images, Mate
     {
         float half = (width - 6f) / 2f;
         string onShape = placement.Shapes.Count == 1 ? placement.Shapes[0].Name : "your model";
-        if (Switch("Original", !_onTarget, half, "The material on the model it comes from.")) _onTarget = false;
+        if (Switch("Original", !_onTarget, half, "On its own model.")) _onTarget = false;
         ImGui.SameLine(0f, 6f);
-        if (Switch(Props.Elide(onShape, half - 20f), _onTarget, half, $"The material put on {onShape}: a copy of your model is drawn, so nothing in it changes.")) _onTarget = true;
+        if (Switch(Props.Elide(onShape, half - 20f), _onTarget, half, $"Preview on {onShape}. Nothing changes.")) _onTarget = true;
     }
 
     // One of two side by side buttons, lit when it is the one that is on.

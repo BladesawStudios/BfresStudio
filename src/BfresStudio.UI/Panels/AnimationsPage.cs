@@ -40,9 +40,9 @@ public sealed class AnimationsPage(StudioState state)
         ImGui.Combo("##kind", ref _kind, KindChoices, KindChoices.Length);
         Scope();
         if (ImGui.Button("Open File...")) state.Animations.RequestOpenFile();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("List the animations of a file of your own. A file can also be dropped on the window.");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Or drop the file on the window.");
         Exchanging(document);
-        if (state.Animations.Status is { } status) GeneralPage.Dim(status);
+        if (state.Animations.Status is { } status) Note.Draw(status);
         else if (_scope == ClipScope.Used) Shown();
         float height = MathF.Max(ShortestList, ImGui.GetContentRegionAvail().Y - 14f);
         _list.Draw(document, _search.Trim(), _scope, _kind == 0 ? null : Kinds[_kind - 1], new Vector2(ImGui.GetContentRegionAvail().X - 8f, height));
@@ -52,10 +52,9 @@ public sealed class AnimationsPage(StudioState state)
     {
         if (document.Models.Count == 0) return;
         if (ImGui.Button("Import glTF...")) state.Animations.Exchange.RequestImport();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Take in the animations of a GLB or glTF file, from Blender for one. Such a file can also be dropped on the window.");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Or drop a GLB or glTF on the window.");
         ImGui.SameLine();
         if (ImGui.Button("Export glTF...")) state.ModelExchange.OpenExport(animations: true);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Write the model and chosen animations as a GLB, which Blender opens as it is.");
     }
 
     private void Scope()
@@ -64,7 +63,7 @@ public sealed class AnimationsPage(StudioState state)
         ImGui.SetNextItemWidth(-8f);
         if (ImGui.Combo("##scope", ref scope, ScopeChoices, ScopeChoices.Length)) _scope = (ClipScope)scope;
         if (!ImGui.IsItemHovered()) return;
-        ImGui.SetTooltip($"Loaded by the game: the model's own files and those its actors name.\nFits this model: also every clip with at least {SkeletonMatch.Enough:P0} of the bones or materials it moves in this model.");
+        ImGui.SetTooltip($"Loaded by the game: what the model's actors use.\nFits this model: also clips with {SkeletonMatch.Enough:P0} of their bones or materials in it.");
     }
 
     // Says whose files the list holds: the actors that show the model.
@@ -72,7 +71,7 @@ public sealed class AnimationsPage(StudioState state)
     {
         if (_list.Game is not { } game) return;
         int others = game.Actors.Count - 1;
-        GeneralPage.Dim(others < 0 ? "No actor shows this model, so these are the files named for it." : $"Shown by {game.Actors[0]}{(others > 0 ? $" and {others} more" : "")}");
+        Note.Draw(others < 0 ? "No actor uses this model: files matched by name." : $"Shown by {game.Actors[0]}{(others > 0 ? $" and {others} more" : "")}");
         if (others > 0 && ImGui.IsItemHovered()) ImGui.SetTooltip(string.Join('\n', game.Actors.Take(30)) + (others >= 30 ? "\n..." : ""));
     }
 

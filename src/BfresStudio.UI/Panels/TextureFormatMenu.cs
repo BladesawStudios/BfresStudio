@@ -17,8 +17,8 @@ public static class TextureFormatMenu
         ImGui.Separator();
         ModelEdit? edit = null;
         if (state.Document?.Editor is null) Note("This file cannot be edited.");
-        else if (texture.Shared) Note("This texture is in the game's texture files, not in this file, so its format cannot be changed here.");
-        else if (texture.Stored is not { } stored) Note("This texture's format cannot be changed: it is an array, a volume, or data a picture cannot hold.");
+        else if (texture.Shared) Note("Game textures can't be reformatted.");
+        else if (texture.Stored is not { } stored) Note("Arrays, volumes and raw data can't be reformatted.");
         else edit = Formats(state.Game, texture, stored);
         PopupMenu.End();
         return edit;
@@ -37,7 +37,7 @@ public static class TextureFormatMenu
         }
         else
         {
-            Note("Encodes what the file holds again; a smaller format loses detail.");
+            Note("Smaller formats lose detail.");
             ImGui.Separator();
         }
 
@@ -67,6 +67,7 @@ public static class TextureFormatMenu
 
     private static string Label(StoredFormat format) => format.Family.Replace('_', ' ') + (format.Srgb ? " sRGB" : "");
 
+    // A menu sizes itself to what is in it, so its notes wrap at a width of their own.
     private static void Note(string text)
     {
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);

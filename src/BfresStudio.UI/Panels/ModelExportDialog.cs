@@ -6,10 +6,9 @@ namespace BfresStudio.UI;
 /// <remarks>The animations are picked in the window once asked for. It starts with them asked for when a clip is playing, or when the window was opened to export animations.</remarks>
 public sealed class ModelExportDialog(StudioState state)
 {
-    private const string Title = "Export Model";
-
     private readonly ClipPicker _clips = new(state);
-    private bool _opened, _animations, _textures = true;
+    private readonly Dialog _window = new(Theme.ExportMinimum);
+    private bool _animations, _textures = true;
     private int _model;
 
     public void Draw(System.Numerics.Vector2 window)
@@ -17,12 +16,12 @@ public sealed class ModelExportDialog(StudioState state)
         ModelExchange exchange = state.ModelExchange;
         if (!exchange.ExportOpen || state.Document is not { Models.Count: > 0 } document)
         {
-            _opened = false;
+            _window.Away();
             exchange.CloseExport();
             return;
         }
 
-        if (!_opened)
+        if (!_window.IsOpen)
         {
             _model = state.Selection.Model;
             _clips.Reset();
@@ -30,7 +29,7 @@ public sealed class ModelExportDialog(StudioState state)
         }
 
         bool listing = _animations && _clips.Any(document);
-        if (!Modal.Begin(Title, ref _opened, window, listing ? Theme.ExportDialog : Theme.ExportDialog with { Y = 0f }))
+        if (!_window.Begin("Export Model", window, listing ? Theme.ExportDialog : Theme.ExportSummary))
         {
             exchange.CloseExport();
             return;
@@ -40,35 +39,31 @@ public sealed class ModelExportDialog(StudioState state)
         if (listing) _clips.Draw(Theme.DialogButtonRow);
         else ImGui.Dummy(Theme.DialogGap);
         Footer(exchange, listing ? _clips.Picked : []);
-        Modal.End();
+        _window.End();
     }
 
     private void Options(ModelDocument document)
     {
-        ImGui.TextWrapped("Writes the model as one GLB file, Y up and in metres, which Blender opens as it is.");
-        ImGui.Dummy(Theme.DialogGap);
-        ModelCombo.Draw(document, ref _model);
-        ImGui.Checkbox("With pictures of the colour textures", ref _textures);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Each material's colour texture, inside the GLB.");
+        ModelCombo.Row(document, ref _model);
+        ImGui.Checkbox("Include colour textures", ref _textures);
         if (!_clips.Any(document)) return;
-        ImGui.Checkbox("With animations", ref _animations);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Writes the ticked clips into the same file.");
-        if (_animations) ImGui.TextWrapped($"Any frame rate in Blender keeps the timing; {document.FramesPerSecond:0} frames a second shows every frame.");
+        ImGui.Checkbox("Include animations", ref _animations);
+        if (_animations) Note.Draw($"{document.FramesPerSecond:0} fps in Blender shows every frame.");
     }
 
     private void Footer(ModelExchange exchange, ClipReference[] clips)
     {
-        string label = clips.Length == 0 ? "Export Model..." : $"Export with {clips.Length} Animation{(clips.Length == 1 ? "" : "s")}...";
+        string label = clips.Length == 0 ? "Export Model..." : $"Export with {Words.Count(clips.Length, "Animation")}...";
         if (ImGui.Button(label, Theme.DialogWideButton))
         {
-            ImGui.CloseCurrentPopup();
+            _window.Close();
             exchange.RequestExport(new ModelExportRequest(_model, _textures, clips));
         }
 
         ImGui.SameLine();
-        if (ImGui.Button("Cancel", Theme.DialogButton) || ImGui.IsKeyPressed(ImGuiKey.Escape))
+        if (ImGui.Button("Cancel", Theme.DialogButton))
         {
-            ImGui.CloseCurrentPopup();
+            _window.Close();
             exchange.CloseExport();
         }
     }

@@ -196,6 +196,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.Window.Maximized = _window.WindowState == WindowState.Maximized;
         if (_shell.Draw(ImGui.GetIO().DisplaySize)) Quit();
         HidePointerWhileDragging();
+        if (_input.Mice.Count > 0) PointerCursor.Show(_input.Mice[0].Cursor, _state.Window.Pointer);
 
         _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
         _gl.Viewport(0, 0, (uint)_window.FramebufferSize.X, (uint)_window.FramebufferSize.Y);

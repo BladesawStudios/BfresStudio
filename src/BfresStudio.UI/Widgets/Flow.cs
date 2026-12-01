@@ -24,7 +24,4 @@ public static class Flow
 
     /// <summary>The width to give a control that would like <paramref name="want"/> pixels: no more than the room left on the line, and not so little that it cannot be used.</summary>
     public static float Fit(float want, float least = 60f) => MathF.Max(least, MathF.Min(want, ImGui.GetContentRegionAvail().X));
-
-    /// <summary>A window size that fits the display with a margin to spare.</summary>
-    public static float Window(float want, float display, float margin = 40f) => MathF.Max(240f, MathF.Min(want, display - margin));
 }

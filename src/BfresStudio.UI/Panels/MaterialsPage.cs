@@ -13,6 +13,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
 {
     private FrameImage images => renderer.Images;
     private const float Thumb = 72f;
+    private const string GameTag = "Game";
     private readonly AddMaterialPicker _picker = new(state, renderer.Images);
     private readonly AnimatedValues _animated = new(state);
     private readonly ShaderLookup _shaders = new(state);
@@ -100,7 +101,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
     private void Menu(int model, int material)
     {
         if (state.Document?.Editor is null || !PopupMenu.Begin($"materialMenu{model}.{material}", context: true)) return;
-        if (PopupMenu.Item("Replace...", "Put a material from the game in this one's place. Your textures stay on the samplers both have.")) _picker.OpenReplace(model, material);
+        if (PopupMenu.Item("Replace...", "Keeps textures on matching samplers.")) _picker.OpenReplace(model, material);
         PopupMenu.End();
     }
 
@@ -127,6 +128,18 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         ImGui.EndDisabled();
     }
 
+    private static void Explain(SamplerHint hint)
+    {
+        Tooltip.Begin();
+        ImGui.PushTextWrapPos(Theme.TooltipWidth);
+        ImGui.TextUnformatted(hint.Title);
+        ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);
+        ImGui.TextUnformatted(hint.Meaning);
+        ImGui.PopStyleColor();
+        ImGui.PopTextWrapPos();
+        Tooltip.End();
+    }
+
     // The texture under the pointer in a slot's list, shown large in the middle of the window over everything with its name, the slot's sampler and the texture's format, size and mips.
     private void FloatingTexture(TextureInfo texture, string sampler)
     {
@@ -134,7 +147,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         ImDrawListPtr draw = ImGui.GetForegroundDrawList();
         Vector2 screen = ImGui.GetIO().DisplaySize;
         SamplerHint? hint = SamplerHints.Find(sampler);
-        string[] lines = [texture.Name, $"Sampler  {sampler}" + (hint is null ? "" : $"  ({hint.Title})"), $"{texture.Width} x {texture.Height}  {texture.Format}", (texture.Shared ? "In the game's Tex folder (other models may use it)" : "In this file") + $"  -  {texture.MipCount} mip level(s)" + (texture.ArrayLength > 1 ? $", {texture.ArrayLength} layers" : "") + (texture.Depth > 1 ? $", depth {texture.Depth}" : "")];
+        string[] lines = [texture.Name, $"Sampler  {sampler}" + (hint is null ? "" : $"  ({hint.Title})"), $"{texture.Width} x {texture.Height}  {texture.Format}", (texture.Shared ? "Game texture" : "In this file") + $"  -  {Words.Count(texture.MipCount, "mip level")}" + (texture.ArrayLength > 1 ? $", {texture.ArrayLength} layers" : "") + (texture.Depth > 1 ? $", depth {texture.Depth}" : "")];
         float lineHeight = ImGui.GetTextLineHeightWithSpacing(), width = Box + 24f, height = Box + 24f + lines.Length * lineHeight + 8f;
         Vector2 min = (screen - new Vector2(width, height)) / 2f, max = min + new Vector2(width, height);
         draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Area with { W = 0.97f }), 8f);
@@ -175,12 +188,12 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);
             ImGui.TextUnformatted(texture.Sampler);
             ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered() && SamplerHints.Find(texture.Sampler) is { } hint) ImGui.SetTooltip($"{hint.Title}\n\n{hint.Meaning}\n\n{hint.Basis}");
+            if (ImGui.IsItemHovered() && SamplerHints.Find(texture.Sampler) is { } hint) Explain(hint);
             ImGui.SameLine(Theme.LabelWidth);
             // The slot's texture is chosen from the file's own, which is how a texture just added is plugged in; a name the file does not carry is kept as it is.
             ImGui.SetNextItemWidth(-1);
-            // The list is as wide as its longest name plus the room for the Tex folder tag, so the tag never sits on a name.
-            float listWidth = (state.Document?.Textures.Select(t => ImGui.CalcTextSize(t.Name).X).DefaultIfEmpty(0f).Max() ?? 0f) + ImGui.CalcTextSize("Tex folder").X + 40f;
+            // The list is as wide as its longest name plus the room for the tag of a game texture, so the tag never sits on a name.
+            float listWidth = (state.Document?.Textures.Select(t => ImGui.CalcTextSize(t.Name).X).DefaultIfEmpty(0f).Max() ?? 0f) + ImGui.CalcTextSize(GameTag).X + 40f;
             ImGui.SetNextWindowSizeConstraints(new Vector2(MathF.Min(listWidth, ImGui.GetIO().DisplaySize.X - 40f), 0f), new Vector2(float.MaxValue, 360f));
             if (ImGui.BeginCombo("##slot", texture.Texture))
             {
@@ -195,7 +208,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
                         if (option.Shared)
                         {
                             Vector2 end = ImGui.GetItemRectMax();
-                            ImGui.GetWindowDrawList().AddText(new Vector2(end.X - ImGui.CalcTextSize("Tex folder").X - 8f, ImGui.GetItemRectMin().Y + 1f), ImGui.GetColorU32(Theme.TextDim), "Tex folder");
+                            ImGui.GetWindowDrawList().AddText(new Vector2(end.X - ImGui.CalcTextSize(GameTag).X - 8f, ImGui.GetItemRectMin().Y + 1f), ImGui.GetColorU32(Theme.TextDim), GameTag);
                         }
                     }
 

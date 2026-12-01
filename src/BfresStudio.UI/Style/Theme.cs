@@ -20,14 +20,27 @@ public static class Theme
     public const float AreaRounding = 7f, WidgetRounding = 4f, ListRounding = 1f, GapSize = 3f;
     public const float HeaderHeight = 30f, StatusHeight = 24f, TopBarHeight = 30f, RowHeight = 22f, LabelWidth = 118f;
 
-    // The windows that ask something: their sizes (a height of 0 fits the content), the room under a list for what follows it, and their buttons.
-    public static readonly Vector2 DialogPadding = new(16, 14), ExportDialog = new(620, 640), ImportDialog = new(880, 520), UpdateDialog = new(640, 460);
-    public static readonly Vector2 DialogButton = new(110, 0), DialogWideButton = new(210, 0), DialogGap = new(0, 6);
-    public const float DialogFooter = 76f, DialogButtonRow = 32f;
+    // The windows over the interface: the frame every one has, the room kept around it, and the smallest it is made.
+    public static readonly Vector4 DialogBorder = Hex(0x3f3f3f);
+    public static readonly Vector2 DialogPadding = new(16, 14), DialogTitlePadding = new(12, 7), DialogMinimum = new(360, 160);
+    public const float DialogMargin = 32f, DialogShortest = 60f, DialogLabelWidth = 112f;
 
-    // The window an imported model is looked over in: its size, its two pictures, the widths of its fields and the place and colour mark of each mesh's row.
-    public static readonly Vector2 ModelImportDialog = new(1040, 820);
-    public const float PreviewHeight = 300f, PreviewSpacing = 8f, ComboWidth = 260f, ShortFieldWidth = 170f, NumberWidth = 110f;
+    // The size each window opens at (a height of 0 fits the content) and the smallest it is made, the room under a list for what follows it, and their buttons.
+    public static readonly Vector2 QuestionDialog = new(460, 0), OfferDialog = new(520, 0), UpdateDialog = new(640, 0), UpdateMinimum = new(480, 200);
+    public static readonly Vector2 ExportDialog = new(620, 640), ExportSummary = new(620, 0), ExportMinimum = new(480, 320), ImportDialog = new(880, 520), ImportMinimum = new(640, 320);
+    public static readonly Vector2 DialogButton = new(110, 0), DialogWideButton = new(210, 0), DialogGap = new(0, 6);
+    public const float DialogFooter = 76f, DialogButtonRow = 32f, NotesHeight = 320f, TooltipWidth = 360f;
+
+    // The preferences: their window, the list of categories and the column the controls of a way of navigating are listed in.
+    public static readonly Vector2 PreferencesDialog = new(760, 440), PreferencesMinimum = new(560, 280), PagePadding = new(8, 8);
+    public const float SidebarWidth = 150f, SidebarRowHeight = 26f, BindingColumn = 188f, SmallButton = 22f;
+
+    // The material browser's window.
+    public static readonly Vector2 PickerDialog = new(1240, 720), PickerMinimum = new(900, 480), PickerPadding = new(14, 12);
+
+    // The window an imported model is looked over in: its size, the least height of its two pictures, the widths of its fields and the place and colour mark of each mesh's row.
+    public static readonly Vector2 ModelImportDialog = new(1040, 820), ModelImportMinimum = new(720, 560);
+    public const float PreviewHeight = 160f, PreviewSpacing = 8f, ComboWidth = 260f, ShortFieldWidth = 170f, NumberWidth = 110f;
     public const float MeshNameWidth = 300f, MeshMaterialAt = 380f, Swatch = 14f;
 
     // The notice in the viewport's corner.
@@ -99,9 +112,10 @@ public static class Theme
         c[(int)ImGuiCol.Separator] = Separator;
         c[(int)ImGuiCol.SeparatorHovered] = Accent;
         c[(int)ImGuiCol.SeparatorActive] = Accent;
-        c[(int)ImGuiCol.ResizeGrip] = Vector4.Zero;
-        c[(int)ImGuiCol.ResizeGripHovered] = Vector4.Zero;
-        c[(int)ImGuiCol.ResizeGripActive] = Vector4.Zero;
+        // Only the windows over the interface can be resized, so only they show a grip.
+        c[(int)ImGuiCol.ResizeGrip] = Hex(0x3f3f3f);
+        c[(int)ImGuiCol.ResizeGripHovered] = Accent;
+        c[(int)ImGuiCol.ResizeGripActive] = AccentHover;
         c[(int)ImGuiCol.TextSelectedBg] = Accent with { W = 0.45f };
         c[(int)ImGuiCol.NavHighlight] = Vector4.Zero;
         c[(int)ImGuiCol.ModalWindowDimBg] = new Vector4(0, 0, 0, 0.5f);

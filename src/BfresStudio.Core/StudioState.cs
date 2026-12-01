@@ -201,7 +201,7 @@ public sealed class StudioState
     {
         Shaded?.ReleaseCache();
         int failed = GameCache.Clear();
-        Message = failed == 0 ? "Game cache deleted." : $"Game cache deleted except {failed} file(s) still in use.";
+        Message = failed == 0 ? "Game cache deleted." : $"Game cache deleted except {Words.Count(failed, "file")} still in use.";
         Shaded?.DocumentChanged(Document);
     }
 

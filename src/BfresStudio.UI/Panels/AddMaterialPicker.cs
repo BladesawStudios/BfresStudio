@@ -24,7 +24,8 @@ public sealed class AddMaterialPicker
     private readonly MaterialFacets _facets;
     private readonly MaterialList _list;
     private readonly MaterialDetail _detail;
-    private bool _wantOpen;
+    private readonly Dialog _window = new(Theme.PickerMinimum, Theme.PickerPadding);
+    private bool _wanted;
 
     public AddMaterialPicker(StudioState state, FrameImage images)
     {
@@ -37,7 +38,8 @@ public sealed class AddMaterialPicker
 
     public void Open()
     {
-        _wantOpen = true;
+        _wanted = true;
+        _window.Away();
         _listing.Reset();
         _destination.Add(_state.Selection.Model);
     }
@@ -53,36 +55,17 @@ public sealed class AddMaterialPicker
 
     public void Draw()
     {
-        if (_wantOpen)
+        if (!_wanted) return;
+        if (!_window.Begin(Title, ImGui.GetIO().DisplaySize, Theme.PickerDialog))
         {
-            ImGui.OpenPopup(Title);
-            _wantOpen = false;
-        }
-
-        Vector2 display = ImGui.GetIO().DisplaySize;
-        ImGui.SetNextWindowSize(new Vector2(Flow.Window(1240, display.X), Flow.Window(720, display.Y)), ImGuiCond.Appearing);
-        ImGui.SetNextWindowSizeConstraints(new Vector2(Flow.Window(900, display.X), Flow.Window(480, display.Y)), new Vector2(float.MaxValue));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(14, 12));
-        bool open = true;
-        if (!ImGui.BeginPopupModal(Title, ref open))
-        {
-            ImGui.PopStyleVar();
+            _wanted = false;
             return;
         }
 
-        if (_state.Document is not { } document)
-        {
-            ImGui.CloseCurrentPopup();
-            ImGui.EndPopup();
-            ImGui.PopStyleVar();
-            return;
-        }
-
-        if (_state.Catalogue is not { } catalogue) Waiting();
+        if (_state.Document is not { } document) ImGui.CloseCurrentPopup();
+        else if (_state.Catalogue is not { } catalogue) Waiting();
         else Browse(document, catalogue);
-        if (ImGui.IsKeyPressed(ImGuiKey.Escape) && !ImGui.IsAnyItemActive()) ImGui.CloseCurrentPopup();
-        ImGui.EndPopup();
-        ImGui.PopStyleVar();
+        _window.End();
     }
 
     private void Browse(ModelDocument document, MaterialCatalogue catalogue)

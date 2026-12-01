@@ -31,7 +31,7 @@ public static class GltfExporter
         if (still.Count > 0) notes.Add($"Left out {Some(still)}: nothing in this model is moved by {(still.Count == 1 ? "it" : "them")}.");
         if (writer.Inexact.Count > 0) notes.Add($"The scale of {Some(writer.Inexact)} is only close: a parent is stretched unevenly, which glTF cannot undo.");
         int unread = clips.Sum(c => c.Unread);
-        if (unread > 0) notes.Add($"{unread} curve(s) the studio cannot read are not in the file.");
+        if (unread > 0) notes.Add($"Left out {Words.Count(unread, "curve")} the studio cannot read.");
         if (nodes.Count > 0) root["nodes"] = nodes;
         root["scenes"] = new JsonArray(new JsonObject { ["nodes"] = roots });
         root["scene"] = 0;

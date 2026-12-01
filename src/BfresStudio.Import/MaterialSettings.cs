@@ -107,7 +107,7 @@ internal static class MaterialSettings
 
     private static void Check(MaterialSetting now, MaterialSetting wanted)
     {
-        if (now.Kind != wanted.Kind || now.Count != wanted.Count) throw new InvalidOperationException($"{now.Name} holds {now.Count} value(s) of another sort.");
+        if (now.Kind != wanted.Kind || now.Count != wanted.Count) throw new InvalidOperationException($"{now.Name} holds {Words.Count(now.Count, "value")} of another sort.");
         if (now.Holds(wanted)) throw new InvalidOperationException($"{now.Name} already has that value.");
     }
 }

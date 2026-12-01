@@ -32,6 +32,10 @@ public sealed class StudioShell
     public StudioShell(StudioState state, ViewportRenderer renderer, string rendererName)
     {
         _state = state;
+        // The app shows the pointer's shape, which lets a window be resized by its edges. ImGui turns that off in a frame begun before it knows.
+        ImGuiIOPtr io = ImGui.GetIO();
+        io.BackendFlags |= ImGuiBackendFlags.HasMouseCursors;
+        io.ConfigWindowsResizeFromEdges = true;
         _failures = new ShadedFailureReport(state, state.Notices, rendererName, ShadedLog.DefaultPath);
         _toast = new ToastPanel(state.Notices);
         _topBar = new TopBar(state, renderer.Logo.Handle);
@@ -65,8 +69,10 @@ public sealed class StudioShell
         _state.Parameters.Settle(ImGui.IsAnyItemActive());
         _statusBar.Draw(_layout.StatusBar);
         _toast.Draw(_layout.Viewport);
-        _settings.Draw(window);
-        _offer.Draw(window);
+        // The preferences stand aside while something else is asked, and come back afterwards.
+        _settings.Draw(window, !Questioned);
+        // The offer of a romfs path waits for what the user asked for.
+        _offer.Draw(window, !Requested);
         _unsaved.Draw(window);
         _modelImport.Draw(window);
         _modelExport.Draw(window);
@@ -75,14 +81,33 @@ public sealed class StudioShell
         bool free = !Asking;
         _news.Draw(window, free);
         _update.Draw(window, free && _state.Updates.News is null);
+        _state.Window.Pointer = Pointer();
         return quit;
     }
 
     private bool HasTimeline => _state.Animations.Playback.Clip is not null;
 
+    // True while something the user asked for waits on a window of its own.
+    private bool Requested => _state.Unsaved.Pending is not null || _state.Animations.Exchange.Pending is not null || _state.ModelExchange is { ExportOpen: true } or { Pending: not null };
+
+    // True while a window that asks something is up.
+    private bool Questioned => _state.RomfsOffer.Folder is not null || Requested;
+
     // True while a window that asks something, or the preferences, is up.
-    private bool Asking => _state.SettingsOpen || _state.RomfsOffer.Folder is not null || _state.Unsaved.Pending is not null
-        || _state.Animations.Exchange.Pending is not null || _state.ModelExchange is { ExportOpen: true } or { Pending: not null };
+    private bool Asking => _state.SettingsOpen || Questioned;
+
+    private static PointerShape Pointer() => ImGui.GetMouseCursor() switch
+    {
+        ImGuiMouseCursor.TextInput => PointerShape.Text,
+        ImGuiMouseCursor.Hand => PointerShape.Hand,
+        ImGuiMouseCursor.ResizeAll => PointerShape.Move,
+        ImGuiMouseCursor.ResizeEW => PointerShape.ResizeAcross,
+        ImGuiMouseCursor.ResizeNS => PointerShape.ResizeUpDown,
+        ImGuiMouseCursor.ResizeNESW => PointerShape.ResizeRisingDiagonal,
+        ImGuiMouseCursor.ResizeNWSE => PointerShape.ResizeFallingDiagonal,
+        ImGuiMouseCursor.NotAllowed => PointerShape.NotAllowed,
+        _ => PointerShape.Arrow,
+    };
 
     // The shortcuts work anywhere except while a text field has the keyboard, and not under a window that asks something.
     private void Shortcuts()

@@ -28,7 +28,7 @@ internal sealed class MaterialPickerHeader(StudioState state, MaterialListing li
         ImGui.BeginDisabled(unknown);
         bool only = listing.OnlyCompatible && !unknown;
         if (ImGui.Checkbox("Only compatible", ref only)) listing.OnlyCompatible = only;
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(unknown ? "No object takes the material, so every material counts." : "Hide the materials the game does not have for objects with this many bones per vertex.");
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(unknown ? "No object uses it, so all count." : "Hides materials this object can't draw.");
         ImGui.EndDisabled();
         Counts(catalogue, meant);
         ImGui.Dummy(new Vector2(0, 6));
@@ -46,9 +46,8 @@ internal sealed class MaterialPickerHeader(StudioState state, MaterialListing li
     private bool ModelChoice(ModelDocument document, float width)
     {
         int model = destination.Model;
-        bool changed = ModelCombo.Draw(document, ref model, "##model", width);
+        bool changed = ModelCombo.Draw(document, ref model, width);
         if (changed) destination.Move(model);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("The model of the file the material is for.");
         ImGui.SameLine();
         return changed;
     }
@@ -63,7 +62,7 @@ internal sealed class MaterialPickerHeader(StudioState state, MaterialListing li
             ImGui.EndCombo();
         }
 
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("The object the material is for. What a material needs from the vertex data depends on the object, so only the materials this object can be drawn with count as compatible.");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Compatible means this object can draw it.");
     }
 
     private void ReplacedChoice(ModelDocument document, int replaced)
@@ -76,6 +75,6 @@ internal sealed class MaterialPickerHeader(StudioState state, MaterialListing li
             ImGui.EndCombo();
         }
 
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("The material whose place the picked one takes. Only the materials its objects can be drawn with count as compatible.");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Compatible means its objects can draw it.");
     }
 }

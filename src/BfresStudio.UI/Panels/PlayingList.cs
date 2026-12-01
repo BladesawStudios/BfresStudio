@@ -21,7 +21,7 @@ internal sealed class PlayingList(StudioState state)
 
         if (taken is not null) state.Animations.Remove(taken);
         int unread = state.Animations.Playback.Layers.Sum(l => l.Clip.Unread);
-        if (unread > 0) ImGui.TextColored(Theme.Bad, $"{unread} curves are stored in a way the studio cannot read.");
+        if (unread > 0) ImGui.TextColored(Theme.Bad, $"Cannot read {Words.Count(unread, "curve")}.");
     }
 
     // True when the row's button was clicked.
@@ -38,10 +38,7 @@ internal sealed class PlayingList(StudioState state)
         draw.AddText(new Vector2(min.X + 8f, y), ImGui.GetColorU32(Theme.Text), Props.Elide(clip.Name, size.X - button.X - labelled - 24f));
         draw.AddText(new Vector2(min.X + size.X - button.X - labelled - 4f, y), ImGui.GetColorU32(clip.Unread > 0 ? Theme.Bad : Theme.TextDim), kind);
         ImGui.SetCursorScreenPos(new Vector2(min.X + size.X - button.X, min.Y));
-        bool clicked = ImGui.InvisibleButton("##remove", button), hot = ImGui.IsItemHovered();
-        if (hot) Tooltip.Show("Stop this clip");
-        Icons.Cross(draw, new Vector2(min.X + size.X - button.X / 2f, min.Y + size.Y / 2f), ImGui.GetColorU32(hot ? Theme.TextBright : Theme.TextDim));
-        return clicked;
+        return IconButton.Cross("##remove", button, "Stop this clip");
     }
 
     private static string About(ModelDocument document, PlayingClip layer)
@@ -50,6 +47,6 @@ internal sealed class PlayingList(StudioState state)
         string[] targets = [.. clip.Targets.Distinct()];
         HashSet<string> own = [.. clip.Kind.MovesMaterials() ? document.Models.SelectMany(m => m.Materials).Select(m => m.Name) : document.Models.SelectMany(m => m.Skeleton).Select(b => b.Name)];
         string from = layer.From is { } reference ? $"\n{Path.GetFileName(reference.File)}" : "";
-        return $"{clip.Name}{from}\n{clip.FrameCount} frames{(clip.Loop ? ", looping" : "")}\n{targets.Count(own.Contains)} of the {targets.Length} {clip.Kind.Targets()} it moves are in this model";
+        return $"{clip.Name}{from}\n{Words.Count(clip.FrameCount, "frame")}{(clip.Loop ? ", looping" : "")}\n{targets.Count(own.Contains)} of the {targets.Length} {clip.Kind.Targets()} it moves are in this model";
     }
 }
