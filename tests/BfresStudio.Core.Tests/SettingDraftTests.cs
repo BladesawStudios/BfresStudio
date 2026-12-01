@@ -1,15 +1,17 @@
 namespace BfresStudio.Core.Tests;
 
-public sealed class ParameterDraftTests
+public sealed class SettingDraftTests
 {
     private static readonly MaterialSetting Rough = new("rough", MaterialSettingKind.Float, [0.5], []);
+    private static readonly MaterialSetting Metal = Rough with { Name = "metal" };
+    private static readonly MaterialSetting Priority = new("priority", MaterialSettingKind.Int, [0], []);
     private static readonly MaterialSelection At = new(0, 0);
 
     private readonly Recorder _shaded = new();
     private readonly Editor _editor = new();
     private readonly StudioState _state = new();
 
-    public ParameterDraftTests()
+    public SettingDraftTests()
     {
         _state.Shaded = _shaded;
         _state.Open(Document(_editor));
@@ -17,7 +19,7 @@ public sealed class ParameterDraftTests
 
     private static ModelDocument Document(IModelEditor editor)
     {
-        MaterialData material = new("mat", "a", "s", [], [], 1, 0, Parameters: [Rough]);
+        MaterialData material = new("mat", "a", "s", [], [], 1, 0, Parameters: [Rough, Metal], RenderInfos: [Priority]);
         return new ModelDocument("m.bfres", "Switch", "10", [new ModelData("m", [], [material])], [], [], editor, []);
     }
 
@@ -29,24 +31,24 @@ public sealed class ParameterDraftTests
     public void AHeldValueIsShownAndIsNotYetAnEdit()
     {
         ModelDocument opened = _state.Document!;
-        _state.Parameters.Hold(At, At2(2));
+        _state.Draft.Hold(At, false, At2(2));
         Assert.Equal(2, Number(_shaded.Shown!));
         Assert.Equal(0.5, Number(opened));
         Assert.Same(opened, _state.Document);
-        Assert.Equal([2.0], _state.Parameters.Shown(At, Rough).Numbers);
+        Assert.Equal([2.0], _state.Draft.Shown(At, false, Rough).Numbers);
         Assert.Empty(_editor.Edits);
     }
 
     [Fact]
     public void ItBecomesOneEditOnceNoControlIsInUse()
     {
-        _state.Parameters.Hold(At, At2(2));
-        _state.Parameters.Settle(true);
-        _state.Parameters.Hold(At, At2(3));
-        _state.Parameters.Settle(true);
+        _state.Draft.Hold(At, false, At2(2));
+        _state.Draft.Settle(true);
+        _state.Draft.Hold(At, false, At2(3));
+        _state.Draft.Settle(true);
         Assert.Empty(_editor.Edits);
-        _state.Parameters.Settle(false);
-        _state.Parameters.Settle(false);
+        _state.Draft.Settle(false);
+        _state.Draft.Settle(false);
         SetMaterialSetting edit = Assert.IsType<SetMaterialSetting>(Assert.Single(_editor.Edits));
         Assert.Equal([3.0], edit.Setting.Numbers);
         Assert.False(edit.RenderInfo);
@@ -56,9 +58,9 @@ public sealed class ParameterDraftTests
     [Fact]
     public void TheValueTheMaterialHasIsNoEdit()
     {
-        _state.Parameters.Hold(At, At2(2));
-        _state.Parameters.Hold(At, At2(0.5));
-        _state.Parameters.Settle(false);
+        _state.Draft.Hold(At, false, At2(2));
+        _state.Draft.Hold(At, false, At2(0.5));
+        _state.Draft.Settle(false);
         Assert.Empty(_editor.Edits);
         Assert.Null(_shaded.Shown);
     }
@@ -66,19 +68,40 @@ public sealed class ParameterDraftTests
     [Fact]
     public void AnotherSettingShowsItsOwnValue()
     {
-        _state.Parameters.Hold(At, At2(2));
-        MaterialSetting other = Rough with { Name = "metal" };
-        Assert.Same(other, _state.Parameters.Shown(At, other));
-        Assert.Same(Rough, _state.Parameters.Shown(new MaterialSelection(0, 1), Rough));
+        _state.Draft.Hold(At, false, At2(2));
+        Assert.Same(Metal, _state.Draft.Shown(At, false, Metal));
+        Assert.Same(Rough, _state.Draft.Shown(new MaterialSelection(0, 1), false, Rough));
+        Assert.Same(Rough, _state.Draft.Shown(At, true, Rough));
+    }
+
+    [Fact]
+    public void TakingUpAnotherSettingMakesTheHeldValueAnEditFirst()
+    {
+        _state.Draft.Hold(At, false, At2(2));
+        _state.Draft.Settle(true);
+        _state.Draft.Hold(At, false, Metal with { Numbers = [3] });
+        Assert.Equal("rough", Assert.IsType<SetMaterialSetting>(Assert.Single(_editor.Edits)).Setting.Name);
+        _state.Draft.Settle(false);
+        Assert.Equal(["rough", "metal"], _editor.Edits.Cast<SetMaterialSetting>().Select(e => e.Setting.Name));
+    }
+
+    [Fact]
+    public void RenderInfoIsHeldTheSameWayWithNothingShownAhead()
+    {
+        _state.Draft.Hold(At, true, Priority with { Numbers = [2] });
+        Assert.Null(_shaded.Shown);
+        Assert.Equal([2.0], _state.Draft.Shown(At, true, Priority).Numbers);
+        _state.Draft.Settle(false);
+        Assert.True(Assert.IsType<SetMaterialSetting>(Assert.Single(_editor.Edits)).RenderInfo);
     }
 
     [Fact]
     public void WhatWasHeldAgainstAnotherDocumentIsDropped()
     {
-        _state.Parameters.Hold(At, At2(2));
+        _state.Draft.Hold(At, false, At2(2));
         _state.Open(Document(_editor));
-        Assert.Same(Rough, _state.Parameters.Shown(At, Rough));
-        _state.Parameters.Settle(false);
+        Assert.Same(Rough, _state.Draft.Shown(At, false, Rough));
+        _state.Draft.Settle(false);
         Assert.Empty(_editor.Edits);
     }
 

@@ -66,7 +66,7 @@ public sealed class StudioShell
         _inspector.Draw(_layout.Right);
         // The viewport is drawn after the panels that change what it shows, so a change is asked for in the frame it is made.
         _viewport.Draw(_layout.Viewport);
-        _state.Parameters.Settle(ImGui.IsAnyItemActive());
+        _state.Draft.Settle(ImGui.IsAnyItemActive());
         _statusBar.Draw(_layout.StatusBar);
         _toast.Draw(_layout.Viewport);
         // The preferences stand aside while something else is asked, and come back afterwards.

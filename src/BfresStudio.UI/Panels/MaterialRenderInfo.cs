@@ -8,7 +8,6 @@ namespace BfresStudio.UI;
 /// </remarks>
 internal sealed class MaterialRenderInfo(StudioState state)
 {
-    private readonly SettingDraft _draft = new();
     private string _filter = "";
 
     public void Draw(MaterialData material, MaterialSelection at, Func<MaterialShaders?> read)
@@ -22,17 +21,12 @@ internal sealed class MaterialRenderInfo(StudioState state)
         foreach (MaterialSetting info in infos)
         {
             if (!info.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase)) continue;
-            string key = $"{at.Model}.{at.Material}.{info.Name}";
-            ImGui.PushID(key);
+            ImGui.PushID($"{at.Model}.{at.Material}.{info.Name}");
             if (info.Count == 0) AlternativeCombo.Fixed(info.Name, "not set", "The material gives this no value, and the studio cannot add one.");
             else if (RenderInfoWords.ChoosesShader(info.Name) && info.Kind == MaterialSettingKind.Text && (shaders is not { Note: null } || shaders.Find(info.Name, true) is not null))
                 Choosing(info, at, shaders);
             else if (info.Kind == MaterialSettingKind.Text) Words(info, at);
-            else
-            {
-                if (SettingFields.Draw(_draft.Shown(key, info)) is { } changed) _draft.Hold(key, changed);
-                if (_draft.Take(key, info) is { } finished) Set(at, finished);
-            }
+            else if (SettingFields.Draw(state.Draft.Shown(at, true, info)) is { } changed) state.Draft.Hold(at, true, changed);
 
             ImGui.PopID();
         }
