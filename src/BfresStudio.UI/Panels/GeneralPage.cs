@@ -35,7 +35,7 @@ public sealed class GeneralPage(StudioState state)
         Props.Value("Game", state.Game is { } game ? $"{GameProfiles.Name(game)}{(state.Settings.GameOverride is null ? " (detected)" : " (set)")}" : "unknown");
         int choice = state.Settings.GameOverride is { } set ? (int)set + 1 : 0;
         if (Props.Segmented("Game Profile", ref choice, ["Auto", "TotK", "OOT", "BotW"])) state.Settings.GameOverride = choice == 0 ? null : (TextureGame)(choice - 1);
-        if (detected is null && state.Settings.GameOverride is null) Dim("Pick a game so new textures follow its habits.");
+        if (detected is null && state.Settings.GameOverride is null) Note.Draw("Pick a game so new textures follow its habits.");
         Props.Value("Models", document.Models.Count.ToString());
         Props.Value("Shapes", document.ShapeCount.ToString());
         Props.Value("Triangles", document.TriangleCount.ToString("N0"));
@@ -117,7 +117,8 @@ public sealed class GeneralPage(StudioState state)
         bool supersampling = state.Settings.Supersampling;
         if (Props.Check("Supersampling", ref supersampling)) state.Settings.Supersampling = supersampling;
         bool fast = state.Settings.FastShadedPreview;
-        if (Props.Check("Fast Preview While Moving", ref fast)) state.Settings.FastShadedPreview = fast;
+        if (Props.Check("Fast Preview", ref fast)) state.Settings.FastShadedPreview = fast;
+        if (ImGui.IsItemHovered()) Tooltip.Show("While the view moves.");
     }
 
     private void Lighting()

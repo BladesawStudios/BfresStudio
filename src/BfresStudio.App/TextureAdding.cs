@@ -35,7 +35,7 @@ internal sealed class TextureAdding(StudioState state)
             }
 
             Add(edits);
-            if (state.Message is null) state.Message = $"Added {edits.Count} texture{(edits.Count == 1 ? "" : "s")} as {GameProfiles.Name(game)} would store them. Plug them into materials on the Materials tab.";
+            if (state.Message is null) state.Message = $"Added {Words.Count(edits.Count, "texture")}. Assign them on the Materials tab.";
         }
         catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
         {
