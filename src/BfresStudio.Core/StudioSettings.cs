@@ -47,7 +47,7 @@ public sealed class StudioSettings
 
     private TextureGame? _gameOverride;
 
-    /// <summary>The game to follow when the file does not say, or when the detection is wrong; null lets the open file decide (see <see cref="GameProfiles"/>).</summary>
+    // Null lets the open file decide.
     public TextureGame? GameOverride
     {
         get => _gameOverride;
@@ -59,32 +59,31 @@ public sealed class StudioSettings
         }
     }
 
-    /// <summary>Whether the Shaded view drops to a smaller, cheaper picture while the camera moves. Off by default: the picture keeps its full quality and the camera may feel heavier on a slow GPU.</summary>
+    // A smaller picture while the camera moves. Off by default.
     public bool FastShadedPreview
     {
         get => _fastShadedPreview;
         set => Set(ref _fastShadedPreview, value);
     }
 
-    // The Shaded view draws at twice the size on each side and averages down, in place of the cheaper edge smoothing.
+    // Draws at twice the size and averages down.
     public bool Supersampling
     {
         get => _supersampling;
         set => Set(ref _supersampling, value);
     }
 
-    // Tears of the Kingdom's veil of outdoor haze in the Shaded view.
+    // The outdoor haze of Tears of the Kingdom.
     public bool FieldHaze
     {
         get => _fieldHaze;
         set => Set(ref _fieldHaze, value);
     }
 
-    /// <summary>The user's game romfs folders. Their Pack/ZsDic.pack.zs dictionaries are tried, in order, on a compressed file; a snapshot, so it is safe to hand to a background task.</summary>
-    /// <remarks>The Shaded render mode also reads shaders and textures from the first one that exists.</remarks>
+    // Tried in order for dictionaries. A snapshot, safe for background tasks.
     public IReadOnlyList<string> RomfsPaths => _romfsPaths.ToArray();
 
-    /// <summary>Adds a romfs folder; false when it is empty or already there (compared without case and ignoring a trailing separator).</summary>
+    // False when empty or already listed, ignoring case and a trailing separator.
     public bool AddRomfsPath(string path)
     {
         string clean = Clean(path);

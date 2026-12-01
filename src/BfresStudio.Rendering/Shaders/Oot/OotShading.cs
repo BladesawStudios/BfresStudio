@@ -17,7 +17,7 @@ internal static class OotShading
         return new ShadingBinding([albedo, overlay, cover, normal, detail, roughness, metal, occlusion, crevice, opacity, glow], program =>
         {
             program.Set("hasAlbedo", albedo.Texture != 0 ? 1f : 0f);
-            // Below zero says there is no colour, and the shader then shows clay.
+            // Below zero shows clay.
             program.Set("plainColour", surface.Colour ?? -Vector3.One);
             program.Set("coverChannel", overlay.Texture != 0 ? cover.Mask : Vector4.Zero);
             program.Set("hasNormal", normal.Texture != 0 ? 1f : 0f);
@@ -36,7 +36,7 @@ internal static class OotShading
         }, surface.Blend);
     }
 
-    // A single value is the texture's masked channel plus a base: the mask is empty without a texture, and the base zero with one.
+    // Without a texture the mask is empty; with one the base is zero.
     private static void Value(ShaderProgram program, ShadingTexture texture, float plain)
     {
         program.Set($"{texture.Part}Channel", texture.Mask);

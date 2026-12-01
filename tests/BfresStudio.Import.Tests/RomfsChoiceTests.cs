@@ -4,7 +4,7 @@ using ZsDicSharp;
 
 namespace BfresStudio.Import.Tests;
 
-// Two made-up dumps whose dictionaries, like two games', open each other's files without an error and give wrong bytes.
+// Two games' dictionaries open each other's files without error and give wrong bytes.
 public sealed class RomfsChoiceTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "bfresstudio-romfs-" + Guid.NewGuid().ToString("N"));
@@ -39,7 +39,7 @@ public sealed class RomfsChoiceTests : IDisposable
         return root;
     }
 
-    // A BFRES header of the Switch layout and nothing after it; the version is what tells the two consoles apart.
+    // Only a header; the version tells the consoles apart.
     private static byte[] Header(uint version)
     {
         byte[] bytes = new byte[0x20];
@@ -49,7 +49,7 @@ public sealed class RomfsChoiceTests : IDisposable
         return bytes;
     }
 
-    // An archive (SARC) of one file, with only the fields a reader follows.
+    // Only the fields a reader follows.
     private static byte[] Archive(string name, byte[] file)
     {
         const int Table = 0x14, Node = 0x20, Names = 0x38, Data = 0x48;
@@ -109,7 +109,6 @@ public sealed class RomfsChoiceTests : IDisposable
         Assert.Equal(_oot, GameFolders.For(Path.Combine(mod, "a.bfres.zs"), Header(0x000A0400), listed));
         Assert.Equal(_totk, GameFolders.For(Path.Combine(mod, "a.bfres.mc"), Header(0x000A0000), [_oot, botw, _totk]));
         Assert.Equal(botw, GameFolders.For(Path.Combine(mod, "a.sbfres"), Header(0x00050003), [_oot, _totk, botw]));
-        // With none of the model's game listed, the first is still better than none.
         Assert.Equal(_totk, GameFolders.For(Path.Combine(mod, "a.bfres.zs"), Header(0x000A0400), [_totk, botw]));
     }
 

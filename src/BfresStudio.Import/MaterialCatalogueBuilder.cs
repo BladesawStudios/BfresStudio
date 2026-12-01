@@ -7,25 +7,25 @@ namespace BfresStudio.Import;
 
 /// <summary>Finds every kind of material in a game's Model folder, and keeps the answer so the next start does not have to read the models again.</summary>
 /// <remarks>
-/// A kind is the shader archive, the shading model, the shader options, the shader's samplers and the vertex attributes. Each material also keeps the names of its own samplers, which say what textures it takes.
-/// Reading the models is slow (thousands of compressed files), so it runs on every core and the result is saved as JSON next to the settings, keyed by the romfs folder; a saved catalogue is used as it is.
+/// A kind is archive, shading model, options, shader samplers and vertex attributes; material sampler names are kept too. Reading runs on every core, and the JSON cache, keyed by romfs, is used as
+/// is.
 /// </remarks>
 public static class MaterialCatalogueBuilder
 {
-    /// <summary>The folder the game keeps its model files in, relative to the romfs.</summary>
+    // Relative to the romfs.
     public const string ModelFolder = "Model";
 
-    /// <summary>How many model files the last build could not read (a file the codec or the BFRES reader refused).</summary>
+    // Model files the last build couldn't read.
     public static int Skipped;
 
     public static string CachePath(string romfs) => SavedPerRomfs.PathOf("materials4", romfs);
 
-    /// <summary>The saved catalogue of this romfs, or null when there is none (or it cannot be read).</summary>
+    // Null when none is saved or it can't be read.
     public static MaterialCatalogue? LoadSaved(string romfs) => SavedPerRomfs.Load<MaterialCatalogue>(CachePath(romfs));
 
     public static void Save(string romfs, MaterialCatalogue catalogue) => SavedPerRomfs.Save(CachePath(romfs), catalogue);
 
-    /// <summary>The model files of a game's Model folder: Switch 2 models are zstd files, Tears of the Kingdom's are in the mesh codec and Breath of the Wild's are Yaz0 .sbfres files. Animation files and the texture files of a Breath of the Wild model carry no materials.</summary>
+    // Animation and BotW texture files hold no materials, so they're skipped.
     public static IEnumerable<string> ModelFilesOf(string folder) =>
         Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly)
             .Where(f =>
@@ -46,16 +46,16 @@ public static class MaterialCatalogueBuilder
         public Dictionary<int, int> SkinCounts = [];
     }
 
-    // Samplers is the material's sampler names joined by spaces, so equal lists are one string to look up.
+    // Samplers joined by spaces, so equal lists look up as one string.
     private readonly record struct Found(string Kind, string File, string Key, string Name, string Samplers);
 
-    /// <param name="names">The game's table of hashed names, so options and materials read by their names.</param>
+    // names resolves hashed option and material names.
     public static MaterialCatalogue Build(string romfs, IReadOnlyDictionary<ulong, string>? names, IProgress<string>? progress = null, CancellationToken cancel = default)
     {
         string folder = Path.Combine(romfs, ModelFolder);
         if (!Directory.Exists(folder)) return MaterialCatalogue.Empty;
         string[] files = [.. ModelFilesOf(folder)];
-        // Only a game whose files are zstd (Ocarina of Time, Tears of the Kingdom's packs) has dictionaries; Breath of the Wild's models are Yaz0 or plain.
+        // Breath of the Wild has no dictionaries.
         ZsDic? dictionaries = ModelFiles.HasDictionaries(romfs) ? ZsDic.FromRomfs(romfs) : null;
         ConcurrentDictionary<string, Tally> tallies = [];
         ConcurrentBag<Found> found = [];
@@ -68,7 +68,7 @@ public static class MaterialCatalogueBuilder
                 ResFile file = BfresFile.Read(ModelFiles.ReadModel(romfs, relative, dictionaries));
                 foreach (ResModel model in file.Models.Values)
                 {
-                    // The skin counts of the shapes drawn with each material: they say which shader variants the game has for its kind.
+                    // Skin counts decide which shader variants a material kind has.
                     List<int>[] skins = [.. Enumerable.Range(0, model.Materials.Count).Select(_ => new List<int>())];
                     foreach (BfresSharp.Model.Geometry.Shape shape in model.Shapes.Values)
                         if (shape.MaterialIndex >= 0 && shape.MaterialIndex < skins.Length) skins[shape.MaterialIndex].Add(shape.VertexSkinCount);
@@ -98,7 +98,7 @@ public static class MaterialCatalogueBuilder
             if (assign.ShaderOptions.Values[i] != BfresSharp.Model.Material.ShaderAssign.DefaultValue) options[BfresImporter.Named(assign.ShaderOptions.Keys[i], names)] = assign.ShaderOptions.Values[i];
         List<string> shaderSamplers = [.. assign.SamplerAssigns.Keys.Select(k => BfresImporter.Named(k, names)).Order(StringComparer.Ordinal)];
         string samplers = string.Join(' ', material.Samplers.Keys.Select(k => BfresImporter.Named(k, names)).Order(StringComparer.Ordinal));
-        // What the shader reads from a vertex: the attribute it is assigned, or the one it is named after when the assignment is the default.
+        // The assigned attribute, or the one it's named after by default.
         List<string> attributes = [.. assign.AttribAssigns.Keys.Select((k, i) => assign.AttribAssigns.Values[i] == BfresSharp.Model.Material.ShaderAssign.DefaultValue ? BfresImporter.Named(k, names) : assign.AttribAssigns.Values[i]).Distinct().Order(StringComparer.Ordinal)];
         string id = $"{assign.ShaderArchiveName}|{assign.ShadingModelName}|{string.Join(",", options.OrderBy(o => o.Key, StringComparer.Ordinal).Select(o => $"{o.Key}={o.Value}"))}|{string.Join(",", shaderSamplers)}|{string.Join(",", attributes)}";
         Tally tally = tallies.GetOrAdd(id, _ => new Tally { Archive = assign.ShaderArchiveName, Model = assign.ShadingModelName, Options = options, Attributes = attributes });

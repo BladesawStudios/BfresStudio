@@ -21,7 +21,6 @@ public sealed class UpdateChecker(HttpClient http, Version current, bool linux)
     public const string LatestRelease = "https://api.github.com/repos/BladesawStudios/BfresStudio/releases/latest";
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(12);
 
-    // GitHub refuses a request that names no client.
     public static HttpClient CreateClient()
     {
         HttpClient client = new() { Timeout = Timeout.InfiniteTimeSpan };
@@ -50,7 +49,7 @@ public sealed class UpdateChecker(HttpClient http, Version current, bool linux)
         return new UpdateInfo(version, ReleaseNotesText.ToPlain(release.Body), release.PageUrl!, Secure(download) ? download : null);
     }
 
-    // A release carries a .zip for Windows and a .tar.gz with "linux" in its name for Linux, which keeps what may be run.
+    // Releases carry a .zip for Windows and a .tar.gz named "linux" for Linux, which keeps executable bits.
     private bool ForThisSystem(string name)
     {
         bool forLinux = name.Contains("linux", StringComparison.OrdinalIgnoreCase);

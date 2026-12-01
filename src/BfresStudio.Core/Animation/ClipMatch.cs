@@ -21,7 +21,7 @@ public static class ClipMatch
         && Each(a.Channels, b.Channels, c => c.Channel, (x, y) => Same(x.Curve, y.Curve))
         && (a.Turn is null ? b.Turn is null : b.Turn is not null && a.Turn.Keys.SequenceEqual(b.Turn.Keys));
 
-    // A pattern's curve picks textures by number, so each clip's own list says what it picks.
+    // Pattern curves index into each clip's own texture list.
     public static bool Same(MaterialTrack a, IReadOnlyList<string> texturesA, MaterialTrack b, IReadOnlyList<string> texturesB)
     {
         string Picked(IReadOnlyList<string> textures, float number) => (int)MathF.Round(number) is var at && (uint)at < (uint)textures.Count ? textures[at] : "";
@@ -36,7 +36,6 @@ public static class ClipMatch
 
     public static bool Same(Curve a, Curve b) => a.Shape == b.Shape && a.Before == b.Before && a.After == b.After && a.Keys.SequenceEqual(b.Keys);
 
-    // Whether each thing of one list has its like, of the same key, in the other.
     private static bool Each<T, TKey>(IReadOnlyList<T> a, IReadOnlyList<T> b, Func<T, TKey> key, Func<T, T, bool> same) where TKey : notnull =>
         a.Count == b.Count && a.OrderBy(key).Zip(b.OrderBy(key)).All(p => EqualityComparer<TKey>.Default.Equals(key(p.First), key(p.Second)) && same(p.First, p.Second));
 }

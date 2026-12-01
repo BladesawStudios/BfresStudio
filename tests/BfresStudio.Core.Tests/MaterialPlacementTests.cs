@@ -47,7 +47,7 @@ public sealed class MaterialPlacementTests
     [Fact]
     public void AMaterialSuitsOnlyWhenEveryObjectItIsForCanTakeIt()
     {
-        // The kind is the game's with four bones: the head's one bone cannot be raised to it, and the body's four and the tail's two can.
+        // Only the body's four bones and the tail's two suit this kind.
         Assert.False(MaterialPlacement.OnObject(Model, 0, 0, "Mt_New").Suits(Kind));
         Assert.True(MaterialPlacement.OnObject(Model, 0, 1, "Mt_New").Suits(Kind));
         Assert.True(MaterialPlacement.OnObject(Model, 0, 0, "Mt_Body").Suits(Kind));

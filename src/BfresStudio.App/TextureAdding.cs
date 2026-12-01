@@ -5,9 +5,8 @@ namespace BfresStudio;
 
 /// <summary>Asks for picture files or the game's own texture files, and adds their textures to the open file or puts one in the place of another.</summary>
 /// <remarks>
-/// Everything picked at once is one edit, so a single undo takes it all back. A picture is stored as the game would store a texture of its name; a name the file already has is given a number. A BNTX of the
-/// game is copied as it is and a TXTG is decoded and encoded again as the rules say; a name the file already has is left alone, and the user is told. A texture that replaces another keeps its format where a
-/// picture can be stored in it. Breath of the Wild's textures go in the model's texture file; the other games' textures copied from their own files are not written out again unless changed.
+/// One pick is one undoable edit. Pictures are stored as the game stores that name, with duplicates numbered. Game BNTXs are copied as is, TXTGs re-encoded, and existing names skipped with a message.
+/// Replacements keep the format where possible.
 /// </remarks>
 internal sealed class TextureAdding(StudioState state)
 {
@@ -98,7 +97,6 @@ internal sealed class TextureAdding(StudioState state)
         }
     }
 
-    // What is said of textures that were picked to be added and are in the file already.
     private static Notice AlreadyThere(IReadOnlyList<string> names)
     {
         bool one = names.Count == 1;
@@ -107,7 +105,6 @@ internal sealed class TextureAdding(StudioState state)
             $"{listed} {(one ? "is already a texture" : "are already textures")} of this file, so {(one ? "it was" : "they were")} not added. To change {(one ? "it" : "one")}, pick it in the Textures tab and press Replace Selected.");
     }
 
-    // Adds the edits that take in the textures of one file of the game that are wanted by their names.
     private void Read(string path, List<ModelEdit> edits, Func<string, bool> wanted)
     {
         bool outside = state.Game == TextureGame.Botw;
@@ -123,7 +120,6 @@ internal sealed class TextureAdding(StudioState state)
 
     private void Add(List<ModelEdit> edits) => state.Edit(edits.Count == 1 ? edits[0] : new Batch($"Add {edits.Count} Textures", edits));
 
-    // The plan for a picture: how the game would store a texture of this name, from its size and pixels.
     private TexturePlan PlanFor(TextureGame game, string name, LoadedPicture picture) =>
         TextureRules.Plan(game, name, picture.Width, picture.Height, PictureTraitsReader.Measure(picture.Rgba, picture.Width, picture.Height), state.TextureQualitySteps);
 }

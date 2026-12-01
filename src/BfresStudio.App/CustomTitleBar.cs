@@ -5,9 +5,8 @@ namespace BfresStudio;
 
 /// <summary>Removes Windows' own title bar and frame so the interface can draw one itself, while keeping the window's resizing, snapping and dragging.</summary>
 /// <remarks>
-/// The window keeps its frame styles; the client area is simply made to cover the whole window (WM_NCCALCSIZE), and the window procedure answers Windows' hit tests: the window edges resize it
-/// and the empty stretch of the top bar, which the interface reports in the state, drags it. Maximised, the window is inset by the frame width so it does not run off the screen. On other
-/// platforms or when the window handle is not available <see cref="Install"/> returns false and the stock title bar stays.
+/// WM_NCCALCSIZE stretches the client area over the frame, and hit tests resize at the edges and drag by the empty top bar. Maximised windows are inset by the frame. Where unavailable,
+/// <see cref="Install"/> returns false.
 /// </remarks>
 internal static class CustomTitleBar
 {
@@ -89,7 +88,7 @@ internal static class CustomTitleBar
             if (bottom) return HTBOTTOM;
         }
 
-        // The interface reports its title strip in window pixels (the window is per-monitor DPI aware, so its units are pixels).
+        // The window is per-monitor DPI aware, so its units are pixels.
         if (_state is { } state && state.Window.CustomTitleBar)
         {
             (float from, float to, float barHeight) = state.Window.TitleDragRegion;

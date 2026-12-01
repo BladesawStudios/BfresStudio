@@ -26,7 +26,7 @@ internal sealed class GameShading(GL gl) : IDisposable
         program.Set("alphaReference", piece.AlphaReference);
         binding.Values(program);
         if (binding.Sun is not null && sun is { } view) Light(program, view, binding.Textures.Count);
-        // The last unit first, which leaves the first one active for the passes that follow.
+        // Last unit first, leaving unit 0 active.
         for (int unit = binding.Textures.Count - 1; unit >= 0; unit--)
         {
             ShadingTexture texture = binding.Textures[unit];
@@ -40,13 +40,10 @@ internal sealed class GameShading(GL gl) : IDisposable
         return true;
     }
 
-    // What this draws the material with, or null for a material or a game it does not draw.
     public ShadingBinding? BindingOf(TextureGame? game, MaterialData material, TextureSet textures) => game is { } known ? Find(known, material, textures) : null;
 
-    // The materials and textures read so far belong to the document that is being let go of.
     public void Forget() => _bindings.Clear();
 
-    // Drops what was read of one material that is no longer drawn with.
     public void Forget(MaterialData material)
     {
         foreach (var key in _bindings.Keys.Where(k => ReferenceEquals(k.Item2, material)).ToList()) _bindings.Remove(key);
@@ -59,7 +56,6 @@ internal sealed class GameShading(GL gl) : IDisposable
         _programs.Clear();
     }
 
-    // The sun's two pictures take the units after the material's own.
     private void Light(ShaderProgram program, in SunView sun, int unit)
     {
         program.Set("toSun", sun.ToSun);

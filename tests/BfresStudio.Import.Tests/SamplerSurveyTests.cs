@@ -6,7 +6,7 @@ using ZsDicSharp;
 
 namespace BfresStudio.Import.Tests;
 
-// Not a test: with SURVEY_ROMFS and SURVEY_OUT set it reads every model of a game and writes how each sampler name is used (what the textures put in it are called), to build the sampler hints.
+// Not a test: with SURVEY_ROMFS and SURVEY_OUT set, writes how each sampler name is used, to build the hints.
 public sealed class SamplerSurveyTests
 {
     [Fact]

@@ -2,7 +2,6 @@ namespace BfresStudio.Import.Tests;
 
 public sealed class SavedModelTests
 {
-    // A Breath of the Wild model (.sbfres) is Yaz0 packed on disk, so saving packs it again and opening it unpacks it.
     [Fact]
     public void ASavedSbfresIsYaz0PackedAndOpensAgain()
     {
@@ -56,7 +55,6 @@ public sealed class SavedModelTests
         }
     }
 
-    // A path inside a game dump (a folder with Pack/ZsDic.pack.zs) is never written.
     [Fact]
     public void AGameDumpIsNeverWritten()
     {

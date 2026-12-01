@@ -66,8 +66,8 @@ internal sealed class MaterialList(StudioState state, MaterialListing listing, M
         bool hot = ImGui.IsItemHovered();
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         if (selected) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Accent with { W = 0.85f }), Theme.ListRounding);
-        else if (hot) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Hex(0x333333)), Theme.ListRounding);
-        else if (i % 2 == 1) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Hex(0x272727)), Theme.ListRounding);
+        else if (hot) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.RowHover), Theme.ListRounding);
+        else if (i % 2 == 1) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.RowStripe), Theme.ListRounding);
         float y = min.Y + (RowHeight - ImGui.GetTextLineHeight()) / 2f;
         uint text = ImGui.GetColorU32(selected ? Theme.TextBright : match.Compatible ? Theme.Text : Theme.TextDim with { W = 0.6f });
         draw.AddText(new Vector2(min.X + 10f, y), text, Props.Elide(entry.Name, nameWidth - 12f));
@@ -78,7 +78,7 @@ internal sealed class MaterialList(StudioState state, MaterialListing listing, M
             listing.Picked = match.Entry;
         }
 
-        // A double click adds at once; a replacement is only made by the button under the question.
+        // Replacing needs the button; only adding takes a double click.
         if (hot && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && !destination.Placement(document).Replaces) place(document, catalogue);
     }
 }

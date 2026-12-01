@@ -5,14 +5,9 @@ public readonly record struct MaterialMatch(int Entry, int Score, bool Compatibl
 
 /// <summary>Finds materials of the game's catalogue by what is typed (the material's name, the model it comes from, and its shader, options and samplers) and by the textures it is wanted to take.</summary>
 /// <remarks>
-/// <para>
-/// Every word typed must match something, so each word narrows the list. A word matches the material's name or the model's name best when it is a whole part of it (parts are split at underscores, dots and
-/// changes of case), a little less when it starts a part, and least when it is only inside one. A word that begins with <c>@</c> looks in the model's name only (<c>@Link</c>), one that begins with <c>#</c> in the
-/// shader's description and the sampler names only. Materials a <see cref="SamplerFilter"/> does not accept are left out. Results are ordered compatible first, then by score, then by name; there is no limit on how many are returned.
-/// </para>
-/// <para>
-/// A material is compatible when, for every object it is meant for, the game has its kind with a skin count that object can be given (<see cref="SkinFit"/>: the same count or a higher one within the object's vertex layout), as Prism decides it. The vertex attributes its shader reads must be ones the objects all have or the studio can make (<see cref="VertexAttributes"/>). With nothing given nothing is known and every material counts as compatible.
-/// </para>
+/// Every word typed must match. Whole name parts score best (split at underscores, dots and case changes), then part starts, then insides; <c>@</c> searches model names only, <c>#</c> shader
+/// descriptions and samplers. Results are ordered compatible first, then by score and name. Compatible means each target object can take a skin count the game uses the kind with
+/// (<see cref="SkinFit"/>) and has, or can be given, the vertex attributes it reads (<see cref="VertexAttributes"/>); with no targets, everything is.
 /// </remarks>
 public sealed class MaterialSearch
 {
@@ -75,11 +70,11 @@ public sealed class MaterialSearch
         return found;
     }
 
-    /// <summary>Whether objects with these skin counts, all having these attributes, can be drawn with materials of a kind; what is null is not known and rules nothing out.</summary>
+    // Null counts are unknown and rule nothing out.
     public static bool Compatible(MaterialKind kind, IReadOnlyCollection<int>? skins, IReadOnlyCollection<string>? attributes) =>
         (skins is null || skins.All(skin => SkinFit.Target(kind.SkinCounts.Keys, skin) is not null)) && (attributes is null || VertexAttributes.Satisfied(kind.Attributes, attributes));
 
-    /// <summary>The model names that match the words (those that begin with <c>@</c>, or any word against the model's name), with how many materials each has, for browsing by model.</summary>
+    // Words starting with @, or any word, are matched against model names.
     public IReadOnlyList<(string Model, int Materials)> Models(string query)
     {
         string[] words = [.. query.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries).Select(w => w.TrimStart('@', '#'))];
@@ -94,7 +89,7 @@ public sealed class MaterialSearch
         return [.. counts.OrderBy(c => c.Key, StringComparer.OrdinalIgnoreCase).Select(c => (c.Key, c.Value))];
     }
 
-    // -1 when some word matches nothing; otherwise the sum of the best each word does.
+    // -1 when any word matches nothing, else the sum of each word's best.
     private int Score(int i, string[] words)
     {
         int total = 0;
@@ -119,7 +114,7 @@ public sealed class MaterialSearch
 
     private bool Described(int i, string word) => _kind[_catalogue.Entries[i].Kind].Contains(word, StringComparison.Ordinal) || _samplers[_catalogue.Entries[i].Samplers].Contains(word, StringComparison.Ordinal);
 
-    // A whole part of the name is worth the full weight, a part's start 70% of it, and anywhere else 40%.
+    // A whole part of the name scores full weight, a part's start 70% of it, anywhere else 40%.
     private static int Field(string word, string whole, string[] parts, int weight)
     {
         if (word.Length == 0) return 0;
@@ -128,7 +123,7 @@ public sealed class MaterialSearch
         return whole.Contains(word, StringComparison.Ordinal) ? weight * 4 / 10 : -1;
     }
 
-    // "Link_Child_Mt_Face2" is link, child, mt, face, 2: split at anything that is not a letter or digit and at a change from lower to upper case.
+    // Link_Child_Mt_Face2 splits into link, child, mt, face, 2.
     private static string[] Parts(string name)
     {
         List<string> parts = [];

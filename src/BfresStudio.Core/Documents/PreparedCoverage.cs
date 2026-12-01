@@ -11,11 +11,10 @@ public sealed record PreparedCoverage(IReadOnlyList<ModelCoverage> Models, HashS
 {
     public static PreparedCoverage Of(ModelDocument document) => new(
         [.. document.Models.Select(ModelCoverage.Of)],
-        // What a texture was made from is part of it: a new picture may keep the size and format of the old one.
+        // The texture's source is included, as a new picture may keep the old size and format.
         [.. document.Textures.Select(t => $"{t.Name}:{t.Width}x{t.Height}:{t.Format}:{RuntimeHelpers.GetHashCode(t.Source)}")]);
 
     public ModelCoverage? Model(string name) => Models.FirstOrDefault(m => m.Name == name);
 
-    // True when everything in the other coverage is in this one.
     public bool Covers(PreparedCoverage now) => now.Textures.IsSubsetOf(Textures) && now.Models.All(m => Model(m.Name)?.Covers(m) == true);
 }

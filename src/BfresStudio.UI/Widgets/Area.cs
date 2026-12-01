@@ -30,7 +30,7 @@ public static class Area
         ImGui.PopStyleVar(2);
     }
 
-    // The header is a strip a step lighter than the body, rounded at the top; the cursor is left inside it, vertically centred for a row of buttons.
+    // Leaves the cursor inside, centred for a row of buttons.
     public static void BeginHeader()
     {
         ImDrawListPtr draw = ImGui.GetWindowDrawList();

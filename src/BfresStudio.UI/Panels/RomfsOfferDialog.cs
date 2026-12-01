@@ -9,7 +9,7 @@ public sealed class RomfsOfferDialog(StudioState state)
 {
     private readonly Dialog _window = new();
 
-    // free: nothing the user asked for waits on a window.
+    // free means no other window is waiting on the user.
     public void Draw(Vector2 window, bool free)
     {
         if (state.RomfsOffer.Folder is not { } folder || !free)

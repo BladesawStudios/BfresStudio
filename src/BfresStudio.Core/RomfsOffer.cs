@@ -6,7 +6,7 @@ public sealed class RomfsOffer(StudioSettings settings)
 {
     private readonly HashSet<string> _declined = new(StringComparer.OrdinalIgnoreCase);
 
-    // The folder waiting for the user's answer, or null.
+    // Null with nothing to ask.
     public string? Folder { get; private set; }
 
     public void Offer(string folder)

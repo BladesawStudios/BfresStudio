@@ -6,9 +6,8 @@ namespace BfresStudio.Rendering;
 
 /// <summary>Draws the skeleton of the opened model as Blender does: each bone a translucent, shaded octahedron from its parent's joint to its own with crisp edges, and a round dot at every joint.</summary>
 /// <remarks>
-/// <see cref="Load"/> builds four vertex lists for every model of a document (faces, edges, joints, links), into the same buffers each time, so a skeleton that moves is loaded again every frame; a frame is a few draw calls. The bones are drawn twice: faint without a depth test, so
-/// the ones inside the body still show, and then at full strength with it, so the ones in front of the surface read clearly. The selected bone is drawn last in orange, over everything. In the
-/// shaded mode the game renderer's picture has no depth here, so there every bone is at full strength. A root bone has no parent to span and shows as its joint dot.
+/// <see cref="Load"/> rebuilds the vertex lists for every model, so animated skeletons reload each frame. Bones draw faint without a depth test, then solid with it, so hidden ones still show; in
+/// Shaded mode there is no depth, so all are solid. The selected bone is drawn last in orange.
 /// </remarks>
 public sealed unsafe class SkeletonPass : IDisposable
 {
@@ -40,7 +39,6 @@ public sealed unsafe class SkeletonPass : IDisposable
                 vec2 c = gl_PointCoord * 2.0 - 1.0;
                 float d = dot(c, c);
                 if (d > 1.0) discard;
-                // A lighter core and a darker rim give the dot some volume.
                 color = vec4(mix(tint.rgb * 1.25, tint.rgb * 0.7, smoothstep(0.35, 1.0, d)), tint.a);
                 return;
             }
@@ -79,7 +77,7 @@ public sealed unsafe class SkeletonPass : IDisposable
             for (int i = 0; i < bones.Count; i++)
             {
                 int joint = joints.Count / 4;
-                // A bone marked invisible is left out of the picture; it can still be picked in the outliner.
+                // Hidden bones can still be picked in the outliner.
                 if (!bones[i].Visible || hiddenBones?.Contains(new BoneSelection(m, i)) == true)
                 {
                     _ranges[(m, i)] = (-1, -1, -1);
@@ -122,7 +120,6 @@ public sealed unsafe class SkeletonPass : IDisposable
         _gl.Enable(EnableCap.ProgramPointSize);
         _gl.DepthMask(false);
 
-        // Faint behind the surface, then full in front of it.
         _gl.Disable(EnableCap.DepthTest);
         Everything(Blue, 0.05f, 0.30f, 0.30f);
         _gl.Enable(EnableCap.DepthTest);
@@ -179,8 +176,6 @@ public sealed unsafe class SkeletonPass : IDisposable
         _gl.BindVertexArray(0);
     }
 
-    // An octahedron from the head to the tail: a square of four corners near the head, a face from each side of the square to each end, and the edges of those faces. The faces alternate in
-    // lightness so the form reads.
     private static void Bone(List<float> faces, List<float> edges, Vector3 head, Vector3 tail, float longest)
     {
         Vector3 axis = tail - head;

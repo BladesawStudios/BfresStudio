@@ -9,7 +9,6 @@ namespace BfresStudio;
 /// </remarks>
 internal static class MaterialPose
 {
-    // Lays the clip over the materials gathered so far, adding those it is the first to change.
     public static void Gather(ModelDocument document, MaterialClip clip, float frame, Dictionary<MaterialSelection, MaterialData> into, List<ParamWrite> writes)
     {
         bool AtHand(string texture) => clip.Images.Any(i => i.Name == texture) || document.Images?.Any(i => i.Name == texture) == true;

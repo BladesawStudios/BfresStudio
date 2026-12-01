@@ -7,7 +7,7 @@ namespace BfresStudio.Import;
 /// <remarks>The actor's parameter file points at both. Any of the three may build on a parent in the same pack, whose entries stand where the file has none of its own.</remarks>
 internal static class SwitchActorReader
 {
-    // How far a chain of parents is followed, which also ends one that comes back round.
+    // Also ends a chain that loops.
     private const int Depth = 8;
 
     public static ActorEntry? Read(string actor, SarcFile pack)
@@ -28,7 +28,7 @@ internal static class SwitchActorReader
     private static Dictionary<string, Byml> Component(SarcFile pack, Dictionary<string, Byml> components, string key) =>
         components.TryGetValue(key, out Byml? at) ? Merged(pack, Inside(Text(at))) : [];
 
-    // The components of an actor, each taken from the nearest file of the chain that names it.
+    // Each component comes from the nearest file of the chain naming it.
     private static Dictionary<string, Byml> Components(SarcFile pack, string path)
     {
         Dictionary<string, Byml> found = [];
@@ -43,7 +43,6 @@ internal static class SwitchActorReader
         return found;
     }
 
-    // A document with its chain of parents laid under it.
     private static Dictionary<string, Byml> Merged(SarcFile pack, string path)
     {
         Dictionary<string, Byml> whole = [];
@@ -60,7 +59,7 @@ internal static class SwitchActorReader
     private static Byml? Document(SarcFile pack, string path) =>
         path.Length > 0 && pack.TryGet(path, out SarcEntry? entry) && Byml.FromBinary(entry.Data) is { IsMap: true } root ? root : null;
 
-    // A reference as the pack names the file: "?Component/X.bgyml" and "Work/Component/X.gyml" both name Component/X.bgyml.
+    // "?Component/X.bgyml" and "Work/Component/X.gyml" both mean Component/X.bgyml.
     private static string Inside(string reference)
     {
         string path = reference.TrimStart('?');

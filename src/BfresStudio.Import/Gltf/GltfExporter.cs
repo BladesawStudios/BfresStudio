@@ -39,5 +39,5 @@ public static class GltfExporter
         return new GltfExport(builder.Glb(root), animations.Count, notes);
     }
 
-    private static string Some(IReadOnlyCollection<string> names) => string.Join(", ", names.Take(3)) + (names.Count > 3 ? $" and {names.Count - 3} more" : "");
+    internal static string Some(IReadOnlyCollection<string> names) => string.Join(", ", names.Take(3)) + (names.Count > 3 ? $" and {names.Count - 3} more" : "");
 }

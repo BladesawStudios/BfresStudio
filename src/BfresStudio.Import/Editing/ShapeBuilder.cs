@@ -9,9 +9,7 @@ namespace BfresStudio.Import;
 
 /// <summary>Makes the shape and the vertex buffer of an object that is being added to a model.</summary>
 /// <remarks>
-/// Each shape has a vertex buffer of its own and one stream an attribute, laid out the way the game's shaders read the standard attributes: float positions, normals and texture coordinates and, for a
-/// smoothly skinned shape, four indices among the skeleton's matrices and four byte weights. A rigidly skinned one has a single index per vertex. Each level of detail has its own run of the buffer's
-/// vertices, one run after another.
+/// One vertex buffer per shape, one stream per attribute, laid out as game shaders expect. Smooth skins use four indices and byte weights, rigid one index. Detail levels take consecutive vertex runs.
 /// </remarks>
 internal sealed class ShapeBuilder
 {
@@ -30,14 +28,14 @@ internal sealed class ShapeBuilder
         _version = version;
         _skeleton = model.Skeleton;
         _world = BfresImporter.WorldMatrices(_skeleton);
-        // A new object is laid out like an ordinary one of the model's, which a clustered one is not.
+        // Clustered objects have an unusual layout, so they aren't copied.
         _template = model.Shapes.Values.FirstOrDefault(s => s.Cluster is null);
         _bufferTemplate = _template is not null && _template.VertexBufferIndex < model.VertexBuffers.Count ? model.VertexBuffers[_template.VertexBufferIndex] : null;
         for (int i = 0; i < _skeleton.Bones.Count; i++) _boneOf.TryAdd(_skeleton.Bones.Keys[i], i);
         for (int m = 0; m < _skeleton.NumSmoothMatrices && m < _skeleton.MatrixToBoneList.Count; m++) _matrixOfBone.TryAdd(_skeleton.MatrixToBoneList[m], m);
     }
 
-    // The object rides the bone it names, or the fallback where the model has none of that name.
+    // Falls back when the model lacks the named bone.
     public (string Key, Shape Shape, VertexBuffer Buffer) Build(NewShape source, string key, int fallbackBone, int bufferIndex)
     {
         int count = source.Positions.Length / 3;
@@ -87,7 +85,7 @@ internal sealed class ShapeBuilder
         Add("_p0", GX2AttribFormat.Format_32_32_32_Single, 12, ChannelStreams.Floats(positions));
         Add("_n0", GX2AttribFormat.Format_32_32_32_Single, 12, ChannelStreams.Floats(normals));
         Add("_u0", GX2AttribFormat.Format_32_32_Single, 8, ChannelStreams.Floats(uvs));
-        // The game's shaders also read a tangent (for normal maps), made from the texture coordinates.
+        // A tangent for normal maps, made from the texture coordinates.
         float[] tangents = TangentFrames.Tangents(positions, normals, uvs, source.Indices);
         Add("_t0", GX2AttribFormat.Format_32_32_32_32_Single, 16, ChannelStreams.Floats(tangents));
         IReadOnlyList<VertexChannel> channels = source.Channels ?? White(_bufferTemplate, count);
@@ -107,7 +105,7 @@ internal sealed class ShapeBuilder
     {
         void Add(string name, GX2AttribFormat format, int stride, byte[] data) => Put(buffer, name, format, stride, access, data);
         if (skin.Matrices is not { } matrices) return;
-        // A skeleton with more matrices than a byte counts needs wider indices.
+        // Over 255 matrices need wide indices.
         bool broad = matrices.Max() > byte.MaxValue;
         byte[] named = broad ? Words(matrices) : [.. matrices.Select(m => (byte)m)];
         if (skin.Weights is not { } weights) Add("_i0", broad ? GX2AttribFormat.Format_16_UInt : GX2AttribFormat.Format_8_UInt, broad ? 2 : 1, named);
@@ -124,11 +122,11 @@ internal sealed class ShapeBuilder
         buffer.Streams.Add(new VertexStream { Stride = (ushort)stride, GpuAccessFlags = access, Data = data });
     }
 
-    // The colour sets of an object that states none: those the template shape has, or both the games use where none is left to copy from, all full white. A shader reading a colour as zeros draws black.
+    // With none stated, the template's colour sets or both the games use, in white: zeros would draw black.
     private static List<VertexChannel> White(VertexBuffer? template, int count) =>
         [.. (template is null ? ["_c0", "_c1"] : template.Attributes.Keys.Where(VertexChannel.IsColour)).Select(name => new VertexChannel(name, [.. Enumerable.Repeat(1f, count * 4)]))];
 
-    // The further tangent space attributes a new object is to have; those of the second set follow its texture coordinates.
+    // Second-set tangents follow the second texture coordinates.
     private static IEnumerable<(string Name, float[] Values)> Frames(NewShape source, float[] positions, float[] normals, float[] tangents, float[] second)
     {
         IReadOnlyList<string> wanted = source.Frames ?? [];

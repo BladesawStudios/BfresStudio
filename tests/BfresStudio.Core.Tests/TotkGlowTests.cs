@@ -5,7 +5,7 @@ namespace BfresStudio.Core.Tests;
 
 public sealed class TotkGlowTests
 {
-    // Construct and Gleeok eyes: the value is computed, and what is glowing is the texture the material binds as _e0.
+    // Construct and Gleeok eyes glow with the _e0 texture.
     [Theory]
     [InlineData("207", "0 1 0", "0 0 1", "0 1 0")]
     [InlineData("201", "1 1 1", "0 0 1", "0 0 1")]
@@ -18,7 +18,6 @@ public sealed class TotkGlowTests
         Assert.Equal(new SurfaceGlow(new SurfaceMap("A_Emm"), Rgb(tint)), TotkSurface.Read(material)!.Glow);
     }
 
-    // Constructs keep a ring's strength in the second value, and everything with a mask for its glow in the first.
     [Theory]
     [InlineData("201", "", 2f)]
     [InlineData("202", "", 2f)]
@@ -41,7 +40,6 @@ public sealed class TotkGlowTests
         Assert.Null(TotkSurface.Read(Material("_a0=A_Alb _e0=A_Emc _t0=A_Other", options: "o_enable_emission=True o_emission_color=201"))!.Glow!.Mask);
     }
 
-    // A sword whose blade lights up while the game plays: the strength rests at zero.
     [Theory]
     [InlineData("201", 0f, false)]
     [InlineData("201", 4f, true)]
@@ -52,7 +50,6 @@ public sealed class TotkGlowTests
         Assert.Equal(glows, TotkSurface.Read(material)!.Glow is not null);
     }
 
-    // Eyelashes bind a glow texture that their own two values leave unlit.
     [Theory]
     [InlineData(101, 0f, 0f, false)]
     [InlineData(100, 0f, 0f, false)]

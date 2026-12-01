@@ -4,14 +4,8 @@ namespace BfresStudio;
 
 /// <summary>A model read from an interchange file, in the game's space and units and ready to be turned into a game's own model format.</summary>
 /// <remarks>
-/// <para>
-/// Whatever the file's node transforms and triangle layout were, this is what is left: metres, Y up, the front the game's models face, right-handed. Positions are in the
-/// model's space with the node transforms baked in, bones carry both their pose under their parent and their world pose at rest, meshes are triangles with their vertices joined, and skin
-/// weights are per vertex, limited and adding up to one.
-/// </para>
-/// <para>
-/// Notes says, in words for the user, what was found and changed on the way in: what the file held, parts left out, normals that were made up.
-/// </para>
+/// <para>Metres, Y up, right-handed, facing the way game models do. Node transforms are baked into positions, vertices are joined, and skin weights are limited and sum to one.</para>
+/// <para>Notes tells the user what was found and changed.</para>
 /// </remarks>
 public sealed class ImportedModel
 {
@@ -25,7 +19,6 @@ public sealed class ImportedModel
 
     public required IReadOnlyList<string> Notes { get; init; }
 
-    // The sentence that says what a file held, which a reader puts among its notes.
     public static string Counted(int bones, IReadOnlyList<ImportedMesh> meshes, int materials) =>
         $"{Words.Count(bones, "bone")}, {Words.Count(meshes.Count, "mesh", "meshes")}, {Words.Count(meshes.Sum(m => m.Indices.Length / 3), "triangle")}, {Words.Count(materials, "material")}.";
 }
@@ -44,10 +37,10 @@ public sealed class ImportedBone
 
     public required Vector3 Position { get; init; }
 
-    // Where the bone stands in the model's space at rest; a skinned vertex is moved by its inverse and then by the bone's pose.
+    // The rest transform in model space: skinning undoes this, then applies the pose.
     public required Matrix4x4 BindWorld { get; init; }
 
-    // A bone from where it and its parent stand in the model at rest. A reflection (a negative determinant) is taken as a negative scale on X, so the rotation stays a rotation.
+    // A reflection becomes a negative X scale, so the rotation stays a rotation.
     public static ImportedBone At(string name, int parent, Matrix4x4 world, Matrix4x4 parentWorld)
     {
         Matrix4x4 local = parent < 0 ? world : world * (Matrix4x4.Invert(parentWorld, out Matrix4x4 inverse) ? inverse : Matrix4x4.Identity);
@@ -66,13 +59,8 @@ public sealed class ImportedBone
 
 /// <summary>A run of triangles that share a material: joined vertices, and for each the bones that pull on it.</summary>
 /// <remarks>
-/// <para>
-/// Normals, Uvs and Colors are empty when the file had none (Normals is made when the file lacks them and the import asked). Uvs has one array per UV set, each as long as Positions.
-/// </para>
-/// <para>
-/// Influences is the number of bones per vertex that BoneIndices and Weights are laid out for, 0 for a mesh that is not skinned. A vertex's influences that are not used have weight 0.
-/// A mesh that is not skinned but hangs from a bone has RigidBone set to it, so it can ride that bone.
-/// </para>
+/// <para>Normals, Uvs and Colors are empty when the file had none, unless normals were made on request. Uvs has an array per set.</para>
+/// <para>Influences is bones per vertex, 0 when unskinned, with unused weights zero. RigidBone is the bone an unskinned mesh rides.</para>
 /// </remarks>
 public sealed class ImportedMesh
 {
@@ -86,7 +74,6 @@ public sealed class ImportedMesh
 
     public required Vector2[][] Uvs { get; init; }
 
-    // The colour sets, in the order the file numbers them.
     public required ColorSet[] Colors { get; init; }
 
     public required int Influences { get; init; }
@@ -127,13 +114,12 @@ public sealed class ImportedMaterial
 /// </remarks>
 public sealed record ModelImportOptions(float ScaleMultiplier = 1f, Vector3 TurnDegrees = default, int MaxInfluences = 4, bool GenerateNormals = true, bool SmoothNormals = true)
 {
-    // The finest turn the studio offers.
     public const float TurnStep = 45f;
 
-    // An angle as the nearest step of a turn, over -180 and no more than 180 degrees.
+    // Over -180 and up to 180.
     public static float Stepped(float degrees)
     {
-        // The zero added keeps a negative zero, which would show as -0, out of the result.
+        // Adding zero turns -0 into 0, which would otherwise show.
         float turned = MathF.Round(degrees / TurnStep) * TurnStep % 360f + 0f;
         return turned > 180f ? turned - 360f : turned <= -180f ? turned + 360f : turned;
     }

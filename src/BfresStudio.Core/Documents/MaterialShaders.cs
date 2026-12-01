@@ -8,7 +8,7 @@ public sealed record SettingChange(string Name, bool RenderInfo, string Value);
 /// <remarks>The first of <see cref="Changes"/> is the setting's own; the rest are the other settings that must change so that the game has a program for the material.</remarks>
 public sealed record ShaderAlternative(string Value, IReadOnlyList<SettingChange> Changes)
 {
-    // The other changes in words, one on a line; empty where there are none.
+    // One per line; empty when there are none.
     public string Others => string.Join('\n', Changes.Skip(1).Select(c => $"{c.Name} = {c.Value}"));
 }
 
@@ -19,13 +19,11 @@ public sealed record ShaderAlternative(string Value, IReadOnlyList<SettingChange
 /// </remarks>
 public sealed record ShaderSetting(string Name, bool RenderInfo, IReadOnlyList<ShaderAlternative> Alternatives, string? Default = null, string? SetBy = null)
 {
-    /// <summary>What a material holds for an option it leaves at the default.</summary>
     public const string LeftAtDefault = "<Default Value>";
 
-    // A value as an editor shows it: one left at the default says what that is.
     public string Shown(string value) => value != LeftAtDefault ? value : Default is { } usual ? $"Default ({usual})" : "Default";
 
-    // An alternative as a list shows it, with how many other settings change along with it.
+    // Says how many other settings change with it.
     public string Label(ShaderAlternative alternative) => alternative.Changes.Count > 1 ? $"{Shown(alternative.Value)}   (+{alternative.Changes.Count - 1})" : Shown(alternative.Value);
 }
 

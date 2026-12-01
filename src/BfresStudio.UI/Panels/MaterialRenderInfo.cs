@@ -39,7 +39,6 @@ internal sealed class MaterialRenderInfo(StudioState state)
             state.Edit(new SetShaderSettings(at.Model, at.Material, picked.Changes));
     }
 
-    // A switch is a check box, a word the games are known to use is picked from a list, and anything else is typed.
     private void Words(MaterialSetting info, MaterialSelection at)
     {
         IReadOnlyList<string> known = RenderInfoWords.Of(info.Name);

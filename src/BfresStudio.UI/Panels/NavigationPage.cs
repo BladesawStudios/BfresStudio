@@ -34,7 +34,7 @@ internal static class NavigationPage
         {
             ImGui.AlignTextToFramePadding();
             GeneralPage.Dim(binding.Action);
-            // Measured from where the section's rows start, which SameLine counts for itself.
+            // SameLine measures from where rows start.
             ImGui.SameLine(Theme.BindingColumn);
             ImGui.TextUnformatted(binding.Input);
         }

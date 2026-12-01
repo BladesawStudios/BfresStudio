@@ -65,7 +65,7 @@ public sealed class ReplaceSkeletonTests
         Assert.Equal(m.M32, again.M32, 4);
     }
 
-    // The stored inverse bind matrices of real models are what this makes from the bones' world poses; needs BFRESSTUDIO_ROMFS.
+    // Needs BFRESSTUDIO_ROMFS.
     [Fact]
     public void InverseMatricesMatchTheOnesRealModelsStore()
     {

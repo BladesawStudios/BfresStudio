@@ -18,7 +18,6 @@ internal sealed class OwlSession(RenderThread thread)
     private ModelScene? _scene;
     private Look _look = Look.Default;
 
-    // Whether the model preparer is beside the studio.
     public static bool Available => File.Exists(ModelPreparer.ExecutableUnder(AppContext.BaseDirectory));
 
     public static string Cache => BfShaderSharp.RenderCache.Folder("owl", 3);
@@ -28,7 +27,7 @@ internal sealed class OwlSession(RenderThread thread)
     public void Open(string romfs, string modelFile, IReadOnlyList<string> romfsPaths, byte[]? edited, Look look, Action<string> status, CancellationToken cancel = default) =>
         Load(Prepare(romfs, modelFile, romfsPaths, edited, status, cancel), look, status, cancel);
 
-    // Has the preparer make a model; a plain BFRES given as edited is prepared instead of the file, for a model with edits that are not saved.
+    // edited, a plain BFRES, is prepared instead of the file when given.
     public (string Pack, string Shaders, string Name) Prepare(string romfs, string modelFile, IReadOnlyList<string> romfsPaths, byte[]? edited, Action<string> status, CancellationToken cancel = default)
     {
         _preparer ??= new ModelPreparer(ModelPreparer.ExecutableUnder(AppContext.BaseDirectory));
@@ -43,7 +42,7 @@ internal sealed class OwlSession(RenderThread thread)
         }
     }
 
-    // Loads a prepared model in place of the one open, which stays if the new one cannot be.
+    // The open model stays if loading fails.
     public void Load((string Pack, string Shaders, string Name) prepared, Look look, Action<string> status, CancellationToken cancel = default)
     {
         status("Loading the model");
@@ -73,11 +72,11 @@ internal sealed class OwlSession(RenderThread thread)
         _look = look;
     }
 
-    // Draws only the named shapes (all of the model's when none are named), without those of the hidden materials.
+    // No named shapes means all.
     public void Show(string[] hiddenMaterials, string[] shapes) =>
         Scene.Hide(new HashSet<string>(hiddenMaterials, StringComparer.Ordinal), shapes.Length == 0 ? null : new HashSet<string>(shapes, StringComparer.Ordinal));
 
-    // One material alone: as its shapes seen from the camera given, or on a sphere when there is none.
+    // Drawn on a sphere without a mesh camera.
     public ShadedFrame Material(string material, int size, Camera? mesh, string[] shapes)
     {
         int index = Scene.MaterialIndexOf(material);
@@ -91,7 +90,7 @@ internal sealed class OwlSession(RenderThread thread)
 
     public static Camera CameraOf(OrbitCamera camera) => CameraOf(camera.Eye, camera.Target, camera.Up, camera.FovDegrees, camera.NearPlane, camera.FarPlane);
 
-    // A three-quarter view from the front, right and above, at the distance that fits the bounding sphere of the material's shapes, or null when none uses it.
+    // A front-right three-quarter view fitting the shapes; null when none uses the material.
     public static Camera? MeshCamera(ModelData model, int material)
     {
         List<ShapeData> shapes = [.. model.Shapes.Where(s => s.MaterialIndex == material && s.Indices.Length > 0)];
@@ -125,7 +124,7 @@ internal sealed class OwlSession(RenderThread thread)
     private static void DeleteQuietly(string? file)
     {
         if (file is null) return;
-        // A file that cannot be removed only takes room in the cache.
+        // Leftover files only take space.
         try { File.Delete(file); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
@@ -136,7 +135,7 @@ internal sealed class OwlSession(RenderThread thread)
         _scene = null;
         _preparer?.Dispose();
         _preparer = null;
-        // Two pictures on, the device has let go of every target it kept.
+        // After two pictures the device has released every kept target.
         _device?.Targets.NextPicture();
         _device?.Targets.NextPicture();
     }

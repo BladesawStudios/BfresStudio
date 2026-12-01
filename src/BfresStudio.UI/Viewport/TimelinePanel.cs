@@ -25,12 +25,12 @@ public sealed class TimelinePanel(StudioState state)
         if (playback.Clip is not { } clip) return;
         Area.Begin("Timeline", rect, Theme.Area);
         Header(playback, clip, rect.Width);
-        // Closing the clip from the header leaves nothing to scrub.
+        // Closing the clip leaves nothing to scrub.
         if (playback.Clip is not null) Frames(playback, clip, rect);
         Area.End();
     }
 
-    // The ruler and the lines share one scale, which starts right of the lines' names and stops short of where their scrollbar goes.
+    // Ruler and tracks share one scale, between the names and the scrollbar.
     private void Frames(Playback playback, AnimationClip clip, Rect rect)
     {
         Vector2 origin = ImGui.GetWindowPos() + new Vector2(Margin, Theme.HeaderHeight + Gap);
@@ -43,7 +43,6 @@ public sealed class TimelinePanel(StudioState state)
         TimelineTracks.Draw(playback, Rows(), lines, origin.X + names, scale);
     }
 
-    // The lines are laid out again only when other clips play.
     private IReadOnlyList<TimelineRow> Rows()
     {
         AnimationClip[] playing = [.. state.Animations.Playback.Layers.Select(l => l.Clip)];

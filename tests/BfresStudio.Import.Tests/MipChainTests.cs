@@ -29,12 +29,11 @@ public sealed class MipChainTests
         {
             int w = Math.Max(1, width >> i), h = Math.Max(1, height >> i);
             Assert.Equal(w * h * 4, chain[i].Length);
-            // A flat picture stays flat at every level.
             Assert.All(chain[i], v => Assert.Equal(200, v));
         }
     }
 
-    // Black and white squares average to half the light, which in sRGB is 188, not 128; data averages as stored.
+    // Half the light is 188 in sRGB, 128 as data.
     [Fact]
     public void ColourIsAveragedInLinearLightAndDataAsStored()
     {
@@ -47,11 +46,9 @@ public sealed class MipChainTests
         Assert.InRange(plainColour[0], 124, 131);
     }
 
-    // Where alpha is opacity a clear pixel's colour does not count; where it is data the colour is left alone.
     [Fact]
     public void OpacityWeightsColourAndADataAlphaDoesNot()
     {
-        // Left half red and opaque, right half red-less and clear.
         byte[] rgba = new byte[2 * 2 * 4];
         for (int i = 0; i < 4; i++) (rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], rgba[i * 4 + 3]) = i % 2 == 0 ? ((byte)255, (byte)0, (byte)0, (byte)255) : ((byte)0, (byte)255, (byte)0, (byte)0);
         byte[] opacity = MipChain.Build(rgba, 2, 2, 2, 2, 2, MipMode.ColourAlpha, false)[1];
@@ -62,7 +59,7 @@ public sealed class MipChainTests
         Assert.InRange(data[1], 126, 129);
     }
 
-    // A thin cut-out (a ring two pixels wide) fades below the cutoff as it shrinks; the lower levels keep the share of pixels that pass it, so it does not vanish at a distance.
+    // Thin cut-outs must keep their coverage at lower mips.
     [Fact]
     public void ACutoutKeepsItsCoverageDownTheChain()
     {
@@ -83,13 +80,11 @@ public sealed class MipChainTests
         Assert.True(first > 0.03);
         Assert.InRange(last, first * 0.6, first * 1.6);
 
-        // A smooth gradient is not a cut-out and is averaged as it is.
         byte[] ramp = new byte[size * size * 4];
         for (int i = 0; i < size * size; i++) ramp[i * 4 + 3] = (byte)(i % size * 255 / (size - 1));
         Assert.False(MipChain.IsCutout(Enumerable.Range(0, size * size).Select(i => ramp[i * 4 + 3] / 255f).ToArray()));
     }
 
-    // Averaging the directions of a normal map shortens them; each level is made unit length again, so the surface does not go flat.
     [Theory]
     [InlineData(MipMode.NormalXY)]
     [InlineData(MipMode.NormalXA)]
@@ -111,12 +106,12 @@ public sealed class MipChainTests
             for (int o = 0; o < chain[level].Length; o += 4)
             {
                 float x = chain[level][o] / 255f * 2f - 1f, y = (mode == MipMode.NormalXY ? chain[level][o + 1] : chain[level][o + 3]) / 255f * 2f - 1f;
-                // x and y alone cannot be longer than one; the z they leave is real only when the vector was made unit, so the rest of the length is what the renormalising kept.
+                // x and y can't exceed length one.
                 Assert.True(x * x + y * y <= 1.02f, $"level {level} pixel {o / 4}: ({x}, {y})");
                 if (mode == MipMode.NormalXA) Assert.Equal(chain[level][o], chain[level][o + 1]);
             }
 
-        // The picture is noise, so its direction averages out: the lowest level has to be nearly flat (x, y near zero) and not the shortened vector a plain average gives and then re-reads as steeper.
+        // Averaged noise must come out nearly flat, not steeper after renormalising.
         byte[] top = chain[^1];
         Assert.InRange(top[0], 90, 165);
     }

@@ -9,13 +9,13 @@ namespace BfresStudio;
 /// </remarks>
 public static class RestScale
 {
-    // original is the model as an export of it reads back. A file that is not of this kind comes back as it is.
+    // original is the model as its own export reads back. Other files come back unchanged.
     public static ImportedModel Restore(ImportedModel original, ImportedModel changed)
     {
         if (!BoneMatch.Unscaled(original.Bones, changed.Bones)) return changed;
         Dictionary<string, ImportedBone> named = new(StringComparer.Ordinal);
         foreach (ImportedBone bone in original.Bones) named.TryAdd(bone.Name, bone);
-        // For each of the file's bones, what takes a place bound to it in the model's pose to where the file has it.
+        // Per bone, the transform from its place in the model's pose to its place in the file.
         Matrix4x4[] taken = [.. changed.Bones.Select(b => Matrix4x4.Invert(named[b.Name].BindWorld, out Matrix4x4 back) ? back * b.BindWorld : Matrix4x4.Identity)];
         ImportedBone[] bones = [.. changed.Bones.Select(b => Restored(named[b.Name], b.ParentIndex))];
         return new ImportedModel

@@ -24,7 +24,7 @@ internal sealed class ModelSaving(StudioState state, ModFolder mods)
         Write(path);
     }
 
-    // The model goes to <mod folder>/<its path in the romfs> and the textures added to it to the mod folder's TexToGo or Tex.
+    // Saves the model at its romfs path inside the mod folder, and its textures with it.
     private void SaveToMod(ModelDocument document)
     {
         string romfs = GameFolders.Find(document.Path)!;

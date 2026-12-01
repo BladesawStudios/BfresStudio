@@ -20,25 +20,22 @@ public static class BfresImporter
         return LoadBytes(ModelFiles.ReadBytes(path, folders), path, folders);
     }
 
-    /// <summary>Reads model bytes as <see cref="Load"/> reads a file, with the game's textures and example models found from the path: for a model as it would be written, not as it is on disk.</summary>
+    // Reads bytes as Load would the file at path, for previewing a model as it would be written.
     public static ModelDocument LoadBytes(byte[] bytes, string path, IEnumerable<string> romfsPaths)
     {
         IReadOnlyList<string> folders = [.. romfsPaths];
         string? romfs = GameFolders.For(path, bytes, folders);
         if (romfs is null) return Read(bytes, path);
-        // Textures the file does not carry are looked up by name where the game keeps them.
         using TextureSources sources = new(path, romfs, folders);
         return Read(bytes, path, sources.Find, sources.Names, ReadModel(romfs));
     }
 
-    // Reads a model file of the game (decompressed) by its path relative to the romfs, for a material to be copied from.
     private static Func<string, byte[]?> ReadModel(string romfs)
     {
         ZsDicSharp.ZsDic? dictionaries = null;
         return relative =>
         {
             if (!File.Exists(Path.Combine(romfs, relative))) return null;
-            // Only a game with zstd files has dictionaries to load.
             if (dictionaries is null && ModelFiles.HasDictionaries(romfs)) dictionaries = ZsDicSharp.ZsDic.FromRomfs(romfs);
             return ModelFiles.ReadModel(romfs, relative, dictionaries);
         };
@@ -52,8 +49,7 @@ public static class BfresImporter
         if (file.Platform == BfresPlatform.WiiU) throw new InvalidDataException("Wii U BFRES files are not supported yet; only the Switch layout is read.");
         List<ModelData> models = [.. file.Models.Select(m => Model(m.Value, names))];
         List<AnimationClip> clips = AnimationReader.Clips(file, names);
-        // Every texture the file carries is decoded so the Textures tab can show it. Every texture a material names or one of the file's animations swaps to is wanted: the ones the file does not carry come
-        // from the game's folders and are listed as shared.
+        // Textures materials and animations name but the file lacks come from the game, listed as shared.
         var wanted = models.SelectMany(m => m.Materials).SelectMany(m => m.Textures).Select(t => t.Texture).Concat(clips.OfType<MaterialClip>().SelectMany(c => c.Textures))
             .Where(t => t.Length > 0 && !t.Equals("dummy", StringComparison.OrdinalIgnoreCase)).ToHashSet();
         foreach (string albedo in models.SelectMany(m => m.Materials).Select(AlbedoPicker.Pick).OfType<string>()) wanted.Add(albedo);
@@ -62,7 +58,7 @@ public static class BfresImporter
                 try { foreach (BntxTexture texture in BntxFile.Load(embedded.Value.Data.Span).Textures) wanted.Add(texture.Name); }
                 catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
         var (infos, images) = TextureLoader.Load(file, wanted, external);
-        // A Switch 2 game plays its animations at twice the rate of a Switch one.
+        // Switch 2 games animate at twice the Switch rate.
         float rate = file.Platform == BfresPlatform.Switch2 ? 2f * Playback.FramesPerSecond : Playback.FramesPerSecond;
         return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images, new BfresEditor(file, readExample, names), clips) { FramesPerSecond = rate };
     }
@@ -101,7 +97,7 @@ public static class BfresImporter
             Parameters: MaterialSettings.Parameters(material, names), RenderInfos: MaterialSettings.RenderInfos(material, names));
     }
 
-    /// <summary>A name the file stores as a hash (0x and sixteen hex digits) shown by its name from the game's ExternalBinaryString table; any other name, or a hash the table lacks, is returned as it is.</summary>
+    // Resolves a 0x hash name through the game's ExternalBinaryString table; others come back unchanged.
     public static string Named(string name, IReadOnlyDictionary<ulong, string>? names) =>
         names is not null && name is { Length: 18 } && name.StartsWith("0x", StringComparison.Ordinal)
         && ulong.TryParse(name.AsSpan(2), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out ulong hash)

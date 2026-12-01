@@ -21,7 +21,7 @@ internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? re
 
     private MaterialData Copied(Material material, string path, string key) => BfresImporter.Material(material, edited.Names) with { Source = $"{path}|{key}" };
 
-    // The copy goes at the end of the model's materials under its new name.
+    // Appended under its new name.
     public FileChange Add(ModelDocument doc, AddMaterial e)
     {
         ResModel model = edited.ModelAt(e.Model);
@@ -47,14 +47,14 @@ internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? re
         });
     }
 
-    // The copy takes the entry of the old material (its position, key, name and visible bit), so the objects and anything that names it find the new one.
+    // Takes the old material's slot, key, name and visible bit, so references find it.
     public FileChange Replace(ModelDocument doc, ReplaceMaterialWith e)
     {
         ResModel model = edited.ModelAt(e.Model);
-        if ((uint)e.Material >= (uint)model.Materials.Count) throw new InvalidOperationException("That material is not in the file.");
+        Material old = edited.MaterialAt(e.Model, e.Material);
         Shape[] users = [.. model.Shapes.Values.Where(s => s.MaterialIndex == e.Material)];
         if (users.Any(s => s.VertexBufferIndex >= model.VertexBuffers.Count)) throw new InvalidOperationException("An object that uses the material has no vertex data.");
-        Material material = FromGame(e.File, e.Key), old = model.Materials.Values[e.Material];
+        Material material = FromGame(e.File, e.Key);
         MaterialData was = doc.Models[e.Model].Materials[e.Material];
         Port(was, material);
         material.Name = old.Name;
@@ -79,7 +79,6 @@ internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? re
         });
     }
 
-    // Binds the textures of the replaced material to the samplers of the new one that take them.
     private void Port(MaterialData old, Material material)
     {
         TexturePort port = TexturePort.Plan(old.Textures, [.. BfresImporter.Material(material, edited.Names).Textures.Select(t => t.Sampler)]);
@@ -87,7 +86,7 @@ internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? re
             if (port.Textures[slot] is { } texture) material.TextureRefs[slot] = texture;
     }
 
-    // Puts the new material in the entry (true) or the old one back (false), under the entry's own key and hash; the position no longer counts as one of the opened file's while it holds the new one.
+    // True puts the new material in, false restores the old, keeping key and hash.
     private Action<bool> Swapper(ResModel model, int modelIndex, int index, Material material)
     {
         Material old = model.Materials.Values[index];
@@ -106,12 +105,11 @@ internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? re
     public FileChange Delete(ModelDocument doc, DeleteMaterial e)
     {
         ResModel model = edited.ModelAt(e.Model);
-        if ((uint)e.Material >= (uint)model.Materials.Count) throw new InvalidOperationException("That material is not in the file.");
+        Material material = edited.MaterialAt(e.Model, e.Material);
         int users = model.Shapes.Values.Count(s => s.MaterialIndex == e.Material);
         if (users > 0) throw new InvalidOperationException($"{users} object{(users == 1 ? " uses" : "s use")} this material; delete {(users == 1 ? "it" : "them")} first.");
         List<int> order = edited.MaterialOrder(e.Model);
         string key = model.Materials.Keys[e.Material];
-        Material material = model.Materials.Values[e.Material];
         ulong? hash = model.Materials.HashOf(e.Material);
         int original = order[e.Material];
         Action reapply = () =>
@@ -135,12 +133,11 @@ internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? re
         }, reapply);
     }
 
-    // Points one texture slot of a material at another texture by name; the name need not be in this file (the game finds it in its own folders).
+    // The texture need not be in this file; the game finds it.
     public FileChange SetTexture(ModelDocument doc, SetMaterialTexture e)
     {
         ResModel model = edited.ModelAt(e.Model);
-        if ((uint)e.Material >= (uint)model.Materials.Count) throw new InvalidOperationException("That material is not in the file.");
-        Material material = model.Materials.Values[e.Material];
+        Material material = edited.MaterialAt(e.Model, e.Material);
         if ((uint)e.Slot >= (uint)material.TextureRefs.Count) throw new InvalidOperationException("That texture slot is not in the material.");
         string name = e.Texture.Trim();
         if (name.Length == 0) throw new InvalidOperationException("A texture needs a name.");
@@ -151,13 +148,12 @@ internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? re
             () => material.TextureRefs[e.Slot] = was, () => material.TextureRefs[e.Slot] = name);
     }
 
-    // The object is drawn with another material of the model; the file's shape holds the material by position.
+    // Shapes refer to materials by index.
     public FileChange SetOnShape(ModelDocument doc, SetShapeMaterial e)
     {
         ResModel model = edited.ModelAt(e.Model);
-        if ((uint)e.Shape >= (uint)model.Shapes.Count) throw new InvalidOperationException("That object is not in the file.");
-        if ((uint)e.Material >= (uint)model.Materials.Count) throw new InvalidOperationException("That material is not in the file.");
-        Shape shape = model.Shapes.Values[e.Shape];
+        Shape shape = edited.ShapeAt(e.Model, e.Shape);
+        edited.MaterialAt(e.Model, e.Material);
         int was = shape.MaterialIndex, now = e.Material;
         if (was == now) throw new InvalidOperationException("The object already has that material.");
         VertexFitting fit = VertexFitting.Of(model, shape, e.SkinCount, e.Attributes ?? []);

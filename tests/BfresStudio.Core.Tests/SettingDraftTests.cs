@@ -134,7 +134,6 @@ public sealed class SettingDraftTests
         public void MarkSaved() { }
     }
 
-    // Keeps the document it was last asked to show in place of the opened one.
     private sealed class Recorder : IShadedProvider
     {
         public ModelDocument? Shown { get; private set; }

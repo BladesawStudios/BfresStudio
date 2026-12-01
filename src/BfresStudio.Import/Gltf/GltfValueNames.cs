@@ -12,7 +12,7 @@ internal abstract record GltfValue
 {
     public abstract string Name { get; }
 
-    // The material a value belongs to, or null for one that is a bone's.
+    // Null for a bone's value.
     public static string? MaterialOf(GltfValue value) => value switch
     {
         GltfParamValue p => p.Material,
@@ -58,7 +58,7 @@ internal sealed record GltfBoneShown(string Bone) : GltfValue
 internal static class GltfValueNames
 {
     private const int Longest = 63;
-    // A cut name's last characters: the mark and eight digits.
+    // The mark and eight digits of a cut name.
     private const int Mark = 9;
 
     public static string Encode(GltfValue value, GltfRange range)
@@ -71,7 +71,6 @@ internal static class GltfValueNames
         return name[..length] + Hash(name) + suffix;
     }
 
-    // The values there could be, by what their names are looked up by.
     public static Dictionary<string, GltfValue> Index(IEnumerable<GltfValue> values)
     {
         Dictionary<string, GltfValue> known = new(StringComparer.Ordinal);
@@ -79,7 +78,7 @@ internal static class GltfValueNames
         return known;
     }
 
-    // The value a name stands for and what its slider does, or null. known is an Index of the values there could be.
+    // Returns the value and slider range, or null. known comes from Index.
     public static (GltfValue Value, GltfRange Range)? Decode(string name, IReadOnlyDictionary<string, GltfValue> known)
     {
         GltfRange range = GltfRange.Plain;
@@ -106,7 +105,7 @@ internal static class GltfValueNames
         return dot > 0 && MaterialValues.At(rest[(dot + 1)..]) is var (offset, matrix) ? new GltfParamValue(material, rest[..dot], matrix, offset, integer) : null;
     }
 
-    // FNV-1a, which gives the same number on every run.
+    // FNV-1a, stable across runs.
     private static string Hash(string name)
     {
         uint hash = 2166136261u;

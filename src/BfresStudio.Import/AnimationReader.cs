@@ -7,17 +7,16 @@ namespace BfresStudio.Import;
 
 /// <summary>Reads the animations a BFRES file holds into the studio's clips.</summary>
 /// <remarks>
-/// Skeletal, material and bone visibility animations are read, the material ones by <see cref="MaterialClipReader"/>. A bone turns by a quaternion where its animation says all do, or, in a Switch 2
-/// animation that mixes the two, where the bone's own flags say so; otherwise by angles about X, Y and Z. Names a file gives as hashes are looked up in the game's table. A material clip carries the
-/// pictures of the textures it swaps to that the model it is read for does not have. Curves that cannot be read are counted on the clip.
+/// Reads skeletal, material (<see cref="MaterialClipReader"/>) and bone visibility animations. Bones use quaternions where the animation says all do, or per bone flags on Switch 2, else XYZ angles.
+/// Hashed names are looked up. Material clips carry textures the model lacks, and unreadable curves are counted.
 /// </remarks>
 public static class AnimationReader
 {
     private const uint BaseScale = 1 << 3, BaseRotation = 1 << 4, BasePosition = 1 << 5, BoneQuaternion = 1 << 20, Compensate = 1 << 23;
-    // The clip's rotation setting, bits 12 to 14: quaternions for every bone, or Switch 2's choice for each bone by the bone's flags.
+    // Rotation mode, bits 12 to 14: quaternion for every bone, or on Switch 2 per bone by its flags.
     private const uint RotationMask = 0b111 << 12, Quaternions = 0, PerBone = 2 << 12;
 
-    // The clips of a file, read for a model where one is given: its textures are the ones looked for, in the places its own are.
+    // With a model given, textures are found the way the model's are.
     public static AnimationFile Read(string path, IEnumerable<string> romfsPaths, ModelDocument? model = null)
     {
         IReadOnlyList<string> folders = [.. romfsPaths];
@@ -55,7 +54,7 @@ public static class AnimationReader
 
     internal static AnimationClip Visibility(VisibilityAnim anim, IReadOnlyDictionary<ulong, string>? names)
     {
-        // A bone with no curve of its own keeps the value the file starts it with; a curve says which bone it drives by its place in the list.
+        // A bone with no curve keeps its base value; curves name their bone by list index.
         Curve[] curves = [.. anim.Names.Select((_, i) => Curve.Constant(i >= anim.BaseData.Length || anim.BaseData[i] ? 1f : 0f))];
         int unread = 0;
         foreach (AnimCurve curve in anim.Curves)
@@ -76,7 +75,6 @@ public static class AnimationReader
         return new SkeletalClip(BfresImporter.Named(anim.Name, names), anim.FrameCount, anim.Loop, tracks) { Unread = unread };
     }
 
-    // rotation is the animation's setting of how its bones turn.
     internal static BoneTrack Track(uint rotation, BoneAnim bone, IReadOnlyDictionary<ulong, string>? names, ref int unread)
     {
         bool quaternion = rotation == Quaternions || (rotation == PerBone && (bone.Flags & BoneQuaternion) != 0);
@@ -95,7 +93,7 @@ public static class AnimationReader
         return new BoneTrack(BfresImporter.Named(bone.Name, names), quaternion, (bone.Flags & Compensate) != 0, scale, turn, position, channels, turning);
     }
 
-    // The number a curve drives, by its byte offset in the file's record of a bone's transform.
+    // By byte offset in the file's bone transform record.
     private static BoneChannel? ChannelAt(uint offset) => offset switch
     {
         4 => BoneChannel.ScaleX, 8 => BoneChannel.ScaleY, 12 => BoneChannel.ScaleZ,

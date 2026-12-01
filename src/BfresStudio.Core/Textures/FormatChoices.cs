@@ -2,20 +2,16 @@ namespace BfresStudio;
 
 /// <summary>The formats a texture can be told to use instead of the rules' choice, and how its picture is laid out in the one that is picked.</summary>
 /// <remarks>
-/// <para>
-/// A texture keeps the channel selectors of the plan it started from wherever the picked format has room for them, so the shader goes on reading what it read before. A format with fewer channels keeps as many as fit. A picture the plan
-/// cut down to one or two channels, though it is neither grey nor a normal map, gets its colour back in a format with room for it.
-/// </para>
-/// <para>
-/// A game's texture files do not hold every format in both colour spaces: a TXTG (Tears of the Kingdom) has sRGB only for BC1, BC3 and ASTC, and BC3 only in sRGB; a BNTX has sRGB for BC1, BC3, BC7, RGBA8 and ASTC.
-/// </para>
+/// <para>A texture keeps its plan's channel selectors where the new format has room; fewer channels keep what fits, and a picture cut to one or two channels gets its colour back when there is
+/// room.</para>
+/// <para>TXTGs have sRGB only for BC1, BC3 and ASTC, with BC3 only in sRGB; BNTXs have sRGB for BC1, BC3, BC7, RGBA8 and ASTC.</para>
 /// </remarks>
 public static class FormatChoices
 {
-    // The families with one block size, in the order they are offered.
+    // Single block size families, in menu order.
     public static IReadOnlyList<string> Plain { get; } = ["BC1", "BC3", "BC4", "BC5", "BC7", "R8", "RG8", "RGBA8"];
 
-    // The ASTC families, from the smallest block (the sharpest) to the largest (the smallest file).
+    // Smallest block (sharpest) first.
     public static IReadOnlyList<string> Astc { get; } = [.. TextureRules.AstcLadder.Reverse().Select(size => "ASTC_" + size)];
 
     public static int Channels(string family) => family switch
@@ -38,7 +34,7 @@ public static class FormatChoices
         };
     }
 
-    // Whether the game's texture files can hold this format; with no game known, whether a BNTX can.
+    // With no game known, whether a BNTX can.
     public static bool CanStore(TextureGame? game, StoredFormat format)
     {
         bool astc = format.Family.StartsWith("ASTC_", StringComparison.Ordinal);
@@ -46,7 +42,7 @@ public static class FormatChoices
         return !format.Srgb || astc || format.Family is "BC1" or "BC3" or "BC7" or "RGBA8";
     }
 
-    // The format picking a family gives: in the colour space the texture is in now where that was a choice between two, else the one it started in, and else the only one the family has.
+    // Keeps the current colour space where there was a choice, else the starting one, else the only one.
     public static StoredFormat Pick(TextureGame? game, string family, StoredFormat current, StoredFormat start)
     {
         bool chosen = CanStore(game, current with { Srgb = !current.Srgb }) && CanStore(game, current);
@@ -54,7 +50,7 @@ public static class FormatChoices
         return CanStore(game, wanted) ? wanted : wanted with { Srgb = !wanted.Srgb };
     }
 
-    // The plan for storing a texture in a format picked by hand; picking the format the starting plan already has gives that plan back unchanged.
+    // Picking the starting format returns the starting plan.
     public static TexturePlan Apply(TexturePlan start, string name, StoredFormat format, PictureTraits picture)
     {
         if (format == start.Target) return start;
@@ -64,7 +60,7 @@ public static class FormatChoices
         return start with { Target = format, Swizzle = swizzle, Packing = packing, LinearLight = linear, IsNormalMap = normal, Why = "chosen by hand" };
     }
 
-    // The plan for a picture that takes a texture's place: that texture's format and selectors where a picture can be stored so, else the rules' own choice.
+    // Keeps the replaced texture's format and swizzle where a picture can be stored so, else follows the rules.
     public static TexturePlan Keep(TexturePlan rules, StoredLayout? kept, TextureGame game, string name, PictureTraits picture)
     {
         if (kept is null || !TextureRules.IsMakeable(kept.Format.Family) || !CanStore(game, kept.Format) || !Packs(kept)) return rules;
@@ -74,11 +70,11 @@ public static class FormatChoices
         return rules with { Target = kept.Format, Swizzle = kept.Swizzle, Mips = mips, Packing = packing, LinearLight = linear, IsNormalMap = normal, Why = "as the texture it replaces" };
     }
 
-    // Whether the encoder puts a picture's channels where these selectors read them from; a format of one channel holds the brightness, wherever it is read.
+    // A one-channel format holds brightness wherever it is read.
     private static bool Packs(StoredLayout layout) => Channels(layout.Format.Family) == 1 ? layout.Swizzle.Contains('R')
         : layout.Swizzle is "RRR1" or "RRRR" or "R000" or "RRRG" or "RG11" or "RG01" or "RGGG" or "RA01" || layout.Swizzle.StartsWith("RGB", StringComparison.Ordinal);
 
-    // The selectors for the picked family: the starting plan's own where the channels it stores fit, else as near as the family's channels allow.
+    // The starting swizzle if its channels fit, else the closest the family allows.
     private static string Layout(TexturePlan start, string family, PictureTraits picture)
     {
         int room = Channels(family);
@@ -92,7 +88,7 @@ public static class FormatChoices
         };
         if (needed <= room) return start.Swizzle;
         if (room == 1) return "RRR1";
-        // X and Y move to red and green, read as they were: the third channel stays zero for a map that had it so.
+        // X and Y move to red and green; the third channel stays zero if it was.
         if (start.Packing == TexturePacking.NormalXA) return "RG01";
         return room == 2 ? "RG11" : start.Swizzle.Replace('A', '1');
     }

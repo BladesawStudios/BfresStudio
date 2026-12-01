@@ -9,13 +9,11 @@ namespace BfresStudio.Import;
 
 /// <summary>Writes the textures added to or replaced in a Breath of the Wild model into the model's texture files.</summary>
 /// <remarks>
-/// The Switch game keeps a model's textures, every mip level with them, in Model/Name.Tex.sbfres: a Yaz0 packed BFRES holding a BNTX. A numbered model, Name-01, also reads those of Name. A texture takes its
-/// place in the file that has its name, and a new one joins the model's first file. Some files are inside Pack/TitleBG.pack or Pack/Bootup_Graphics.pack, and are written into the mod's copy of that pack,
-/// where the game reads them. What is written starts as the mod's own where there is one, else as the game's, so everything not changed stays as it was.
+/// BotW keeps textures and their mips in <c>Model/Name.Tex.sbfres</c> (Yaz0 BFRES with a BNTX), and <c>Name-01</c> also reads <c>Name</c>'s. New textures join the first file. Files inside
+/// <c>TitleBG.pack</c> or <c>Bootup_Graphics.pack</c> are written into the mod's copy of the pack. The mod's file is the starting point, else the game's.
 /// </remarks>
 internal static class BotwTextureFiles
 {
-    // How many texture files were written, and the folder they went to, or null with none.
     public static (int Written, string? Folder) Write(ModelDocument document, string modelPath, string? modRoot, IEnumerable<string> romfsPaths)
     {
         TextureInfo[] pending = [.. document.Textures.Where(t => t.Held is not null)];
@@ -62,7 +60,7 @@ internal static class BotwTextureFiles
             folders.Add(Path.GetDirectoryName(target)!);
         }
 
-        // Files written both loose and into packs are told of by the mod's folder.
+        // With both loose and packed files written, the mod folder is reported.
         return (changed.Count, folders.Distinct().Count() == 1 ? folders[0] : modRoot);
     }
 
@@ -96,7 +94,6 @@ internal static class BotwTextureFiles
         external.Data = bntx.Save();
     }
 
-    // The BNTX files among a file's externals.
     private static IEnumerable<(ExternalFile External, BntxFile Bntx)> Textures(ResFile file) =>
         file.ExternalFiles.Values.Where(e => BntxFile.IsBntx(e.Data.Span)).Select(e => (e, BntxFile.Load(e.Data.Span)));
 

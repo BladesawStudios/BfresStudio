@@ -19,6 +19,5 @@ internal readonly record struct TimelineScale(float Left, float Width, int Last,
         return Math.Clamp(Stretches ? MathF.Floor(frame) : MathF.Round(frame), 0f, Last);
     }
 
-    // The number a playhead at a frame bears.
     public int Number(float frame) => (int)(Stretches ? MathF.Floor(Math.Min(frame, Last)) : MathF.Round(frame));
 }

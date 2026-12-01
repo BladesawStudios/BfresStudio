@@ -2,12 +2,11 @@ namespace BfresStudio.Import;
 
 /// <summary>Writes the textures of a saved model into the game's own texture files, where the game looks for them by name.</summary>
 /// <remarks>
-/// Only the textures added, replaced or stored in another format are written: in the mod folder, which is the one picked for the save or else the one whose Model folder holds the model, and next to the
-/// model when there is neither. Tears of the Kingdom (TexToGo, .txtg) and Ocarina of Time (Tex, .bntx.zs) have a file for each texture; <see cref="BotwTextureFiles"/> writes Breath of the Wild's. Nothing is written inside a game dump.
+/// Only added, replaced or reformatted textures are written, into the mod folder (picked, else the model's) or beside the model. TotK uses TexToGo <c>.txtg</c>, OoT Tex <c>.bntx.zs</c>, BotW
+/// <see cref="BotwTextureFiles"/>. Game dumps are never written.
 /// </remarks>
 public static class GameTextureFiles
 {
-    // How many files were written, and the folder they went to, or null with none.
     public static (int Written, string? Folder) Write(ModelDocument document, TextureGame? known, string modelPath, string? modRoot, IEnumerable<string> romfsPaths)
     {
         if (known is not { } game) return (0, null);

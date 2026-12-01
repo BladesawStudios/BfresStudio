@@ -10,10 +10,10 @@ namespace BfresStudio.Shaded.King;
 /// </remarks>
 internal static class KingModelSource
 {
-    /// <summary>The cache of a game. Each game has its own: the system pack holds that game's programs and deferred passes, so one game's cannot stand in for another's.</summary>
+    // Per game, as each has its own system pack of programs.
     public static string Cache(ShadedGame game) => Path.Combine(BfShaderSharp.RenderCache.Folder("king", 3), game == ShadedGame.Botw ? "botw" : "totk");
 
-    // The file name without the compression and container extensions: Enemy_Lizalfos.Lizalfos.bfres.mc is Enemy_Lizalfos.Lizalfos, Animal_Bear.sbfres is Animal_Bear.
+    // Enemy_Lizalfos.Lizalfos.bfres.mc gives Enemy_Lizalfos.Lizalfos.
     public static string StemOf(string path)
     {
         string name = Path.GetFileName(path);
@@ -24,7 +24,7 @@ internal static class KingModelSource
         return name;
     }
 
-    // Removes what preparing a model made (its pack, its shaders and the plain file it was prepared from), for a preparation that was given up before it finished.
+    // Removes everything a cancelled preparation made.
     public static void Discard(ShadedGame game, string name)
     {
         string cache = Cache(game);
@@ -33,17 +33,15 @@ internal static class KingModelSource
         try { Directory.Delete(Path.Combine(cache, "_packs", name + ".shaders"), true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    // Whether this model has been prepared already.
     public static bool Prepared(ShadedGame game, string name) => File.Exists(Path.Combine(Cache(game), "_packs", name + ".bfap"));
 
-    // The name a model is prepared under. mod is the folder of the mod it is in, whose texture files preparing reads, or null.
+    // Includes mod, whose texture files preparing reads.
     public static string NameOf(string path, byte[] plain, string? mod)
     {
         byte[] textures = mod is null ? [] : Encoding.UTF8.GetBytes(string.Join('|', TextureFilesOf(mod)));
         return $"{StemOf(path)}-{Convert.ToHexString(SHA256.HashData([.. plain, .. textures]))[..12]}";
     }
 
-    // Writes the plain model bytes under the name the renderer prepares them as, and returns the file.
     public static string Write(ShadedGame game, string name, byte[] plain)
     {
         string sources = Path.Combine(Cache(game), "sources");
@@ -53,7 +51,7 @@ internal static class KingModelSource
         return file;
     }
 
-    // Each texture file of a mod with its size and time, which tell one that was saved again.
+    // Size and time show a re-saved file.
     private static IEnumerable<string> TextureFilesOf(string mod) =>
         new[] { ("Tex", "*"), ("TexToGo", "*"), ("Model", "*.Tex*.sbfres"), ("Pack", "TitleBG.pack"), ("Pack", "Bootup_Graphics.pack") }
             .Select(place => (Folder: new DirectoryInfo(Path.Combine(mod, place.Item1)), Pattern: place.Item2))

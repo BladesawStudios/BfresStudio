@@ -24,7 +24,6 @@ internal sealed class PlayingList(StudioState state)
         if (unread > 0) ImGui.TextColored(Theme.Bad, $"Cannot read {Words.Count(unread, "curve")}.");
     }
 
-    // True when the row's button was clicked.
     private static bool Row(ModelDocument document, PlayingClip layer, Vector2 size)
     {
         AnimationClip clip = layer.Clip;

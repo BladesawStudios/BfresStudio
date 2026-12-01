@@ -26,7 +26,7 @@ internal static partial class AppIdentity
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
     }
 
-    /// <summary>Gives the window every size of the icon, the shell picks the one it needs for each place.</summary>
+    // The shell picks whichever icon size each place needs.
     public static void ApplyTo(IWindow window)
     {
         try

@@ -13,7 +13,6 @@ public readonly record struct StoredFormat(string Family, bool Srgb)
 {
     public override string ToString() => Srgb ? Family + "/srgb" : Family;
 
-    /// <summary>Reads what <see cref="ToString"/> wrote.</summary>
     public static StoredFormat Parse(string text) => text.EndsWith("/srgb", StringComparison.Ordinal) ? new StoredFormat(text[..^5], true) : new StoredFormat(text, false);
 }
 

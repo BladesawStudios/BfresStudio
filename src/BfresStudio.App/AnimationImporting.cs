@@ -1,5 +1,4 @@
 using BfresStudio.Import;
-using NativeFileDialogSharp;
 
 namespace BfresStudio;
 
@@ -10,7 +9,7 @@ namespace BfresStudio;
 /// </remarks>
 internal sealed class AnimationImporting(StudioState state, BackgroundJob job, AnimationLoader loader, ModFolder mods)
 {
-    // The model is the one the file's names tell, and the selected one where they do not, unless one is given.
+    // With no model given, the file's names pick one, else the selected one.
     public void Read(string? path, int? model)
     {
         if (state.Document is not { Models.Count: > 0 } document)
@@ -19,12 +18,8 @@ internal sealed class AnimationImporting(StudioState state, BackgroundJob job, A
             return;
         }
 
-        if (path is null)
-        {
-            DialogResult result = Dialog.FileOpen("glb,gltf", GameFolders.IsVanilla(document.Path) ? null : Path.GetDirectoryName(document.Path));
-            if (!result.IsOk) return;
-            path = result.Path;
-        }
+        path ??= ModelImporting.PickGltf(document);
+        if (path is null) return;
 
         GameAnimations game = GameAnimations.For(state.Animations.Actors, document);
         IReadOnlyList<FoundAnimations> used = AnimationSearch.Find(state.Animations.Listed(document), document, "", ClipScope.Used, game, state.Animations.Opened);
@@ -36,7 +31,7 @@ internal sealed class AnimationImporting(StudioState state, BackgroundJob job, A
             PendingImport pending = Offer(file, document, model, selected, used, romfs);
             return () =>
             {
-                // A file of several models shows the window even with nothing in it, since another model may take something.
+                // A file of several models shows the window even when empty, since another model may take something.
                 bool shown = pending.Offers.Count > 0 || document.Models.Count > 1;
                 state.Message = shown ? null : string.Join(' ', pending.Notes);
                 if (shown) state.Animations.Exchange.Pending = pending;
@@ -86,7 +81,7 @@ internal sealed class AnimationImporting(StudioState state, BackgroundJob job, A
         if (others.Length == 0) state.Message = $"Imported {own.Length} animation{(own.Length == 1 ? "" : "s")} into {document.Name}. Save to write the file.";
     }
 
-    // Where each file is read from and written to, or null when the user would not say where a game file goes.
+    // Null when the user won't say where a game file goes.
     private List<(string Source, string Target, AnimationClip[] Clips)>? Destinations(ClipPlacement[] placements)
     {
         Dictionary<string, string> folders = new(StringComparer.OrdinalIgnoreCase);

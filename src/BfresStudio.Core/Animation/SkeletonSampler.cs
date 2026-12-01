@@ -13,7 +13,7 @@ public readonly record struct BonePose(Vector3 Scale, BoneRotation Rotation, Vec
 /// </remarks>
 public static class SkeletonSampler
 {
-    // Every bone's matrix in model space, in the skeleton's order.
+    // In model space and skeleton order.
     public static Matrix4x4[] World(ModelData model, SkeletalClip clip, float frame)
     {
         Dictionary<string, BoneTrack> tracks = new(clip.Tracks.Count, StringComparer.Ordinal);
@@ -29,7 +29,7 @@ public static class SkeletonSampler
         return BoneMath.World(locals, model.Scaling);
     }
 
-    // A bone's own transform at a frame: the bind pose's without a track.
+    // A bone with no track keeps its bind pose.
     public static BonePose Pose(BoneData bone, BoneTrack? track, float frame)
     {
         if (track is null) return new BonePose(bone.Scale, bone.Rotation, bone.Position, bone.Compensate);

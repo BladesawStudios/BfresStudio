@@ -22,7 +22,6 @@ public sealed class GameTextureFilesTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_folder, TextureExport.FileName(TextureGame.Totk, "Test_Alb"))));
     }
 
-    // A second save of a model in a mod picks no folder: the model's own place says which mod it is.
     [Theory]
     [InlineData(TextureGame.Totk, "TexToGo")]
     [InlineData(TextureGame.Oot, "Tex")]

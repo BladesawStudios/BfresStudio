@@ -10,7 +10,7 @@ internal static class MaterialItemWriter
 {
     private const ushort None = ushort.MaxValue;
 
-    // textures gives the file's number for each of the clip's; before counts the curves of the materials ahead of this one.
+    // textures maps clip texture indices to the file's; before counts earlier materials' curves.
     public static MaterialAnimItem Write(MaterialTrack track, MaterialAnimItem? old, int[] textures, bool switch2, IReadOnlyDictionary<ulong, string>? names, int before)
     {
         MaterialAnimItem item = new() { Name = old?.Name ?? track.Material, NameHash = old?.NameHash ?? 0, InfoIndex = old?.InfoIndex ?? 0 };
@@ -18,7 +18,6 @@ internal static class MaterialItemWriter
         int parameters = item.Curves.Count;
         Patterns(item, track, old, textures, switch2, names);
         int patterns = item.Curves.Count - parameters;
-        // Where the file's visibility sits among this material's own curves, or its constants.
         ushort curve = None, constant = None;
         if (track.Visibility is { } visible && IsConstant(visible))
         {
@@ -39,7 +38,7 @@ internal static class MaterialItemWriter
         return item;
     }
 
-    // A stored material as it is, its places among the animation's curves moved on by the number given.
+    // Shifts its curve indices by the offset.
     public static MaterialAnimItem Moved(MaterialAnimItem item, int by)
     {
         ushort Shifted(ushort place) => place == None ? None : (ushort)(place + by);

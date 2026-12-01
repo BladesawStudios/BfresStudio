@@ -45,10 +45,9 @@ internal sealed class ModelPieces : IDisposable
 
     public TextureSet Textures { get; }
 
-    // The game the document was detected as.
     public TextureGame? Game { get; }
 
-    // Draws in this pose from now on, or as the file has the model for null. A material that was posed and is drawn with no longer is told to forget.
+    // Materials no longer posed are passed to forget.
     public void Pose(PosedFrame? frame, Action<MaterialData> forget)
     {
         if (Palette is null) return;
@@ -59,7 +58,7 @@ internal sealed class ModelPieces : IDisposable
             ModelPiece piece = _resting[i];
             if (_posed[i].Data is { } before && !ReferenceEquals(before, piece.Data)) forget(before);
             if (frame is not null && frame.Materials.TryGetValue(new MaterialSelection(piece.Model, piece.Material), out MaterialData? posed)) piece = Dressed(piece, posed);
-            // The boxes the sun's view is fitted to move with the pieces.
+            // Shadow bounds follow the pose.
             (var min, var max) = frame is not null && piece.Model < frame.Models.Count && frame.Models[piece.Model] is { } pose ? _bounds[i].Posed(pose.Skin) : _bounds[i].Bind;
             _posed[i] = piece with { Min = min, Max = max };
         }
@@ -72,7 +71,6 @@ internal sealed class ModelPieces : IDisposable
         Palette?.Dispose();
     }
 
-    // The piece drawn with a material: its alpha test, and the colour texture the view's own shading draws it with.
     private ModelPiece Dressed(ModelPiece piece, MaterialData? material) => piece with
     {
         Data = material,
@@ -81,7 +79,7 @@ internal sealed class ModelPieces : IDisposable
         AlphaReference = material?.AlphaClip?.Reference ?? 0f,
     };
 
-    // 0 for a material with no alpha test; otherwise 1 to 8 for never, less, equal, lequal, greater, notequal, gequal, always.
+    // 0 is no test; 1 to 8 are never to always, in GL order.
     private static int AlphaFunctionNumber(AlphaClip? clip) => clip is null ? 0 : clip.Function switch
     {
         "never" => 1, "less" => 2, "equal" => 3, "lequal" => 4, "greater" => 5, "notequal" => 6, "gequal" => 7, "always" => 8, _ => 7,

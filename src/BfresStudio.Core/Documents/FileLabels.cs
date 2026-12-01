@@ -13,7 +13,6 @@ public static class FileLabels
         foreach (IGrouping<string, string> named in paths.Distinct(StringComparer.OrdinalIgnoreCase).GroupBy(p => Parts(p).LastOrDefault() ?? "", StringComparer.OrdinalIgnoreCase))
         {
             string[] same = [.. named];
-            // Each path's folders, the nearest first.
             string[][] folders = [.. same.Select(p => Parts(p).SkipLast(1).Reverse().ToArray())];
             int alike = 0;
             while (same.Length > 1 && folders.All(f => alike < f.Length && f[alike].Equals(folders[0][alike], StringComparison.OrdinalIgnoreCase))) alike++;

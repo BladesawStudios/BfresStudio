@@ -13,7 +13,7 @@ public sealed class UpdateDownloader(HttpClient http, string staging)
     private const int BufferSize = 81920;
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(10);
 
-    /// <summary>Returns the folder that holds the unpacked build; progress goes from 0 to 1.</summary>
+    // Returns the unpacked build's folder; progress is 0 to 1.
     public async Task<string> FetchAsync(UpdateInfo update, IProgress<float>? progress, CancellationToken cancel)
     {
         string url = update.DownloadUrl ?? throw new InvalidDataException("The release has no download for this system.");
@@ -38,7 +38,7 @@ public sealed class UpdateDownloader(HttpClient http, string staging)
         return Build(unpacked, update.Version);
     }
 
-    // Best effort: what is left of an update that was put in place, or given up, only takes room.
+    // Best effort: leftovers only take space.
     public static void Discard(string staging)
     {
         try
@@ -47,7 +47,7 @@ public sealed class UpdateDownloader(HttpClient http, string staging)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // The program that put the update in place may still be closing; the next start tries again.
+            // The updating program may still be closing; the next start tries again.
         }
     }
 
@@ -69,7 +69,7 @@ public sealed class UpdateDownloader(HttpClient http, string staging)
         }
     }
 
-    // The folder with the list of files, which has to be a whole build of the version that was offered.
+    // Must be a whole build of the offered version.
     private static string Build(string unpacked, Version version)
     {
         string? list = Directory.EnumerateFiles(unpacked, ReleaseFiles.ListName, SearchOption.AllDirectories).OrderBy(p => p.Length).FirstOrDefault();

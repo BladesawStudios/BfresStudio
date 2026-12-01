@@ -8,10 +8,8 @@ internal static class SettingRow
 {
     private const float NameShare = 0.6f;
 
-    // The name beside the control that comes next.
     public static void Beside(string name) => Props.Row(name, MathF.Max(Theme.LabelWidth, ImGui.GetContentRegionAvail().X * NameShare));
 
-    // The name alone; what comes next goes below it.
     public static void Above(string name)
     {
         ImGui.AlignTextToFramePadding();

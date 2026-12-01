@@ -38,7 +38,7 @@ internal sealed class AnimationListReader(StudioState state)
             if (cancel.IsCancellationRequested) return;
             state.Animations.Actors = ActorIndexer.Actors(known);
             state.Animations.Game = saved;
-            // What is already there to look through is brought up to date without saying so.
+            // A saved list is shown at once and refreshed quietly.
             bool shown = known.Count > 0 && saved.Count > 0;
             Action<string>? progress = shown ? null : text => { if (!cancel.IsCancellationRequested) state.Animations.Status = text; };
             if (shown) state.Animations.Status = null;

@@ -18,9 +18,7 @@ internal sealed class EntryEdits(EditedFile edited)
 
     public FileChange MaterialVisible(ModelDocument doc, SetMaterialVisible e)
     {
-        ResModel model = edited.ModelAt(e.Model);
-        if ((uint)e.Material >= (uint)model.Materials.Count) throw new InvalidOperationException("That material is not in the file.");
-        BfresSharp.Model.Material.Material material = model.Materials.Values[e.Material];
+        BfresSharp.Model.Material.Material material = edited.MaterialAt(e.Model, e.Material);
         bool was = material.Visible;
         material.Visible = e.Visible;
         return new(ReplaceMaterial(doc, e.Model, e.Material, m => m with { Visible = e.Visible }), () => material.Visible = was, () => material.Visible = e.Visible);
@@ -36,7 +34,7 @@ internal sealed class EntryEdits(EditedFile edited)
         return new(ReplaceBone(doc, e.Model, e.Bone, b => b with { Visible = e.Visible }), () => bone.Visible = was, () => bone.Visible = e.Visible);
     }
 
-    // A rename changes the dictionary's key and the value's own name. The key's hash is dropped (a name that is written out is text), and undo puts the entry back with the hash it had.
+    // Renames the dictionary key and the value, dropping the stored hash; undo restores it.
     private FileChange Rename<T>(ModelDocument doc, int modelIndex, int index, string name, Func<ResModel, ResDict<T>> dictionary, Action<T, string> setName, Func<ModelDocument, int, string, ModelDocument> show)
     {
         string trimmed = name.Trim();

@@ -9,13 +9,10 @@ internal sealed class OpenModel
 {
     private ModelDocument? _covered, _refused;
 
-    // What the open model was prepared from, or null while there is none.
     public PreparedState? State { get; private set; }
 
-    // The names of the shapes to draw.
     public string[] Shapes { get; private set; } = [];
 
-    // True when this is a model not seen before, which is the open one from now on.
     public bool TakeUp(PreparedState? loaded)
     {
         if (loaded is null || ReferenceEquals(loaded, State)) return false;
@@ -23,7 +20,7 @@ internal sealed class OpenModel
         return true;
     }
 
-    // True when the open model covers the document; pardons says that a refusal was forgotten with that.
+    // pardons is true when a past refusal was forgotten.
     public bool Covers(ModelDocument document, out bool pardons)
     {
         pardons = false;

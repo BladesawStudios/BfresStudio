@@ -9,7 +9,6 @@ public static class Icons
 {
     public const float Size = 8f;
 
-    /// <summary>Draws the sphere icon for a render mode: wire mesh, plain clay, checkered texture or lit with a highlight.</summary>
     public static void Shading(ImDrawListPtr draw, Vector2 c, RenderMode mode, uint color)
     {
         float r = Size;
@@ -39,14 +38,12 @@ public static class Icons
         }
     }
 
-    /// <summary>Two overlapping rings: the overlays menu.</summary>
     public static void Overlays(ImDrawListPtr draw, Vector2 c, uint color)
     {
         draw.AddCircle(c + new Vector2(-3.5f, 0), 6f, color, 20, 1.3f);
         draw.AddCircle(c + new Vector2(3.5f, 0), 6f, color, 20, 1.3f);
     }
 
-    // The triangle that says whether a row's contents are shown under it.
     public static void Disclosure(ImDrawListPtr draw, Vector2 c, bool open, uint color)
     {
         if (open) draw.AddTriangleFilled(c + new Vector2(-4, -2), c + new Vector2(4, -2), c + new Vector2(0, 3), color);
@@ -65,7 +62,7 @@ public static class Icons
         draw.AddRectFilled(c + new Vector2(1.5f, -5f), c + new Vector2(4.5f, 5f), color);
     }
 
-    // A triangle against a bar, pointing back (-1) or on (1).
+    // direction is -1 for back, 1 for on.
     public static void Step(ImDrawListPtr draw, Vector2 c, int direction, uint color)
     {
         float d = direction;
@@ -73,7 +70,6 @@ public static class Icons
         draw.AddLine(c + new Vector2(4f * d, -4.5f), c + new Vector2(4f * d, 4.5f), color, 1.8f);
     }
 
-    // Most of a ring with an arrow head at its open end.
     public static void Loop(ImDrawListPtr draw, Vector2 c, uint color)
     {
         draw.PathArcTo(c, 5.5f, 0.5f, MathF.Tau - 0.5f, 20);
@@ -94,7 +90,6 @@ public static class Icons
         draw.AddLine(c + new Vector2(0, 2f), c + new Vector2(3.5f, -1.5f), color, 1.3f);
     }
 
-    /// <summary>An eye (Lucide-style): open when shown, broken with a diagonal slash when hidden.</summary>
     public static void Eye(ImDrawListPtr draw, Vector2 c, bool shown, uint color)
     {
         const float s = 16f / 24f;
@@ -123,27 +118,22 @@ public static class Icons
         draw.AddLine(P(3f, 3f), P(21f, 21f), color, 1.45f);
     }
 
-    /// <summary>The disclosure triangle of a tree row: pointing down when open, right when closed.</summary>
     public static void Arrow(ImDrawListPtr draw, Vector2 c, bool open, uint color)
     {
         if (open) draw.AddTriangleFilled(c + new Vector2(-3.5f, -2f), c + new Vector2(3.5f, -2f), c + new Vector2(0, 2.5f), color);
         else draw.AddTriangleFilled(c + new Vector2(-2f, -3.5f), c + new Vector2(-2f, 3.5f), c + new Vector2(2.5f, 0), color);
     }
 
-    /// <summary>A file box with a lid: the archive.</summary>
     public static void Archive(ImDrawListPtr draw, Vector2 c, uint color)
     {
-        // A box with a solid lid and a latch: body tinted, lid and outline full colour.
         draw.AddRectFilled(c + new Vector2(-7f, -6f), c + new Vector2(7f, 6.5f), Fade(color, 0.28f), 2.5f);
         draw.AddRectFilled(c + new Vector2(-7f, -6f), c + new Vector2(7f, -2f), Fade(color, 0.85f), 2.5f, ImDrawFlags.RoundCornersTop);
         draw.AddRect(c + new Vector2(-7f, -6f), c + new Vector2(7f, 6.5f), color, 2.5f, ImDrawFlags.None, 1.3f);
         draw.AddRectFilled(c + new Vector2(-2.2f, 0f), c + new Vector2(2.2f, 2f), color, 1f);
     }
 
-    /// <summary>A cube seen corner-on: a model.</summary>
     public static void Cube(ImDrawListPtr draw, Vector2 c, uint color)
     {
-        // Three shaded faces, lightest on top, so it reads as a solid.
         const float r = 7.5f, h = r * 0.866f, s = r * 0.5f;
         Vector2 top = c + new Vector2(0, -r), ur = c + new Vector2(h, -s), lr = c + new Vector2(h, s), bottom = c + new Vector2(0, r), ll = c + new Vector2(-h, s), ul = c + new Vector2(-h, -s);
         Face(draw, [top, ur, c, ul], Fade(color, 0.95f));
@@ -156,10 +146,9 @@ public static class Icons
         draw.AddLine(c, bottom, 0xE6111111, 1f);
     }
 
-    /// <summary>A triangle with a vertex marked at each corner: a mesh.</summary>
     public static void Mesh(ImDrawListPtr draw, Vector2 c, uint color)
     {
-        // A low-poly gem of two faces with a vertex marked at each corner; a kite, not a bare triangle, which reads as a warning sign.
+        // A kite rather than a triangle, which reads as a warning.
         Vector2 top = c + new Vector2(0, -7f), left = c + new Vector2(-6.5f, 1.5f), right = c + new Vector2(6.5f, 1.5f), front = c + new Vector2(0, 7f);
         Face(draw, [top, left, front], Fade(color, 0.4f));
         Face(draw, [top, right, front], Fade(color, 0.8f));
@@ -169,10 +158,8 @@ public static class Icons
         foreach (Vector2 p in outline) draw.AddCircleFilled(p, 1.7f, color, 8);
     }
 
-    /// <summary>A bone: a slanted shaft with a joint at each end.</summary>
     public static void Bone(ImDrawListPtr draw, Vector2 c, uint color)
     {
-        // An octahedral bone, as in Blender: a tapered diamond from a round joint to a point.
         Vector2 head = c + new Vector2(-5f, 5f), tail = c + new Vector2(6f, -6f), along = Vector2.Normalize(tail - head), side = new Vector2(-along.Y, along.X);
         Vector2 waist = head + (tail - head) * 0.3f;
         Vector2[] body = [head, waist + side * 3.2f, tail, waist - side * 3.2f];
@@ -193,7 +180,7 @@ public static class Icons
         draw.AddPolyline(ref points[0], points.Length, color, ImDrawFlags.Closed, 1.1f);
     }
 
-    // A pie slice of the circle between two angles in degrees, filled.
+    // Angles in degrees.
     private static void Quadrant(ImDrawListPtr draw, Vector2 c, float r, float from, float to, uint color)
     {
         const int steps = 8;

@@ -1,6 +1,6 @@
 namespace BfresStudio.Import.Tests;
 
-// These read a real Breath of the Wild file of two models, so they run only when BFRESSTUDIO_BOTW_ROMFS names that game's romfs folder.
+// Needs BFRESSTUDIO_BOTW_ROMFS.
 public sealed class MultiModelTests
 {
     private static ModelDocument? Bass()

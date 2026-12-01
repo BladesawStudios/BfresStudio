@@ -14,8 +14,7 @@ public static class ScenePicker
 {
     public const float BoneReach = 7f;
 
-    /// <param name="viewProjection">The matrix the scene is drawn with.</param>
-    /// <param name="pixel">The point, in pixels from the top-left of the viewport image.</param>
+    // at is in pixels from the viewport image's top left.
     public static Pick Pick(ModelDocument document, in Matrix4x4 viewProjection, Vector2 size, Vector2 pixel, bool includeBones, IReadOnlySet<MaterialSelection>? hidden = null, IReadOnlySet<ShapeSelection>? hiddenShapes = null, IReadOnlySet<BoneSelection>? hiddenBones = null)
     {
         if (size.X < 1f || size.Y < 1f || !Matrix4x4.Invert(viewProjection, out Matrix4x4 inverse)) return default;
@@ -64,7 +63,7 @@ public static class ScenePicker
         return bone is not null ? new Pick(null, bone) : new Pick(shape, null);
     }
 
-    /// <summary>The longest a bone is drawn: a seventh of the model's diagonal.</summary>
+    // A seventh of the model's diagonal.
     public static float MaxBoneLength(ModelDocument document)
     {
         (Vector3 min, Vector3 max) = document.Bounds;
@@ -86,7 +85,6 @@ public static class ScenePicker
         return true;
     }
 
-    // The point of the segment nearest to the pixel, as a fraction along it, and how far away it is.
     private static float Closest(Vector2 point, Vector2 a, Vector2 b, out float distance)
     {
         Vector2 ab = b - a;
@@ -95,10 +93,10 @@ public static class ScenePicker
         return t;
     }
 
-    /// <summary>The distance along the ray to the nearest triangle of the shape, or infinity.</summary>
+    // Infinity for a miss.
     public static float Nearest(ShapeData shape, Vector3 origin, Vector3 direction)
     {
-        // The box first, so most shapes cost nothing.
+        // The box test rejects most shapes cheaply.
         if (!HitsBox(shape.Min, shape.Max, origin, direction)) return float.PositiveInfinity;
         float best = float.PositiveInfinity;
         float[] p = shape.Positions;

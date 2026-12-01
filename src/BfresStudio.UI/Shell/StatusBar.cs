@@ -21,6 +21,5 @@ public sealed class StatusBar(StudioState state, string renderer)
         Area.End();
     }
 
-    // While the Shaded mode is chosen, what the game renderer is doing or why it cannot draw yet takes the place of the controls hint.
     private string? ShadedNote() => state.Viewport.Mode == RenderMode.Shaded && state.Shaded is { Status.Length: > 0 } shaded ? shaded.Status : null;
 }

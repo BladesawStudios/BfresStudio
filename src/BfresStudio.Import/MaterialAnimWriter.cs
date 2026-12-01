@@ -33,7 +33,7 @@ internal static class MaterialAnimWriter
         {
             Name = old?.Name ?? clip.Name, Path = old?.Path ?? "", Flags = (ushort)((old?.Flags ?? 0) & ~(Baked | Looping) | (clip.Loop ? Looping : 0)), Pad = old?.Pad ?? 0,
             FrameCount = clip.FrameCount, Items = items, TextureNames = textures,
-            // Some of the games' animations state no size though they have curves, and some more than their curves need; one that replaces such a one says the same.
+            // Some game animations state no baked size despite curves, or an oversized one; replacements keep that.
             BakedSize = old is { BakedSize: 0 } && old.Items.Any(i => i.Curves.Count > 0) ? 0 : Math.Max(old?.BakedSize ?? 0, (uint)items.Sum(i => i.Curves.Sum(BakedSize))),
             BindIndices = [.. Enumerable.Repeat(ushort.MaxValue, items.Count)], TextureBinds = [.. Enumerable.Repeat(-1L, textures.Count)], UserData = old?.UserData ?? new(),
         };
@@ -45,17 +45,16 @@ internal static class MaterialAnimWriter
         return ClipMatch.Same(MaterialClipReader.Track(stored, names, ref unread), storedTextures, track, textures);
     }
 
-    // What the file had, in the order it had it, and after it what is new, in the clip's order.
+    // The file's order first, then new items in the clip's order.
     internal static IEnumerable<T> InOrder<T, TOld>(IEnumerable<T> now, Func<T, string> name, IEnumerable<TOld>? old, Func<TOld, string> oldName)
     {
         List<string> order = [.. old?.Select(oldName) ?? []];
         return now.OrderBy(n => order.IndexOf(name(n)) is var at and >= 0 ? at : int.MaxValue);
     }
 
-    // For each texture a clip picks from by number, its number in the file's list.
     private static int[] Chosen(IReadOnlyList<string> clip, List<string> file) => [.. clip.Select(t => file.IndexOf(t))];
 
-    // The room the game sets aside to unpack a curve into a value a frame.
+    // The size the game reserves to bake a curve.
     private static long BakedSize(AnimCurve curve)
     {
         long frames = (long)(curve.EndFrame - curve.StartFrame);

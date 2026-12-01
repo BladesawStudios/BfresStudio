@@ -36,7 +36,6 @@ internal static class SettingFields
         return true;
     }
 
-    // A texture matrix has a row for each of its parts, under its name.
     private static bool Matrix(MaterialSetting setting, double[] values)
     {
         bool changed = false;
@@ -51,7 +50,7 @@ internal static class SettingFields
         return changed;
     }
 
-    // One value sits beside the name. More go below it, up to four to a row.
+    // Up to four values per row below the name.
     private static bool Rows(MaterialSetting setting, double[] values)
     {
         bool changed = false;
@@ -76,7 +75,7 @@ internal static class SettingFields
     private static bool Number(int at, MaterialSettingKind kind, double[] values)
     {
         ImGui.PushID(at);
-        bool changed = false;
+        bool changed;
         if (kind == MaterialSettingKind.Bool)
         {
             bool on = values[at] != 0;

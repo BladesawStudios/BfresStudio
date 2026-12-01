@@ -2,7 +2,7 @@ namespace BfresStudio.Import.Tests;
 
 public sealed class TextureSourcesTests
 {
-    // Reads a real Breath of the Wild model, so it runs only when BFRESSTUDIO_BOTW_ROMFS names that game's romfs folder.
+    // Needs BFRESSTUDIO_BOTW_ROMFS.
     [Fact]
     public void ANumberedModelFindsTheTexturesItSharesWithItsNumberedNeighbours()
     {

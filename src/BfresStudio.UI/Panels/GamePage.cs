@@ -27,7 +27,7 @@ internal static class GamePage
         if (state.Shaded is { Status.Length: > 0 } shaded) Note.Draw(shaded.Status);
     }
 
-    // One path with its cross at the right; true when the cross was pressed.
+    // True when the cross was pressed.
     private static bool Row(string path, int index)
     {
         bool exists = Directory.Exists(path);

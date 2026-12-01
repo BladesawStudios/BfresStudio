@@ -18,7 +18,7 @@ internal sealed class TextureEdits(EditedFile edited)
     public FileChange AddFromGame(ModelDocument doc, AddGameTexture e) =>
         Add(doc, e.Name, name => BntxFile.Load(e.Bntx).Textures.FirstOrDefault(t => t.Name == name) ?? throw new InvalidOperationException($"\"{name}\" is not in that texture file."), null, e.InTextureFile, e.Bntx);
 
-    // The texture goes into the first BNTX the file carries, and a file that carries none gets one, unless its textures belong in a texture file of the game.
+    // Goes into the file's first BNTX, creating one if needed, unless it belongs in a game texture file.
     private FileChange Add(ModelDocument doc, string wanted, Func<string, BntxTexture> make, TextureSource? source, bool outside, byte[]? copied = null)
     {
         string name = wanted.Trim();
@@ -34,13 +34,13 @@ internal sealed class TextureEdits(EditedFile edited)
         bool created = false;
         if (key is null)
         {
-            // A file with no BNTX of its own gets one. A file that lists its externals as hashes (the module system's) cannot hold an embedded file.
+            // Files listing externals by hash can't embed one.
             if (edited.File.ExternalStringHashes.Count > 0) throw new InvalidOperationException("This file lists its external files by hash, so it cannot carry textures of its own.");
             key = "textures.bntx";
             created = true;
         }
 
-        // A new BNTX cannot be written empty, so it is put in the file once it has its first texture.
+        // An empty BNTX can't be written, so it is added with its first texture.
         ExternalFile external = created ? new ExternalFile() : edited.File.ExternalFiles[key];
         ReadOnlyMemory<byte> before = external.Data;
         BntxFile bntx = created ? new BntxFile { Name = "textures" } : BntxFile.Load(before.Span);
@@ -61,7 +61,7 @@ internal sealed class TextureEdits(EditedFile edited)
         });
     }
 
-    // The picture is stored where the texture is: in its BNTX, or for a texture of the game's files in the document until the save.
+    // Stored in the file's BNTX, or held in the document for a game texture until saving.
     public FileChange Replace(ModelDocument doc, ReplaceTexture e)
     {
         TextureInfo info = Listed(doc, e.Name);
@@ -86,7 +86,7 @@ internal sealed class TextureEdits(EditedFile edited)
         }
     }
 
-    // The file as written, with the textures the document holds for other files put in a BNTX of their own for as long as the writing takes.
+    // Writes with the held textures temporarily embedded.
     public byte[] Preview(ModelDocument doc, Func<byte[]> write)
     {
         BntxFile bntx = new() { Name = "preview" };
@@ -98,7 +98,6 @@ internal sealed class TextureEdits(EditedFile edited)
         finally { edited.File.ExternalFiles.RemoveAt(edited.File.ExternalFiles.Count - 1); }
     }
 
-    // A BNTX holding only this texture.
     private static byte[] Alone(BntxTexture texture)
     {
         BntxFile bntx = new() { Name = texture.Name };
@@ -106,11 +105,10 @@ internal sealed class TextureEdits(EditedFile edited)
         return bntx.Save();
     }
 
-    // The file is left as it is: the texture is in the document, which the save writes it from.
+    // Held in the document for the save to write.
     private static FileChange Held(ModelDocument doc, BntxTexture texture, TextureSource? source, byte[] bntx) =>
         new(Showing(doc, TextureLoader.Describe(texture, shared: true) with { Source = source, Held = bntx }, TextureLoader.Decode(texture)), () => { }, () => { });
 
-    // The document with this texture in the list, in the place of the one of its name if there is one.
     private static ModelDocument Showing(ModelDocument doc, TextureInfo info, TextureImage? image) => doc with
     {
         Textures = doc.Textures.Any(t => t.Name == info.Name) ? [.. doc.Textures.Select(t => t.Name == info.Name ? info : t)] : [.. doc.Textures, info],
@@ -119,8 +117,7 @@ internal sealed class TextureEdits(EditedFile edited)
 
     private static TextureInfo Listed(ModelDocument doc, string name) => doc.Textures.FirstOrDefault(t => t.Name == name) ?? throw new InvalidOperationException($"\"{name}\" is not a texture of this file.");
 
-    // Every slot of every material that names the texture is cleared, so nothing is left pointing at it, and the texture leaves the list. A texture this file carries also comes out of the BNTX that holds it (a BNTX that
-    // would be left empty cannot be written, so it leaves the file instead); a texture of the game's Tex folder was never in the file, so only the references go and the game's files are not touched.
+    // Clears every material slot naming it. An embedded texture leaves its BNTX (an emptied BNTX is removed); game files are never touched.
     public FileChange Delete(ModelDocument doc, DeleteTexture e)
     {
         TextureInfo info = Listed(doc, e.Name);
@@ -178,7 +175,6 @@ internal sealed class TextureEdits(EditedFile edited)
         }, reapply);
     }
 
-    // The texture is encoded again in the picked format and takes its own place in its BNTX and in the list.
     public FileChange SetFormat(ModelDocument doc, SetTextureFormat e)
     {
         TextureInfo info = Listed(doc, e.Name);
@@ -202,7 +198,6 @@ internal sealed class TextureEdits(EditedFile edited)
         return Encoded(doc, key, bntx, texture, source);
     }
 
-    // The BNTX with the texture stored again goes into the file, and the texture takes its own place in the list.
     private FileChange Encoded(ModelDocument doc, string key, BntxFile bntx, BntxTexture texture, TextureSource source)
     {
         ExternalFile external = edited.File.ExternalFiles[key];
@@ -212,7 +207,6 @@ internal sealed class TextureEdits(EditedFile edited)
         return new(next, () => external.Data = before, () => external.Data = after);
     }
 
-    // The BNTX among the file's externals that holds the texture of this name.
     private (string Key, BntxFile Bntx) Carrying(string name)
     {
         foreach (string key in edited.File.ExternalFiles.Keys)

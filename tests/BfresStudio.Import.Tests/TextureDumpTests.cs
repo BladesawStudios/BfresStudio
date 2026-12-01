@@ -2,7 +2,7 @@ using BntxSharp;
 
 namespace BfresStudio.Import.Tests;
 
-// Runs the rules over every texture of the real games, as listed by `TextureRules <game> <romfs> <out.tsv>`; it runs only when BFRESSTUDIO_TEXTURE_DUMPS is a folder holding totk.tsv, botw.tsv and oot.tsv.
+// Needs BFRESSTUDIO_TEXTURE_DUMPS holding totk.tsv, botw.tsv and oot.tsv from `TextureRules <game> <romfs> <out.tsv>`.
 public sealed class TextureDumpTests
 {
     private static IEnumerable<(string Name, int Width, int Height, int Mips, int Layers, string Format)> Rows(string folder, string game)
@@ -30,7 +30,7 @@ public sealed class TextureDumpTests
         {
             total++;
             TexturePlan plan = TextureRules.Plan(game, row.Name, row.Width, row.Height, new PictureTraits(false, false, false));
-            // The format that decides one level is the game's own, so ask with it.
+            // One level depends on the game's own format.
             int mips = TextureRules.MipCount(game, row.Name, TextureRules.Choose(game, row.Name, row.Width, row.Height), row.Width, row.Height);
             if (mips == row.Mips) right++;
             else if (wrong.Count < 6) wrong.Add($"{row.Name} {row.Width}x{row.Height} {row.Format}: game {row.Mips}, rules {mips}");
@@ -40,7 +40,7 @@ public sealed class TextureDumpTests
         Assert.True((double)right / total >= least, string.Join("; ", wrong));
     }
 
-    // The format the rules choose for a texture, given its name, its size and what its picture is like, is the one the game gave it for this share of the game's textures (a floor a little under what was measured).
+    // Floors sit a little under what was measured.
     [Theory]
     [InlineData("totk", TextureGame.Totk, 0.94)]
     [InlineData("botw", TextureGame.Botw, 0.935)]
@@ -63,7 +63,6 @@ public sealed class TextureDumpTests
         Assert.True((double)right / total >= least);
     }
 
-    // "BC3 sRGB", "ASTC_8x5_SRGB", "BC5_SNORM" and the rest as a format of the rules.
     private static StoredFormat? Family(string format)
     {
         string f = format.Trim().ToUpperInvariant().Replace(' ', '_');
@@ -83,7 +82,6 @@ public sealed class TextureDumpTests
         return new StoredFormat(family, srgb);
     }
 
-    // Every kind of texture each game has can be planned, written as a BNTX (and for Tears of the Kingdom as a TXTG) with the levels the plan says, and read back.
     [Theory]
     [InlineData("totk", TextureGame.Totk)]
     [InlineData("botw", TextureGame.Botw)]

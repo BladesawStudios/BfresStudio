@@ -39,10 +39,10 @@ public readonly struct Section : IDisposable
         ImGui.SetCursorScreenPos(min);
         if (ImGui.InvisibleButton("##section" + title, new Vector2(width, TitleHeight))) storage.SetInt(id, open ? 0 : 1);
         bool hovered = ImGui.IsItemHovered();
-        uint fill = ImGui.GetColorU32(hovered ? Theme.Hex(0x383838) : Theme.Section);
+        uint fill = ImGui.GetColorU32(hovered ? Theme.SectionHover : Theme.Section);
         draw.AddRectFilled(min, max, fill, Theme.WidgetRounding, open ? ImDrawFlags.RoundCornersTop : ImDrawFlags.RoundCornersAll);
         Icons.Disclosure(draw, min + new Vector2(12, TitleHeight / 2f), open, ImGui.GetColorU32(Theme.TextDim));
-        // What follows ## only names the section to ImGui, so a title that counts something stays one section.
+        // The ## suffix keeps the ID stable while the title's count changes.
         draw.AddText(min + new Vector2(24, (TitleHeight - ImGui.GetFontSize()) / 2f), ImGui.GetColorU32(Theme.TextBright), title.Split("##")[0]);
 
         ImGui.SetCursorScreenPos(new Vector2(min.X, max.Y));

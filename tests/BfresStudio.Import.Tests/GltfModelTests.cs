@@ -7,10 +7,8 @@ public sealed class GltfModelTests
 {
     private static readonly string[] Names = ["Root", "Hips", "Spine", "Head"];
 
-    // What pulls on each corner of the body: the first follows the last bone, and nothing follows the first.
     private static readonly string[] Pulled = ["Head=1.00", "Head=0.75 Hips=0.25", "Spine=1.00", "Hips=1.00"];
 
-    // A skinned square and a square that rides the head, both of one material.
     private static ModelDocument Document()
     {
         float[] positions = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], normals = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], uvs = [0, 0, 1, 0, 1, 0.25f, 0, 0.25f];
@@ -22,7 +20,6 @@ public sealed class GltfModelTests
         return new ModelDocument("Doll.bfres", "", "", [new ModelData("m", [body, hat], [material], bones)], []);
     }
 
-    // A document's model as it comes back from the GLB the studio writes of it.
     internal static ImportedModel RoundTrip(ModelDocument document, params AnimationClip[] clips) => GltfModelReader.Read(GltfExporter.Write(document, 0, clips).Bytes, "back.glb");
 
     private static ImportedModel ReadBack() => RoundTrip(Document(), GltfAnimationTests.Flash());
@@ -37,7 +34,7 @@ public sealed class GltfModelTests
         Assert.Equal(Names, read.Bones.Select(b => b.Name));
         Assert.Equal([-1, 0, 1, 2], read.Bones.Select(b => b.ParentIndex));
         Assert.All(Enumerable.Range(0, 4), i => Assert.True(Vector3.Distance(read.Bones[i].BindWorld.Translation, wanted.Skeleton[i].Head) < 1e-5f));
-        // The object that carries the animation's values is not one of the model's.
+        // The value carrier object isn't one of the model's.
         Assert.Equal(["Body", "Hat"], read.Meshes.Select(m => m.Name));
         Assert.Equal("Mt_Body", Assert.Single(read.Materials).Name);
         ImportedMesh body = read.Meshes[0], hat = read.Meshes[1];
@@ -58,7 +55,6 @@ public sealed class GltfModelTests
         ModelData back = BfresImporter.Read(saved, "m.bfres").Models[0];
         SkinData skin = back.Shapes.Single(s => s.Name == "Body").Skin!;
         Assert.Equal(Pulled, Enumerable.Range(0, 4).Select(v => Pulls(Enumerable.Range(0, skin.Influences).Select(k => (back.Skeleton[skin.Bones[v * skin.Influences + k]].Name, skin.Weights[v * skin.Influences + k])))));
-        // The shape lists the bones its vertices follow.
         Assert.Equal<ushort>([1, 2, 3], BfresSharp.BfresFile.Read(saved).Models.Values[0].Shapes.Values.Single(s => s.Name == "Body").SkinBoneIndices);
     }
 
@@ -67,9 +63,9 @@ public sealed class GltfModelTests
     {
         GltfExport export = GltfExporter.Write(Document(), 0, []);
         ImportedModel read = GltfModelReader.Read(export.Bytes, "back.glb", new ModelImportOptions(TurnDegrees: new Vector3(90, 90, 90)));
-        // The corner at X is turned about X onto itself, about Y to -Z and about Z, which leaves it there.
+        // X turns the corner onto itself, Y to -Z, and Z leaves it.
         Assert.True(Vector3.Distance(read.Meshes[0].Positions[1], -Vector3.UnitZ) < 1e-5f);
-        // The second bone, up Y, goes to Z, about Y to X and about Z back to Y.
+        // Y goes to Z, then to X, then back to Y.
         Assert.True(Vector3.Distance(read.Bones[1].BindWorld.Translation, Vector3.UnitY) < 1e-5f);
     }
 

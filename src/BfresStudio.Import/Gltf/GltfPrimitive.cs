@@ -12,7 +12,7 @@ internal sealed record GltfPrimitive(Vector3[] Positions, Vector3[]? Normals, Ve
 {
     private const int Triangles = 4, Strip = 5, Fan = 6;
 
-    // Null for a run of points or lines, and for one with nothing to draw.
+    // Null for points, lines or nothing to draw.
     public static GltfPrimitive? Read(GltfFile file, JsonObject primitive)
     {
         int mode = primitive["mode"]?.GetValue<int>() ?? Triangles;
@@ -24,12 +24,12 @@ internal sealed record GltfPrimitive(Vector3[] Positions, Vector3[]? Normals, Ve
         int[] triangles = Cut(corners, mode);
         if (triangles.Length == 0) return null;
 
-        // The vertices the triangles use, in the order the file has them, and where each of them went.
+        // Used vertices in file order, with a map to their new places.
         int[] used = [.. triangles.Distinct().Order()];
         int[] place = new int[count];
         for (int i = 0; i < used.Length; i++) place[used[i]] = i;
 
-        // An attribute's numbers for the vertices kept, or null where the run does not have it.
+        // Null when the primitive lacks it.
         float[][]? Attribute(string name, params int[] widths)
         {
             if (attributes[name] is not { } accessor) return null;
@@ -41,7 +41,7 @@ internal sealed record GltfPrimitive(Vector3[] Positions, Vector3[]? Normals, Ve
 
         Vector3[] positions = [.. used.Select(v => new Vector3(points[v * 3], points[v * 3 + 1], points[v * 3 + 2]))];
         Vector3[]? normals = Attribute("NORMAL", 3)?.Select(v => new Vector3(v[0], v[1], v[2])).ToArray();
-        // How many numbered attributes of a kind the run has, which are numbered from 0 up.
+        // Numbered from 0.
         int Sets(string kind)
         {
             int sets = 0;
@@ -74,7 +74,7 @@ internal sealed record GltfPrimitive(Vector3[] Positions, Vector3[]? Normals, Ve
         List<int> triangles = [];
         for (int i = 0; i + 2 < corners.Length; i++)
         {
-            // A strip turns every second triangle over, so its first two corners change places to keep the front.
+            // Strips flip every other triangle; swapping two corners keeps the front.
             (int a, int b, int c) = mode == Fan ? (corners[0], corners[i + 1], corners[i + 2]) : i % 2 == 0 ? (corners[i], corners[i + 1], corners[i + 2]) : (corners[i + 1], corners[i], corners[i + 2]);
             if (a != b && b != c && a != c) triangles.AddRange([a, b, c]);
         }

@@ -11,7 +11,7 @@ internal sealed class ShaderLookup(StudioState state)
     private string? _depends;
     private Task<MaterialShaders>? _asked;
 
-    // Null while the answer is being worked out.
+    // Null while being worked out.
     public MaterialShaders? Of(ModelDocument document, MaterialData material)
     {
         if (state.Shaders is not { } source) return MaterialShaders.Locked("Shader settings cannot be changed here.");

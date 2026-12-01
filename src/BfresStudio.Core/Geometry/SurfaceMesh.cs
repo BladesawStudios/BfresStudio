@@ -44,7 +44,7 @@ internal sealed class SurfaceMesh
         _around = [.. Places.Select(_ => new List<int>())];
         for (int t = 0; t < _removed.Length; t++)
         {
-            // A triangle with two corners at one point covers nothing, so it is not part of the surface.
+            // Skip triangles with two corners on one point.
             int a = Point(t, 0), b = Point(t, 1), c = Point(t, 2);
             if (a == b || b == c || a == c)
             {
@@ -71,7 +71,6 @@ internal sealed class SurfaceMesh
 
     public int Point(int triangle, int corner) => _pointOf[_corners[triangle * 3 + corner]];
 
-    // The triangles that have the point as a corner.
     public IReadOnlyList<int> Around(int point) => _around[point];
 
     public int Corner(int triangle, int point) => Point(triangle, 0) == point ? 0 : Point(triangle, 1) == point ? 1 : Point(triangle, 2) == point ? 2 : -1;
@@ -85,10 +84,9 @@ internal sealed class SurfaceMesh
         return found;
     }
 
-    // Whether the point lies on an edge only one triangle has.
     public bool OnBorder(int point) => Neighbours(point).Any(other => _around[point].Count(t => Corner(t, other) >= 0) == 1);
 
-    // Moves a point onto another: each of its vertices becomes the one given for it, and the triangles that had both points go.
+    // Triangles holding both points disappear.
     public void Collapse(int from, int to, IReadOnlyDictionary<int, int> becomes)
     {
         foreach (int t in _around[from].ToArray())

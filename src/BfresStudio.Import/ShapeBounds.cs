@@ -28,7 +28,7 @@ internal sealed class ShapeBounds(ShapeSkin skin, Skeleton skeleton)
             : [.. skin.Followed.Select(bone => Sphere([.. byBone[bone]]))];
     }
 
-    // Where a vertex of the object is for each bone that moves it, with the bone, or -1 where it names none.
+    // Per influencing bone, the vertex position; bone -1 when none.
     private IEnumerable<(int Bone, Vector3 At)> Places(int vertex)
     {
         Vector3 p = new(skin.Positions[vertex * 3], skin.Positions[vertex * 3 + 1], skin.Positions[vertex * 3 + 2]);
@@ -66,7 +66,7 @@ internal sealed class ShapeBounds(ShapeSkin skin, Skeleton skeleton)
         return min.X > max.X ? new Bounding(Vector3.Zero, Vector3.Zero) : new Bounding((min + max) / 2f, (max - min) / 2f);
     }
 
-    // Centred in the middle of the points' box, and reaching the furthest of them.
+    // Centred on the bounding box, reaching the farthest point.
     private static Vector4 Sphere(Vector3[] points)
     {
         if (points.Length == 0) return Vector4.Zero;

@@ -5,19 +5,18 @@ namespace BfresStudio.Import;
 
 /// <summary>Makes a file's skeletal animation of a skeletal clip.</summary>
 /// <remarks>
-/// Where it takes the place of one, bones that one had keep their order and names, and its path, user data and rotation form are kept. A bone turns by angles unless the animation stores quaternions for
-/// every bone and the clip still has only quaternions, or, on Switch 2, the bone's track is a quaternion, which the bone's flags then say. A bone that one moved just as the clip does keeps its stored
-/// curves.
+/// A replaced animation keeps bone order, names, path, user data and rotation form. Bones use angles unless the old animation and the clip are all quaternions or, per bone on Switch 2, the track is
+/// one. Unchanged bones keep stored curves.
 /// </remarks>
 internal static class SkeletalAnimWriter
 {
     private const uint ScaleBase = 1 << 3, RotationBase = 1 << 4, PositionBase = 1 << 5, CurveBits = 0xFFC0, QuaternionBone = 1 << 20, TransformBits = 0x0F800000;
     private const uint Compensate = 1 << 23, ScaleUniform = 1 << 24, ScaleVolumeOne = 1 << 25, RotateZero = 1 << 26, TranslateZero = 1 << 27;
     private const uint Baked = 1, Looping = 4, RotationMask = 0b111 << 12, Quaternions = 0, Angles = 1 << 12, PerBone = 2 << 12;
-    // The bit of a bone's flags that says one curve turns it with all four numbers of a quaternion.
+    // Flag bit for quaternion rotation.
     private const int TurnBit = 12;
 
-    // scaling is how the skeleton the clip was made for scales, which an animation that replaces none states.
+    // scaling is stated when the clip replaces no animation.
     public static SkeletalAnim Write(SkeletalClip clip, SkeletalAnim? old, BoneScaling scaling, bool switch2, IReadOnlyDictionary<ulong, string>? names)
     {
         uint mode = Mode(clip, old, switch2);
@@ -38,7 +37,6 @@ internal static class SkeletalAnimWriter
         return new SkeletalAnim
         {
             Name = old?.Name ?? clip.Name, Path = old?.Path ?? "", Flags = kept | mode | (clip.Loop ? Looping : 0), FrameCount = clip.FrameCount, BoneAnims = bones,
-            // A size stated larger than the curves need is kept.
             BakedSize = Math.Max(old?.BakedSize ?? 0, (uint)bones.Sum(b => b.Curves.Sum(c => (4 * (long)(c.EndFrame - c.StartFrame) + 32 + 7) & ~7L))),
             BindIndices = [.. Enumerable.Repeat(ushort.MaxValue, bones.Count)], UserData = old?.UserData ?? new(),
         };
@@ -50,7 +48,7 @@ internal static class SkeletalAnimWriter
         return ClipMatch.Same(AnimationReader.Track(mode, stored, names, ref unread), track);
     }
 
-    // The same stored bone, to be given its place among the new animation's curves without touching the old one's.
+    // A copy, so the old animation isn't touched when curve indices move.
     private static BoneAnim Copy(BoneAnim bone) => new()
     {
         Name = bone.Name, Flags = bone.Flags, BeginRotate = bone.BeginRotate, BeginTranslate = bone.BeginTranslate, BeginBaseTranslate = bone.BeginBaseTranslate,
@@ -76,7 +74,7 @@ internal static class SkeletalAnimWriter
         foreach (AnimCurve curve in bone.Curves) flags |= 1u << (turned && curve.AnimDataOffset == Offset(BoneChannel.RotationX) ? TurnBit : Bit(curve.AnimDataOffset));
         if (mode == PerBone && quaternion) flags |= QuaternionBone;
         bone.Flags = flags | Transform(track, quaternion, mode == PerBone && quaternion);
-        // The begin numbers count the base values as the file's bones are laid out: a rotation takes four where any is stored. A quaternion of a bone that says so for itself counts as one before the position.
+        // Begin indices follow the file's base layout; a rotation takes four, and a per-bone quaternion counts before position.
         int scale = track.Scale is null ? 0 : 3, rotation = track.Rotation is null ? 0 : !quaternion ? 3 : mode == PerBone ? 1 : 4;
         bone.BeginRotate = (byte)scale;
         bone.BeginTranslate = (byte)(scale + rotation);
@@ -86,7 +84,6 @@ internal static class SkeletalAnimWriter
         return bone;
     }
 
-    // Scale, then rotation, then position.
     private static List<AnimCurve> Curves(BoneTrack track, bool switch2)
     {
         List<AnimCurve> curves = [.. track.Channels.Select(c => CurveWriter.Float(c.Curve, Offset(c.Channel), switch2))];
@@ -96,7 +93,6 @@ internal static class SkeletalAnimWriter
 
     private static int Order(uint offset) => offset < 16 ? (int)offset : offset >= 32 ? (int)offset - 16 : (int)offset + 32;
 
-    // The byte of a bone's transform a channel's number sits at, in the file's record of it.
     private static uint Offset(BoneChannel channel) => channel switch
     {
         <= BoneChannel.ScaleZ => 4 + 4 * (uint)(channel - BoneChannel.ScaleX),
@@ -104,10 +100,9 @@ internal static class SkeletalAnimWriter
         _ => 32 + 4 * (uint)(channel - BoneChannel.RotationX),
     };
 
-    // The bit of a bone's flags that says a number has a curve.
     private static int Bit(uint offset) => offset switch { < 16 => 5 + (int)offset / 4, < 32 => 9 + (int)offset / 4, _ => 1 + (int)offset / 4 };
 
-    // What the flags say of a bone's transform as a whole, which lets the game leave work out. The games never say a bone with a quaternion of its own is unturned.
+    // Whole-transform flags let the game skip work; per-bone quaternions are never flagged unrotated.
     private static uint Transform(BoneTrack track, bool quaternion, bool own)
     {
         bool Driven(BoneChannel from, BoneChannel to) => track.Channels.Any(c => c.Channel >= from && c.Channel <= to);

@@ -29,7 +29,7 @@ public sealed class MaterialEditTests
         ModelDocument changed = editor.Apply(document, new SetMaterialSetting(0, 0, false, wanted));
         Assert.Equal("Change Parameter", editor.UndoLabel);
         Assert.Equal(0.125f, changed.Models[0].Materials[0].Params!.Single(p => p.Key == "color").Value.X);
-        // A renderer writes the new value into the model it has, so nothing is prepared again.
+        // Renderers write the value live, so nothing is prepared again.
         Assert.True(PreparedCoverage.Of(document).Covers(PreparedCoverage.Of(changed)));
         Assert.NotEmpty(ParameterChanges.Between(document.Models[0].Materials, changed.Models[0].Materials));
         ModelDocument reread = BfresImporter.Read(editor.Write(), "q.bfres");

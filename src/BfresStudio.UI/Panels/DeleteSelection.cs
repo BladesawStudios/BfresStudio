@@ -1,9 +1,10 @@
 namespace BfresStudio.UI;
 
-/// <summary>Deletes what is selected as one edit: a picked bone, else the selected objects (so a single undo brings them all back), else the picked material.</summary>
+/// <summary>Deletes what is selected as one edit.</summary>
+/// <remarks>A picked bone goes first, else the selected objects, which a single undo brings back together, else the picked material.</remarks>
 public static class DeleteSelection
 {
-    /// <summary>What <see cref="Run"/> would delete now, for the menu; null when there is nothing to delete.</summary>
+    // Null with nothing to delete.
     public static string? Target(StudioState state)
     {
         if (state.Document?.Editor is null) return null;
@@ -23,7 +24,7 @@ public static class DeleteSelection
 
         if (state.Selection.Shapes.Count > 0)
         {
-            // Highest index first, so deleting one does not move the ones still to go.
+            // Highest index first, so the rest don't shift.
             List<ModelEdit> edits = [.. state.Selection.Shapes.OrderByDescending(s => s.Model).ThenByDescending(s => s.Shape).Select(s => (ModelEdit)new DeleteShape(s.Model, s.Shape))];
             state.Edit(edits.Count == 1 ? edits[0] : new Batch($"Delete {edits.Count} Objects", edits));
             return;

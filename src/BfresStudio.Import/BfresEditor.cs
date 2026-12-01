@@ -87,7 +87,7 @@ public sealed class BfresEditor : IModelEditor
         _ => throw new InvalidOperationException("That edit is not supported."),
     };
 
-    // The edits one after the other, each on the document the one before made; if one is refused the ones already made are taken back before the refusal goes on.
+    // A refused edit undoes the ones before it.
     private FileChange Several(ModelDocument doc, Batch batch)
     {
         List<Action> reverts = [], reapplies = [];

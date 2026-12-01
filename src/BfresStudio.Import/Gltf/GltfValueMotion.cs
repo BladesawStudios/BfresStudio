@@ -4,10 +4,8 @@ namespace BfresStudio.Import;
 /// <remarks><see cref="Stepped"/> says the file holds the value from one time to the next, and <see cref="Span"/> how much of the value the whole of the slider is, which its accuracy goes with.</remarks>
 internal sealed record GltfSeries(GltfValue Value, float[] Frames, float Rest, bool Stepped, float Span = 1f)
 {
-    // How close two readings of the value count as one.
     public float Exact => 1e-5f * Span;
 
-    // Whether the animation takes the value from where the model has it.
     public bool Moves => Frames.Any(v => MathF.Abs(v - Rest) > Exact);
 }
 
@@ -18,10 +16,9 @@ internal sealed record GltfSeries(GltfValue Value, float[] Frames, float Rest, b
 /// </remarks>
 internal static class GltfValueMotion
 {
-    // The times of the keys that drive values, in seconds from the animation's start.
     public static float[] Keys(GltfScene scene, GltfAnimation animation, float start) => [.. Driving(scene, animation).SelectMany(c => c.Sampler.Times).Select(t => t - start).Distinct()];
 
-    // known holds, by the names they are written as, the values the model and the clip being replaced could have. The values are read at the times given, in seconds from the start.
+    // known maps written names to possible values; times are in seconds.
     public static List<GltfSeries> Read(GltfScene scene, GltfAnimation animation, ModelData model, IReadOnlyDictionary<string, GltfValue> known, float start, IReadOnlyList<float> seconds, ISet<string> unknown)
     {
         int frames = seconds.Count;
@@ -51,7 +48,6 @@ internal static class GltfValueMotion
     private static IEnumerable<GltfChannel> Driving(GltfScene scene, GltfAnimation animation) =>
         animation.Channels.Where(c => c.Path == "weights" && scene.Nodes[c.Node].Targets.Count == c.Sampler.Width);
 
-    // An index of the values there could be for a model and a clip.
     public static Dictionary<string, GltfValue> Known(ModelData model, IEnumerable<AnimationClip> like)
     {
         IEnumerable<GltfValue> own = model.Materials.SelectMany(m => Of(m, model.Materials.SelectMany(x => x.Textures).Select(t => t.Texture)));

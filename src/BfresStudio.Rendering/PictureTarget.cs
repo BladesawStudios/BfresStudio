@@ -27,7 +27,7 @@ internal sealed class PictureTarget : IDisposable
 
     public int Height { get; }
 
-    // The depth buffer as a texture, or 0 where there is none.
+    // 0 without one.
     public uint Depth { get; }
 
     public uint Texture(int index) => _textures[index];
@@ -50,7 +50,7 @@ internal sealed class PictureTarget : IDisposable
         uint texture = _gl.GenTexture();
         _gl.BindTexture(TextureTarget.Texture2D, texture);
         _gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.DepthComponent32f, (uint)Width, (uint)Height, 0, PixelFormat.DepthComponent, PixelType.Float, null);
-        // Without mipmaps the default filter would leave the texture incomplete.
+        // The default filter needs mipmaps, so without them the texture is incomplete.
         _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
         _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
         _gl.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, TextureTarget.Texture2D, texture, 0);
@@ -62,10 +62,7 @@ internal sealed class PictureTarget : IDisposable
         uint texture = _gl.GenTexture();
         _gl.BindTexture(TextureTarget.Texture2D, texture);
         _gl.TexImage2D(TextureTarget.Texture2D, 0, format, (uint)Width, (uint)Height, 0, PixelFormat.Rgba, PixelType.Float, null);
-        _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
-        _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
-        _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
-        _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
+        TextureSetup.Clamped(_gl);
         _gl.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0 + index, TextureTarget.Texture2D, texture, 0);
         return texture;
     }

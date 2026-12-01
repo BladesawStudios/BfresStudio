@@ -7,7 +7,6 @@ namespace BfresStudio;
 /// </remarks>
 public sealed record TextureSource(int Width, int Height, byte[] Rgba, TexturePlan Base, TexturePlan Plan, bool HasAutomatic, bool WriteGameFile)
 {
-    // The source of a texture that was already in the file, from its stored channels and what says how to read them.
     public static TextureSource FromStored(string name, StoredFormat stored, string swizzle, int width, int height, int mips, byte[] channels)
     {
         TexturePacking packing = TextureRules.PackingOf(stored.Family, swizzle);
@@ -17,7 +16,6 @@ public sealed record TextureSource(int Width, int Height, byte[] Rgba, TexturePl
         return new TextureSource(width, height, picture, plan, plan, false, true);
     }
 
-    // The reverse of the encoder's packing: grey from the one channel, with its alpha where it has one, or a normal's X and Y back in red and green.
     private static byte[] Unpack(byte[] channels, TexturePacking packing)
     {
         if (packing == TexturePacking.Colour) return channels;

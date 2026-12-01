@@ -24,8 +24,7 @@ internal sealed record ShapeSkin(float[] Positions, float[] Normals, ushort[]? M
         return new ShapeSkin(positions, directions, null, null, 0, []);
     }
 
-    // Each vertex's weights are put on the bones of the model that are skinned to (those with a smooth matrix), merged, cut to the four strongest and made to add up to one. As in the games' own files, a
-    // vertex names the matrices it follows by their places among the skeleton's.
+    // Weights go on smooth-skinned bones, merged, cut to four and normalised. Vertices index the skeleton's matrices, as in the games.
     private static ShapeSkin Smooth(float[] positions, float[] normals, NewSkin skin, Skeleton skeleton, Dictionary<string, int> boneOf, Dictionary<int, int> matrixOfBone, int rigidBone)
     {
         int count = positions.Length / 3;
@@ -67,7 +66,7 @@ internal sealed record ShapeSkin(float[] Positions, float[] Normals, ushort[]? M
         return new ShapeSkin(positions, normals, matrices, weights, Math.Max(influences, Math.Clamp(skin.Influences, 2, 4)), [.. followed]);
     }
 
-    // For a skin that hangs every vertex wholly on one bone, each with a matrix for what rides it, those matrices by vertex; null for any other skin.
+    // Per-vertex matrices when every vertex hangs wholly on one bone, else null.
     private static ushort[]? Riding(NewSkin skin, int count, Skeleton skeleton, Dictionary<string, int> boneOf)
     {
         if (skin.Influences != 1 || skin.Weights.Length < count) return null;
@@ -84,7 +83,6 @@ internal sealed record ShapeSkin(float[] Positions, float[] Normals, ushort[]? M
         return matrices;
     }
 
-    // Positions and normals of the model's space in the space of the bone that carries each vertex.
     private static (float[], float[]) Within(float[] positions, float[] normals, Func<int, Matrix4x4> carrier)
     {
         int count = positions.Length / 3;
@@ -102,7 +100,7 @@ internal sealed record ShapeSkin(float[] Positions, float[] Normals, ushort[]? M
         return (places, turns);
     }
 
-    // The smooth matrix of the named bone, or of the nearest bone above it that has one; -1 when the skeleton has no bone of that name.
+    // The bone's matrix or its nearest ancestor's; -1 for an unknown bone.
     private static int MatrixFor(string name, Skeleton skeleton, Dictionary<string, int> boneOf, Dictionary<int, int> matrixOfBone)
     {
         if (!boneOf.TryGetValue(name, out int bone)) return -1;

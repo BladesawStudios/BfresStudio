@@ -6,7 +6,6 @@ namespace BfresStudio.Import;
 /// <remarks><see cref="Width"/> numbers make one value. A rotation is a quaternion and turns along the shorter arc, evenly, or straight from number to number where that is asked for.</remarks>
 internal sealed record GltfSampler(float[] Times, float[] Values, string Interpolation, bool Rotation, int Width)
 {
-    // The room a time stored as a float is given around a key's own.
     private const float Near = 1e-4f;
 
     public bool Stepped => Interpolation == "STEP";
@@ -42,7 +41,7 @@ internal sealed record GltfSampler(float[] Times, float[] Values, string Interpo
         }
     }
 
-    // A spline keeps for each time the slope into it, its value and the slope out of it.
+    // A cubic spline key stores in-slope, value and out-slope.
     private ReadOnlySpan<float> Key(int at) => Values.AsSpan((Spline ? at * 3 + 1 : at) * Width, Width);
 
     private void Hermite(int at, float t, float span, Span<float> into)

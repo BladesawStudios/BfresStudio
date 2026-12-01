@@ -27,7 +27,7 @@ internal sealed class UpdateSession
         state.Updates.PageRequested += Browse;
     }
 
-    // Called once the preferences are loaded and saved as they change.
+    // Called once the preferences are loaded.
     public void Start()
     {
         if (InstallFolder.Is(AppContext.BaseDirectory))
@@ -47,7 +47,7 @@ internal sealed class UpdateSession
         _installing.Advance();
     }
 
-    // What changed is shown once after another version takes the installed one's place; a first run shows nothing. Copies run from elsewhere leave the record alone.
+    // Release notes show once after the installed copy changes version. Copies run from elsewhere leave the record alone.
     private void Announce()
     {
         UpdateSettings settings = _state.Settings.Updates;
@@ -88,7 +88,7 @@ internal sealed class UpdateSession
         _state.Updates.Present(update, InstallFolder.Is(AppContext.BaseDirectory));
     }
 
-    // Kept for the preferences; also said in the status bar when the user asked.
+    // Shown in the preferences, and in the status bar if the user asked.
     private void Say(string status, bool aloud)
     {
         _state.Updates.Status = status;

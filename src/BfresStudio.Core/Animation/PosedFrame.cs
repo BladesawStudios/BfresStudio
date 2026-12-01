@@ -12,9 +12,8 @@ public sealed record ParamWrite(MaterialSelection Material, string Param, int Of
 
 /// <summary>What a document looks like at one moment of its animations: everything the views are told to draw differently from the file.</summary>
 /// <remarks>
-/// A model with no pose, null, stands as it is in the file. <see cref="Materials"/> holds the materials that are changed, each whole, and <see cref="Unseen"/> the shapes put out of sight by the bones
-/// they hang from. <see cref="Writes"/> are the numbers the curves give, whether or not <see cref="MaterialData"/> lists their parameters. <see cref="Images"/> are the pictures the clips bring besides the
-/// document's own. Clips are laid over one another in the order given, a later one having its way where two drive the same thing.
+/// A null model pose means the file's. <see cref="Materials"/> holds changed materials whole, <see cref="Unseen"/> shapes hidden by their bones, <see cref="Writes"/> every curve value and
+/// <see cref="Images"/> clip textures. Later clips win.
 /// </remarks>
 public sealed record PosedFrame(IReadOnlyList<PosedModel?> Models)
 {
@@ -26,7 +25,6 @@ public sealed record PosedFrame(IReadOnlyList<PosedModel?> Models)
 
     public IReadOnlyList<ParamWrite> Writes { get; init; } = [];
 
-    // The materials not drawn in this pose, given those the file itself hides.
     public IReadOnlySet<MaterialSelection> HiddenMaterials(IReadOnlySet<MaterialSelection> resting)
     {
         if (Materials.Count == 0) return resting;
@@ -37,13 +35,12 @@ public sealed record PosedFrame(IReadOnlyList<PosedModel?> Models)
         return hidden;
     }
 
-    // The shapes not drawn in this pose, given those hidden from the view.
     public IReadOnlySet<ShapeSelection>? HiddenShapes(IReadOnlySet<ShapeSelection>? resting) =>
         Unseen.Count == 0 ? resting : new HashSet<ShapeSelection>(Unseen.Concat(resting ?? Enumerable.Empty<ShapeSelection>()));
 
     public static PosedFrame? Of(ModelDocument document, AnimationClip clip, float frame) => Of(document, [(clip, frame)]);
 
-    // The pose clips give a document, or null when nothing in it bears a name that any of them moves.
+    // Null when no clip names anything in the document.
     public static PosedFrame? Of(ModelDocument document, IReadOnlyList<(AnimationClip Clip, float Frame)> layers)
     {
         PosedModel?[] models = new PosedModel?[document.Models.Count];
@@ -75,7 +72,6 @@ public sealed record PosedFrame(IReadOnlyList<PosedModel?> Models)
         };
     }
 
-    // The shapes whose bone the clips say is not to be seen.
     private static HashSet<ShapeSelection> Unhung(ModelDocument document, Dictionary<string, bool> bones)
     {
         HashSet<ShapeSelection> unseen = [];
@@ -98,7 +94,7 @@ public sealed record PosedFrame(IReadOnlyList<PosedModel?> Models)
         if (SkeletonMatch.Shared(clip.Tracks.Select(t => t.Bone), model) == 0) return null;
         Matrix4x4[] bind = BoneMath.BindWorld(model), posed = SkeletonSampler.World(model, clip, frame);
         Matrix4x4[] skin = new Matrix4x4[posed.Length];
-        // A bone the bind pose flattens to nothing cannot be undone, and leaves its vertices where they are.
+        // A bone scaled to nothing can't be inverted, so its vertices stay put.
         for (int i = 0; i < skin.Length; i++) skin[i] = Matrix4x4.Invert(bind[i], out Matrix4x4 undo) ? undo * posed[i] : Matrix4x4.Identity;
         return new PosedModel(posed, skin);
     }

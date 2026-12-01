@@ -19,7 +19,7 @@ internal sealed class GltfFile
 
     public JsonObject Root { get; }
 
-    // folder is where files the description names are looked for.
+    // Files the JSON names are looked for in folder.
     public static GltfFile Read(byte[] bytes, string? folder)
     {
         ReadOnlySpan<byte> text = bytes;
@@ -42,7 +42,6 @@ internal sealed class GltfFile
 
     public JsonArray List(string name) => Root[name] as JsonArray ?? [];
 
-    // An accessor's numbers, every thing's after the one before.
     public float[] Floats(int accessor)
     {
         JsonObject a = Item("accessors", accessor);
@@ -56,7 +55,6 @@ internal sealed class GltfFile
         return values;
     }
 
-    // The bytes of a view, such as a picture the file holds.
     public byte[] Bytes(int view) => View(view).ToArray();
 
     private void Fill(float[] into, int width, int component, bool normalized, int view, int offset)
@@ -73,7 +71,6 @@ internal sealed class GltfFile
             }
     }
 
-    // The things a sparse accessor changes: which they are, and what each of them holds.
     private void Sparse(float[] into, int width, int component, bool normalized, JsonObject sparse)
     {
         int count = Number(sparse, "count");
@@ -110,7 +107,7 @@ internal sealed class GltfFile
             catch (FormatException e) { throw new InvalidDataException("The data inside the file cannot be unpacked.", e); }
         }
 
-        // A data file is only looked for beside the file that names it.
+        // Data files are only looked for beside the naming file.
         string name = Uri.UnescapeDataString(uri);
         string path = _folder is null ? "" : Path.GetFullPath(Path.Combine(_folder, name));
         if (_folder is null || !path.StartsWith(Path.GetFullPath(_folder), StringComparison.OrdinalIgnoreCase) || !File.Exists(path))

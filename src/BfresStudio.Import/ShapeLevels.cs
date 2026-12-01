@@ -36,10 +36,9 @@ internal sealed class ShapeLevels
         return made;
     }
 
-    // The vertices of a level, by the object's.
     public IEnumerable<int> Of(int level) => _vertices.Skip(_levels[level].First).Take(_levels[level].Count);
 
-    // Lays the buffer's streams out level by level; they come holding one row for each of the object's vertices.
+    // Streams come in with one row per vertex.
     public void Arrange(VertexBuffer buffer)
     {
         foreach (VertexStream stream in buffer.Streams)

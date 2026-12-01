@@ -18,7 +18,6 @@ internal sealed class GltfSurfaces
 
     public IReadOnlyList<ImportedMaterial> Materials => _materials;
 
-    // The place of the material a mesh names, or of the one for meshes that name none.
     public int Of(int? named)
     {
         if (named is { } at && at >= 0 && at < _file.List("materials").Count) return at;
@@ -45,7 +44,6 @@ internal sealed class GltfSurfaces
         return new ImportedMaterial { Name = material["name"]?.GetValue<string>() is { Length: > 0 } name ? name : $"Material {index}", Textures = textures, Embedded = embedded };
     }
 
-    // The picture a material's use of a texture ends at, if it ends at one.
     private JsonObject? Picture(JsonNode? use)
     {
         JsonObject? Item(string list, JsonNode? index) => index?.GetValue<int>() is { } at && at >= 0 && at < _file.List(list).Count ? _file.List(list)[at] as JsonObject : null;

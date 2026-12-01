@@ -31,7 +31,7 @@ internal sealed class KingCataloguePictures(StudioSettings settings, ISharedCont
 
     private void Open(KingSession session, ShadedGame game, string romfs, ModelDocument document, IReadOnlyList<string> sources, CancellationToken token)
     {
-        byte[] plain = document.Editor is { Dirty: true } editor ? editor.Write() : ModelFiles.ReadBytes(document.Path, sources);
+        byte[] plain = AsWritten(document, sources);
         string? mod = GameFolders.ModRoot(document.Path);
         string name = KingModelSource.NameOf(document.Path, plain, mod);
         bool known = KingModelSource.Prepared(game, name);

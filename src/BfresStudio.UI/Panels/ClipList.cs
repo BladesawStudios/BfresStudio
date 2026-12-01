@@ -5,9 +5,7 @@ namespace BfresStudio.UI;
 
 /// <summary>The clips found for a model, grouped under their files, in a scrolling list.</summary>
 /// <remarks>
-/// A file the user opened or one named for the model starts open, as every file does while there is a search, and clicking a file's row opens or shuts it. Clicking a clip plays it in place of the playing
-/// clips of its kind, and clicking with Ctrl held plays it along with them. Only the rows in sight are drawn, since a game has tens of thousands of clips. The clips are found again when the model, the
-/// search, the scope, the kind, the actors or the files listed change.
+/// Files start open when opened by the user, named for the model or searched. Click plays; Ctrl+click layers. Only visible rows are drawn, since games have tens of thousands of clips.
 /// </remarks>
 internal sealed class ClipList(StudioState state)
 {
@@ -15,10 +13,9 @@ internal sealed class ClipList(StudioState state)
     private (ModelDocument Document, int Version, string Search, ClipScope Scope, ClipKind? Kind)? _foundFor;
     private IReadOnlyList<FoundAnimations> _found = [];
     private IReadOnlyDictionary<string, string> _labels = new Dictionary<string, string>();
-    // A file's own row has no clip, which is -1.
+    // Clip -1 is the file's own row.
     private readonly List<(FoundAnimations File, int Clip)> _rows = [];
 
-    // Where the game loads the animations of the model last drawn from.
     public GameAnimations? Game { get; private set; }
 
     public void Draw(ModelDocument document, string search, ClipScope scope, ClipKind? kind, Vector2 size)
@@ -95,7 +92,6 @@ internal sealed class ClipList(StudioState state)
         Row(draw, min, size, 34f, (clip.Name, name), Tag(clip.Kind), (clip.Frames.ToString(), dim));
     }
 
-    // A kind in few enough letters to stand in a row.
     private static string Tag(ClipKind kind) => kind switch
     {
         ClipKind.Skeletal => "skel",
@@ -107,10 +103,9 @@ internal sealed class ClipList(StudioState state)
         _ => "material",
     };
 
-    // A name from the left, and against the right edge a count with a tag before it.
     private static void Row(ImDrawListPtr draw, Vector2 min, Vector2 size, float indent, (string Text, Vector4 Color) name, string tag, (string Text, Vector4 Color) count)
     {
-        // The tags and the counts keep a column each, so that they line up down the list.
+        // Fixed columns line tags and counts up.
         const float CountRoom = 40f;
         float y = min.Y + (size.Y - ImGui.GetFontSize()) / 2f, counted = ImGui.CalcTextSize(count.Text).X;
         float tagged = tag.Length == 0 ? 0f : ImGui.CalcTextSize(tag).X + CountRoom;

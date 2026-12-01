@@ -11,7 +11,6 @@ public static class MeshSimplifier
     {
         if (indices.Any(i => i >= vertices.Count)) throw new ArgumentException("A triangle names a vertex the mesh does not have.", nameof(indices));
         SurfaceMesh mesh = new(vertices, indices);
-        // A mesh made only of triangles that cover nothing has nothing to reduce.
         if (mesh.Triangles == 0) return indices;
         int wanted = Math.Max(triangles, 1);
         if (mesh.Triangles > wanted) Collapse(mesh, new CollapseRules(mesh, vertices), wanted);
@@ -20,7 +19,7 @@ public static class MeshSimplifier
 
     private static void Collapse(SurfaceMesh mesh, CollapseRules rules, int wanted)
     {
-        // A move waits with how often each of its points had changed when it was offered, and is dropped if either has since.
+        // Queued moves are dropped if either point changed since they were offered.
         int[] changed = new int[mesh.Places.Length];
         PriorityQueue<(int From, int To, int Before, int After), (double, int, int)> queue = new();
         void Offer(int from, int to) => queue.Enqueue((from, to, changed[from], changed[to]), (rules.Cost(from, to), from, to));
@@ -31,7 +30,7 @@ public static class MeshSimplifier
         {
             (int from, int to) = (move.From, move.To);
             if (changed[from] != move.Before || changed[to] != move.After || rules.Allowed(from, to, out double penalty) is not { } becomes) continue;
-            // A move's penalty is only worked out when it comes to the front, and the surface around it may have changed while it waited. One that costs more than it waited with waits again.
+            // Penalties are worked out when a move reaches the front; one that grew is queued again.
             double owed = rules.Cost(from, to) + penalty;
             if (owed > priority.Item1)
             {
@@ -44,7 +43,7 @@ public static class MeshSimplifier
             mesh.Collapse(from, to, becomes);
             changed[from]++;
             changed[to]++;
-            // Moves next to this one may be allowed now where they were not, so all of them are offered again.
+            // Neighbouring moves may now be allowed, so offer them again.
             touched.Add(to);
             foreach (int point in touched)
                 foreach (int other in mesh.Neighbours(point))

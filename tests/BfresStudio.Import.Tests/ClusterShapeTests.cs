@@ -7,10 +7,9 @@ using BfresSharp.Model.Geometry;
 
 namespace BfresStudio.Import.Tests;
 
-// A clustered object, whose vertices and triangles are packed in one block, is shown and exported like any other.
 public sealed class ClusterShapeTests
 {
-    // One triangle of three positions in two bits an axis: the origin, one unit along X and one along Y.
+    // One triangle at two bits per axis.
     private static ClusterMesh Block()
     {
         const int Records = 0x54, Stride = 32, VertexBits = 6;
@@ -37,7 +36,6 @@ public sealed class ClusterShapeTests
         return new ClusterMesh { Header = header, Data = data, Offsets = [1], Sizes = [1] };
     }
 
-    // The test triangle's file with its object clustered, its bone five units along X, and a second material.
     private static byte[] Model()
     {
         ResFile file = BfresFile.Read(BfresImporterTests.Triangle(new Vector3(5, 0, 0)));
@@ -86,7 +84,6 @@ public sealed class ClusterShapeTests
             return;
         }
 
-        // A moved object is saved as an ordinary one.
         Shape made = Stored(saved, "tri_shape");
         Assert.Null(made.Cluster);
         Assert.Equal(2u, made.Flags);
@@ -120,7 +117,7 @@ public sealed class ClusterShapeTests
         Assert.Equal(1, Stored(editor.Write(), "tri_shape").MaterialIndex);
     }
 
-    // Clustered objects of the Switch 2 game go out as glTF and come back over themselves. Needs BFRESSTUDIO_OOT_ROMFS.
+    // Needs BFRESSTUDIO_OOT_ROMFS.
     [Theory]
     [InlineData("Obj_BrokenBox_A.Obj_BrokenBox_A_04")]
     [InlineData("Land_SpiritTemple_ModuleWall_D.Land_SpiritTemple_ModuleWall_D_02")]

@@ -26,7 +26,7 @@ public static class PopupMenu
         ImGui.PopStyleVar(Vars);
     }
 
-    /// <summary>A row with a title and a line under it saying what it does, in the dim colour; true when it was chosen.</summary>
+    // True when chosen.
     public static bool Item(string title, string description, float wrap = 300f)
     {
         bool chosen = ImGui.Selectable(title);

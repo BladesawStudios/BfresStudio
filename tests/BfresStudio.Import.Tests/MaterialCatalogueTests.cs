@@ -2,7 +2,7 @@ namespace BfresStudio.Import.Tests;
 
 public sealed class MaterialCatalogueTests
 {
-    // Reads the game's real models, so it runs only when BFRESSTUDIO_ROMFS names a romfs folder (and Model/*.bfres.zs is there).
+    // Needs BFRESSTUDIO_ROMFS.
     [Fact]
     public void TheGamesMaterialsAreCataloguedAndOneCanBeAddedToAModel()
     {
@@ -29,7 +29,7 @@ public sealed class MaterialCatalogueTests
         editor.Undo();
         Assert.Equal(before, editor.Write());
 
-        // Added and given to the first object in one edit: the object draws with it, and one undo takes both back.
+        // One undo takes back both.
         int count = document.Models[0].Materials.Count;
         ModelDocument assigned = editor.Apply(document, new Batch("Add Material", [new AddMaterial(0, catalogue.FileOf(entry), entry.Key, "Mt_Added_Test"), new SetShapeMaterial(0, 0, count)]));
         Assert.Equal(count, assigned.Models[0].Shapes[0].MaterialIndex);
@@ -37,11 +37,10 @@ public sealed class MaterialCatalogueTests
         editor.Undo();
         Assert.Equal(before, editor.Write());
 
-        // A material that reads attributes the object lacks and the studio can make: they are added with it, written, and one undo takes them away again.
         ShapeData shape = document.Models[0].Shapes[0];
         Func<MaterialEntry, bool> fits = e => catalogue.Kinds[e.Kind] is { } k && SkinFit.Target(k.SkinCounts.Keys, shape.SkinCount) is not null
             && VertexAttributes.Satisfied(k.Attributes, shape.Attributes) && VertexAttributes.Missing(k.Attributes, shape.Attributes).Count > 0;
-        // A tangent is the attribute that is made from the object's own data, so one that needs it is tried first.
+        // Tangents come from the object's own data, so try a material needing them first.
         MaterialEntry? needing = catalogue.Entries.Where(fits).OrderByDescending(e => VertexAttributes.Missing(catalogue.Kinds[e.Kind].Attributes, shape.Attributes).Contains("_t0")).Select(e => (MaterialEntry?)e).FirstOrDefault();
         if (needing is { } need)
         {
@@ -59,7 +58,6 @@ public sealed class MaterialCatalogueTests
         }
     }
 
-    // A Tears of the Kingdom model in the mesh codec opens and, edited, is written back as a mesh-codec file that opens again (when its mesh section allows it).
     [Fact]
     public void AMeshCodecModelOpensAndIsSavedBackAsOne()
     {
@@ -68,7 +66,7 @@ public sealed class MaterialCatalogueTests
         string? model = Directory.GetFiles(Path.Combine(romfs, "Model"), "*.bfres.mc").FirstOrDefault(f => !f.Contains(".anim.") && McSharp.McEncoder.FindFmshOffset(File.ReadAllBytes(f)) >= 0);
         if (model is null) return;
         ModelDocument document;
-        // Switch 2 has a few .mc files in a newer codec version than the reader knows.
+        // Some Switch 2 .mc files use a codec newer than the reader.
         try { document = BfresImporter.Load(model, [romfs]); }
         catch (InvalidDataException) { return; }
         Assert.Equal("Switch", document.Platform);

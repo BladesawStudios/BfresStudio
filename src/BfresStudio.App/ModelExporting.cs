@@ -30,7 +30,6 @@ internal sealed class ModelExporting(StudioState state, BackgroundJob job)
         return null;
     }
 
-    // Each file is read once, and the open one is read already.
     private static List<AnimationClip> Read(ModelDocument document, IReadOnlyList<ClipReference> wanted, string[] romfs)
     {
         List<AnimationClip> clips = [];

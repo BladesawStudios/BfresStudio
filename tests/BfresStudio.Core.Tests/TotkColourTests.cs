@@ -5,7 +5,7 @@ namespace BfresStudio.Core.Tests;
 
 public sealed class TotkColourTests
 {
-    // Hair: the colour is the material's, and the picked texture is left to say what is see-through.
+    // Hair takes the material's colour; the texture only gives opacity.
     [Fact]
     public void AConstantAlbedoIsTheMaterialsColourOfThatNumber()
     {
@@ -51,7 +51,7 @@ public sealed class TotkColourTests
         Assert.Equal(Enumerable.Range(0, dyes).Select(i => $"A_Msk{i}"), TotkSurface.Read(garment)!.Dyes.Select(d => d.Mask!.Texture));
     }
 
-    // Colours are set while the game plays; until then they are white, and some hold glow strengths instead.
+    // Colours set during play are white until then; some hold glow strengths.
     [Theory]
     [InlineData("1 1 1")]
     [InlineData("447 451 1")]

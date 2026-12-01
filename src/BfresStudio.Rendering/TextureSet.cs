@@ -14,15 +14,12 @@ internal sealed unsafe class TextureSet(GL gl, ModelDocument document) : IDispos
     private readonly List<uint> _textures = [];
     private readonly Dictionary<string, uint> _byName = [];
     private readonly Dictionary<string, TextureImage> _brought = [];
-    // How many of the document's own images are on the card.
     private int _sent;
 
     public ModelDocument Document => document;
 
-    // The GL texture of the image with this name, or 0 when the set has none.
     public uint Handle(string name) => _byName.GetValueOrDefault(name);
 
-    // The decoded image behind a name, or null when the document has none.
     public TextureImage? Image(string name) => _images.FirstOrDefault(i => i.Name == name) ?? _brought.GetValueOrDefault(name);
 
     public void Bring(IEnumerable<TextureImage> images)
@@ -85,7 +82,7 @@ internal sealed unsafe class TextureSet(GL gl, ModelDocument document) : IDispos
         _byName[image.Name] = texture;
     }
 
-    // The stored value is always shown as it is, so the sRGB variants upload as plain unorm: the view has no gamma stage to undo the conversion.
+    // sRGB uploads as unorm, since the view has no gamma stage.
     private static InternalFormat Compressed(PixelEncoding encoding) => encoding switch
     {
         PixelEncoding.Bc1 or PixelEncoding.Bc1Srgb => (InternalFormat)0x83F1,
@@ -98,7 +95,7 @@ internal sealed unsafe class TextureSet(GL gl, ModelDocument document) : IDispos
         _ => (InternalFormat)0x8E8C,
     };
 
-    // BNTX numbers a channel's source zero 0, one 1, red 2, green 3, blue 4, alpha 5; GL's swizzle takes the matching enum.
+    // BNTX channel sources are 0 zero, 1 one, then 2 to 5 RGBA.
     private static int Source(uint channels, int channel) => (int)((channels >> (8 * channel)) & 0xFF) switch
     {
         0 => 0,

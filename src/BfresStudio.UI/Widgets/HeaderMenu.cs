@@ -9,7 +9,7 @@ public static class HeaderMenu
 {
     private const float ArrowSpace = 22f;
 
-    /// <param name="flat">Draws it as Blender's menus are: plain text with no arrow and no background until the pointer is over it or it is open.</param>
+    // Blender style: no arrow or background until hovered or open.
     public static bool Begin(string label, bool flat = false)
     {
         Vector2 size = new(ImGui.CalcTextSize(label).X + 16f + (flat ? 0f : ArrowSpace), ImGui.GetFrameHeight());

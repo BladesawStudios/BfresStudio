@@ -9,7 +9,7 @@ namespace BfresStudio.UI;
 /// </remarks>
 public static class TextureFormatMenu
 {
-    // Opens on a right click of the item before it.
+    // Opens on a right click of the previous item.
     public static ModelEdit? Draw(StudioState state, TextureInfo texture, int index)
     {
         if (!PopupMenu.Begin($"textureMenu{index}", 250f, context: true)) return null;
@@ -49,7 +49,7 @@ public static class TextureFormatMenu
             ImGui.EndMenu();
         }
 
-        // Offered only where the format comes both ways.
+        // Only where the format comes both ways.
         StoredFormat other = current with { Srgb = !current.Srgb };
         if (!FormatChoices.CanStore(game, current) || !FormatChoices.CanStore(game, other)) return edit;
         ImGui.Separator();
@@ -57,7 +57,6 @@ public static class TextureFormatMenu
         return edit;
     }
 
-    // One family with the channels it holds and what a pixel of it costs.
     private static ModelEdit? Row(TextureGame? game, string name, string family, StoredFormat current, StoredFormat start)
     {
         bool picked = family == current.Family;
@@ -67,7 +66,7 @@ public static class TextureFormatMenu
 
     private static string Label(StoredFormat format) => format.Family.Replace('_', ' ') + (format.Srgb ? " sRGB" : "");
 
-    // A menu sizes itself to what is in it, so its notes wrap at a width of their own.
+    // A menu fits its content, so notes need their own wrap width.
     private static void Note(string text)
     {
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);

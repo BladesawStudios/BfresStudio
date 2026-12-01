@@ -42,7 +42,7 @@ public sealed class ModelImportDialog(StudioState state, ViewportRenderer render
 
         ModelImportChoices choices = _choices;
         Vector2 start = ImGui.GetCursorPos(), room = ImGui.GetContentRegionAvail() - new Vector2(0f, Theme.ImportFooter);
-        // The settings come first, so the pictures and the list show what is chosen in this frame.
+        // Settings first, so the previews reflect this frame's choices.
         ImGui.SetCursorPosX(start.X + room.X - Theme.ImportSidebar);
         Pane.Begin("settings", new Vector2(Theme.ImportSidebar, room.Y), Theme.TabBody, Theme.PagePadding);
         ModelImportSettings.Draw(document, choices);
@@ -64,7 +64,6 @@ public sealed class ModelImportDialog(StudioState state, ViewportRenderer render
         _window.End();
     }
 
-    // The buttons at the right under everything, with why there is nothing to import beside them.
     private void Footer(ModelImportChoices choices, ModelData model)
     {
         int picked = choices.Imported is null ? 0 : choices.Meshes.Length;

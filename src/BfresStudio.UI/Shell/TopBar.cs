@@ -4,11 +4,7 @@ using ImGuiNET;
 namespace BfresStudio.UI;
 
 /// <summary>The strip along the top edge, which is also the window's title bar: the logo, the menus, the open file's name and, when the app draws the title bar itself, the window buttons.</summary>
-/// <remarks>
-/// It is flat and square-cornered, as dark as the gaps between areas. The File menu opens a file and the preferences and looks for updates through the state; <see cref="Draw"/> returns true when the user chose Quit.
-/// When <see cref="StudioState.CustomTitleBar"/> is set the empty stretch between the menus and the window buttons is reported as the region that drags the window, and the buttons
-/// minimise, maximise or restore, and close it through the state.
-/// </remarks>
+/// <remarks><see cref="Draw"/> returns true on Quit. With <see cref="StudioState.CustomTitleBar"/>, the empty stretch drags the window and the buttons control it through the state.</remarks>
 public sealed class TopBar(StudioState state, uint logo)
 {
     private const string FileMenu = "file menu", EditMenu = "edit menu";
@@ -70,7 +66,7 @@ public sealed class TopBar(StudioState state, uint logo)
         return quit;
     }
 
-    // The File menu's entries; true when the user chose Quit.
+    // True when Quit was chosen.
     private bool FileItems()
     {
         if (ImGui.MenuItem("Open...", "Ctrl+O")) state.RequestOpen();
@@ -89,7 +85,6 @@ public sealed class TopBar(StudioState state, uint logo)
         return ImGui.MenuItem("Quit", "Alt+F4");
     }
 
-    // The application's icon, a little larger than the old badge so the cube reads.
     private void Logo(ImDrawListPtr draw, Vector2 c)
     {
         const float half = 11f;
@@ -107,7 +102,7 @@ public sealed class TopBar(StudioState state, uint logo)
             bool clicked = ImGui.InvisibleButton("caption" + i, new Vector2(ButtonWidth, height));
             bool hot = ImGui.IsItemHovered(), pressed = ImGui.IsItemActive();
             bool close = i == 2;
-            if (hot) draw.AddRectFilled(min, max, ImGui.GetColorU32(close ? Theme.Hex(pressed ? 0xb00f1c : 0xe81123) : pressed ? Theme.ButtonHover : Theme.Button));
+            if (hot) draw.AddRectFilled(min, max, ImGui.GetColorU32(close ? pressed ? Theme.ClosePressed : Theme.CloseHover : pressed ? Theme.ButtonHover : Theme.Button));
             uint color = ImGui.GetColorU32(hot && close ? Vector4.One : Theme.Text);
             Vector2 c = (min + max) / 2f;
             switch (i)

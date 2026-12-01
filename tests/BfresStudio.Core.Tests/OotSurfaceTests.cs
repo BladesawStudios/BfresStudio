@@ -5,7 +5,6 @@ namespace BfresStudio.Core.Tests;
 
 public sealed class OotSurfaceTests
 {
-    // The samplers, assignments and options are given as "name=value" pairs.
     private static MaterialData Material(string textures, string assigns = "", string options = "", params (string Name, float X, float Y, float Z, float W)[] values)
     {
         static List<KeyValuePair<string, string>> Pairs(string text) =>
@@ -41,7 +40,6 @@ public sealed class OotSurfaceTests
         Assert.Null(surface.Occlusion);
     }
 
-    // The combined maps hold roughness in red whatever the channel option says, and occlusion in green.
     [Fact]
     public void ACombinedMapFeedsRoughnessAndOcclusion()
     {
@@ -61,7 +59,7 @@ public sealed class OotSurfaceTests
         Assert.Null(surface.Roughness);
     }
 
-    // Link's tunic: a weave tiled over the second texture coordinates, with the garment's own folds on the first laid over it.
+    // Link's tunic: a tiled weave over the folds.
     [Fact]
     public void ASlotCarriesItsCoordinatesAndTilingAndASecondNormalMapIsDetail()
     {
@@ -94,7 +92,6 @@ public sealed class OotSurfaceTests
         Assert.Equal(new SurfaceMap("Mask_Gn3") { Transform = new Matrix3x2(2, 0, 0, 2, -0.5f, -0.5f) }, surface.Overlay.Mask);
     }
 
-    // Brows keep the shape of their texture but take their colour from the parameters; the shadow over an eye is a shade through the channel it names.
     [Fact]
     public void HairAndShadeTakeNoColourFromATexture()
     {

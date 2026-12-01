@@ -38,7 +38,6 @@ internal static class MaterialSettings
         return forward => Set(info, forward ? wanted : now);
     }
 
-    // A render info that holds one word, given another.
     public static Action<bool> ChangeWord(Material material, string name, string word, IReadOnlyDictionary<ulong, string>? names)
     {
         MaterialSetting now = Info(InfoNamed(material, name, names), name);
@@ -54,7 +53,7 @@ internal static class MaterialSettings
         return forward => options[key] = forward ? value : before;
     }
 
-    // A parameter whose value lies outside the material's block is left alone.
+    // Parameters outside the material's block are left alone.
     private static bool Held(Material material, ShaderParam param) => param.DataOffset + param.DataSize <= material.ShaderParamData.Length;
 
     private static MaterialSetting Parameter(Material material, ShaderParam param, string name)
@@ -71,14 +70,14 @@ internal static class MaterialSettings
         return new MaterialSetting(name, kind, [.. words.Select((word, i) => Number(kind, i, word))], []);
     }
 
-    // Each branch is made a double by itself: left to find a common type, they would meet in a float and round large whole numbers.
+    // Cast each branch to double separately, or float promotion rounds large integers.
     private static double Number(MaterialSettingKind kind, int component, int word)
     {
         if (!MaterialSetting.IsWhole(kind, component)) return BitConverter.Int32BitsToSingle(word);
         return kind == MaterialSettingKind.UInt ? (double)(uint)word : word;
     }
 
-    // One number as the file holds it, refused where a whole number is wanted and it is not one that fits.
+    // Refuses non-integers or out-of-range values for integer settings.
     private static int Word(MaterialSetting setting, int component)
     {
         double number = setting.Numbers[component];

@@ -5,8 +5,7 @@ namespace BfresStudio.UI;
 
 /// <summary>A row of folder-style tabs: the active tab is the same colour as the page under it and joins it, the others are darker and sit behind.</summary>
 /// <remarks>
-/// <see cref="Begin"/> draws the strip at the cursor and returns the index chosen; <see cref="BeginPage"/> then starts the page as a child filling the rest of the area, drawn in the
-/// tab body colour with a one-pixel seam above it that the active tab covers. Tabs share the width equally. The page always reserves its scrollbar: a page whose layout follows its width (a grid, a picture) would otherwise change size when the scrollbar appears, which changes its height, which makes the scrollbar disappear again, every frame.
+/// <see cref="Begin"/> returns the chosen tab and <see cref="BeginPage"/> starts the page child. The scrollbar is always reserved, or width-dependent pages flicker as it comes and goes.
 /// </remarks>
 public static class FolderTabs
 {
@@ -18,7 +17,7 @@ public static class FolderTabs
         Vector2 origin = ImGui.GetCursorScreenPos() + new Vector2(Inset, 6f);
         float width = ImGui.GetContentRegionAvail().X - Inset * 2f, each = width / names.Length;
         bool changed = false;
-        // Idle tabs first, so the active one can be drawn over their edges.
+        // Idle tabs first, so the active one overlaps them.
         for (int pass = 0; pass < 2; pass++)
             for (int i = 0; i < names.Length; i++)
             {

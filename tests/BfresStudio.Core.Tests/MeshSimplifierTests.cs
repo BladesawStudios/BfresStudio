@@ -4,7 +4,7 @@ namespace BfresStudio.Tests;
 
 public sealed class MeshSimplifierTests
 {
-    // A flat square of cells by cells quads on the XY plane, one unit wide, facing +Z.
+    // A one-unit square of quads on XY, facing +Z.
     private static (SurfaceVertices Vertices, uint[] Indices) Sheet(int cells)
     {
         int side = cells + 1;
@@ -30,7 +30,7 @@ public sealed class MeshSimplifierTests
 
     private static Vector3 At(SurfaceVertices mesh, uint v) => new(mesh.Positions[v * 3], mesh.Positions[v * 3 + 1], mesh.Positions[v * 3 + 2]);
 
-    // The area the triangles cover where they face +Z; a triangle facing away counts against it.
+    // Triangles facing away count against the area.
     private static float Facing(SurfaceVertices mesh, uint[] indices) =>
         Enumerable.Range(0, indices.Length / 3).Sum(t => Vector3.Cross(At(mesh, indices[t * 3 + 1]) - At(mesh, indices[t * 3]), At(mesh, indices[t * 3 + 2]) - At(mesh, indices[t * 3])).Z / 2f);
 
@@ -55,7 +55,6 @@ public sealed class MeshSimplifierTests
         Assert.Equal(MeshSimplifier.Reduce(mesh, indices, 20), MeshSimplifier.Reduce(mesh, indices, 20));
     }
 
-    // Two sheets side by side whose shared edge is stated twice, with different texture coordinates.
     [Fact]
     public void ASeamStaysClosedAndKeepsEachSidesVertices()
     {
@@ -70,7 +69,7 @@ public sealed class MeshSimplifierTests
         Assert.All(Enumerable.Range(0, reduced.Length / 3), t => Assert.Single(reduced[(t * 3)..(t * 3 + 3)].Select(i => i < n).Distinct()));
     }
 
-    // Leaves and the like are many pieces that share no vertex, so reaching a count means pieces go.
+    // Separate pieces like leaves must be dropped to reach a count.
     [Fact]
     public void SeparatePiecesGiveWayUntilTheCountIsReached()
     {

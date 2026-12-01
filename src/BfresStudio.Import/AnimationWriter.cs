@@ -11,7 +11,7 @@ namespace BfresStudio.Import;
 /// </remarks>
 internal static class AnimationWriter
 {
-    // scaling is how the skeleton a skeletal clip was made for scales. Returns the steps that take the clip out of the file again and put it back.
+    // scaling is the skeleton's, for skeletal clips. Returns undo and redo steps.
     public static (Action Revert, Action Reapply) Put(ResFile file, AnimationClip clip, BoneScaling scaling, IReadOnlyDictionary<ulong, string>? names)
     {
         if (file.Platform == BfresPlatform.WiiU) throw new InvalidOperationException("Animations cannot be saved into Wii U files.");
@@ -33,7 +33,7 @@ internal static class AnimationWriter
         if (old is not null && ClipMatch.Same(read(old), clip)) return (() => { }, () => { });
         T fresh = write(old);
         string stored = key ?? keyOf(fresh);
-        // Setting an entry that is there keeps its place and the hash it is stored under.
+        // Replacing an existing entry keeps its place and stored hash.
         Action reapply = () => animations[stored] = fresh;
         Action revert = old is null ? () => animations.Remove(stored) : () => animations[stored] = old;
         reapply();

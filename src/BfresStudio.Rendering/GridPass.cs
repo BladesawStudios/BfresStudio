@@ -5,9 +5,8 @@ namespace BfresStudio.Rendering;
 
 /// <summary>An infinite floor grid on the XZ plane with the X and Z axes marked, drawn analytically per pixel.</summary>
 /// <remarks>
-/// Each pixel intersects its view ray with the plane Y = 0 and measures its distance to the nearest line of three nested spacings (powers of ten), with line widths taken from the
-/// screen-space derivative so they stay one pixel wide at any zoom. The spacings follow the camera distance and fade into each other, so the grid never goes dense or empty. The
-/// pixel's real depth is written, so models drawn later are hidden or revealed by the floor correctly. The X axis is red and the Z axis blue.
+/// Rays hit Y = 0 and measure to the nearest line of three power-of-ten spacings, one pixel wide at any zoom and fading with camera distance. Real depth is written, so the floor hides and reveals
+/// models correctly.
 /// </remarks>
 public sealed class GridPass : FullscreenPass
 {
@@ -74,7 +73,7 @@ public sealed class GridPass : FullscreenPass
     {
         if (!settings.ShowGrid && !settings.ShowAxes) return;
         Bind(viewProjection);
-        // The spacing is a power of ten chosen from the distance; the fractional part says how far the view is into the next one.
+        // A power of ten from the distance; the fraction blends towards the next.
         float scale = MathF.Log10(MathF.Max(camera.Distance * 0.25f, 1e-4f));
         float level = MathF.Floor(scale);
         Program.Set("eye", camera.Eye);

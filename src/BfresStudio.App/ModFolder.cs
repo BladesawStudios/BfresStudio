@@ -9,7 +9,7 @@ internal sealed class ModFolder(StudioState state)
 {
     private string? _last;
 
-    // Null when the user picks none, or one inside a game dump, which they are told is never written.
+    // Null when none is picked, or when the pick is inside a game dump.
     public string? Pick(string romfs)
     {
         DialogResult folder = Dialog.FolderPicker(_last ?? Path.GetDirectoryName(romfs));

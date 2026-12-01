@@ -18,7 +18,6 @@ internal sealed class MaterialPickerHeader(StudioState state, MaterialListing li
         ImGui.SetNextItemWidth(MathF.Max(120f, width - 160f - targetWidth - 10f - (modelWidth > 0f ? modelWidth + 8f : 0f)));
         ImGui.InputTextWithHint("##filter", "Search materials and models   (@model  #shader)", ref listing.Filter, 128);
         ImGui.SameLine();
-        // Another model has other objects and materials than what was meant a moment ago.
         if (modelWidth > 0f && ModelChoice(document, modelWidth)) meant = destination.Settle(document, state.Selection.Shapes);
         ImGui.SetNextItemWidth(targetWidth);
         if (meant.Replaces) ReplacedChoice(document, meant.Replaced);
@@ -42,7 +41,6 @@ internal sealed class MaterialPickerHeader(StudioState state, MaterialListing li
         GeneralPage.Dim($"{game}: {listing.Matches.Count:N0} of {catalogue.Entries.Count:N0} materials" + (all ? "." : $", {listing.Matches.Count(m => m.Compatible):N0} can draw {subject}."));
     }
 
-    // True when another model was picked this frame.
     private bool ModelChoice(ModelDocument document, float width)
     {
         int model = destination.Model;

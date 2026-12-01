@@ -4,9 +4,7 @@ namespace BfresStudio;
 
 /// <summary>Reads animation files on a worker thread and plays the clips that were chosen from them, or lists the clips of a file the user opened.</summary>
 /// <remarks>
-/// <see cref="Advance"/>, called once a frame on the main thread, hands over what has been read, chosen clips in the order they were chosen. The files read last are kept, for the model they were read for,
-/// so going through a file's clips reads it once. Choosing a clip in place of others while some are on their way drops those. A file that cannot be read is said to the user. Playing a clip puts away what
-/// the status bar said when it was chosen, and leaves what has been said since.
+/// <see cref="Advance"/>, once a frame, hands over read clips in the order chosen. Recent files are cached per model. A replacing choice drops pending ones, and unreadable files are reported.
 /// </remarks>
 internal sealed class AnimationLoader(StudioState state)
 {
@@ -26,7 +24,7 @@ internal sealed class AnimationLoader(StudioState state)
         _saidBefore = state.Message;
     }
 
-    // A file the user opened for its animations, or one just written, and what is to be done once it is listed. What was kept of it is read again.
+    // For a file the user opened or one just written. Anything kept of it is read again.
     public void Add(string path, Action? then = null)
     {
         _files.RemoveAll(f => f.File.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
@@ -39,7 +37,7 @@ internal sealed class AnimationLoader(StudioState state)
         {
             var (clip, add, model, read) = _wanted[0];
             _wanted.RemoveAt(0);
-            // A choice taken back meanwhile, by the animations being stopped or another model opened, plays nothing.
+            // The choice may have been taken back while this was read.
             if (state.Animations.Chosen is null || state.Document?.Path != model || Take(model, read) is not { } file) continue;
             if (state.Message == _saidBefore) state.Message = null;
             if (file.Clips.FirstOrDefault(clip.Names) is { } found) state.Animations.Playback.Play(found, clip, add);
@@ -63,7 +61,7 @@ internal sealed class AnimationLoader(StudioState state)
         }
     }
 
-    // A file's clips: the open file's own are read already, and a file read lately for this model is kept.
+    // The open file's clips are already read, and a recent file's are kept.
     private Task<AnimationFile> Fetch(string path)
     {
         if (state.Document is { Animations: { } own } document && document.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) return Task.FromResult(new AnimationFile(document.Path, own));
@@ -73,7 +71,7 @@ internal sealed class AnimationLoader(StudioState state)
 
     private Task<AnimationFile> Read(string path)
     {
-        // The romfs paths and the document are taken here: both can change while the worker reads.
+        // Copied here, as both can change while the worker reads.
         string[] romfs = [.. state.Settings.RomfsPaths];
         ModelDocument? model = state.Document;
         return Task.Run(() => AnimationReader.Read(path, romfs, model));
@@ -84,7 +82,6 @@ internal sealed class AnimationLoader(StudioState state)
         try
         {
             AnimationFile file = read.GetAwaiter().GetResult();
-            // The open file's own clips are the document's, and are not kept apart from it.
             if (file.Path.Equals(model, StringComparison.OrdinalIgnoreCase)) return file;
             _files.RemoveAll(f => f.File.Path.Equals(file.Path, StringComparison.OrdinalIgnoreCase));
             _files.Insert(0, (model, file));

@@ -8,7 +8,6 @@ namespace BfresStudio.Import;
 /// <remarks>A new object stores values exactly: colours that are all whole bytes of 0..1 as bytes, and anything else as floats.</remarks>
 internal static class ChannelStreams
 {
-    // Every colour set and further set of texture coordinates the buffer holds.
     public static List<VertexChannel> Read(VertexBuffer buffer, int count)
     {
         List<VertexChannel> channels = [];

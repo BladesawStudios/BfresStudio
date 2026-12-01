@@ -28,7 +28,7 @@ public sealed class ViewportHeader(StudioState state)
             HeaderMenu.End();
         }
 
-        // The right-hand group, as in Blender: the overlays popover, then the shading styles as one row of icons, and a help icon beside them.
+        // As in Blender.
         ImGui.SameLine(Math.Max(ImGui.GetCursorPosX() + 12f, areaWidth - OverlaysWidth - Gap - ShadingWidth - HelpGap - HelpWidth - 12f));
         OverlaysButton();
         ImGui.SameLine(0, Gap);
@@ -82,7 +82,6 @@ public sealed class ViewportHeader(StudioState state)
         ImGui.TextColored(Theme.Text, ": " + description);
     }
 
-    // An icon button with a chevron that opens the overlay toggles under it.
     private void OverlaysButton()
     {
         Vector2 min = ImGui.GetCursorScreenPos(), size = new(OverlaysWidth, ImGui.GetFrameHeight());

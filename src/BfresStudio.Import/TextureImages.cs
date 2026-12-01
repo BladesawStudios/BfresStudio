@@ -10,8 +10,7 @@ public static class TextureImages
 {
     public static string Extension(ImageFileKind kind) => kind == ImageFileKind.Dds ? ".dds" : ".png";
 
-    /// <summary>The file's textures by name (all of them when <paramref name="names"/> is null), as the bytes of an image file each.</summary>
-    /// <param name="skipped">The names of textures that were asked for and could not be written, each with why.</param>
+    // Returns the requested textures that failed, each with why.
     public static List<(string Name, byte[] Bytes)> Make(byte[] bfres, IReadOnlySet<string>? names, ImageFileKind kind, List<string>? skipped = null)
     {
         ResFile file = BfresFile.Read(bfres);
@@ -40,7 +39,7 @@ public static class TextureImages
         _ => texture.ToDds().ToBytes(),
     };
 
-    /// <summary>Writes the images into a folder as <c>Name.png</c> (or <c>.dds</c>), returning the paths. Characters a file name cannot hold become underscores.</summary>
+    // Characters a file name can't hold become underscores.
     public static List<string> Write(byte[] bfres, IReadOnlySet<string>? names, ImageFileKind kind, string folder, List<string>? skipped = null)
     {
         Directory.CreateDirectory(folder);

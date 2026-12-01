@@ -71,7 +71,7 @@ public sealed class GameFoldersTests : IDisposable
         Assert.Equal(plain, ModelFiles.ReadBytes(path, []));
     }
 
-    // Reads a real Breath of the Wild model, so it runs only when BFRESSTUDIO_BOTW_ROMFS names that game's romfs folder.
+    // Needs BFRESSTUDIO_BOTW_ROMFS.
     [Fact]
     public void ABreathOfTheWildModelOpens()
     {
@@ -84,7 +84,7 @@ public sealed class GameFoldersTests : IDisposable
         Assert.NotEmpty(document.Models[0].Materials);
     }
 
-    // A mod is told from a game dump by where the model is: no ZsDic above it, and a Model folder whose parent is the mod's root. Nothing is stored.
+    // No ZsDic above and Model under the mod root means a mod.
     [Fact]
     public void AModRootComesFromTheModelsOwnPlace()
     {

@@ -10,7 +10,7 @@ namespace BfresStudio.Import;
 /// </remarks>
 public static class AnimationSaver
 {
-    // source is the file as it is now and target where the changed file goes, which may be the same. The clips were made for the model given of the opened document.
+    // source and target may be the same. The clips were made for that model of the document.
     public static void Save(string source, string target, ModelDocument document, int modelIndex, IReadOnlyList<AnimationClip> clips, IEnumerable<string> romfsPaths)
     {
         IReadOnlyList<string> folders = [.. romfsPaths];

@@ -7,7 +7,7 @@ namespace BfresStudio.Import;
 /// <remarks>Of the parameters the one- and four-component floats and the texture matrices are read, and of those matrices their turns and modes apart. Only Switch files are read, so the values are little endian.</remarks>
 internal static class MaterialStateReader
 {
-    // A texture matrix is stored as its mode, scale X and Y, a rotation, and shift X and Y; the rotation is read by TurnsOf and the mode by ModesOf.
+    // Texture matrices store mode, scale XY, rotation, shift XY; rotation and mode are read elsewhere.
     public static List<KeyValuePair<string, Vector4>> ParamsOf(Material material, IReadOnlyDictionary<ulong, string>? names) =>
         [.. material.ShaderParams.Values.Where(p => p.Type is ShaderParamType.Float or ShaderParamType.Float4 or ShaderParamType.TexSrt or ShaderParamType.TexSrtEx)
             .Select(p => new KeyValuePair<string, Vector4>(BfresImporter.Named(p.Name, names), Packed(p.Type, ShaderParamValues.ReadFloats(material, p, bigEndian: false))))];
@@ -20,7 +20,7 @@ internal static class MaterialStateReader
 
     private static IEnumerable<ShaderParam> Matrices(Material material) => material.ShaderParams.Values.Where(p => p.Type is ShaderParamType.TexSrt or ShaderParamType.TexSrtEx);
 
-    // The material's alpha test from its render info (gsys_alpha_test_enable, _func and _value), or null when it has none turned on.
+    // From gsys_alpha_test_enable, _func and _value; null when off.
     public static AlphaClip? AlphaClipOf(Material material, IReadOnlyDictionary<ulong, string>? names)
     {
         string? enable = null, function = null;
@@ -38,7 +38,7 @@ internal static class MaterialStateReader
         return enable == "true" ? new AlphaClip(function ?? "gequal", reference) : null;
     }
 
-    // Only a translucent or custom material that blends colour is put over what is behind it; a destination factor of one makes it add its light.
+    // Only translucent or custom blending composites; a destination factor of one is additive.
     public static MaterialBlend BlendOf(Material material, IReadOnlyDictionary<ulong, string>? names)
     {
         Dictionary<string, string?> said = [];

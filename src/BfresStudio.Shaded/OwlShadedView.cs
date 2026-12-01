@@ -25,7 +25,6 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
 
     private OwlSession Session => _session ??= new OwlSession(Renderer);
 
-    // The session of the thumbnails' thread.
     private OwlSession Copy => _copy ??= new OwlSession(Thumbnails.Renderer);
 
     protected override bool Available => OwlSession.Available;
@@ -36,8 +35,8 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
 
     protected override Func<CancellationToken, ModelLoads> Opening(ModelDocument document, string romfs)
     {
-        // A model with edits that are not saved is prepared from the file as it would be written, so what is drawn is what the document shows.
-        byte[]? edited = document.Editor is { } editor && (editor.Dirty || document.HasHeldTextures) ? editor.WritePreview(document) : null;
+        // Unsaved edits are prepared from the file as it would be written.
+        byte[]? edited = Unsaved(document);
         string path = document.Path;
         IReadOnlyList<string> sources = Settings.RomfsPaths;
         Look lighting = OwlSession.LookOf(look);
@@ -52,7 +51,6 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
     protected override Action<uint> Picture(OrbitCamera camera, int width, int height, bool cheap)
     {
         OwlSession session = Session;
-        // Only the document's shapes are drawn, so a deleted shape is not.
         string[] hidden = HiddenNames(0), shapes = Shapes;
         Look lighting = OwlSession.LookOf(look);
         ModelPose? pose = Posed(0) is { } posed ? PoseOf(posed) : null;
@@ -74,7 +72,7 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
         HiddenShapes = pose.HiddenShapes,
     };
 
-    // The thumbnails of a whole grid ask in one frame; each is posted once and the pictures come back as they are drawn, the old one staying up until then and while the lighting sliders move.
+    // A grid asks in one frame; old pictures stay up until new ones arrive.
     public override ShadedFrame? MaterialPreview(int model, int material, PreviewShape shape)
     {
         if (!HasMaterial(model, material)) return null;
@@ -87,7 +85,7 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
             _lookChangedAt = _clock.ElapsedMilliseconds;
         }
 
-        // A material no shape uses (after an import that replaced the objects) has nothing to show as a mesh, so it is drawn as a sphere on any shape's vertex layout.
+        // A material no shape uses can only be drawn on a sphere.
         if (!data.Shapes.Any(s => s.MaterialIndex == material && s.Indices.Length > 0)) shape = PreviewShape.Sphere;
         bool ready = ThumbnailReady(data.Name, name);
         var cached = _previews.Latest((name, shape));

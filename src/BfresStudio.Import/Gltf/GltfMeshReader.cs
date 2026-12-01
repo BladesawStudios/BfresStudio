@@ -5,13 +5,12 @@ namespace BfresStudio.Import;
 
 /// <summary>Turns the mesh nodes of a glTF file into triangle meshes in the game's space, one for each run of triangles a node's mesh has.</summary>
 /// <remarks>
-/// A skinned mesh's vertices are put where its joints put them at rest, which is where the weights mean what they say; any other mesh's are put where its node stands. A mesh with no skin that hangs
-/// from a bone rides it, and so does one whose every vertex is weighted wholly to one bone. A mesh named after one node is told apart by its material where it has several runs. The notes say what
-/// was left out.
+/// Skinned meshes are posed by their joints at rest, others by their node. Unskinned children of a bone, and meshes fully weighted to one bone, ride it. Multi-material meshes are named by material,
+/// and notes say what was left out.
 /// </remarks>
 internal sealed class GltfMeshReader(GltfFile file, IReadOnlyList<GltfNode> nodes, GltfSkeleton skeleton, ImportSpace space, ModelImportOptions options, GltfSurfaces surfaces)
 {
-    // A skin's joints, as the nodes they are and the matrices that take a vertex from the mesh into each joint's own space.
+    // Joint nodes and their inverse bind matrices.
     private sealed record Skin(int[] Joints, Matrix4x4[] Inverse);
 
     private readonly List<string> _notes = [];
@@ -56,7 +55,7 @@ internal sealed class GltfMeshReader(GltfFile file, IReadOnlyList<GltfNode> node
         int[] joints = [.. (skin["joints"] as JsonArray ?? []).Select(j => j!.GetValue<int>())];
         if (joints.Any(j => (uint)j >= (uint)nodes.Count)) throw new InvalidDataException("A skin of the file names a joint it does not have.");
         float[] values = skin["inverseBindMatrices"] is { } accessor ? file.Floats(accessor.GetValue<int>()) : [];
-        // A matrix written column by column for column vectors reads row by row as the row-vector matrix.
+        // Column-major for column vectors reads as row-major for row vectors.
         Matrix4x4 At(int m)
         {
             Matrix4x4 matrix = Matrix4x4.Identity;
@@ -83,7 +82,7 @@ internal sealed class GltfMeshReader(GltfFile file, IReadOnlyList<GltfNode> node
         };
     }
 
-    // The matrix that places each vertex in the file's space: its joints' blended by their weights, or the node's where nothing skins it.
+    // Blended joint matrices per vertex, or the node's when unskinned.
     private Matrix4x4[] Placements(int node, GltfPrimitive primitive, Skin? skin)
     {
         if (skin is null || primitive.Pulls is not { } pulls) return [.. Enumerable.Repeat(skeleton.World[node], primitive.Positions.Length)];
@@ -100,7 +99,7 @@ internal sealed class GltfMeshReader(GltfFile file, IReadOnlyList<GltfNode> node
 
     private static T Joint<T>(T[] joints, int at) => (uint)at < (uint)joints.Length ? joints[at] : throw new InvalidDataException("A vertex of the file follows a joint its skin does not have.");
 
-    // Each vertex's bones, with the weights of a bone named twice added together; null where the mesh is not skinned.
+    // A bone named twice has its weights summed. Null when unskinned.
     private List<IReadOnlyList<(int Bone, float Weight)>>? Pulls(GltfPrimitive primitive, Skin? skin) => skin is null || primitive.Pulls is not { } pulls ? null
         : [.. pulls.Select(mine => (IReadOnlyList<(int, float)>)[.. mine.GroupBy(p => skeleton.At(Joint(skin.Joints, p.Joint))).Select(g => (g.Key, g.Sum(p => p.Weight)))])];
 
@@ -114,7 +113,7 @@ internal sealed class GltfMeshReader(GltfFile file, IReadOnlyList<GltfNode> node
                 return carried.LengthSquared() > 0f ? Vector3.Normalize(carried) : Vector3.UnitY;
             })];
         if (!options.GenerateNormals) return [];
-        // Vertices at one place are one point of the surface, however the file had to split them.
+        // Split vertices at one position are one surface point.
         Dictionary<Vector3, int> places = [];
         int[]? shared = options.SmoothNormals ? [.. positions.Select(p => places.TryAdd(p, places.Count) ? places.Count - 1 : places[p])] : null;
         return MeshNormals.From(positions, indices, shared);

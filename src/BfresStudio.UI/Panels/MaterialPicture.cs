@@ -14,7 +14,7 @@ internal sealed class MaterialPicture(StudioState state, FrameImage images, Mate
     {
         Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(width, width * 0.75f);
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
-        draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Hex(0x1b1b1b)), 6f);
+        draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.PictureBack), 6f);
         ShadedFrame? frame = null;
         string note = "";
         if (state.Shaded is { } shaded && state.CatalogueRomfs is { } romfs)
@@ -26,7 +26,6 @@ internal sealed class MaterialPicture(StudioState state, FrameImage images, Mate
 
         if (frame is not null)
         {
-            // The picture is square and the box is not: it is shown as large as fits, in the middle.
             float side = Math.Min(max.X - min.X, max.Y - min.Y);
             Vector2 centre = (min + max) / 2f;
             draw.AddImageRounded((IntPtr)images.Get(frame), centre - new Vector2(side) / 2f, centre + new Vector2(side) / 2f, Vector2.Zero, Vector2.One, 0xFFFFFFFF, 6f);
@@ -34,7 +33,6 @@ internal sealed class MaterialPicture(StudioState state, FrameImage images, Mate
         else Waiting(note, min, width);
 
         ImGui.SetCursorScreenPos(new Vector2(min.X, max.Y + 6f));
-        // With no object to draw it on there is only the original, and nothing to switch.
         if (placement.Shapes.Count > 0) Switches(placement, width);
     }
 
@@ -57,7 +55,6 @@ internal sealed class MaterialPicture(StudioState state, FrameImage images, Mate
         if (Switch(Props.Elide(onShape, half - 20f), _onTarget, half, $"Preview on {onShape}. Nothing changes.")) _onTarget = true;
     }
 
-    // One of two side by side buttons, lit when it is the one that is on.
     private static bool Switch(string label, bool on, float width, string tip)
     {
         ImGui.PushStyleColor(ImGuiCol.Button, on ? Theme.Accent : Theme.Button);

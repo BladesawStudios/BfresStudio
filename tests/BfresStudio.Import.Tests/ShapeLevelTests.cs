@@ -8,7 +8,6 @@ namespace BfresStudio.Import.Tests;
 
 public sealed class ShapeLevelTests
 {
-    // A model whose one bone stands at the height given, with the matrix a smooth skin follows.
     private static byte[] Model(float height, uint version = 0x00050003)
     {
         ResFile file = BfresFile.Read(BfresImporterTests.Triangle(new Vector3(0, height, 0)));
@@ -20,7 +19,6 @@ public sealed class ShapeLevelTests
         return BfresFile.Write(file);
     }
 
-    // A flat square of 8 by 8 quads, two units wide, from the origin along X and Y.
     private static NewShape Sheet(bool skinned, params float[] levels)
     {
         float[] positions = [.. Enumerable.Range(0, 81).SelectMany(v => new float[] { v % 9 / 4f, v / 9 / 4f, 0 })];
@@ -66,7 +64,7 @@ public sealed class ShapeLevelTests
         Assert.Equal((int)buffer.VertexCount, read.VertexCount);
         Assert.Equal(2, read.Levels!.Count);
         Assert.Equal(0.5f, read.Levels[0], 1);
-        // Every copy of a vertex keeps its texture coordinates, which follow from where it stands.
+        // Texture coordinates follow position, so every copy must agree.
         Assert.All(Enumerable.Range(0, read.VertexCount), v => Assert.Equal(read.Positions[v * 3] / 2f, read.Uvs[v * 2], 4));
     }
 
@@ -86,7 +84,7 @@ public sealed class ShapeLevelTests
     public void ASmoothlySkinnedObjectIsMeasuredInItsBonesSpaces()
     {
         var (_, shape, _, _) = Added(Model(5, 0x000A0000), Sheet(true, 0.5f));
-        // The bone stands at height 5, so the sheet spans -5 to -3 as the bone sees it.
+        // The bone is at height 5, so in bone space the sheet spans -5 to -3.
         Assert.All(shape.SubMeshBoundings, box => Assert.Equal(new Vector3(1, -4, 0), box.Center));
         Vector4 sphere = Assert.Single(shape.BoundingRadii);
         Assert.Equal(new Vector4(1, -4, 0, MathF.Sqrt(2)), sphere);
@@ -112,7 +110,6 @@ public sealed class ShapeLevelTests
         Assert.Equal(before, document.Editor.Write());
     }
 
-    // The tangents made for an object that lacks them reach the vertices of every level.
     [Fact]
     public void LowerLevelsGetTangentsOfTheirOwnTriangles()
     {

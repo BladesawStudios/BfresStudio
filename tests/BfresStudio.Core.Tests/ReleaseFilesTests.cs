@@ -6,7 +6,6 @@ public sealed class ReleaseFilesTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, true);
 
-    // A build of the given version holding the named files, each saying which build it is from.
     private string Build(string name, string version, params string[] files)
     {
         string folder = Path.Combine(_folder, name);

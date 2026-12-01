@@ -24,7 +24,7 @@ internal sealed class OwlCataloguePictures(StudioSettings settings, ShadedSettin
         {
             (ModelDocument document, _, string material) = CataloguePreviewModel.Build(request, sources);
             token.ThrowIfCancellationRequested();
-            byte[] plain = document.Editor is { Dirty: true } editor ? editor.Write() : ModelFiles.ReadBytes(document.Path, sources);
+            byte[] plain = AsWritten(document, sources);
             string identity = document.Path + "|" + Convert.ToHexString(SHA256.HashData(plain));
             if (_open != identity)
             {

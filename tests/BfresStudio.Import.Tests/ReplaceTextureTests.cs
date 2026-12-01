@@ -62,14 +62,12 @@ public sealed class ReplaceTextureTests : IDisposable
         Assert.NotSame(added.Textures[0].Source, texture.Source);
         Assert.False(PreparedCoverage.Of(added).Covers(PreparedCoverage.Of(replaced)));
         Assert.Equal(plain, replaced.Editor!.Write());
-        // What a renderer is given has the texture in it, and giving it changes nothing.
         ModelDocument preview = BfresImporter.Read(replaced.Editor!.WritePreview(replaced), "t.bfres");
         Assert.Equal(32, Assert.Single(preview.Textures).Width);
         Assert.Equal(plain, replaced.Editor!.Write());
         Assert.Equal(64, Assert.Single(replaced.Editor!.Undo().Textures).Width);
     }
 
-    // Read as RRRG, the picture's brightness is the grey and its alpha stays alpha, in the file and when it is taken up again.
     [Fact]
     public void AGreyAndAlphaTextureHoldsItsAlphaInGreen()
     {
@@ -84,7 +82,6 @@ public sealed class ReplaceTextureTests : IDisposable
         Assert.Equal(TexturePacking.LuminanceAlpha, again.Plan.Packing);
     }
 
-    // A replacement is stored as the file it replaces was, which for a TXTG is read from its header.
     [Theory]
     [InlineData("Mt_A_Alb")]
     [InlineData("Mt_A_Nrm")]
@@ -97,7 +94,6 @@ public sealed class ReplaceTextureTests : IDisposable
         Assert.Equal(new StoredLayout(plan.Target, plan.Swizzle), texture.Layout);
     }
 
-    // A Breath of the Wild romfs with a numbered model, whose textures are in the file of its name without the number.
     private (string Romfs, string TexFile) Dump()
     {
         string romfs = Path.Combine(_folder, "romfs");
@@ -138,7 +134,6 @@ public sealed class ReplaceTextureTests : IDisposable
         Assert.Equal(untouched, saved.First(t => t.Name == "Rock_Nrm").GetDeswizzledData(0));
         Assert.Equal(original, File.ReadAllBytes(source));
 
-        // A later save with another texture changed keeps what the mod's file already has.
         ModelDocument again = Add(Triangle(model), TextureGame.Botw, "Rock_Nrm", 32, inTextureFile: true);
         GameTextureFiles.Write(again, TextureGame.Botw, model, null, [romfs]);
         saved = Held(written);
@@ -168,7 +163,6 @@ public sealed class ReplaceTextureTests : IDisposable
         Assert.False(File.Exists(Path.Combine(mod, "Model", "Rock.Tex.sbfres")));
         Assert.Equal(original, File.ReadAllBytes(source));
 
-        // A later save builds on the mod's pack, whatever else the mod has changed in it.
         saved.Set("Actor/Other.bin", [4]);
         saved.WriteTo(written);
         ModelDocument again = Add(Triangle(model), TextureGame.Botw, "Rock_Nrm", 32, inTextureFile: true);

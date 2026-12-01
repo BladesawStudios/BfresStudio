@@ -4,7 +4,6 @@ using TxtgSharp;
 using TextureRules;
 using ZsDicSharp;
 
-// Dumps one line per texture of a game's romfs: name, size, mip count, format, colour space and channel selectors.
 // usage: TextureRules totk|botw|oot <romfs> <out.tsv>
 if (args[0] == "learn")
 {
@@ -31,7 +30,7 @@ if (game == "totk")
 }
 else if (game == "botw")
 {
-    // A Breath of the Wild model keeps its textures as BNTX files inside its Tex.sbfres, Tex1.sbfres and so on (Yaz0), each name once however many models share it.
+    // BotW textures sit in *.Tex*.sbfres files; each name is listed once.
     string[] files = Directory.GetFiles(Path.Combine(romfs, "Model"), "*.Tex*.sbfres");
     ConcurrentDictionary<string, string> seen = new();
     Parallel.ForEach(files, file =>
@@ -67,8 +66,7 @@ File.WriteAllLines(output, rows.OrderBy(r => r, StringComparer.Ordinal));
 Console.WriteLine($"{rows.Count} textures, {failed} files failed");
 return;
 
-// What the picture is like, measured as the studio measures a picture it is given: on the smallest mip level whose sides are not larger than 128 (the whole texture when it is smaller), so that the learnt rules can be asked the
-// same question of a new picture. Tab separated: alpha, grey, normal, detail, contrast, colour; empty when the level cannot be decoded.
+// Measured on the largest mip within 128 pixels, as the studio does. Output: alpha, grey, normal, detail, contrast, colour.
 static string Features(int width, int height, int mips, Func<int, byte[]> decode)
 {
     try

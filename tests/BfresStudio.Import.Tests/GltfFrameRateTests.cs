@@ -2,7 +2,6 @@ using System.Numerics;
 
 namespace BfresStudio.Import.Tests;
 
-// A file another tool saved at a rate of its own gives the game's own frames wherever it was not changed.
 public sealed class GltfFrameRateTests
 {
     private const int Last = 29;
@@ -14,7 +13,7 @@ public sealed class GltfFrameRateTests
         return new ModelDocument("m.bfres", "", "", [new ModelData("m", [shape], [], bones)], []) { FramesPerSecond = rate };
     }
 
-    // The root turns evenly; the arm swings too quickly for any rate below the game's to follow it.
+    // The arm swings too fast for any rate below the game's.
     private static SkeletalClip Swing(Func<int, float>? added = null)
     {
         BoneTrack Track(string bone, Func<int, float> turn) => new(bone, false, false, Vector3.One, Vector4.Zero, Vector3.Zero,
@@ -59,7 +58,7 @@ public sealed class GltfFrameRateTests
         Assert.InRange(Arm(read, 16) - Arm(game, 16), 0.35f, 0.65f);
     }
 
-    // Blender turns straight from the numbers of one key to the next, which is far from an even turn where the keys are far apart in angle.
+    // Blender interpolates quaternion components, far from even over wide keys.
     [Fact]
     public void AFastSpinSavedAtAnotherRateIsStillTheGamesOwn()
     {
@@ -68,13 +67,12 @@ public sealed class GltfFrameRateTests
     }
 
     [Theory]
-    // A still animation of 240 frames at 60 saved at 30, one of two frames saved at 24, and one of 30 frames cut to 28.
     [InlineData(60f, 240, new[] { 0f, 119f / 30f }, 240)]
     [InlineData(60f, 2, new[] { 0f }, 2)]
     [InlineData(30f, 30, new[] { 0f, 25f / 30f, 26f / 30f, 27f / 30f }, 28)]
     public void AnEndBesideTheGamesOwnIsTakenForIt(float rate, int game, float[] keys, int wanted) => Assert.Equal(wanted, new GltfTimeline(keys, rate).Count(game));
 
-    // Times stored as floats tell a rate less exactly the later they are.
+    // Float times tell a rate less exactly the later they are.
     [Fact]
     public void ALongAnimationEndsWhereTheGamesDoes() => Assert.Equal(2400, new GltfTimeline(Enumerable.Range(0, 1200).Select(k => k / 30f), 60f).Count(2400));
 
@@ -87,7 +85,6 @@ public sealed class GltfFrameRateTests
         Assert.Equal(Arm(game, Last) / 2f, Arm(Assert.IsType<SkeletalClip>(back.Clip), Last / 2), 0.02f);
     }
 
-    // A visibility clip a frame shorter than the material clip of its name goes into an animation of its own.
     [Theory]
     [InlineData(24f, 12)]
     [InlineData(30f, 11)]

@@ -28,7 +28,7 @@ internal static class ModelImportSettings
         Row("Scale", Theme.NumberWidth);
         ImGui.InputFloat("##scale", ref choices.Scale, 0f, 0f, "%.4g");
         if (choices.Scale <= 0f) choices.Scale = 1f;
-        // A change made just now is read before anything is said about it.
+        // Apply this frame's changes before reporting.
         choices.Read(document);
         if (choices.Imported is { } imported) Note.Draw(string.Join(' ', imported.Notes));
     }
@@ -65,14 +65,12 @@ internal static class ModelImportSettings
         else if (model.Skeleton.Count > 0) RideBone(choices, model);
     }
 
-    // The turn about one axis, a step at a time.
     private static void Turn(string label, ref float degrees)
     {
         Row(label, Theme.NumberWidth);
         if (ImGui.InputFloat("##" + label, ref degrees, ModelImportOptions.TurnStep, ModelImportOptions.TurnStep, "%.0f°")) degrees = ModelImportOptions.Stepped(degrees);
     }
 
-    // The bone that meshes without weights of their own follow.
     private static void RideBone(ModelImportChoices choices, ModelData model)
     {
         Row("Ride Bone", Theme.ComboWidth);
@@ -87,7 +85,6 @@ internal static class ModelImportSettings
         Note.Draw($"{Words.Count(missing.Count, "bone")} not in this model, so no weight: {string.Join(", ", missing.Take(6))}{(missing.Count > 6 ? ", ..." : "")}", Theme.Warn);
     }
 
-    // A labelled row whose control is as wide as it would like, or as the panel lets it be.
     private static void Row(string label, float width)
     {
         Props.Row(label, Theme.ImportLabelWidth);

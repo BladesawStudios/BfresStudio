@@ -8,7 +8,6 @@ internal struct Quadric
 {
     private double _xx, _xy, _xz, _xw, _yy, _yz, _yw, _zz, _zw, _ww;
 
-    // The plane through a point with a normal of unit length.
     public static Quadric Plane(Vector3 normal, Vector3 through, double weight)
     {
         double x = normal.X, y = normal.Y, z = normal.Z, w = -(x * through.X + y * through.Y + z * through.Z);

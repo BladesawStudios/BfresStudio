@@ -3,7 +3,8 @@ using StbImageSharp;
 
 namespace BfresStudio.Rendering;
 
-/// <summary>The application's icon as a GL texture with its mip levels, for the title bar to draw at whatever size the display needs.</summary>
+/// <summary>The application's icon as a GL texture, for the title bar.</summary>
+/// <remarks>It has mip levels, so it can be drawn at whatever size the display needs. Used from the GL thread only.</remarks>
 public sealed class AppLogo : IDisposable
 {
     private readonly GL _gl;
@@ -28,7 +29,7 @@ public sealed class AppLogo : IDisposable
         gl.BindTexture(TextureTarget.Texture2D, 0);
     }
 
-    /// <summary>The texture, or 0 when the icon could not be read.</summary>
+    // 0 when the icon can't be read.
     public uint Handle { get; }
 
     public void Dispose()

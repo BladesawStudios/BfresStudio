@@ -10,7 +10,7 @@ namespace BfresStudio.Import;
 /// <remarks>A skeleton is only replaced in a model with no objects, and a bone only deleted when nothing hangs from it or is skinned to it.</remarks>
 internal sealed class SkeletonEdits(EditedFile edited)
 {
-    // Every new bone gets a smooth matrix of its own (the bone's inverse bind pose), so any bone can be skinned to. The bone flags and rotation form follow the old skeleton's, so the game reads the new bones as it read the old.
+    // Every new bone gets its own smooth matrix, so any can be skinned to. Flags and rotation form follow the old skeleton's.
     public FileChange Replace(ModelDocument doc, ReplaceSkeleton e)
     {
         ResModel model = edited.ModelAt(e.Model);
@@ -119,7 +119,7 @@ internal sealed class SkeletonEdits(EditedFile edited)
         }, reapply);
     }
 
-    // A bone's inverse bind pose as the file stores it: three rows of a matrix that is applied to a column vector, the translation in the fourth column.
+    // Stored as three rows for column vectors, translation in the fourth column.
     internal static Matrix3x4 InverseOf(Matrix4x4 world)
     {
         if (!Matrix4x4.Invert(world, out Matrix4x4 i)) i = Matrix4x4.Identity;

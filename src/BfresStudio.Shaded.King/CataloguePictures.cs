@@ -22,6 +22,9 @@ internal abstract class CataloguePictures : IDisposable
     private CancellationTokenSource? _cancel;
     private volatile string _note = "";
 
+    protected static byte[] AsWritten(ModelDocument document, IEnumerable<string> sources) =>
+        document.Editor is { Dirty: true } editor ? editor.Write() : ModelFiles.ReadBytes(document.Path, sources);
+
     protected CataloguePictures(StudioSettings settings, ISharedContexts contexts, string name)
     {
         Settings = settings;
@@ -37,13 +40,13 @@ internal abstract class CataloguePictures : IDisposable
 
     protected abstract bool Available { get; }
 
-    // Why this renderer draws nothing from that romfs, or null when it does.
+    // Null when this renderer can draw from the romfs.
     protected virtual string? Refusal(string romfs) => null;
 
-    // Reads what the picture depends on now and returns the job that makes it on the render thread, which stops when the token is cancelled.
+    // Reads dependencies now; the returned job runs on the render thread.
     protected abstract Func<CancellationToken, ShadedFrame> Job(CataloguePreviewRequest request, string romfs);
 
-    // Lets go of the opened model and its preparer; runs on the render thread.
+    // Runs on the render thread.
     protected abstract void Close();
 
     protected void Report(string note) => _note = note;
@@ -87,11 +90,10 @@ internal abstract class CataloguePictures : IDisposable
         }
         catch (Exception e) when (token.IsCancellationRequested && e is OperationCanceledException or InvalidOperationException or IOException)
         {
-            // Given up for another picture, which says what it is doing itself.
+            // The replacing picture reports its own status.
         }
     }
 
-    // Stops what is being made, forgets the pictures and lets go of the cache.
     public void Release(TimeSpan limit)
     {
         _cancel?.Cancel();

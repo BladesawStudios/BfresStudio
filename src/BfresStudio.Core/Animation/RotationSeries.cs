@@ -11,18 +11,18 @@ public static class RotationSeries
 {
     public static Quaternion Near(Quaternion rotation, Quaternion before) => Quaternion.Dot(rotation, before) < 0f ? Quaternion.Negate(rotation) : rotation;
 
-    // The angles about X, Y and Z, in radians, nearest those given.
+    // Euler angles in radians, nearest those given.
     public static Vector3 Near(Quaternion rotation, Vector3 before)
     {
         Matrix4x4 matrix = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(rotation));
         float middle = MathF.Sqrt(matrix.M11 * matrix.M11 + matrix.M12 * matrix.M12), about = MathF.Atan2(matrix.M12, matrix.M11);
-        // With the middle angle near a quarter turn the other two matter almost only together, so the one about Z stays as it was where that changes nothing.
+        // Near a quarter turn X and Z do almost the same thing, so Z is held where that changes nothing.
         if (middle < 0.01f && middle * MathF.Abs(MathF.IEEERemainder(about - before.Z, MathF.PI)) < 2e-5f) return Solved(matrix, before.Z, before);
         Vector3 one = Solved(matrix, about, before), other = Solved(matrix, about + MathF.PI, before);
         return Apart(one, before) <= Apart(other, before) ? one : other;
     }
 
-    // The angles with the one given about Z, the other two making up what is left of the rotation with that one taken off.
+    // Holds Z and solves X and Y for it.
     private static Vector3 Solved(Matrix4x4 matrix, float z, Vector3 before)
     {
         Matrix4x4 left = matrix * Matrix4x4.CreateRotationZ(-z);

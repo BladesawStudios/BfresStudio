@@ -35,6 +35,6 @@ public static class NavigationBindings
 
     public static IReadOnlyList<NavigationBinding> For(NavigationStyle style) => style == NavigationStyle.Unity ? Unity : Blender;
 
-    /// <summary>The few controls the status bar shows: the first lines of the list that matter most.</summary>
+    // The first few controls, for the status bar.
     public static string Hint(NavigationStyle style) => string.Join("      ", For(style).Take(3).Select(b => $"{b.Input}  {b.Action}"));
 }

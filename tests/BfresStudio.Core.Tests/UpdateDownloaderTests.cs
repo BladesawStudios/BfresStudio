@@ -10,7 +10,7 @@ public sealed class UpdateDownloaderTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, true);
 
-    // An archive of a build wrapped in a folder, as the publish scripts make it.
+    // The build is wrapped in a folder, as the publish scripts make it.
     private byte[] Archive(bool tarball, bool listed = true)
     {
         string source = Path.Combine(_folder, "source"), build = Path.Combine(source, "BfresStudio");

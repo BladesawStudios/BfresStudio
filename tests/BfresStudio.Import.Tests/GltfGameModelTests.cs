@@ -2,7 +2,7 @@ namespace BfresStudio.Import.Tests;
 
 public sealed class GltfGameModelTests
 {
-    // A real skinned model of the game goes out as glTF and comes back in as new objects bound to its own bones; needs BFRESSTUDIO_ROMFS.
+    // Needs BFRESSTUDIO_ROMFS.
     [Fact]
     public void AGameModelRoundTripsThroughGltfAsNewSkinnedObjects()
     {
@@ -30,7 +30,6 @@ public sealed class GltfGameModelTests
         Assert.Equal(model.Shapes.Count + meshes.Length, added.Models[0].Shapes.Count);
         ModelDocument back = BfresImporter.Read(document.Editor.Write(), "again.bfres");
         Assert.Equal(added.Models[0].Shapes.Count, back.Models[0].Shapes.Count);
-        // The first copy of a skinned object is where the original is.
         ShapeData original = model.Shapes.First(s => s.Skin is { Influences: >= 2 }), copy = back.Models[0].Shapes.Skip(model.Shapes.Count).First(s => s.Name.StartsWith(original.Name));
         Assert.Equal(original.Min.X, copy.Min.X, 2);
         Assert.Equal(original.Max.Y, copy.Max.Y, 2);

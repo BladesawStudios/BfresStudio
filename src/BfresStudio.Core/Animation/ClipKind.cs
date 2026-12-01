@@ -30,12 +30,11 @@ public static class ClipKinds
 
     public static bool MovesMaterials(this ClipKind kind) => kind is not (ClipKind.Skeletal or ClipKind.BoneVisibility);
 
-    // The word for what a clip of this kind finds in a model by name.
     public static string Targets(this ClipKind kind) => kind.MovesMaterials() ? "materials" : "bones";
 
     public static ClipKind Family(this ClipKind kind) => kind.MovesMaterials() ? ClipKind.Material : kind;
 
-    // A parameter that holds a texture matrix, told by its name or by a curve past the four numbers of a vector.
+    // Told by its name, or by a curve reaching past a vector's four numbers.
     public static bool IsTextureMatrix(string param, IEnumerable<int> offsets) =>
         param.Contains("srt", StringComparison.OrdinalIgnoreCase) || param.Contains("tex_mtx", StringComparison.OrdinalIgnoreCase) || offsets.Any(o => o >= 16);
 

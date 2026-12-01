@@ -2,9 +2,8 @@ namespace BfresStudio;
 
 /// <summary>The files a published build of the studio is made of, as the list published with it says, and the copying of them into the folder it is installed in.</summary>
 /// <remarks>
-/// The list is a file whose first line is the version and whose other lines are paths inside the build. Only a published build has one, so a build made to be worked on is never installed. Copying takes only
-/// the listed files, removes those the folder's last list named that this one does not, and writes the list last, so a folder with a list holds a whole build. Nothing is touched while a file to be replaced
-/// is in use.
+/// The list's first line is the version, then paths; only published builds have one, so dev builds never install. Copying removes files the old list named, writes the list last so a listed folder is
+/// complete, and touches nothing if a file is in use.
 /// </remarks>
 public sealed class ReleaseFiles
 {
@@ -18,7 +17,7 @@ public sealed class ReleaseFiles
 
     public IReadOnlyList<string> Paths { get; }
 
-    // Null when the folder has no list, or one that is not to be trusted.
+    // Null when there is no list or it can't be trusted.
     public static ReleaseFiles? Read(string folder)
     {
         try
@@ -36,10 +35,9 @@ public sealed class ReleaseFiles
         }
     }
 
-    // True when every listed file is there.
     public bool Complete => Paths.All(p => File.Exists(Path.Combine(_folder, p)));
 
-    /// <summary>Puts this build into the folder; throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> when it cannot.</summary>
+    // Throws IOException or UnauthorizedAccessException on failure.
     public void CopyTo(string target)
     {
         if (InstallFolder.Same(_folder, target)) throw new IOException("A build cannot be copied onto itself.");
@@ -53,7 +51,7 @@ public sealed class ReleaseFiles
         Copy(ListName, target);
     }
 
-    // Deleting first leaves a program that is running from the old file on Linux with the file it started with.
+    // Deleting first lets a program running from the old file on Linux keep it.
     private void Copy(string path, string target)
     {
         string to = Path.Combine(target, path);
@@ -62,7 +60,6 @@ public sealed class ReleaseFiles
         File.Copy(Path.Combine(_folder, path), to);
     }
 
-    // Throws when a running program holds the file.
     private static void MustBeFree(string file)
     {
         if (File.Exists(file)) new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();

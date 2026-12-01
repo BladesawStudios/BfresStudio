@@ -12,10 +12,9 @@ internal static class TimelineTracks
 {
     public const float RowHeight = 20f;
 
-    // The room a key's mark needs from the one before it to be told apart, and half its width.
     private const float MarkRoom = 3f, MarkSize = 3.5f;
 
-    // The names are drawn in the room from the lines' left edge to namesRight; the scale places everything right of it.
+    // Names are drawn left of namesRight.
     public static void Draw(Playback playback, IReadOnlyList<TimelineRow> rows, Rect rect, float namesRight, TimelineScale scale)
     {
         ImGui.SetCursorScreenPos(rect.Min);
@@ -50,7 +49,7 @@ internal static class TimelineTracks
         Marks(draw, row.Keys, name.Y + RowHeight / 2f, scale);
     }
 
-    // Neighbouring stretches take two colours by turns so that they can be told apart. tops holds where the text and the box start.
+    // Alternating colours tell neighbouring spans apart. tops is where text and box start.
     private static void Span(ImDrawListPtr draw, TimelineSpan span, Vector4 color, Vector2 tops, TimelineScale scale)
     {
         float left = scale.X(span.Start), right = Math.Max(scale.X(span.End) - 1f, left + 1f);

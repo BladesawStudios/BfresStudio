@@ -4,7 +4,6 @@ public sealed class ClipMatchTests
 {
     private static Curve Ramp(float to) => new(CurveShape.Linear, [CurveKey.Smooth(0, 0), CurveKey.Smooth(10, to)]);
 
-    // A clip that shows one texture and then another, listed in the order given.
     private static MaterialClip Blink(string[] textures, float open, float shut, float colour = 1f) => new("blink", 10, true,
     [
         new MaterialTrack("Mt_Eye", [new ParamTrack("const_color0", [new ParamCurve(0, Ramp(colour))])],

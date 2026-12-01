@@ -6,10 +6,9 @@ namespace BfresStudio;
 /// </remarks>
 public static class CurveFit
 {
-    // Whether every sample is within the tolerance of the first.
     public static bool IsConstant(IReadOnlyList<float> samples, float tolerance) => samples.All(v => MathF.Abs(v - samples[0]) <= tolerance);
 
-    // A curve that holds each value until the next: a key where the value changes, and one at the last frame.
+    // Holds each value until the next: a key where it changes and one on the last frame.
     public static Curve Stepped(IReadOnlyList<float> samples)
     {
         List<CurveKey> keys = [];
@@ -18,7 +17,7 @@ public static class CurveFit
         return new Curve(CurveShape.Step, keys);
     }
 
-    // A cubic curve: from each key, the farthest next key whose stretch still passes every sample between them.
+    // Cubic. Each key reaches to the farthest next key that still passes through every sample between.
     public static Curve Smooth(IReadOnlyList<float> samples, float tolerance)
     {
         if (samples.Count < 2 || IsConstant(samples, tolerance)) return Curve.Constant(samples.Count > 0 ? samples[0] : 0f);
@@ -35,7 +34,7 @@ public static class CurveFit
         return new Curve(CurveShape.Cubic, keys);
     }
 
-    // The slope a key has: the average of the steps on both sides, held back so that the curve does not overshoot, and none where the value turns round.
+    // The mean of the steps either side, limited so the curve doesn't overshoot, and zero at a turning point.
     private static float Slope(IReadOnlyList<float> samples, int at)
     {
         if (at == 0) return samples[1] - samples[0];

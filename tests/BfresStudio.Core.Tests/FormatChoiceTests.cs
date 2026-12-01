@@ -18,7 +18,6 @@ public sealed class FormatChoiceTests
         Assert.Equal((picked, expected, packed), (plan.Target.Family, plan.Swizzle, plan.Packing));
     }
 
-    // What the shader reads stays where it read it when the format changes under a normal map or a mask.
     [Theory]
     [InlineData("BC5", "RG11", TexturePacking.NormalXY, "BC7", "RG11", TexturePacking.NormalXY)]
     [InlineData("BC5", "RG11", TexturePacking.NormalXY, "ASTC_5x5", "RG11", TexturePacking.NormalXY)]
@@ -56,7 +55,6 @@ public sealed class FormatChoiceTests
         Assert.Equal(("BC5", "RG11", TexturePacking.NormalXY, 7), (kept.Target.Family, kept.Swizzle, kept.Packing, kept.Mips));
     }
 
-    // A mask read from a channel of its own stays read from there.
     [Fact]
     public void AOneChannelReplacementKeepsWhereItIsRead()
     {
@@ -73,7 +71,7 @@ public sealed class FormatChoiceTests
         Assert.Equal((family, "RRRG", TexturePacking.LuminanceAlpha), (kept.Target.Family, kept.Swizzle, kept.Packing));
     }
 
-    // A format no picture can be stored in, one the game's files cannot hold and selectors the encoder cannot pack for all fall back on the rules.
+    // Impossible formats and selectors fall back on the rules.
     [Theory]
     [InlineData("BC6H", "RGB1", false)]
     [InlineData("BC7", "RGB1", true)]
@@ -100,7 +98,6 @@ public sealed class FormatChoiceTests
         Assert.Equal(new StoredFormat(family, expected), picked);
     }
 
-    // After a format with only one colour space, the next pick goes back to the one the texture started in.
     [Fact]
     public void AOneSpaceFormatDoesNotMakeTheNextPickLinear()
     {

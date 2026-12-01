@@ -12,7 +12,7 @@ namespace BfresStudio.Import;
 /// </remarks>
 internal static class SkinReader
 {
-    // Smooth skin names up to four slots of the shape's bone list per vertex with weights; rigid skin one slot; an unskinned shape rides its own bone.
+    // Smooth skin lists up to four slots per vertex, rigid one, and unskinned shapes follow their bone.
     public static SkinData? Skin(ResModel model, Shape shape, VertexBuffer buffer, int count, ShapeReader.Attribute? index, ShapeReader.Attribute? weight)
     {
         int bones = model.Skeleton.Bones.Count;
@@ -27,7 +27,7 @@ internal static class SkinReader
         {
             if (shape.VertexSkinCount == 0 || index is not { } i)
             {
-                // A rigid shape with no per-vertex index rides the first bone of its skin list.
+                // Without per-vertex indices, a rigid shape follows its first listed bone.
                 int ridden = shape.VertexSkinCount == 1 ? FirstBone(model.Skeleton, shape) : -1;
                 indices[v * influences] = ridden >= 0 ? ridden : Math.Clamp(shape.BoneIndex, 0, bones - 1);
                 weights[v * influences] = 1f;
@@ -54,19 +54,18 @@ internal static class SkinReader
         return new SkinData(influences, indices, weights);
     }
 
-    // A rigid vertex names a slot of the shape's bone list; the slot maps to a matrix of the skeleton and that to a bone. A file that stores bone indices directly is read as that.
+    // Rigid indices name skin list slots mapping to matrices, then bones; direct bone indices are read as such.
     public static Matrix4x4? RigidMatrix(Skeleton skeleton, Shape shape, int vertexIndex, Matrix4x4[] world)
     {
         int bone = vertexIndex < 0 ? FirstBone(skeleton, shape) : BoneOfVertexIndex(skeleton, shape, vertexIndex);
         return bone >= 0 && bone < world.Length ? world[bone] : null;
     }
 
-    // A file lists either the bones themselves in a shape's skin list, as the game's newer files do (every entry is a bone that carries a matrix), or matrices of the palette that the skeleton
-    // maps to bones.
+    // Newer files list bones directly in the skin list; others list palette matrices.
     private static bool ListsBones(Skeleton skeleton, Shape shape) =>
         shape.SkinBoneIndices.Count > 0 && shape.SkinBoneIndices.All(v => v < skeleton.Bones.Count && (skeleton.Bones.Values[v].SmoothMatrixIndex >= 0 || skeleton.Bones.Values[v].RigidMatrixIndex >= 0));
 
-    // The bone a vertex's blend index names. Where the skin list holds bones the index is a matrix of the palette; otherwise it is a slot of the list, which holds matrices.
+    // Skin lists of bones make the index a palette matrix; lists of matrices make it a slot.
     private static int BoneOfVertexIndex(Skeleton skeleton, Shape shape, int index)
     {
         int bones = skeleton.Bones.Count, matrices = skeleton.MatrixToBoneList.Count;
@@ -82,7 +81,6 @@ internal static class SkinReader
         return bone >= 0 && bone < bones ? bone : -1;
     }
 
-    // The bone a rigid shape rides when its vertices carry no index: the first of its skin list.
     private static int FirstBone(Skeleton skeleton, Shape shape)
     {
         if (shape.SkinBoneIndices.Count == 0) return -1;

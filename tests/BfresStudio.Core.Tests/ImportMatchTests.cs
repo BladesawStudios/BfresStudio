@@ -6,7 +6,7 @@ public sealed class ImportMatchTests
 {
     private static readonly Vector3[] Square = [new(0, 0, 0), new(1, 0, 0), new(1, 1, 0), new(0, 1, 0)];
 
-    // A skinned square: the corners of its left edge follow the root, those of its right one the arm.
+    // A skinned square: left corners follow the root, right ones the arm.
     private static ImportedModel Imported(Vector3[]? places = null, uint[]? indices = null, int[]? from = null, float arm = 1f, Vector3? facing = null, float size = 1f, ColorSet[]? colours = null)
     {
         places ??= Square;
@@ -26,7 +26,6 @@ public sealed class ImportMatchTests
     private static ModelData Model()
     {
         ShapeData shape = new("Square", 0, [], [], [], [0, 1, 2, 0, 2, 3], Vector3.Zero, Vector3.One);
-        // An object with nothing a file can hold.
         ShapeData empty = new("Empty", 0, [], [], [], [], Vector3.Zero, Vector3.Zero);
         return new ModelData("m", [shape, empty], [new MaterialData("Mt", "", "", [], [], 0, 0)],
             [new BoneData("root", -1, default, default, Vector3.One, default), new BoneData("arm", 0, Vector3.UnitX, default, Vector3.One, Vector3.UnitX)]);
@@ -37,7 +36,7 @@ public sealed class ImportMatchTests
     [Fact]
     public void AMeshWhoseVerticesAndTrianglesComeInAnotherOrderIsTheSame()
     {
-        // The triangles the other way round, each starting at another corner, and no vertex shared between them.
+        // Reversed order, rotated corners, no shared vertices.
         Assert.True(Same(Imported(indices: [0, 1, 2, 3, 4, 5], from: [2, 3, 0, 1, 2, 0])));
     }
 
@@ -55,7 +54,6 @@ public sealed class ImportMatchTests
         static ColorSet[] Painted(float red, bool alpha = true) => [new([.. Enumerable.Repeat(new Vector4(red, 0.5f, 0.5f, alpha ? 0.5f : 1f), 4)], alpha)];
         bool Kept(ColorSet[] now) => ImportMatch.Of(Model(), Imported(colours: Painted(2f)), Imported(colours: now)).Kept.ContainsKey(0);
         Assert.True(Kept(Painted(1f, alpha: false)));
-        // A file that has dropped the colours says nothing against the object's.
         Assert.True(Kept([]));
         Assert.False(Kept(Painted(0.7f)));
         Assert.False(Kept([.. Painted(2f), .. Painted(0.1f)]));
@@ -98,7 +96,7 @@ public sealed class ImportMatchTests
     public void BonesSavedWithoutTheirScaleGetItBackAndTheirVerticesReturn()
     {
         ImportedModel original = Imported(size: 2f);
-        // As Blender saves it: no scale on the arm, and what followed it drawn towards it by as much as the scale had spread it.
+        // As Blender saves it: no arm scale, with what followed it spread by that much.
         Vector3[] drawn = [new(0, 0, 0), new(1, 0, 0), new(1, 0.5f, 0), new(0, 1, 0)];
         Assert.False(ImportMatch.Of(Model(), original, Imported(drawn)).Skeleton);
         ImportedModel back = RestScale.Restore(original, Imported(drawn));

@@ -12,7 +12,6 @@ internal sealed class ClipPicker(StudioState state)
     private (ModelDocument Document, int Version)? _listedFor;
     private string _search = "";
 
-    // The ticked clips, in the order they are listed.
     public ClipReference[] Picked => [.. _listed.Where(_chosen.Contains)];
 
     public void Reset()
@@ -22,7 +21,6 @@ internal sealed class ClipPicker(StudioState state)
         _chosen.UnionWith(state.Animations.Playback.Layers.Select(l => l.From).OfType<ClipReference>());
     }
 
-    // Whether the model has any clip to list.
     public bool Any(ModelDocument document)
     {
         if (_listedFor is { } was && ReferenceEquals(was.Document, document) && was.Version == state.Animations.Version) return _listed.Count > 0;
@@ -34,7 +32,7 @@ internal sealed class ClipPicker(StudioState state)
         return _listed.Count > 0;
     }
 
-    // The search, the two buttons and the list, which fills the room there is but for what is to follow it.
+    // Fills the room, leaving below for what follows.
     public void Draw(float below)
     {
         ImGui.SetNextItemWidth(-1f);

@@ -107,7 +107,7 @@ public sealed class BfresImporterTests
         Assert.Contains("Wii U", error.Message);
     }
 
-    // A quad with uvs whose material names a 64x64 texture embedded in the file: red grows to the right, green grows down the rows.
+    // Red grows rightward, green downward.
     internal static byte[] TexturedQuad(string textureName = "checker")
     {
         var file = new ResFile
@@ -141,7 +141,6 @@ public sealed class BfresImporterTests
         return BfresFile.Write(file);
     }
 
-    // A texture file holding that picture under a name.
     private static byte[] Checker(string name)
     {
         var bntx = new BntxFile();
@@ -155,7 +154,7 @@ public sealed class BfresImporterTests
         return bntx.Save();
     }
 
-    // Ocarina of Time drops the files of near-identical textures and keeps one to stand for them.
+    // OoT keeps one file for near-identical textures.
     [Fact]
     public void ATextureFileUnderAStandInsNameIsListedByTheNameAskedFor()
     {

@@ -6,7 +6,7 @@ public sealed class MeshChannelsTests
 {
     private static readonly Vector3[] Places = [new(0, 0, 0), new(1, 0, 0), new(0, 1, 0)];
 
-    // Colours another tool cannot hold as they are: brighter than white, below black, and with an alpha.
+    // Colours other tools can't hold: above white, below black, with alpha.
     private static ShapeData Stored(params string[] attributes)
     {
         float[] colours = [2.5f, 0.2f, -0.5f, 0.25f, 0.5f, 0.5f, 0.5f, 0.75f, 1, 0, 0, 0];
@@ -20,7 +20,7 @@ public sealed class MeshChannelsTests
         Influences = 0, BoneIndices = [], Weights = [], RigidBone = -1, Indices = [0, 1, 2],
     };
 
-    // As Blender gives back the first colour set: held to 0..1, rounded and without alpha.
+    // As Blender returns them: clamped, rounded, no alpha.
     private static ColorSet Resaved() => new([new(1, 0.2005f, 0, 1), new(0.503f, 0.503f, 0.503f, 1), new(1, 0, 0, 1)], false);
 
     private static float[] Of(IReadOnlyList<VertexChannel> channels, string name) => channels.Single(c => c.Name == name).Values;
@@ -35,7 +35,7 @@ public sealed class MeshChannelsTests
     [Fact]
     public void AColourStoredAsReadIsNotTakenForABrighterOneAtTheSamePlace()
     {
-        // Two vertices at one place: the first brighter than white, the second white.
+        // Two vertices at one place, one brighter than white.
         ShapeData was = new("s", 0, [0, 0, 0, 0, 0, 0, 1, 0, 0], [], [0, 0, 0, 0, 1, 0], [0, 1, 2], default, default, Channels: [new("_c0", [3, 3, 3, 1, 1, 1, 1, 1, 0, 0, 0, 1])]);
         ImportedMesh mesh = Mesh([new(0, 0, 0), new(0, 0, 0), new(1, 0, 0)], [new([Vector4.One, new(3, 3, 3, 1), new(0, 0, 0, 1)], true)]);
         Assert.Equal([1f, 1f, 1f, 1f, 3f, 3f, 3f, 1f], Of(MeshChannels.Of(mesh, was, was), "_c0")[..8]);
@@ -76,7 +76,6 @@ public sealed class MeshChannelsTests
         Assert.Equal(["_c0", "bake", "_u1"], made.Select(c => c.Name));
         Assert.All(Of(made, "_c0"), v => Assert.Equal(1f, v));
         Assert.Equal([0.5f, 0.5f, 0.6f, 0.6f, 0.7f, 0.7f], Of(made, "bake"));
-        // Without a set of its own the lightmap's follows the first coordinates.
         Assert.Equal([0f, 0f, 1f, 0f, 0f, 1f], Of(MeshChannels.Of(Mesh(), Stored(), null), "bake"));
     }
 

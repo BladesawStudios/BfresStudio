@@ -29,6 +29,6 @@ internal static class SelfInstall
         }
     }
 
-    // The installed copy starts in another folder, so a file named from this one is named in full.
+    // The installed copy starts in another folder, so file arguments are made absolute.
     private static string Whole(string argument) => !argument.StartsWith("--", StringComparison.Ordinal) && File.Exists(argument) ? Path.GetFullPath(argument) : argument;
 }

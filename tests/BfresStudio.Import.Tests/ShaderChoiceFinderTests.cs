@@ -4,7 +4,7 @@ namespace BfresStudio.Import.Tests;
 
 public sealed class ShaderChoiceFinderTests
 {
-    // Programs: the plain one; a masked one, which tests alpha; a fogged one; and a translucent one, compiled only with the second mode.
+    // Plain, masked (alpha tested), fogged, and translucent, which needs the second mode.
     private static ProgramVariants Variants()
     {
         LookupOption[] options =

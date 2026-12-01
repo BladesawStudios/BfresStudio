@@ -10,7 +10,6 @@ internal static class BoneTurns
 
     private static bool IsTurn(ChannelCurve channel) => channel.Channel >= BoneChannel.RotationX;
 
-    // The track with its rotation as angles about X, Y and Z.
     public static BoneTrack ToAngles(BoneTrack track, int frameCount)
     {
         if (!track.Quaternion && track.Turn is null) return track;
@@ -30,7 +29,6 @@ internal static class BoneTurns
         return track with { Quaternion = false, Rotation = new Vector4(angles[0], 1f), Turn = null, Channels = channels };
     }
 
-    // The track with whatever turns it over time as one quaternion curve.
     public static BoneTrack ToQuaternion(BoneTrack track, int frameCount)
     {
         if (track.Turn is not null || !track.Channels.Any(IsTurn)) return track.Quaternion ? track : track with { Quaternion = true, Rotation = track.Rotation is { } r ? Four(BoneRotation.Euler(new Vector3(r.X, r.Y, r.Z)).Quaternion) : null };
@@ -50,7 +48,7 @@ internal static class BoneTurns
 
     private static Vector4 Four(Quaternion q) => new(q.X, q.Y, q.Z, q.W);
 
-    // The rotation at every frame, each written the way nearest the one before.
+    // Each rotation takes the sign nearest the one before.
     private static Quaternion[] Sampled(BoneTrack track, int frameCount)
     {
         BoneData unturned = new(track.Bone, -1, Vector3.Zero, BoneRotation.Euler(Vector3.Zero), Vector3.One, Vector3.Zero);

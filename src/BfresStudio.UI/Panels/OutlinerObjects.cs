@@ -4,7 +4,7 @@ namespace BfresStudio.UI;
 /// <remarks>A click selects a shape and highlights it in the viewport, with its material shown in the Materials tab; clicking again deselects. A shape can be renamed and hidden from its row.</remarks>
 internal sealed class OutlinerObjects(StudioState state, OutlinerFolds folds, OutlinerRename rename, ViewEyes eyes)
 {
-    // Returns how many shapes matched the filter; the group is left out when the filter leaves none.
+    // Returns the match count; hidden at zero.
     public int Draw(ModelData model, int m, string key, int depth)
     {
         List<int> shapes = [.. Enumerable.Range(0, model.Shapes.Count).Where(s => folds.Matches(model.Shapes[s].Name))];

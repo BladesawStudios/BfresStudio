@@ -27,14 +27,12 @@ public sealed class PreviewPanel : IDisposable
         _skeleton = new SkeletonPass(gl);
     }
 
-    /// <summary>Takes in the document to draw (or none); everything uploaded for the one before is dropped.</summary>
     public void Load(ModelDocument? document)
     {
         _model.Load(document);
         _skeleton.Load(document);
     }
 
-    /// <param name="materialTint">A colour for the shapes of a material, or null for the mode's own look.</param>
     public uint Render(OrbitCamera camera, RenderMode mode, bool showSkeleton, Func<int, Vector3?>? materialTint, int width, int height)
     {
         width = Math.Max(width, 1);

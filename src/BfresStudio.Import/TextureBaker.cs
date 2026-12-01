@@ -7,10 +7,10 @@ namespace BfresStudio.Import;
 /// <summary>A picture read from an image file: PNG, JPEG, TGA, BMP and the like, as RGBA8.</summary>
 public sealed record LoadedPicture(int Width, int Height, byte[] Rgba);
 
-/// <summary>Makes a BNTX texture from a picture as a <see cref="TexturePlan"/> says: packs the channels, scales to the planned size, builds the mip chain and encodes every level.</summary>
+/// <summary>Makes a BNTX texture from a picture, as a <see cref="TexturePlan"/> says.</summary>
+/// <remarks>Channels are packed, the picture is scaled to the planned size, and every level of the mip chain is encoded.</remarks>
 public static class TextureBaker
 {
-    /// <summary>Reads an image file; a file that is not an image throws <see cref="InvalidDataException"/>.</summary>
     public static LoadedPicture Read(string path)
     {
         try
@@ -24,7 +24,7 @@ public static class TextureBaker
         }
     }
 
-    /// <summary>The textures of a game texture file picked to be added: each texture of a BNTX (or <c>.bntx.zs</c>) by name with the whole file's bytes, so it can be copied as it is, or a TXTG decoded to a picture to be encoded again.</summary>
+    // BNTX textures come with the whole file's bytes, to copy as is; a TXTG is decoded to be encoded again.
     public static (List<(string Name, byte[] Bntx)> Bntx, List<(string Name, LoadedPicture Picture)> Pictures) ReadGameFile(string path, IEnumerable<string> romfsPaths)
     {
         List<(string, byte[])> bntx = [];
@@ -45,7 +45,7 @@ public static class TextureBaker
         return (bntx, pictures);
     }
 
-    /// <summary>The TexSharp format a plan's family names, or null for one this can't make (BC6H holds HDR, which an 8-bit picture cannot fill).</summary>
+    // BC6H holds HDR, which an 8-bit picture can't fill.
     public static TextureFormat? FormatOf(string family) => family switch
     {
         "BC1" => TextureFormat.Bc1,
@@ -60,10 +60,8 @@ public static class TextureBaker
         _ => null,
     };
 
-    // The name the rules give a format, or null for one they have no family for.
     public static string? FamilyOf(TextureFormat format) => FormatChoices.Plain.Concat(FormatChoices.Astc).FirstOrDefault(f => FormatOf(f) == format);
 
-    // The selectors a texture is read through, written as a plan writes them.
     public static string SwizzleOf(BntxTexture texture) => string.Concat(Enumerable.Range(0, 4).Select(i => i < texture.ChannelTypes.Length ? Letter(texture.ChannelTypes[i]) : "RGBA"[i]));
 
     public static BntxTexture Bake(string name, TexturePlan plan, byte[] rgba, int width, int height)
@@ -73,7 +71,6 @@ public static class TextureBaker
         return texture;
     }
 
-    // Stores the picture in a texture as the plan says, keeping whatever else the texture carries.
     public static void BakeInto(BntxTexture texture, TexturePlan plan, byte[] rgba, int width, int height)
     {
         (TextureFormat format, DdsImage dds) = Encode(plan, rgba, width, height);
@@ -82,7 +79,7 @@ public static class TextureBaker
         texture.ReplaceFromDds(dds);
     }
 
-    // The format a texture can be changed from, or null when it cannot be: an array, a volume, a linear layout, or data an 8-bit picture does not hold (signed, floating-point or deeper).
+    // Null for arrays, volumes, linear layouts, and signed, float or deep data.
     public static StoredFormat? StoredFormatOf(BntxTexture texture)
     {
         if (texture.ArrayLength != 1 || texture.Depth != 1 || texture.TileMode != TileMode.Default) return null;
@@ -91,18 +88,16 @@ public static class TextureBaker
         return new StoredFormat(FamilyOf(format) ?? format.ToString().ToUpperInvariant(), srgb);
     }
 
-    // What a texture that is already in a file is made from: its own channels, decoded.
     public static TextureSource SourceOf(BntxTexture texture, StoredFormat stored)
     {
         return TextureSource.FromStored(texture.Name, stored, SwizzleOf(texture), texture.Width, texture.Height, texture.MipCount, texture.ToRgba8());
     }
 
-    /// <summary>The picture packed, scaled and encoded as the plan says: every mip level in the plan's format.</summary>
     public static (TextureFormat Format, DdsImage Image) Encode(TexturePlan plan, byte[] rgba, int width, int height)
     {
         TextureFormat format = FormatOf(plan.Target.Family) ?? throw new NotSupportedException($"{plan.Target.Family} textures cannot be made from a picture.");
         byte[] packed = Pack(rgba, plan.Packing, plan.Swizzle);
-        // The chain is made here, because what its channels hold decides how they are averaged (colour in linear light, masks as stored, normals as vectors made unit length again); the converter then only encodes it.
+        // Mips are made here, as the channels decide how to average them; the converter only encodes.
         MipMode mode = plan.Packing switch
         {
             TexturePacking.Luminance or TexturePacking.LuminanceAlpha => MipMode.Data,
@@ -117,7 +112,6 @@ public static class TextureBaker
         return (format, new DdsImage(plan.Width, plan.Height, format, levels, plan.Target.Srgb));
     }
 
-    // The picture's pixels laid out for what the encoder reads of each format: its red for a one-channel format, red and green for two, all four otherwise.
     private static byte[] Pack(byte[] rgba, TexturePacking packing, string swizzle)
     {
         byte[] result = new byte[rgba.Length];
@@ -138,7 +132,7 @@ public static class TextureBaker
                     (result[i], result[i + 1], result[i + 2], result[i + 3]) = (r, g, 0, 255);
                     break;
                 case TexturePacking.NormalXA:
-                    // X in red and Y in alpha, with the other two repeating X, which the ASTC two-channel endpoint modes code cheaply.
+                    // The ASTC two-channel modes code repeated X cheaply.
                     (result[i], result[i + 1], result[i + 2], result[i + 3]) = (r, r, r, g);
                     break;
                 default:

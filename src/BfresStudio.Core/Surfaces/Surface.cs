@@ -10,35 +10,31 @@ public sealed record Surface(SurfaceMap? Albedo, SurfaceMap? Normal, SurfaceMap?
 
     public SurfaceMap? Occlusion { get; init; }
 
-    // A second normal map and occlusion that are laid over the first ones, as a weave is over a garment's folds.
+    // Laid over the first ones, like a weave over cloth folds.
     public SurfaceMap? DetailNormal { get; init; }
 
     public SurfaceMap? DetailOcclusion { get; init; }
 
     public SurfaceOverlay? Overlay { get; init; }
 
-    // The colour of a surface with no albedo texture.
     public Vector3? Colour { get; init; }
 
-    // Colours the albedo is multiplied by, each laid over the ones before it.
+    // Multiplied in order.
     public IReadOnlyList<SurfaceDye> Dyes { get; init; } = [];
 
-    // Metal all over, with no texture to say where.
     public bool AllMetal { get; init; }
 
-    // Skin takes a tighter, fainter shine than other surfaces do.
+    // Skin has a tighter, fainter shine.
     public bool Skin { get; init; }
 
-    // Hair catches a highlight along its strands.
     public bool Hair { get; init; }
 
-    // An eyeball takes its light flatter than other surfaces, and dimmer from afar.
+    // Eyeballs are lit flatter, and dimmer from afar.
     public bool Eyeball { get; init; }
 
-    // How far off the shine still shows, 1 being what most surfaces have.
+    // 1 is the usual distance.
     public float ShineReach { get; init; } = 1;
 
-    // The fine grain the shine is broken into.
     public SurfaceGrain? Grain { get; init; }
 
     public SurfaceGlint? Glint { get; init; }
@@ -49,7 +45,6 @@ public sealed record Surface(SurfaceMap? Albedo, SurfaceMap? Normal, SurfaceMap?
 
     public float? OpacityValue { get; init; }
 
-    // The colour light takes on where it passes into the surface and out again, as it does through skin.
     public Vector3? Scatter { get; init; }
 
     public SurfaceSheen? Sheen { get; init; }

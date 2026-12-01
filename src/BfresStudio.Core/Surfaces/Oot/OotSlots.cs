@@ -25,14 +25,12 @@ internal sealed class OotSlots(MaterialData material)
         }
     }
 
-    // The slot a select code names, for the codes 0 to 7 that name one.
+    // Codes 0 to 7 name slots.
     public SurfaceMap? Selected(string code) => code.Length == 1 && code[0] is >= '0' and <= '7' ? this[code[0] - '0'] : null;
 
-    // A texture picked by its name, laid on as the first slot that reads it is.
     public SurfaceMap Holding(string texture) =>
         Enumerable.Range(0, Samplers.Length).Select(i => this[i]).FirstOrDefault(m => m?.Texture == texture) ?? new SurfaceMap(texture);
 
-    // The textures of any of these kinds, in slot order, each once.
     public IEnumerable<SurfaceMap> OfKind(params string[] kinds) =>
         Enumerable.Range(0, Samplers.Length).Select(i => this[i]).OfType<SurfaceMap>().Where(m => Is(m, kinds)).DistinctBy(m => m.Texture);
 

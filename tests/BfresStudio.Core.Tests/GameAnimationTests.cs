@@ -34,7 +34,7 @@ public sealed class GameAnimationTests
     [Fact]
     public void UsedListsTheGamesFilesWhereHalfTheBonesFit()
     {
-        // The first is the game's and fits in part; the second fits wholly but no actor loads it; the third is the game's but made for something else.
+        // One is the game's and fits in part, one fits but no actor loads it, one is made for something else.
         AnimationEntry[] entries =
         [
             Entry("Animal_Bass_Animation.anim.bfres.zs", "root", "spine", "chin"),

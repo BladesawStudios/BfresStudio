@@ -12,7 +12,7 @@ public static class UserFolders
     // %LOCALAPPDATA% on Windows; XDG_DATA_HOME, or ~/.local/share, on Linux.
     public static string Local => Of(Environment.SpecialFolder.LocalApplicationData);
 
-    // Where the preferences and what the studio works out for itself are kept.
+    // Preferences and the studio's own data.
     public static string Studio => Path.Combine(Roaming, "BfresStudio");
 
     private static string Of(Environment.SpecialFolder folder) => Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);

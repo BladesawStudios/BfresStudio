@@ -7,7 +7,6 @@ namespace BfresStudio;
 /// </remarks>
 public sealed class MaterialListing
 {
-    // What the list was last made from: what the user asked of it, and what was searched for with that.
     private (string Text, string Textures, bool Only, string? Model) _lastAsked;
     private (string Text, string Textures, bool Only, string Objects) _lastFound;
     private MaterialCatalogue? _catalogue;
@@ -16,27 +15,25 @@ public sealed class MaterialListing
     private List<MaterialMatch> _matches = [];
     private List<(string Name, int Count)> _models = [];
 
-    // What is typed; a field so that a text box writes into it.
+    // A field, so a text box can write to it.
     public string Filter = "";
 
     public SamplerFilter Textures { get; } = new();
 
     public bool OnlyCompatible { get; set; } = true;
 
-    // The model the list is narrowed to, or null for all of them.
+    // Null for all models.
     public string? Model { get; set; }
 
-    // The position in the catalogue of the picked material, or -1.
+    // -1 for none.
     public int Picked { get; set; } = -1;
 
     public IReadOnlyList<MaterialMatch> Matches => _matches;
 
-    // The models the search found materials in, each with how many.
     public IReadOnlyList<(string Name, int Count)> Models => _models;
 
     public bool HasPick(MaterialCatalogue catalogue) => Picked >= 0 && Picked < catalogue.Entries.Count;
 
-    // Starts a new round of browsing.
     public void Reset()
     {
         Picked = -1;
@@ -45,7 +42,7 @@ public sealed class MaterialListing
         Model = null;
     }
 
-    // Takes up a catalogue; true when it is another than the one before.
+    // True when the catalogue changed.
     public bool Read(MaterialCatalogue catalogue)
     {
         if (ReferenceEquals(_catalogue, catalogue)) return false;
@@ -58,7 +55,7 @@ public sealed class MaterialListing
         return true;
     }
 
-    // The skin counts and vertex attributes are those of the objects the material is for, or null when none says.
+    // Skin counts and vertex attributes of the target objects, or null.
     public void Refresh(IReadOnlyList<int>? skins, IReadOnlyList<string>? attributes)
     {
         if (_catalogue is not { } catalogue) return;

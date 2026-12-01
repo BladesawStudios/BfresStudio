@@ -6,7 +6,7 @@ public static class ChangelogReader
 {
     private const string Opening = "## [";
 
-    // The text without its heading, or null when the version has none.
+    // Null when the version has no section.
     public static string? Section(string changelog, Version version)
     {
         string[] lines = changelog.Replace("\r\n", "\n").Split('\n');

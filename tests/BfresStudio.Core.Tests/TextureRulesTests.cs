@@ -36,7 +36,6 @@ public sealed class TextureRulesTests
         Assert.Equal("RGBA", alpha.Swizzle);
     }
 
-    // Each step of the quality slider moves an ASTC block one place along the ladder of block sizes, up for smaller blocks and down for larger, and stops at the ends.
     [Fact]
     public void QualityStepsMoveTheAstcBlock()
     {
@@ -84,7 +83,6 @@ public sealed class TextureRulesTests
         Assert.Equal(1, TextureRules.MipCount(new StoredFormat("R16", false), 640, 640));
     }
 
-    // The textures the games keep at one level are kept at one level; every other kind has the whole chain.
     [Theory]
     [InlineData(TextureGame.Oot, "RBake_Scene_BarinadeStage_G_1_0_d0_t0", 1)]
     [InlineData(TextureGame.Oot, "Dm_Symbol_Crystal_VATFluid_BtoU_02_Vfi", 1)]
@@ -97,7 +95,6 @@ public sealed class TextureRulesTests
         Assert.Equal(mips, TextureRules.Plan(game, name, 512, 512, Plain).Mips);
     }
 
-    // A format the studio cannot write (HDR, 16-bit, signed) is never planned: the nearest it can write stands in, and the levels the game keeps do not change.
     [Theory]
     [InlineData(TextureGame.Oot, "Mt_Foo_Hdr", "BC7")]
     [InlineData(TextureGame.Oot, "Mt_Foo_Dst", "BC5")]

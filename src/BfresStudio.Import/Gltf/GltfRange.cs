@@ -11,7 +11,7 @@ internal readonly record struct GltfRange(float Low, float High)
 
     public float Span => High - Low;
 
-    // The narrowest range of whole numbers, no narrower than 0 to 1, that holds both.
+    // Never narrower than 0 to 1.
     public static GltfRange Around(float least, float most) =>
         new(float.IsFinite(least) ? MathF.Min(0f, MathF.Floor(least)) : 0f, float.IsFinite(most) ? MathF.Max(1f, MathF.Ceiling(most)) : 1f);
 

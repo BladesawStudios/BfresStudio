@@ -6,7 +6,7 @@ internal sealed class OutlinerSkeleton(StudioState state, OutlinerFolds folds, O
 {
     private const int OpenDepth = 1;
 
-    // Returns how many bones matched the filter; the group is left out when the model has no bones or the filter leaves none.
+    // Returns the match count; hidden at zero.
     public int Draw(ModelData model, int m, string key, int depth)
     {
         IReadOnlyList<BoneData> bones = model.Skeleton;
@@ -76,14 +76,14 @@ internal sealed class OutlinerSkeleton(StudioState state, OutlinerFolds folds, O
     private static string Tip(BoneData bone) =>
         $"{bone.Name}\nPosition  {bone.Position.X:0.###}  {bone.Position.Y:0.###}  {bone.Position.Z:0.###}\nRotation  {bone.RotationDegrees.X:0.#}  {bone.RotationDegrees.Y:0.#}  {bone.RotationDegrees.Z:0.#}\nScale  {bone.Scale.X:0.###}  {bone.Scale.Y:0.###}  {bone.Scale.Z:0.###}";
 
-    // A bone is shown when it matches the filter or one of its descendants does; with no filter every bone is.
+    // A bone shows when it or a descendant matches.
     private bool[] Shown(IReadOnlyList<BoneData> bones)
     {
         bool[] show = new bool[bones.Count];
         for (int i = 0; i < bones.Count; i++)
         {
             if (!folds.Matches(bones[i].Name)) continue;
-            // Walk up the parents, marking each; the guard stops a malformed file whose bones name each other.
+            // The guard stops parent cycles.
             int at = i, guard = 0;
             while (at >= 0 && at < bones.Count && guard++ <= bones.Count)
             {

@@ -4,7 +4,6 @@ public sealed class TimelineTests
 {
     private static Curve Steps(params (float Frame, float Value)[] keys) => new(CurveShape.Step, [.. keys.Select(k => CurveKey.Smooth(k.Frame, k.Value))]);
 
-    // Two textures over four frames, the last of them first shown at frame 3.
     private static MaterialClip Blink(bool loop, Curve texture) =>
         new("blink", 3, loop, [new MaterialTrack("eye", [], [new PatternTrack("albedo", texture)])]) { Textures = ["open", "half", "shut"] };
 

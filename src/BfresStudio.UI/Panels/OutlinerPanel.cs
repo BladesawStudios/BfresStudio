@@ -4,10 +4,7 @@ using ImGuiNET;
 namespace BfresStudio.UI;
 
 /// <summary>The area at the left that lists what is open, like Blender's outliner: the archive, and under it each model's objects and skeleton, with a filter.</summary>
-/// <remarks>
-/// The archive opens to its models; each model opens to its Objects (<see cref="OutlinerObjects"/>) and its Skeleton (<see cref="OutlinerSkeleton"/>). Materials and textures live in the inspector, where they
-/// can be previewed. A file with a single model leaves the model level out. Typing in the filter shows only the matching rows and the groups that hold them. With nothing open it offers to open a file.
-/// </remarks>
+/// <remarks>Archive, models, then <see cref="OutlinerObjects"/> and <see cref="OutlinerSkeleton"/>; single-model files skip the model level. Filtering shows matches and their groups.</remarks>
 public sealed class OutlinerPanel
 {
     private readonly StudioState _state;
@@ -104,7 +101,7 @@ public sealed class OutlinerPanel
         }
     }
 
-    // The row of one model of a file that holds several; true while it is open.
+    // True while open.
     private bool Model(ModelDocument document, int m, string key)
     {
         OutlinerHit hit = OutlinerRow.Draw(1, key, OutlinerGlyph.Model, document.Models[m].Name, null, _folds.IsOpen(key, true), false, null, eye: _eyes.Models(document, [m]));

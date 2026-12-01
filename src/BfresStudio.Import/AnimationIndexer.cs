@@ -13,7 +13,7 @@ public static class AnimationIndexer
 {
     public static IReadOnlyList<AnimationEntry> Saved(string romfs) => SavedPerRomfs.Load<List<AnimationEntry>>(CachePath(romfs)) ?? [];
 
-    // Files the game's actors load animations from are listed too, where their names do not tell they hold any.
+    // Also lists files actors load animations from, whatever their names.
     public static IReadOnlyList<AnimationEntry> Build(string romfs, string? mod, IReadOnlyList<AnimationEntry> saved, Action<string>? progress = null, CancellationToken cancel = default,
         IEnumerable<ActorEntry>? actors = null)
     {
@@ -22,7 +22,6 @@ public static class AnimationIndexer
         foreach (string folder in new[] { romfs, mod }.OfType<string>())
         {
             string models = Path.Combine(folder, MaterialCatalogueBuilder.ModelFolder);
-            // Breath of the Wild names a few such files as it names model files.
             IEnumerable<string> unmarked = loaded.Select(name => Path.Combine(models, name + ".sbfres")).Where(File.Exists);
             foreach (string file in FilesOf(models).Concat(unmarked)) files[Path.GetFileName(file)] = file;
         }
@@ -47,7 +46,6 @@ public static class AnimationIndexer
 
     public static IEnumerable<string> FilesOf(string folder) => !Directory.Exists(folder) ? [] : Directory.EnumerateFiles(folder).Where(IsNamedForAnimations);
 
-    // Switch 1 and 2 name animation files .anim.bfres, and Breath of the Wild ends their names in _Animation.
     public static bool IsNamedForAnimations(string path) =>
         new[] { ".anim.bfres.zs", ".anim.bfres", "_Animation.sbfres" }.Any(end => path.EndsWith(end, StringComparison.OrdinalIgnoreCase));
 

@@ -24,7 +24,6 @@ public sealed class ModelFilesTests : IDisposable
         string path = Path.Combine(_folder, "a.bfres.zs");
         using ZsDic none = ZsDic.Dictionaryless();
         File.WriteAllBytes(path, none.Compress(new byte[256], ZsDictionary.None));
-        // A missing folder and a folder whose dictionary pack is not a pack are both skipped without an error of their own.
         string broken = Path.Combine(_folder, "broken");
         Directory.CreateDirectory(Path.Combine(broken, "Pack"));
         File.WriteAllBytes(Path.Combine(broken, "Pack", "ZsDic.pack.zs"), [0]);

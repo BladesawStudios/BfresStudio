@@ -4,15 +4,14 @@ namespace BfresStudio;
 
 /// <summary>A camera that orbits a target point at a distance, with a perspective or an orthographic lens.</summary>
 /// <remarks>
-/// Yaw turns around the Y axis and pitch tilts above or below the target; at yaw and pitch 0 the camera sits on +Z looking at the target. The camera's own axes are built from
-/// yaw and pitch, never from a world up vector, so the top and bottom views do not degenerate. Matrices follow OpenGL's clip space (depth from -1 to 1) and are meant to be
-/// uploaded as they are. The orthographic lens shows the same height at the target as the perspective one, so switching keeps the framing.
+/// At yaw and pitch 0 the camera is on +Z. Axes come from yaw and pitch, not a world up, so top and bottom views don't degenerate. OpenGL clip space. Orthographic matches the height at the target, so
+/// switching keeps the framing.
 /// </remarks>
 public sealed class OrbitCamera
 {
     public const float MaxPitch = MathF.PI / 2f;
     public const float MinDistance = 0.01f;
-    // How many times as far to the sides a fitted picture reaches as what it holds, so nothing touches its edge.
+    // How much wider than its contents a fitted view is, so nothing touches an edge.
     public const float FitRoom = 1.08f;
 
     public Vector3 Target { get; set; }
@@ -41,7 +40,7 @@ public sealed class OrbitCamera
 
     public Matrix4x4 View => Matrix4x4.CreateLookAt(Eye, Target, Up);
 
-    // The view as it is now through a perspective lens, as a camera of its own that later moves leave alone: what a game renderer draws from.
+    // A perspective copy that later camera moves don't change, for the game renderers.
     public OrbitCamera PerspectiveCopy() => new() { Target = Target, Distance = Distance, Yaw = Yaw, Pitch = Pitch, FovDegrees = FovDegrees, NearPlane = NearPlane, FarPlane = FarPlane };
 
     public Matrix4x4 Projection(float aspect)
@@ -63,7 +62,7 @@ public sealed class OrbitCamera
         Pitch = Math.Clamp(Pitch + deltaPitch, -MaxPitch, MaxPitch);
     }
 
-    // Turns the camera in place, as a first-person view does: the eye stays where it is and the target swings round it.
+    // Turns in place like a first-person view: the eye stays and the target swings.
     public void Look(float deltaYaw, float deltaPitch)
     {
         Vector3 eye = Eye;
@@ -71,23 +70,22 @@ public sealed class OrbitCamera
         Target = eye - Backward * Distance;
     }
 
-    // Moves the target along the camera's right and up axes; one pixel of drag moves it by one pixel's worth of the view at the target.
+    // A pixel of drag moves a pixel of the view at the target.
     public void Pan(float pixelsX, float pixelsY, float viewportHeight)
     {
         float perPixel = 2f * Distance * MathF.Tan(FovDegrees * MathF.PI / 360f) / MathF.Max(viewportHeight, 1f);
         Target += (-Right * pixelsX + Up * pixelsY) * perPixel;
     }
 
-    // Moves the camera by x along its right axis, y along its up axis and z forward; the target travels with it.
     public void Fly(Vector3 movement) => Target += Right * movement.X + Up * movement.Y - Backward * movement.Z;
 
-    // Each step of the wheel scales the distance, so zooming feels the same at every range.
+    // Each step scales the distance, so zooming feels the same at any range.
     private float _zoomPending;
 
-    /// <summary>Zooms by wheel steps over the next few frames instead of at once, which reads as a glide; <see cref="Tick"/> spends them.</summary>
+    // Spread over the next frames, which reads as a glide.
     public void ZoomSmooth(float steps) => _zoomPending += steps;
 
-    /// <summary>Advances the glide by a frame's time; true while there is still some left, so the caller knows the view is changing.</summary>
+    // True while some zoom is left.
     public bool Tick(float seconds)
     {
         if (MathF.Abs(_zoomPending) < 0.002f)
@@ -123,7 +121,7 @@ public sealed class OrbitCamera
         Distance = MathF.Max(MinDistance, radius / MathF.Sin(FovDegrees * MathF.PI / 360f) * 1.1f);
     }
 
-    // The distance from a centre at which every point shows in a picture of this width to height, seen the way the camera now looks, with a little room around.
+    // The distance at which every point shows, with a little room.
     public float DistanceToFit(Vector3 center, IReadOnlyList<Vector3> points, float aspect)
     {
         float tall = MathF.Tan(FovDegrees * MathF.PI / 360f), wide = tall * aspect, distance = MinDistance;

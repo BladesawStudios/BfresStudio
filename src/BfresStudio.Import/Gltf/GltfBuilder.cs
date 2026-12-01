@@ -15,7 +15,6 @@ internal sealed class GltfBuilder
     private readonly MemoryStream _data = new();
     private readonly JsonArray _views = [], _accessors = [];
 
-    // A view of bytes as they are, such as a picture.
     public int View(ReadOnlySpan<byte> bytes, int? target = null)
     {
         while (_data.Length % 4 != 0) _data.WriteByte(0);
@@ -26,7 +25,7 @@ internal sealed class GltfBuilder
         return _views.Count - 1;
     }
 
-    // Floats, as many a thing as its type holds. With bounds the smallest and largest of each are stated, which positions and times must have.
+    // Positions and times require bounds.
     public int Floats(ReadOnlySpan<float> values, string type, bool bounds = false, int? target = null)
     {
         int width = Width(type);
@@ -46,7 +45,7 @@ internal sealed class GltfBuilder
 
     public int Matrices(IReadOnlyList<Matrix4x4> matrices)
     {
-        // A row-vector matrix written row by row is the column-vector matrix glTF wants written column by column.
+        // Row-vector matrices written by row match glTF's column-major layout.
         float[] values = new float[matrices.Count * 16];
         for (int m = 0; m < matrices.Count; m++)
             for (int i = 0; i < 16; i++) values[m * 16 + i] = matrices[m][i / 4, i % 4];
@@ -61,7 +60,6 @@ internal sealed class GltfBuilder
         return _accessors.Count - 1;
     }
 
-    // Four joint numbers a vertex.
     public int Joints(ReadOnlySpan<ushort> values)
     {
         byte[] bytes = new byte[values.Length * 2];
@@ -70,7 +68,7 @@ internal sealed class GltfBuilder
         return _accessors.Count - 1;
     }
 
-    // The finished file: the description, then the data, as the two chunks of a GLB. The description is given its buffers, views and accessors here.
+    // Writes the GLB's JSON and binary chunks.
     public byte[] Glb(JsonObject root)
     {
         while (_data.Length % 4 != 0) _data.WriteByte(0);

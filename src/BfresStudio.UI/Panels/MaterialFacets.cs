@@ -58,7 +58,7 @@ internal sealed class MaterialFacets(MaterialListing listing)
             bool hot = ImGui.IsItemHovered();
             ImDrawListPtr draw = ImGui.GetWindowDrawList();
             if (on) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Accent with { W = 0.8f }), Theme.ListRounding);
-            else if (hot) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Hex(0x333333)), Theme.ListRounding);
+            else if (hot) draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.RowHover), Theme.ListRounding);
             string number = count.ToString("N0");
             float numberWidth = ImGui.CalcTextSize(number).X, y = min.Y + (FacetRow - ImGui.GetTextLineHeight()) / 2f;
             draw.AddText(new Vector2(max.X - 10f - numberWidth, y), ImGui.GetColorU32(on ? Theme.TextBright : Theme.TextDim), number);

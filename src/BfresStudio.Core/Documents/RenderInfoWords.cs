@@ -52,7 +52,7 @@ public static class RenderInfoWords
         ["uking_edit_sky_occlusion"] = Digits,
     };
 
-    // The render infos that choose a shader program, which can only hold words a program was compiled for.
+    // These pick a shader program, so only compiled words are allowed.
     private static readonly HashSet<string> Choosing = ["gsys_render_state_mode", "gsys_alpha_test_func", "gsys_pass", "gsys_render_state_display_face", "gsys_alpha_test_enable"];
 
     public static IReadOnlyList<string> Of(string renderInfo) => Known.TryGetValue(renderInfo, out string[]? words) ? words : [];

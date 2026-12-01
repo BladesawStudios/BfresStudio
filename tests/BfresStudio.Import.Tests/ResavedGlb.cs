@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 
 namespace BfresStudio.Import.Tests;
 
-// A GLB as a tool that works at a rate of its own saves it again: every channel of its animations keyed that many times a second, from what it held there.
+// Rekeys every channel at its own rate, as other tools do.
 internal static class ResavedGlb
 {
     public static byte[] At(byte[] glb, float rate)
