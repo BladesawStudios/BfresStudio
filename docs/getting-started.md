@@ -62,3 +62,9 @@ MyMod/romfs/
 - Breath of the Wild has no texture folder. Its textures go into the model's `.Tex.sbfres` in `Model/`, mips included.
 - To keep working, open the model **from your mod**. `Ctrl+S` then saves it in place. If you open the game's copy again and save it into the same mod, it replaces your earlier work.
 - Saving over a file keeps a copy of its first version as `.bak`. Delete those before you share your mod.
+
+## Next
+
+- [Concepts](concepts.md): romfs, mods and what a file holds
+- Guides: [import and export models](guides/import-and-export-models.md), [objects and skeleton](guides/objects-and-skeleton.md), [materials](guides/materials.md), [textures](guides/textures.md), [animations](guides/animations.md), [viewport and shading](guides/viewport-and-shading.md)
+- Reference: [shortcuts](reference/shortcuts.md), [supported games and files](reference/supported-games.md), [troubleshooting](reference/troubleshooting.md)
