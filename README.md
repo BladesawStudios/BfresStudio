@@ -37,18 +37,11 @@ Leave off `--recursive`, as with anything that uses our monorepo [Albero](https:
 
 ## Disclaimers
 
-### Installation Disclosure:
-When you first run this, it automatically installs itself into your `AppData/Local` / `~/.local/share/` directory which allows the app to update itself if you opt-in for that.
+**Installation.** When you first run this, it automatically installs itself, which allows the app to update itself if you choose to. It goes into `%LOCALAPPDATA%\BfresStudio` on Windows and `~/.local/share/BfresStudio` on Linux.
 
-### Instability Disclosure:
-This app is new. It is bound to have bugs, and it's impossible to predict all of them.
+**Stability.** This app is new. It is bound to have bugs, and it's impossible to predict all of them. If you run into issues, feel free to contact me on Discord (*@strongery08*), or [make an issue](https://github.com/BladesawStudios/BfresStudio/issues)!
 
-If you run into issues, feel free to contact me on Discord *@strongery08*, or make an issue here!
-
-### AI Disclosure:
-We at Bladesaw Studios use AI (for this project, Claude by Anthropic) as part of our developmental process. We use AI as a tool to assist us, not as a replacement for our own work, knowledge, or creative direction.
-
-We have been developing since long before the AI era, and if any of the previous statements discourage you from using this software, we understand and respect that.
+**AI use.** We at Bladesaw Studios use AI (for this project, Claude by Anthropic) as part of our developmental process. We use AI as a tool to assist us, not as a replacement for our own work, knowledge, or creative direction. We have been developing since long before the AI era, and if any of this discourages you from using this software, we understand and respect that.
 
 ## Credits
 **The5thTear**: Lead Developer, Graphic Design, Documentation.
