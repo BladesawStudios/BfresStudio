@@ -81,6 +81,7 @@ public sealed class BfresEditor : IModelEditor
         AddGameTexture e => _textures.AddFromGame(doc, e),
         DeleteTexture e => _textures.Delete(doc, e),
         SetTextureFormat e => _textures.SetFormat(doc, e),
+        SetTextureChannels e => _textures.SetChannels(doc, e),
         ReplaceTexture e => _textures.Replace(doc, e),
         ImportAnimations e => _animations.Import(doc, e),
         Batch e => Several(doc, e),

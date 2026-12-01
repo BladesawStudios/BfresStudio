@@ -45,6 +45,9 @@ public sealed record ReplaceTexture(string Name, int Width, int Height, byte[] R
 /// <summary>Stores a texture the file carries in the format picked for it, or in the rules' own choice when <paramref name="Format"/> is null. It is encoded again from the picture it was added from where there is one, else from what it holds.</summary>
 public sealed record SetTextureFormat(string Name, StoredFormat? Format) : ModelEdit("Change Texture Format");
 
+/// <summary>Reads a texture through another channel mapping, four letters of <c>RGBA01</c>, and packs its picture so that the shader gets the same values where the mapping can hold them.</summary>
+public sealed record SetTextureChannels(string Name, string Swizzle) : ModelEdit("Change Texture Channels");
+
 /// <summary>Adds a texture that already exists as a BNTX (a game's Tex file, or another model's): <paramref name="Bntx"/> is the whole BNTX and <paramref name="Name"/> picks the texture in it. It is copied as it is, not re-encoded. <paramref name="InTextureFile"/> is as for <see cref="AddTexture"/>.</summary>
 public sealed record AddGameTexture(string Name, byte[] Bntx, bool InTextureFile = false) : ModelEdit("Add Texture");
 

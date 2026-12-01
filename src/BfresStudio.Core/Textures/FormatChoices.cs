@@ -3,7 +3,7 @@ namespace BfresStudio;
 /// <summary>The formats a texture can be told to use instead of the rules' choice, and how its picture is laid out in the one that is picked.</summary>
 /// <remarks>
 /// <para>A texture keeps its plan's channel selectors where the new format has room; fewer channels keep what fits, and a picture cut to one or two channels gets its colour back when there is
-/// room.</para>
+/// room. A mapping picked by hand stays through format changes that have its channels.</para>
 /// <para>TXTGs have sRGB only for BC1, BC3 and ASTC, with BC3 only in sRGB; BNTXs have sRGB for BC1, BC3, BC7, RGBA8 and ASTC.</para>
 /// </remarks>
 public static class FormatChoices
@@ -53,8 +53,26 @@ public static class FormatChoices
     // Picking the starting format returns the starting plan.
     public static TexturePlan Apply(TexturePlan start, string name, StoredFormat format, PictureTraits picture)
     {
-        if (format == start.Target) return start;
-        string swizzle = Layout(start, format.Family, picture);
+        return format == start.Target ? start : Chosen(start, name, format, Layout(start, format.Family, picture), picture);
+    }
+
+    // A mapping reads the channels the format stores. BC1 also has an alpha bit.
+    public static bool Fits(string family, string swizzle) => swizzle.All(letter => "RGBA".IndexOf(letter) < Channels(family) || (letter == 'A' && family == "BC1"));
+
+    // A mapping picked by hand stays where the new format has its channels.
+    public static TexturePlan Reformat(TexturePlan start, TexturePlan current, string name, StoredFormat format, PictureTraits picture) =>
+        current.From is not null && Fits(format.Family, current.Swizzle) ? Map(start, name, format, current.Swizzle, picture) : Apply(start, name, format, picture);
+
+    // Read through another mapping, the picture packed so the shader gets what the starting plan gave it, as far as the mapping can hold that.
+    public static TexturePlan Map(TexturePlan start, string name, StoredFormat format, string swizzle, PictureTraits picture)
+    {
+        if (format == start.Target && swizzle == start.Swizzle) return start;
+        StoredLayout? from = swizzle == start.Swizzle ? null : new StoredLayout(start.Target, start.Swizzle);
+        return Chosen(start, name, format, swizzle, picture) with { From = from };
+    }
+
+    private static TexturePlan Chosen(TexturePlan start, string name, StoredFormat format, string swizzle, PictureTraits picture)
+    {
         TexturePacking packing = TextureRules.PackingOf(format.Family, swizzle);
         (bool linear, bool normal) = TextureRules.Averaging(packing, format, TextureName.Role(name), picture);
         return start with { Target = format, Swizzle = swizzle, Packing = packing, LinearLight = linear, IsNormalMap = normal, Why = "chosen by hand" };
@@ -70,14 +88,14 @@ public static class FormatChoices
         return rules with { Target = kept.Format, Swizzle = kept.Swizzle, Mips = mips, Packing = packing, LinearLight = linear, IsNormalMap = normal, Why = "as the texture it replaces" };
     }
 
-    // A one-channel format holds brightness wherever it is read.
-    private static bool Packs(StoredLayout layout) => Channels(layout.Format.Family) == 1 ? layout.Swizzle.Contains('R')
-        : layout.Swizzle is "RRR1" or "RRRR" or "R000" or "RRRG" or "RG11" or "RG01" or "RGGG" or "RA01" || layout.Swizzle.StartsWith("RGB", StringComparison.Ordinal);
+    // A picture goes nowhere in a texture read as constants only. A one-channel format holds nothing but red.
+    private static bool Packs(StoredLayout layout) => Channels(layout.Format.Family) == 1 ? layout.Swizzle.Contains('R') : layout.Swizzle.Any("RGBA".Contains);
 
     // The starting swizzle if its channels fit, else the closest the family allows.
     private static string Layout(TexturePlan start, string family, PictureTraits picture)
     {
         int room = Channels(family);
+        if (start.Packing == TexturePacking.Custom) return Fits(family, start.Swizzle) ? start.Swizzle : room switch { 1 => "RRR1", 2 => "RG11", 3 => "RGB1", _ => "RGBA" };
         if (start.Packing != TexturePacking.Colour && room >= 3 && !picture.IsGrey && !picture.LooksLikeNormalMap) return picture.HasAlpha && room == 4 ? "RGBA" : "RGB1";
         int needed = start.Packing switch
         {

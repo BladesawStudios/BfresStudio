@@ -96,11 +96,11 @@ public static class TextureBaker
     public static (TextureFormat Format, DdsImage Image) Encode(TexturePlan plan, byte[] rgba, int width, int height)
     {
         TextureFormat format = FormatOf(plan.Target.Family) ?? throw new NotSupportedException($"{plan.Target.Family} textures cannot be made from a picture.");
-        byte[] packed = Pack(rgba, plan.Packing, plan.Swizzle);
+        byte[] packed = ChannelMapping.Pack(rgba, plan);
         // Mips are made here, as the channels decide how to average them; the converter only encodes.
         MipMode mode = plan.Packing switch
         {
-            TexturePacking.Luminance or TexturePacking.LuminanceAlpha => MipMode.Data,
+            TexturePacking.Luminance or TexturePacking.LuminanceAlpha or TexturePacking.Custom => MipMode.Data,
             TexturePacking.NormalXY => MipMode.NormalXY,
             TexturePacking.NormalXA => MipMode.NormalXA,
             _ when plan.IsNormalMap => MipMode.NormalXYZ,
@@ -111,40 +111,6 @@ public static class TextureBaker
         List<byte[]> levels = TextureConverter.Convert(source, format, plan.Width, plan.Height, plan.Mips);
         return (format, new DdsImage(plan.Width, plan.Height, format, levels, plan.Target.Srgb));
     }
-
-    private static byte[] Pack(byte[] rgba, TexturePacking packing, string swizzle)
-    {
-        byte[] result = new byte[rgba.Length];
-        bool keepAlpha = swizzle.Contains('A');
-        for (int i = 0; i < rgba.Length; i += 4)
-        {
-            byte r = rgba[i], g = rgba[i + 1], b = rgba[i + 2], a = rgba[i + 3];
-            switch (packing)
-            {
-                case TexturePacking.Luminance:
-                    byte light = Brightness(r, g, b);
-                    (result[i], result[i + 1], result[i + 2], result[i + 3]) = (light, light, light, 255);
-                    break;
-                case TexturePacking.LuminanceAlpha:
-                    (result[i], result[i + 1], result[i + 2], result[i + 3]) = (Brightness(r, g, b), a, 0, 255);
-                    break;
-                case TexturePacking.NormalXY:
-                    (result[i], result[i + 1], result[i + 2], result[i + 3]) = (r, g, 0, 255);
-                    break;
-                case TexturePacking.NormalXA:
-                    // The ASTC two-channel modes code repeated X cheaply.
-                    (result[i], result[i + 1], result[i + 2], result[i + 3]) = (r, r, r, g);
-                    break;
-                default:
-                    (result[i], result[i + 1], result[i + 2], result[i + 3]) = (r, g, b, keepAlpha ? a : (byte)255);
-                    break;
-            }
-        }
-
-        return result;
-    }
-
-    private static byte Brightness(byte r, byte g, byte b) => (byte)Math.Clamp((int)Math.Round(0.299 * r + 0.587 * g + 0.114 * b), 0, 255);
 
     private static ChannelType Channel(char letter) => letter switch
     {

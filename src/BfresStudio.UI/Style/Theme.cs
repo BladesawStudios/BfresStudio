@@ -48,7 +48,7 @@ public static class Theme
     public const float ImportSidebar = 320f, ImportLabelWidth = 80f, ImportFooter = 48f;
     public const float PreviewHeight = 160f, PreviewSpacing = 8f, ComboWidth = 260f, ShortFieldWidth = 170f, NumberWidth = 110f;
 
-    public const float MeshTrianglesWidth = 70f, MeshMaterialWidth = 240f, MeshMaterialLeast = 120f, MeshStatusWidth = 220f, MeshStatusLeast = 140f, MeshColumnGap = 12f, Swatch = 14f;
+    public const float MeshTrianglesWidth = 70f, MeshMaterialWidth = 240f, MeshMaterialLeast = 120f, MeshStatusWidth = 220f, MeshStatusLeast = 140f, MeshColumnGap = 12f, Swatch = 14f, ChannelPickerWidth = 70f;
 
     public const float ToastWidth = 460f, ToastMargin = 12f;
 

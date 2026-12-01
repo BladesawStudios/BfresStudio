@@ -53,6 +53,37 @@ public sealed class GameTextureTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AGameTextureCanBeReadThroughAnotherMappingAndBack(bool txtg)
+    {
+        ModelDocument document = Load(txtg);
+        IModelEditor editor = document.Editor!;
+        ModelDocument swapped = editor.Apply(document, new SetTextureChannels("absent", "BGRA"));
+        TextureInfo now = swapped.Textures.Single(t => t.Name == "absent");
+        Assert.Equal(("BGRA", "BGRA"), (now.Source!.Plan.Swizzle, now.Layout!.Swizzle));
+        // Red and green trade places with blue in the file, so the shader reads what it read before.
+        byte[] stored = BntxFile.Load(now.Held!).Textures[0].ToRgba8();
+        int at = (40 * Side + 20) * 4;
+        Assert.InRange(stored[at + 2], 72, 88);
+        Assert.InRange(stored[at + 1], 152, 168);
+
+        Assert.Equal(1, GameTextureFiles.Write(swapped, TextureGame.Totk, Path.Combine(_folder, "Model", "q.bfres"), null, []).Item1);
+        ModelDocument back = editor.Apply(swapped, new SetTextureChannels("absent", "RGBA"));
+        AssertRamp(BntxFile.Load(back.Textures.Single(t => t.Name == "absent").Held!).Textures[0].ToRgba8());
+    }
+
+    [Theory]
+    [InlineData("RGB")]
+    [InlineData("RGBX")]
+    [InlineData("RGBA")]
+    public void AMappingThatIsNoChangeOrNoMappingIsRefused(string swizzle)
+    {
+        ModelDocument document = Load(false);
+        Assert.Throws<InvalidOperationException>(() => document.Editor!.Apply(document, new SetTextureChannels("absent", swizzle)));
+    }
+
+    [Theory]
     [InlineData(false, ImageFileKind.Png)]
     [InlineData(false, ImageFileKind.Dds)]
     [InlineData(true, ImageFileKind.Png)]

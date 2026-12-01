@@ -10,28 +10,9 @@ public sealed record TextureSource(int Width, int Height, byte[] Rgba, TexturePl
     public static TextureSource FromStored(string name, StoredFormat stored, string swizzle, int width, int height, int mips, byte[] channels)
     {
         TexturePacking packing = TextureRules.PackingOf(stored.Family, swizzle);
-        byte[] picture = Unpack(channels, packing);
+        byte[] picture = ChannelMapping.Unpack(channels, packing, stored.Family, swizzle);
         (bool linear, bool normal) = TextureRules.Averaging(packing, stored, TextureName.Role(name), PictureTraitsReader.Measure(picture, width, height));
         TexturePlan plan = new(stored, swizzle, width, height, mips, packing, "as the file stored it", linear, normal);
         return new TextureSource(width, height, picture, plan, plan, false, true);
-    }
-
-    private static byte[] Unpack(byte[] channels, TexturePacking packing)
-    {
-        if (packing == TexturePacking.Colour) return channels;
-        byte[] picture = new byte[channels.Length];
-        for (int i = 0; i < channels.Length; i += 4)
-        {
-            byte r = channels[i];
-            (picture[i], picture[i + 1], picture[i + 2], picture[i + 3]) = packing switch
-            {
-                TexturePacking.Luminance => (r, r, r, (byte)255),
-                TexturePacking.LuminanceAlpha => (r, r, r, channels[i + 1]),
-                TexturePacking.NormalXY => (r, channels[i + 1], (byte)0, (byte)255),
-                _ => (r, channels[i + 3], (byte)0, (byte)255),
-            };
-        }
-
-        return picture;
     }
 }

@@ -40,7 +40,11 @@ public static class TextureQuality
 /// <param name="Packing">What the encoder puts in the stored channels, so the picture ends up where the swizzle reads it.</param>
 /// <param name="LinearLight">The colour is gamma-encoded, so smaller levels average it in linear light. That is so for an sRGB format and for an albedo map, which the game's renderer reads as sRGB whatever its format says.</param>
 /// <param name="IsNormalMap">The colour channels are the X, Y and Z of a normal, so smaller levels average them as vectors and make them unit length again.</param>
-public sealed record TexturePlan(StoredFormat Target, string Swizzle, int Width, int Height, int Mips, TexturePacking Packing, string Why, bool LinearLight = false, bool IsNormalMap = false);
+public sealed record TexturePlan(StoredFormat Target, string Swizzle, int Width, int Height, int Mips, TexturePacking Packing, string Why, bool LinearLight = false, bool IsNormalMap = false)
+{
+    // Set for a mapping picked by hand: the layout the picture was made for, whose look the new one keeps.
+    public StoredLayout? From { get; init; }
+}
 
 /// <summary>How the pixels of a picture fill the channels of a stored texture.</summary>
 public enum TexturePacking
@@ -56,6 +60,9 @@ public enum TexturePacking
 
     // Brightness in red and alpha in green, read as RRRG.
     LuminanceAlpha,
+
+    // Channels read out of their usual places.
+    Custom,
 }
 
 /// <summary>Decides how a new texture is stored so that it matches what the game would have done: by its name (which says what it is for), its size and its picture.</summary>
@@ -169,8 +176,10 @@ public static partial class TextureRules
         if (family is "BC4" or "R8" or "R16" || swizzle is "RRRR" or "RRR1" or "R000") return TexturePacking.Luminance;
         if (swizzle == "RRRG") return TexturePacking.LuminanceAlpha;
         if (swizzle == "RA01") return TexturePacking.NormalXA;
-        if (family is "BC5" or "BC5S" or "RG8" || swizzle is "RG11" or "RG01" or "RGGG") return TexturePacking.NormalXY;
-        return TexturePacking.Colour;
+        // Each channel in its own place, or fixed.
+        bool straight = swizzle.Select((letter, i) => letter is '0' or '1' || letter == "RGBA"[i]).All(own => own);
+        if (swizzle is "RG11" or "RG01" or "RGGG" || (straight && family is "BC5" or "BC5S" or "RG8")) return TexturePacking.NormalXY;
+        return straight ? TexturePacking.Colour : TexturePacking.Custom;
     }
 
     private static StoredFormat Guess(TextureGame game, PictureTraits picture)

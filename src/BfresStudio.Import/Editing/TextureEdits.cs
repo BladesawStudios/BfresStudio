@@ -175,21 +175,31 @@ internal sealed class TextureEdits(EditedFile edited)
         }, reapply);
     }
 
-    public FileChange SetFormat(ModelDocument doc, SetTextureFormat e)
+    public FileChange SetFormat(ModelDocument doc, SetTextureFormat e) => Restore(doc, e.Name, source => Wanted(source, e));
+
+    public FileChange SetChannels(ModelDocument doc, SetTextureChannels e) => Restore(doc, e.Name, source =>
     {
-        TextureInfo info = Listed(doc, e.Name);
-        if (info.Stored is not { } stored) throw new InvalidOperationException($"The format of \"{e.Name}\" cannot be changed here.");
-        (string Key, BntxFile Bntx)? carried = info.Shared ? null : Carrying(e.Name);
-        BntxTexture? texture = carried?.Bntx.Textures.First(t => t.Name == e.Name);
+        StoredFormat format = source.Plan.Target;
+        if (e.Swizzle.Length != 4 || !e.Swizzle.All("RGBA01".Contains) || !FormatChoices.Fits(format.Family, e.Swizzle)) throw new InvalidOperationException($"{format.Family} cannot be read as {e.Swizzle}.");
+        return FormatChoices.Map(source.Base, e.Name, format, e.Swizzle, Traits(source));
+    });
+
+    // Encodes a texture again from its picture, as the plan wanted for it says.
+    private FileChange Restore(ModelDocument doc, string name, Func<TextureSource, TexturePlan> wanted)
+    {
+        TextureInfo info = Listed(doc, name);
+        if (info.Stored is not { } stored) throw new InvalidOperationException($"The format of \"{name}\" cannot be changed here.");
+        (string Key, BntxFile Bntx)? carried = info.Shared ? null : Carrying(name);
+        BntxTexture? texture = carried?.Bntx.Textures.First(t => t.Name == name);
         try
         {
             TextureSource source = info.Source ?? (texture is null ? GameTexture.Source(info, stored) : TextureBaker.SourceOf(texture, stored));
-            TexturePlan plan = Wanted(source, e);
-            if (plan.Target == source.Plan.Target) throw new InvalidOperationException("The texture is already stored that way.");
+            TexturePlan plan = wanted(source);
+            if (plan.Target == source.Plan.Target && plan.Swizzle == source.Plan.Swizzle) throw new InvalidOperationException("The texture is already stored that way.");
             source = source with { Plan = plan, WriteGameFile = true };
             if (carried is not { } own || texture is null)
             {
-                BntxTexture made = TextureBaker.Bake(e.Name, plan, source.Rgba, source.Width, source.Height);
+                BntxTexture made = TextureBaker.Bake(name, plan, source.Rgba, source.Width, source.Height);
                 return Held(doc, made, source, Alone(made));
             }
 
@@ -198,7 +208,7 @@ internal sealed class TextureEdits(EditedFile edited)
         }
         catch (NotSupportedException refused)
         {
-            throw new InvalidOperationException($"\"{e.Name}\" could not be stored that way: {refused.Message}", refused);
+            throw new InvalidOperationException($"\"{name}\" could not be stored that way: {refused.Message}", refused);
         }
     }
 
@@ -226,7 +236,9 @@ internal sealed class TextureEdits(EditedFile edited)
 
     private static TexturePlan Wanted(TextureSource source, SetTextureFormat e)
     {
-        if (e.Format is { } format) return FormatChoices.Apply(source.Base, e.Name, format, PictureTraitsReader.Measure(source.Rgba, source.Width, source.Height));
+        if (e.Format is { } format) return FormatChoices.Reformat(source.Base, source.Plan, e.Name, format, Traits(source));
         return source.HasAutomatic ? source.Base : throw new InvalidOperationException($"\"{e.Name}\" was not added from a picture, so there is no automatic choice for it.");
     }
+
+    private static PictureTraits Traits(TextureSource source) => PictureTraitsReader.Measure(source.Rgba, source.Width, source.Height);
 }
