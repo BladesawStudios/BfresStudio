@@ -5,7 +5,10 @@ using ImGuiNET;
 namespace BfresStudio.UI;
 
 /// <summary>The two pictures of the import window, with one camera: the model the import is for as it is, and as it would be after the import.</summary>
-/// <remarks>Each shape is drawn in the colour of its material, with the model's own textures, or as clay. Dragging either picture turns both.</remarks>
+/// <remarks>
+/// Each shape is drawn in the colour of its material, with the model's own textures, or as clay. Dragging either picture turns both. The two models are framed together to fill the pictures, so a difference in size or
+/// place shows, and are fitted again as the pictures change shape, keeping the user's own zoom.
+/// </remarks>
 internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposable
 {
     private static readonly string[] Looks = ["Material colours", "Textured", "Clay"];
@@ -18,6 +21,10 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
     private (ModelDocument Document, int Model, bool Textured)? _beforeShown;
     private int _look;
     private bool _bones = true;
+    // What the pictures are framed on, and their width to height when last fitted to it, or 0 while they are still to be framed.
+    private Vector3[] _points = [];
+    private Vector3 _center;
+    private float _aspect;
     // How tall the pictures are this frame.
     private float _height;
 
@@ -30,7 +37,7 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
     // Shows both pictures anew, which another file calls for.
     public void Forget() => (_shown, _framed, _beforeShown) = (null, null, null);
 
-    // The pictures take the height there is but for their titles, the settings under them and what is to follow.
+    // The pictures take the height there is but for their titles, the view's controls under them and what is to follow.
     public void Draw(ModelDocument document, ModelImportChoices choices, float below)
     {
         float around = ImGui.GetTextLineHeightWithSpacing() + ImGui.GetFrameHeightWithSpacing() + ImGui.GetStyle().ItemSpacing.Y * 2f;
@@ -39,13 +46,13 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
         _after ??= renderer.NewPreviewPanel();
         Load(document, choices);
         float width = MathF.Floor((ImGui.GetContentRegionAvail().X - Theme.PreviewSpacing) / 2f);
+        Fit(width / _height);
         View("Current model", _before, width);
         ImGui.SameLine(0f, Theme.PreviewSpacing);
         Vector2 at = View("After import", _after, width);
         ImportedModel imported = choices.Imported!;
         string text = $"{choices.Meshes.Length} of {Words.Count(imported.Meshes.Count, "mesh", "meshes")}, {Words.Count(choices.Meshes.Sum(i => imported.Meshes[i].Indices.Length / 3), "triangle")}";
         ImGui.GetWindowDrawList().AddText(at + new Vector2(Theme.PreviewSpacing, _height - Theme.RowHeight), ImGui.GetColorU32(Theme.TextBright), text);
-        Props.Row("Show", Theme.DialogLabelWidth);
         ImGui.SetNextItemWidth(Flow.Fit(Theme.ShortFieldWidth));
         ImGui.Combo("##look", ref _look, Looks, Looks.Length);
         ImGui.SameLine();
@@ -72,14 +79,24 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
         // The camera moves only when the model it looks at has changed shape.
         if (_framed == (choices.Readings, choices.Replace, choices.RemoveObjects)) return;
         _framed = (choices.Readings, choices.Replace, choices.RemoveObjects);
-        Frame(ModelImport.Bounds(before), ModelImport.Bounds(after));
+        (_points, _aspect) = ([.. ModelImport.Points(before), .. ModelImport.Points(after)], 0f);
     }
 
-    private void Frame((Vector3 Min, Vector3 Max)? before, (Vector3 Min, Vector3 Max)? after)
+    // A change of the pictures' shape moves the camera by as much as that calls for, which leaves the user's own zoom in place.
+    private void Fit(float aspect)
     {
-        if ((before ?? after) is not { } one) return;
-        (Vector3 min, Vector3 max) = (Vector3.Min(one.Min, (after ?? one).Min), Vector3.Max(one.Max, (after ?? one).Max));
-        _camera.Frame((min + max) / 2f, MathF.Max((max - min).Length() / 2f, 0.01f));
+        if (_points.Length == 0 || aspect == _aspect) return;
+        if (_aspect > 0f) _camera.Distance *= _camera.DistanceToFit(_center, _points, aspect) / _camera.DistanceToFit(_center, _points, _aspect);
+        else Frame(aspect);
+        _aspect = aspect;
+    }
+
+    private void Frame(float aspect)
+    {
+        Vector3 min = _points.Aggregate(Vector3.Min), max = _points.Aggregate(Vector3.Max);
+        _center = (min + max) / 2f;
+        _camera.Target = _center;
+        _camera.Distance = _camera.DistanceToFit(_center, _points, aspect);
         _camera.NearPlane = MathF.Max(_camera.Distance * 0.01f, 0.001f);
         _camera.FarPlane = _camera.Distance * 50f + 100f;
     }
