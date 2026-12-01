@@ -6,7 +6,7 @@ namespace BfresStudio.Shaded.King;
 /// <summary>Where the King renderer's prepared models live and what a model is called in them.</summary>
 /// <remarks>
 /// Everything is derived from the user's own romfs and kept in their application data folder; nothing of the game is shipped. A model is prepared from the file as it is now, written plain
-/// beside the cache and named by the file's name and a hash of its bytes and of its mod's texture files, so reopening an unchanged model reuses what was prepared and a changed one is prepared on its own.
+/// beside the cache and named by the file's name and a hash of its bytes and of its mod's folder and files, so reopening an unchanged model reuses what was prepared and a changed one is prepared on its own.
 /// </remarks>
 internal static class KingModelSource
 {
@@ -35,11 +35,11 @@ internal static class KingModelSource
 
     public static bool Prepared(ShadedGame game, string name) => File.Exists(Path.Combine(Cache(game), "_packs", name + ".bfap"));
 
-    // Includes mod, whose texture files preparing reads.
+    // The preparer makes a name's files again, over any a session holds, when the mod is not the one it made them with, so no two mods or states of one share a name.
     public static string NameOf(string path, byte[] plain, string? mod)
     {
-        byte[] textures = mod is null ? [] : Encoding.UTF8.GetBytes(string.Join('|', TextureFilesOf(mod)));
-        return $"{StemOf(path)}-{Convert.ToHexString(SHA256.HashData([.. plain, .. textures]))[..12]}";
+        byte[] layer = mod is null ? [] : Encoding.UTF8.GetBytes(string.Join('|', FilesOf(mod).Prepend(Path.GetFullPath(mod))));
+        return $"{StemOf(path)}-{Convert.ToHexString(SHA256.HashData([.. plain, .. layer]))[..12]}";
     }
 
     public static string Write(ShadedGame game, string name, byte[] plain)
@@ -52,11 +52,11 @@ internal static class KingModelSource
     }
 
     // Size and time show a re-saved file.
-    private static IEnumerable<string> TextureFilesOf(string mod) =>
-        new[] { ("Tex", "*"), ("TexToGo", "*"), ("Model", "*.Tex*.sbfres"), ("Pack", "TitleBG.pack"), ("Pack", "Bootup_Graphics.pack") }
-            .Select(place => (Folder: new DirectoryInfo(Path.Combine(mod, place.Item1)), Pattern: place.Item2))
-            .Where(place => place.Folder.Exists)
-            .SelectMany(place => place.Folder.EnumerateFiles(place.Pattern))
+    private static IEnumerable<string> FilesOf(string mod) =>
+        new[] { "Model", "Tex", "TexToGo", "Pack" }
+            .Select(folder => new DirectoryInfo(Path.Combine(mod, folder)))
+            .Where(folder => folder.Exists)
+            .SelectMany(folder => folder.EnumerateFiles("*", SearchOption.AllDirectories))
             .Select(file => $"{file.FullName}:{file.Length}:{file.LastWriteTimeUtc.Ticks}")
             .Order(StringComparer.Ordinal);
 }
