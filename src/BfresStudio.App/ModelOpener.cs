@@ -19,7 +19,7 @@ internal sealed class ModelOpener(StudioState state, ViewportRenderer renderer, 
     public void Start(string path)
     {
         if (HasModel && AnimationIndexer.IsNamedForAnimations(path)) animations.Add(path);
-        else state.GuardUnsaved(() => Read(path));
+        else state.Unsaved.Guard(() => Read(path));
     }
 
     private void Read(string path)
@@ -34,7 +34,7 @@ internal sealed class ModelOpener(StudioState state, ViewportRenderer renderer, 
 
     public void Advance()
     {
-        if (_opening is not { } opening || !opening.Read.IsCompleted || state.PendingAfterUnsaved is not null) return;
+        if (_opening is not { } opening || !opening.Read.IsCompleted || state.Unsaved.Pending is not null) return;
         ModelDocument? document = null;
         string? failure = null;
         try { document = opening.Read.GetAwaiter().GetResult(); }
@@ -56,6 +56,6 @@ internal sealed class ModelOpener(StudioState state, ViewportRenderer renderer, 
         if (document is not null) state.Open(document);
         state.Message = failure ?? $"Opened {Path.GetFileName(opening.Path)}" + (GameFolders.IsVanilla(opening.Path) ? ". This is a game file: it is never written, and saving asks for a mod folder." : "");
         // Whether or not the file opened, a game folder above it is offered as a romfs path the user may not have added yet.
-        if (GameFolders.Find(opening.Path) is { } own) state.OfferRomfsPath(own);
+        if (GameFolders.Find(opening.Path) is { } own) state.RomfsOffer.Offer(own);
     }
 }

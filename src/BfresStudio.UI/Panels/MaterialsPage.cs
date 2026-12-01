@@ -30,7 +30,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
 
         Grid(document);
         _picker.Draw();
-        if (state.SelectedMaterial is not { } selected) return;
+        if (state.Selection.Material is not { } selected) return;
         MaterialData material = document.Models[selected.Model].Materials[selected.Material];
         Shader(material);
         _animated.Draw(material);
@@ -77,11 +77,11 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
     {
         Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(side);
         bool clicked = ImGui.InvisibleButton($"##material{model}.{material}", new Vector2(side));
-        bool hot = ImGui.IsItemHovered(), picked = state.SelectedMaterial is { } s && s.Model == model && s.Material == material;
+        bool hot = ImGui.IsItemHovered(), picked = state.Selection.Material is { } s && s.Model == model && s.Material == material;
         Menu(model, material);
         draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Field), Theme.WidgetRounding);
         ShadedFrame? frame = state.Shaded?.MaterialPreview(model, material, state.PreviewShape);
-        bool hidden = state.IsHidden(model, material);
+        bool hidden = state.Visibility.IsHidden(model, material);
         if (frame is not null) draw.AddImageRounded((IntPtr)images.Get(frame), min, max, Vector2.Zero, Vector2.One, hidden ? 0x55FFFFFF : 0xFFFFFFFF, Theme.WidgetRounding);
         if (picked) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Accent), Theme.WidgetRounding, ImDrawFlags.None, 2f);
         else if (hot) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Hex(0x6a6a6a)), Theme.WidgetRounding, ImDrawFlags.None, 1f);
@@ -92,8 +92,8 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         if (hot || hidden) Icons.Eye(draw, eye, !hidden, ImGui.GetColorU32(onEye ? Theme.TextBright : hidden ? Theme.TextDim : Theme.Text with { W = 0.8f }));
         if (hot) ImGui.SetTooltip(onEye ? (hidden ? "Show" : "Hide") : name);
         if (!clicked) return;
-        if (onEye) state.SetMaterialHidden(model, material, !hidden);
-        else state.SelectMaterial(new MaterialSelection(model, material));
+        if (onEye) state.Visibility.SetMaterialHidden(model, material, !hidden);
+        else state.Selection.SelectMaterial(new MaterialSelection(model, material));
     }
 
     // The menu of a right click on a thumbnail; only a file that can be edited has one.
@@ -108,7 +108,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
     {
         using Section section = Section.Begin("Shader");
         if (!section.Open) return;
-        if (Props.Editable("Name", $"material{state.SelectedMaterial?.Model}.{state.SelectedMaterial?.Material}", material.Name) is { } name && state.SelectedMaterial is { } picked)
+        if (Props.Editable("Name", $"material{state.Selection.Material?.Model}.{state.Selection.Material?.Material}", material.Name) is { } name && state.Selection.Material is { } picked)
             state.Edit(new RenameMaterial(picked.Model, picked.Material, name));
         Props.Clipped("Archive", material.ShaderArchive);
         Props.Clipped("Shading Model", material.ShadingModel);
@@ -187,7 +187,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
                 if (ImGui.Selectable("Show in Textures tab")) state.ShowTexture(texture.Texture);
                 ImGui.Separator();
                 TextureInfo? hovered = null;
-                if (state.SelectedMaterial is { } picked && state.Document is { } document)
+                if (state.Selection.Material is { } picked && state.Document is { } document)
                     foreach (TextureInfo option in document.Textures)
                     {
                         if (ImGui.Selectable(option.Name, option.Name == texture.Texture) && option.Name != texture.Texture) state.Edit(new SetMaterialTexture(picked.Model, picked.Material, slot, option.Name));

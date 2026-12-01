@@ -15,12 +15,12 @@ internal static class ChannelStreams
         Span<uint> words = stackalloc uint[4];
         foreach (string name in VertexChannel.Ordered(buffer.Attributes.Keys))
         {
-            if (BfresImporter.Find(buffer, name) is not { } attribute) continue;
+            if (ShapeReader.Find(buffer, name) is not { } attribute) continue;
             VertexChannel channel = new(name, new float[count * (VertexChannel.IsColour(name) ? 4 : 2)]);
             for (int v = 0; v < count; v++)
             {
                 attribute.Read(v, words);
-                BfresImporter.Store(channel.Values, v, channel.Width, words);
+                ShapeReader.Store(channel.Values, v, channel.Width, words);
             }
 
             channels.Add(channel);

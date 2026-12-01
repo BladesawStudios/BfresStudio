@@ -77,7 +77,7 @@ public sealed class StudioShell
     private void Shortcuts()
     {
         var io = ImGui.GetIO();
-        if (io.WantTextInput || _state.SettingsOpen || _state.RomfsOffer is not null || _state.PendingAfterUnsaved is not null) return;
+        if (io.WantTextInput || _state.SettingsOpen || _state.RomfsOffer.Folder is not null || _state.Unsaved.Pending is not null) return;
         if (_state.Animations.Exchange.Pending is not null || _state.ModelExchange is { ExportOpen: true } or { Pending: not null }) return;
         if (ImGui.IsKeyPressed(ImGuiKey.Delete, false)) DeleteSelection.Run(_state);
         if (HasTimeline) PlaybackKeys(_state.Animations.Playback);

@@ -90,9 +90,9 @@ internal static class CustomTitleBar
         }
 
         // The interface reports its title strip in window pixels (the window is per-monitor DPI aware, so its units are pixels).
-        if (_state is { } state && state.CustomTitleBar)
+        if (_state is { } state && state.Window.CustomTitleBar)
         {
-            (float from, float to, float barHeight) = state.TitleDragRegion;
+            (float from, float to, float barHeight) = state.Window.TitleDragRegion;
             if (y < barHeight && x >= from && x < to) return HTCAPTION;
         }
 

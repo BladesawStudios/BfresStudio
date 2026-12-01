@@ -101,15 +101,15 @@ public sealed class SettingsTests : IDisposable
     public void AnOfferedFolderIsAskedOnceAndNotAgainAfterANoOrAnAdd()
     {
         StudioState state = new();
-        state.OfferRomfsPath("D:/g");
-        Assert.Equal("D:/g", state.RomfsOffer);
-        state.AnswerRomfsOffer(false);
-        state.OfferRomfsPath("D:/g");
-        Assert.Null(state.RomfsOffer);
-        state.OfferRomfsPath("D:/h");
-        state.AnswerRomfsOffer(true);
-        state.OfferRomfsPath("D:/h");
-        Assert.Null(state.RomfsOffer);
+        state.RomfsOffer.Offer("D:/g");
+        Assert.Equal("D:/g", state.RomfsOffer.Folder);
+        state.RomfsOffer.Answer(false);
+        state.RomfsOffer.Offer("D:/g");
+        Assert.Null(state.RomfsOffer.Folder);
+        state.RomfsOffer.Offer("D:/h");
+        state.RomfsOffer.Answer(true);
+        state.RomfsOffer.Offer("D:/h");
+        Assert.Null(state.RomfsOffer.Folder);
         Assert.Equal(["D:/h"], state.Settings.RomfsPaths);
     }
 }

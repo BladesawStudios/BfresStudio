@@ -22,7 +22,7 @@ public sealed class ViewportNavigation(StudioState state)
         NavigationInput input = new(io.MouseDelta, io.MouseWheel, buttons, modifiers, Vector3.Zero, viewportHeight, io.DeltaTime, hovered, dragging);
         if (style.WantsFlyKeys(input)) input = input with { Fly = FlyAxes() };
         style.Apply(camera, input, state.Settings);
-        state.CameraDragging = dragging && (input.Has(MouseButtons.Middle) || input.Has(MouseButtons.Right) || (input.Has(KeyModifiers.Alt) && input.Has(MouseButtons.Left)));
+        state.Window.CameraDragging = dragging && (input.Has(MouseButtons.Middle) || input.Has(MouseButtons.Right) || (input.Has(KeyModifiers.Alt) && input.Has(MouseButtons.Left)));
         camera.Tick(io.DeltaTime);
         if (hovered) Keys(camera, io.KeyCtrl);
     }
@@ -44,7 +44,7 @@ public sealed class ViewportNavigation(StudioState state)
     private void FrameModel()
     {
         if (state.Document is not { } document) return;
-        (Vector3 min, Vector3 max) = state.Selected is { } s ? (document.Models[s.Model].Shapes[s.Shape].Min, document.Models[s.Model].Shapes[s.Shape].Max) : document.Bounds;
+        (Vector3 min, Vector3 max) = state.Selection.Shape is { } s ? (document.Models[s.Model].Shapes[s.Shape].Min, document.Models[s.Model].Shapes[s.Shape].Max) : document.Bounds;
         state.Camera.Frame((min + max) / 2f, MathF.Max((max - min).Length() / 2f, 0.01f));
     }
 }

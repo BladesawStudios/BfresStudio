@@ -50,7 +50,7 @@ public sealed class GeneralPage(StudioState state)
     private void Selection()
     {
         if (state.Document is not { } document) return;
-        if (state.SelectedBone is { } picked)
+        if (state.Selection.Bone is { } picked)
         {
             ModelData model = document.Models[picked.Model];
             BoneData bone = model.Skeleton[picked.Bone];
@@ -65,10 +65,10 @@ public sealed class GeneralPage(StudioState state)
             // The file's own bit, written on save and undone with Ctrl+Z; the eye of the outliner only hides the bone from the view.
             bool visible = bone.Visible;
             if (Props.Check("Visible", ref visible)) state.Edit(new SetBoneVisible(picked.Model, picked.Bone, visible));
-            bool inView = !state.ViewHiddenBones.Contains(picked);
-            if (Props.Check("Show In View", ref inView)) state.SetBonesHidden([picked], !inView);
+            bool inView = !state.Visibility.ViewHiddenBones.Contains(picked);
+            if (Props.Check("Show In View", ref inView)) state.Visibility.SetBonesHidden([picked], !inView);
         }
-        else if (state.Selected is { } s)
+        else if (state.Selection.Shape is { } s)
         {
             ModelData model = document.Models[s.Model];
             ShapeData shape = model.Shapes[s.Shape];
@@ -84,11 +84,11 @@ public sealed class GeneralPage(StudioState state)
             if (shape.MaterialIndex >= 0 && shape.MaterialIndex < model.Materials.Count)
             {
                 bool visible = model.Materials[shape.MaterialIndex].Visible;
-                if (Props.Check("Visible", ref visible)) state.SetMaterialHidden(s.Model, shape.MaterialIndex, !visible);
+                if (Props.Check("Visible", ref visible)) state.Visibility.SetMaterialHidden(s.Model, shape.MaterialIndex, !visible);
             }
 
-            bool inView = !state.ViewHiddenShapes.Contains(s);
-            if (Props.Check("Show In View", ref inView)) state.SetShapesHidden([s], !inView);
+            bool inView = !state.Visibility.ViewHiddenShapes.Contains(s);
+            if (Props.Check("Show In View", ref inView)) state.Visibility.SetShapesHidden([s], !inView);
         }
     }
 

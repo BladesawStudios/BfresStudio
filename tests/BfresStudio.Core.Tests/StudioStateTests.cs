@@ -47,7 +47,7 @@ public sealed class StudioStateTests
         state.Open(Document());
         Assert.Equal(1, changed);
         Assert.Null(state.Message);
-        Assert.Null(state.Selected);
+        Assert.Null(state.Selection.Shape);
         Assert.Equal(new Vector3(2, 1, 0), state.Camera.Target);
         Assert.True(state.Camera.Distance > 3f);
     }
@@ -58,13 +58,13 @@ public sealed class StudioStateTests
         StudioState state = new();
         ModelDocument one = Document();
         state.Open(one with { Models = [one.Models[0], one.Models[0] with { Name = "n" }] });
-        Assert.Equal(0, state.SelectedModel);
-        state.SelectShape(new ShapeSelection(1, 0));
-        Assert.Equal(1, state.SelectedModel);
-        state.SelectMaterial(new MaterialSelection(0, 0));
-        Assert.Equal(0, state.SelectedModel);
-        state.SelectBone(new BoneSelection(1, 0));
-        Assert.Equal(1, state.SelectedModel);
+        Assert.Equal(0, state.Selection.Model);
+        state.Selection.SelectShape(new ShapeSelection(1, 0));
+        Assert.Equal(1, state.Selection.Model);
+        state.Selection.SelectMaterial(new MaterialSelection(0, 0));
+        Assert.Equal(0, state.Selection.Model);
+        state.Selection.SelectBone(new BoneSelection(1, 0));
+        Assert.Equal(1, state.Selection.Model);
     }
 
     [Fact]
@@ -72,11 +72,11 @@ public sealed class StudioStateTests
     {
         StudioState state = new();
         state.Open(Document());
-        state.SelectShape(new ShapeSelection(0, 0));
-        Assert.Equal(new MaterialSelection(0, 1), state.SelectedMaterial);
-        state.SelectShape(null);
-        Assert.Null(state.Selected);
-        Assert.Equal(new MaterialSelection(0, 1), state.SelectedMaterial);
+        state.Selection.SelectShape(new ShapeSelection(0, 0));
+        Assert.Equal(new MaterialSelection(0, 1), state.Selection.Material);
+        state.Selection.SelectShape(null);
+        Assert.Null(state.Selection.Shape);
+        Assert.Equal(new MaterialSelection(0, 1), state.Selection.Material);
     }
 
     [Fact]

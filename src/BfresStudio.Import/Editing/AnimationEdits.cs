@@ -1,8 +1,10 @@
 namespace BfresStudio.Import;
 
-public sealed partial class BfresEditor
+/// <summary>Puts imported animations into a file, in place of those of the same name and family.</summary>
+/// <remarks><see cref="AnimationWriter"/> writes each clip. If one is refused, those already written are taken back.</remarks>
+internal sealed class AnimationEdits(EditedFile edited)
 {
-    private (ModelDocument, Action, Action) ImportAnimationsInto(ModelDocument doc, ImportAnimations e)
+    public FileChange Import(ModelDocument doc, ImportAnimations e)
     {
         BoneScaling scaling = (uint)e.Model < (uint)doc.Models.Count ? doc.Models[e.Model].Scaling : throw new InvalidOperationException("That model is not in the file.");
         List<AnimationClip> clips = [.. doc.Animations ?? []];
@@ -16,7 +18,7 @@ public sealed partial class BfresEditor
         {
             foreach (AnimationClip clip in e.Clips)
             {
-                (Action revert, Action reapply) = AnimationWriter.Put(file, clip, scaling, names);
+                (Action revert, Action reapply) = AnimationWriter.Put(edited.File, clip, scaling, edited.Names);
                 reverts.Add(revert);
                 reapplies.Add(reapply);
                 int at = clips.FindIndex(c => c.Name == clip.Name && c.Kind.Family() == clip.Kind.Family());
@@ -30,6 +32,6 @@ public sealed partial class BfresEditor
             throw;
         }
 
-        return (doc with { Animations = clips }, Revert, () => { foreach (Action again in reapplies) again(); });
+        return new(doc with { Animations = clips }, Revert, () => { foreach (Action again in reapplies) again(); });
     }
 }
