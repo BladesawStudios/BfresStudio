@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using BfresStudio.Import;
 using BfresStudio.Rendering;
 using BfresStudio.Shaded.King;
 using OwlRenderingSharp;
@@ -38,12 +39,13 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
         // Unsaved edits are prepared from the file as it would be written.
         byte[]? edited = Unsaved(document);
         string path = document.Path;
+        string? mod = GameFolders.ModRoot(path);
         IReadOnlyList<string> sources = Settings.RomfsPaths;
         Look lighting = OwlSession.LookOf(look);
         OwlSession session = Session, copy = Copy;
         return cancel =>
         {
-            var prepared = session.Prepare(romfs, path, sources, edited, Report, cancel);
+            var prepared = session.Prepare(romfs, path, sources, edited, mod, Report, cancel);
             return new ModelLoads(() => session.Load(prepared, lighting, Report, cancel), stop => copy.Load(prepared, lighting, _ => { }, stop));
         };
     }

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using BfresStudio.Import;
 using BfresStudio.Rendering;
 using BfresStudio.Shaded.King;
@@ -25,11 +24,12 @@ internal sealed class OwlCataloguePictures(StudioSettings settings, ShadedSettin
             (ModelDocument document, _, string material) = CataloguePreviewModel.Build(request, sources);
             token.ThrowIfCancellationRequested();
             byte[] plain = AsWritten(document, sources);
-            string identity = document.Path + "|" + Convert.ToHexString(SHA256.HashData(plain));
+            string? mod = GameFolders.ModRoot(document.Path);
+            string identity = document.Path + "|" + KingModelSource.NameOf(document.Path, plain, mod);
             if (_open != identity)
             {
                 _open = null;
-                session.Open(romfs, document.Path, sources, plain, lighting, Report, token);
+                session.Open(romfs, document.Path, sources, plain, mod, lighting, Report, token);
                 _open = identity;
             }
 

@@ -24,17 +24,17 @@ internal sealed class OwlSession(RenderThread thread)
 
     public ModelScene Scene => _scene ?? throw new InvalidOperationException("No model is open.");
 
-    public void Open(string romfs, string modelFile, IReadOnlyList<string> romfsPaths, byte[]? edited, Look look, Action<string> status, CancellationToken cancel = default) =>
-        Load(Prepare(romfs, modelFile, romfsPaths, edited, status, cancel), look, status, cancel);
+    public void Open(string romfs, string modelFile, IReadOnlyList<string> romfsPaths, byte[]? edited, string? mod, Look look, Action<string> status, CancellationToken cancel = default) =>
+        Load(Prepare(romfs, modelFile, romfsPaths, edited, mod, status, cancel), look, status, cancel);
 
-    // edited, a plain BFRES, is prepared instead of the file when given.
-    public (string Pack, string Shaders, string Name) Prepare(string romfs, string modelFile, IReadOnlyList<string> romfsPaths, byte[]? edited, Action<string> status, CancellationToken cancel = default)
+    // edited, a plain BFRES, is prepared instead of the file when given. The mod's textures take the place of the game's.
+    public (string Pack, string Shaders, string Name) Prepare(string romfs, string modelFile, IReadOnlyList<string> romfsPaths, byte[]? edited, string? mod, Action<string> status, CancellationToken cancel = default)
     {
         _preparer ??= new ModelPreparer(ModelPreparer.ExecutableUnder(AppContext.BaseDirectory));
         string? editedFile = WriteEdited(edited);
         try
         {
-            return _preparer.Prepare(romfs, Cache, modelFile, string.Join('|', romfsPaths), editedFile ?? "", status, cancel);
+            return _preparer.Prepare(romfs, Cache, modelFile, string.Join('|', romfsPaths), editedFile ?? "", status, cancel, mod ?? "");
         }
         finally
         {
