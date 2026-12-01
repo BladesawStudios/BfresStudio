@@ -29,7 +29,7 @@ internal sealed class ShapeLevels
         foreach (float share in source.Levels ?? [])
         {
             int wanted = Math.Max((int)MathF.Round(share * (source.Indices.Length / 3)), 1);
-            if (wanted < triangles.Length / 3) triangles = MeshSimplifier.Reduce(surface, triangles, wanted);
+            if (wanted < triangles.Length / 3) triangles = Simplificator.Reduce(surface, triangles, wanted);
             made.Add(triangles);
         }
 

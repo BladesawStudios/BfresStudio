@@ -5,7 +5,7 @@ namespace BfresStudio;
 /// Points of the surface are moved onto neighbours one at a time, the move that costs least first, until the count asked for is reached. The result keeps at least one triangle, may keep more than
 /// asked where every further move would turn a triangle over, and is the same for the same input.
 /// </remarks>
-public static class MeshSimplifier
+public static class Simplificator
 {
     public static uint[] Reduce(SurfaceVertices vertices, uint[] indices, int triangles)
     {
