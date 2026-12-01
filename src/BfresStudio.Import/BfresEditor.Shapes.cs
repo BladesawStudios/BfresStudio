@@ -57,7 +57,7 @@ public sealed partial class BfresEditor
         reapply();
         Matrix4x4[] posed = BfresImporter.WorldMatrices(skeleton);
         ModelData data = doc.Models[e.Model];
-        ModelData changed = data with { Shapes = [.. data.Shapes, .. made.Select(m => BfresImporter.Shape(model, m.Shape, posed))] };
+        ModelData changed = data with { Shapes = [.. data.Shapes, .. made.Select(m => ShapeReader.Shape(model, m.Shape, posed))] };
         return (doc with { Models = [.. doc.Models.Select((m, i) => i == e.Model ? changed : m)] }, () =>
         {
             for (int i = made.Count - 1; i >= 0; i--)
@@ -179,13 +179,13 @@ public sealed partial class BfresEditor
             positions = new float[count * 3];
             normals = new float[count * 3];
             uvs = new float[count * 2];
-            BfresImporter.Attribute? p = BfresImporter.Find(buffer, "_p0"), n = BfresImporter.Find(buffer, "_n0"), u = BfresImporter.Find(buffer, "_u0");
+            ShapeReader.Attribute? p = ShapeReader.Find(buffer, "_p0"), n = ShapeReader.Find(buffer, "_n0"), u = ShapeReader.Find(buffer, "_u0");
             Span<uint> words = stackalloc uint[4];
             for (int v = 0; v < count; v++)
             {
-                if (p is { } pa) { pa.Read(v, words); BfresImporter.Store(positions, v, 3, words); }
-                if (n is { } na) { na.Read(v, words); BfresImporter.Store(normals, v, 3, words); }
-                if (u is { } ua) { ua.Read(v, words); BfresImporter.Store(uvs, v, 2, words); }
+                if (p is { } pa) { pa.Read(v, words); ShapeReader.Store(positions, v, 3, words); }
+                if (n is { } na) { na.Read(v, words); ShapeReader.Store(normals, v, 3, words); }
+                if (u is { } ua) { ua.Read(v, words); ShapeReader.Store(uvs, v, 2, words); }
             }
         }
 
@@ -199,15 +199,15 @@ public sealed partial class BfresEditor
             if (buffer.Attributes.ContainsKey(name) || !VertexAttributes.CanMake(name)) continue;
             if (name is "_t0" or "_b0")
             {
-                if (BfresImporter.Find(buffer, "_p0") is null || BfresImporter.Find(buffer, "_n0") is null) continue;
+                if (ShapeReader.Find(buffer, "_p0") is null || ShapeReader.Find(buffer, "_n0") is null) continue;
                 Load();
-                tangents ??= TangentFrames.Tangents(positions!, normals!, uvs!, [.. shape.Meshes.SelectMany(mesh => BfresImporter.Indices(mesh, count))]);
+                tangents ??= TangentFrames.Tangents(positions!, normals!, uvs!, [.. shape.Meshes.SelectMany(mesh => ShapeReader.Indices(mesh, count))]);
                 Make(name, GX2AttribFormat.Format_32_32_32_32_Single, 16, ChannelStreams.Floats(name == "_t0" ? tangents : TangentFrames.Bitangents(normals!, tangents)));
             }
             else if (name[1] == 'c') Make(name, GX2AttribFormat.Format_8_8_8_8_UNorm, 4, Enumerable.Repeat((byte)255, count * 4).ToArray());
             else
             {
-                if (BfresImporter.Find(buffer, "_u0") is null) continue;
+                if (ShapeReader.Find(buffer, "_u0") is null) continue;
                 Load();
                 Make(name, GX2AttribFormat.Format_32_32_Single, 8, ChannelStreams.Floats(uvs!));
             }
