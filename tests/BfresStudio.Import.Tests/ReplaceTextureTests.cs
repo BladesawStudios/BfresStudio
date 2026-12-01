@@ -100,6 +100,7 @@ public sealed class ReplaceTextureTests : IDisposable
         Directory.CreateDirectory(Path.Combine(romfs, "Pack"));
         Directory.CreateDirectory(Path.Combine(romfs, "Model"));
         File.WriteAllBytes(Path.Combine(romfs, "Pack", "Bootup.pack"), [0]);
+        FakeDump.Mark(romfs);
         ModelDocument held = Add(Add(Triangle("Rock.Tex.bfres"), TextureGame.Botw, "Rock_Alb", 64), TextureGame.Botw, "Rock_Nrm", 64);
         string tex = Path.Combine(romfs, "Model", "Rock.Tex.sbfres");
         File.WriteAllBytes(tex, Yaz0.Compress(held.Editor!.Write()));

@@ -38,7 +38,7 @@ internal sealed class TextureAdding(StudioState state)
         }
         catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
         {
-            state.Message = e.Message;
+            state.Failed(e);
         }
     }
 
@@ -68,7 +68,7 @@ internal sealed class TextureAdding(StudioState state)
         }
         catch (Exception e) when (e is InvalidDataException or InvalidOperationException or IOException or NotSupportedException or UnauthorizedAccessException)
         {
-            state.Message = e.Message;
+            state.Failed(e);
         }
     }
 
@@ -93,7 +93,7 @@ internal sealed class TextureAdding(StudioState state)
         }
         catch (Exception e) when (e is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
         {
-            state.Message = e.Message;
+            state.Failed(e);
         }
     }
 

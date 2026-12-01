@@ -5,16 +5,19 @@ using static BfresStudio.Import.DocumentChanges;
 namespace BfresStudio.Import;
 
 /// <summary>Renames the objects, materials and bones of a file, and shows or hides its materials and bones.</summary>
-/// <remarks>A name that is renamed loses the hash the file stored it as and is written as text; undo puts the entry back with its hash.</remarks>
+/// <remarks>
+/// A name that is renamed loses the hash the file stored it as and is written as text; undo puts the entry back with its hash. A bone's or material's new name goes into the file's animations
+/// (<see cref="AnimationNames"/>).
+/// </remarks>
 internal sealed class EntryEdits(EditedFile edited)
 {
     public FileChange Rename(ModelDocument doc, RenameShape e) => Rename(doc, e.Model, e.Shape, e.Name, m => m.Shapes, (s, n) => s.Name = n, (d, i, n) => ReplaceShape(d, e.Model, i, n));
 
-    public FileChange Rename(ModelDocument doc, RenameMaterial e) =>
-        Rename(doc, e.Model, e.Material, e.Name, m => m.Materials, (s, n) => s.Name = n, (d, i, n) => ReplaceMaterial(d, e.Model, i, x => x with { Name = n }));
+    public FileChange Rename(ModelDocument doc, RenameMaterial e) => AnimationNames.Follow(edited, doc,
+        Rename(doc, e.Model, e.Material, e.Name, m => m.Materials, (s, n) => s.Name = n, (d, i, n) => ReplaceMaterial(d, e.Model, i, x => x with { Name = n })), e.Model, e.Material, bone: false);
 
-    public FileChange Rename(ModelDocument doc, RenameBone e) =>
-        Rename(doc, e.Model, e.Bone, e.Name, m => m.Skeleton.Bones, (s, n) => s.Name = n, (d, i, n) => ReplaceBone(d, e.Model, i, x => x with { Name = n }));
+    public FileChange Rename(ModelDocument doc, RenameBone e) => AnimationNames.Follow(edited, doc,
+        Rename(doc, e.Model, e.Bone, e.Name, m => m.Skeleton.Bones, (s, n) => s.Name = n, (d, i, n) => ReplaceBone(d, e.Model, i, x => x with { Name = n })), e.Model, e.Bone, bone: true);
 
     public FileChange MaterialVisible(ModelDocument doc, SetMaterialVisible e)
     {

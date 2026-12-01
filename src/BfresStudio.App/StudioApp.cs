@@ -170,7 +170,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         DialogResult result = Dialog.FolderPicker(_state.Settings.RomfsPaths.FirstOrDefault(Directory.Exists));
         if (!result.IsOk) return;
         if (GameFolders.Is(result.Path)) _state.Settings.AddRomfsPath(result.Path);
-        else _state.Message = "That folder has no Pack/ZsDic.pack.zs or Pack/Bootup.pack: pick the game's romfs folder.";
+        else _state.Message = "That is not a game's romfs folder: pick the one with the whole Pack and System folders.";
     }
 
     // As in Blender, the pointer hides during a camera drag, which also lets the drag run past the screen edge.

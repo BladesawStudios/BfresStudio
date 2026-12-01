@@ -19,7 +19,7 @@ internal sealed class ModelImporting(StudioState state)
         path ??= PickGltf(document);
         if (path is null) return;
         try { state.ModelExchange.Pending = ModelSources.Open(path); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { state.Message = e.Message; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { state.Failed(e); }
     }
 
     // Starts beside the open model, unless that is in a game dump. Null when cancelled.

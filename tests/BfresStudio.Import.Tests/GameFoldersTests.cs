@@ -10,6 +10,8 @@ public sealed class GameFoldersTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, true);
 
+    private const string Marker = "System/RegionLangMask.txt";
+
     private string Make(string name, params string[] files)
     {
         string root = Path.Combine(_folder, name);
@@ -27,7 +29,7 @@ public sealed class GameFoldersTests : IDisposable
     [Fact]
     public void NothingIsWrittenInADumpOrAFolderSetAsARomfs()
     {
-        string dump = Make("dump", "Pack/Bootup.pack"), set = Make("dlc"), mod = Make("dlc-mod");
+        string dump = Make("dump", "Pack/Bootup.pack", Marker), set = Make("dlc"), mod = Make("dlc-mod");
         Assert.Equal(dump, GameFolders.Protecting(Path.Combine(dump, "Model", "a.sbfres"), []));
         Assert.Equal(set, GameFolders.Protecting(Path.Combine(set, "Model", "a.sbfres"), [set]));
         Assert.Equal(set + Path.DirectorySeparatorChar, GameFolders.Protecting(Path.Combine(set, "a.sbfres"), [set + Path.DirectorySeparatorChar]));
@@ -51,9 +53,20 @@ public sealed class GameFoldersTests : IDisposable
     [Fact]
     public void ADumpWithABootupPackAndNoDictionariesIsBreathOfTheWild()
     {
-        string root = Make("botw", "Pack/Bootup.pack");
+        string root = Make("botw", "Pack/Bootup.pack", Marker);
         Assert.Equal(ShadedGame.Botw, GameFolders.Of(root));
         Assert.True(GameFolders.Is(root));
+    }
+
+    [Theory]
+    [InlineData("Pack/Bootup.pack")]
+    [InlineData("Pack/ZsDic.pack.zs")]
+    public void AModThatShipsAGamePackCanBeSavedInto(string pack)
+    {
+        string mod = Make("mod", pack, "Model/a.bfres");
+        Assert.False(GameFolders.Is(mod));
+        Assert.Null(GameFolders.Protecting(Path.Combine(mod, "Model", "a.bfres"), []));
+        Assert.Equal(mod, GameFolders.ModRoot(Path.Combine(mod, "Model", "a.bfres")));
     }
 
     [Fact]
@@ -67,7 +80,7 @@ public sealed class GameFoldersTests : IDisposable
     [Fact]
     public void TheRomfsOfAModelFileIsTheNearestGameFolderAboveIt()
     {
-        string root = Make("botw2", "Pack/Bootup.pack", "Model/Animal_Bear.sbfres");
+        string root = Make("botw2", "Pack/Bootup.pack", Marker, "Model/Animal_Bear.sbfres");
         Assert.Equal(root, GameFolders.Find(Path.Combine(root, "Model", "Animal_Bear.sbfres")));
         Assert.Null(GameFolders.Find(Path.Combine(_folder, "nowhere", "a.bfres")));
     }
@@ -102,6 +115,8 @@ public sealed class GameFoldersTests : IDisposable
         string dump = Path.Combine(root, "dump");
         Directory.CreateDirectory(Path.Combine(dump, "Pack"));
         File.WriteAllBytes(Path.Combine(dump, "Pack", "ZsDic.pack.zs"), [0]);
+        Directory.CreateDirectory(Path.Combine(dump, "System"));
+        File.WriteAllBytes(Path.Combine(dump, Marker), [0]);
         try
         {
             Assert.Null(GameFolders.ModRoot(Path.Combine(dump, "Model", "a.bfres")));

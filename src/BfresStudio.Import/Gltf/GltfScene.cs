@@ -33,8 +33,17 @@ internal sealed record GltfScene(IReadOnlyList<GltfNode> Nodes, IReadOnlyList<Gl
         for (int i = 0; i < nodes.Count; i++)
             foreach (JsonNode? child in nodes[i]?["children"] as JsonArray ?? [])
                 if (child?.GetValue<int>() is { } at && (uint)at < (uint)nodes.Count && at != i) parents[at] = i;
+        if (Enumerable.Range(0, parents.Length).Any(i => Loops(parents, i))) throw new FormatException("The file's nodes hang from each other in a circle.");
         HashSet<int> joints = [.. file.List("skins").SelectMany(s => s?["joints"] as JsonArray ?? []).Select(j => j!.GetValue<int>())];
         return [.. nodes.Select((n, i) => Node(n as JsonObject ?? [], parents[i], joints.Contains(i), meshes))];
+    }
+
+    private static bool Loops(int[] parents, int node)
+    {
+        int steps = 0;
+        for (int at = parents[node]; at >= 0; at = parents[at])
+            if (++steps > parents.Length) return true;
+        return false;
     }
 
     private static GltfNode Node(JsonObject node, int parent, bool joint, JsonArray meshes)

@@ -1,5 +1,4 @@
 using BfresSharp;
-using BfresSharp.Errors;
 using BntxSharp;
 using StbImageSharp;
 using TexSharp;
@@ -33,30 +32,28 @@ public static class TextureBaker
         List<(string, LoadedPicture)> pictures = [];
         string name = Path.GetFileName(path);
         byte[] bytes = ModelFiles.ReadBytes(path, romfsPaths);
-        if (BntxFile.IsBntx(bytes) || bytes.AsSpan().StartsWith("FRES"u8))
+        bool holder = BntxFile.IsBntx(bytes) || bytes.AsSpan().StartsWith("FRES"u8);
+        if (!holder && !name.Contains(".txtg", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"{name} is not a BNTX, TXTG or BFRES file.");
+        try
         {
-            foreach (byte[] held in BntxFile.IsBntx(bytes) ? [bytes] : CarriedBy(bytes, name))
-                foreach (BntxTexture texture in BntxFile.Load(held).Textures) bntx.Add((texture.Name, held));
+            if (holder)
+                foreach (byte[] held in BntxFile.IsBntx(bytes) ? [bytes] : CarriedBy(bytes))
+                    foreach (BntxTexture texture in BntxFile.Load(held).Textures) bntx.Add((texture.Name, held));
+            else pictures.Add((Path.GetFileNameWithoutExtension(name.Replace(".zs", "", StringComparison.OrdinalIgnoreCase)), Txtg(bytes)));
         }
-        else if (name.Contains(".txtg", StringComparison.OrdinalIgnoreCase))
-        {
-            TxtgSharp.TxtgFile file = TxtgSharp.TxtgFile.FromBytes(bytes);
-            pictures.Add((Path.GetFileNameWithoutExtension(name.Replace(".zs", "", StringComparison.OrdinalIgnoreCase)), new LoadedPicture(file.Width, file.Height, TxtgSharp.TxtgFileTexExtensions.Render(file, 0, 0))));
-        }
-        else throw new InvalidDataException($"{name} is not a BNTX, TXTG or BFRES file.");
+        catch (Exception e) when (e is not (OutOfMemoryException or IOException or NotSupportedException)) { throw new DamagedFileException(path, e); }
 
         return (bntx, pictures);
     }
 
-    // The BNTX files in a BFRES, as BotW's Tex.sbfres keeps its textures.
-    private static List<byte[]> CarriedBy(byte[] bfres, string name)
+    private static LoadedPicture Txtg(byte[] bytes)
     {
-        try { return [.. BfresFile.Read(bfres).ExternalFiles.Values.Where(e => BntxFile.IsBntx(e.Data.Span)).Select(e => e.Data.ToArray())]; }
-        catch (Exception e) when (e is BfresFormatException or ArgumentException or IndexOutOfRangeException)
-        {
-            throw new InvalidDataException($"{name} could not be read: {e.Message}", e);
-        }
+        TxtgSharp.TxtgFile file = TxtgSharp.TxtgFile.FromBytes(bytes);
+        return new LoadedPicture(file.Width, file.Height, TxtgSharp.TxtgFileTexExtensions.Render(file, 0, 0));
     }
+
+    // The BNTX files in a BFRES, as BotW's Tex.sbfres keeps its textures.
+    private static List<byte[]> CarriedBy(byte[] bfres) => [.. BfresFile.Read(bfres).ExternalFiles.Values.Where(e => BntxFile.IsBntx(e.Data.Span)).Select(e => e.Data.ToArray())];
 
     // BC6H holds HDR, which an 8-bit picture can't fill.
     public static TextureFormat? FormatOf(string family) => family switch

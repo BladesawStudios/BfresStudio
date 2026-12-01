@@ -62,6 +62,7 @@ public sealed class SavedModelTests
         Directory.CreateDirectory(Path.Combine(root, "Pack"));
         Directory.CreateDirectory(Path.Combine(root, "Model"));
         File.WriteAllBytes(Path.Combine(root, "Pack", "ZsDic.pack.zs"), [0]);
+        FakeDump.Mark(root);
         try
         {
             ModelDocument document = BfresImporter.Read(BfresImporterTests.Triangle(default), "t.bfres");

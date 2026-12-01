@@ -47,8 +47,14 @@ public static class BfresImporter
     {
         ResFile file;
         try { file = BfresFile.Read(bytes); }
-        catch (Exception e) when (e is not OutOfMemoryException) { throw new InvalidDataException($"{Path.GetFileName(path)} is not a BFRES model file: {e.Message}", e); }
+        catch (Exception e) when (e is not OutOfMemoryException) { throw new DamagedFileException(path, e); }
         if (file.Platform == BfresPlatform.WiiU) throw new InvalidDataException("Wii U BFRES files are not supported yet; only the Switch layout is read.");
+        try { return Document(file, path, external, names, new BfresEditor(file, readExample, names, findTextures)); }
+        catch (Exception e) when (e is not (OutOfMemoryException or IOException or UnauthorizedAccessException)) { throw new DamagedFileException(path, e); }
+    }
+
+    private static ModelDocument Document(ResFile file, string path, Func<string, byte[]?>? external, IReadOnlyDictionary<ulong, string>? names, BfresEditor editor)
+    {
         List<ModelData> models = [.. file.Models.Select(m => Model(m.Value, names))];
         List<AnimationClip> clips = AnimationReader.Clips(file, names);
         // Textures materials and animations name but the file lacks come from the game, listed as shared.
@@ -62,7 +68,7 @@ public static class BfresImporter
         var (infos, images) = TextureLoader.Load(file, wanted, external);
         // Switch 2 games animate at twice the Switch rate.
         float rate = file.Platform == BfresPlatform.Switch2 ? 2f * Playback.FramesPerSecond : Playback.FramesPerSecond;
-        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images, new BfresEditor(file, readExample, names, findTextures), clips) { FramesPerSecond = rate };
+        return new ModelDocument(path, file.Platform.ToString(), file.Version.ToString(), models, infos, images, editor, clips) { FramesPerSecond = rate };
     }
 
     private static ModelData Model(ResModel model, IReadOnlyDictionary<ulong, string>? names)

@@ -74,6 +74,6 @@ public sealed class GltfModelTests
     {
         byte[] compressed = Encoding.UTF8.GetBytes("""{"asset":{"version":"2.0"},"extensionsRequired":["KHR_draco_mesh_compression"]}""");
         Assert.Contains("compressed", Assert.Throws<InvalidDataException>(() => GltfModelReader.Read(compressed, "packed.gltf")).Message);
-        Assert.Throws<InvalidDataException>(() => GltfModelReader.Read([1, 2, 3, 4], "broken.glb"));
+        Assert.Throws<DamagedFileException>(() => GltfModelReader.Read([1, 2, 3, 4], "broken.glb"));
     }
 }

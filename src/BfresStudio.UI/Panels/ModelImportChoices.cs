@@ -63,7 +63,7 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding, int pr
 
             if (Imported.Bones.Count == 0) Bind = Replace = false;
         }
-        catch (InvalidDataException e)
+        catch (Exception e) when (e is InvalidDataException or DamagedFileException)
         {
             Imported = null;
             Error = e.Message;

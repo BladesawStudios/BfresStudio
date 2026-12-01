@@ -19,6 +19,7 @@ public sealed class BotwPacksTests : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(Romfs, "Pack"));
         File.WriteAllBytes(Path.Combine(Romfs, "Pack", "Bootup.pack"), []);
+        FakeDump.Mark(Romfs);
         SarcFile pack = new();
         pack.Set(Entry, [1, 2, 3]);
         pack.Set(Other, [4, 5, 6]);

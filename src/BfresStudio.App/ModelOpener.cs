@@ -34,9 +34,9 @@ internal sealed class ModelOpener(StudioState state, ViewportRenderer renderer, 
     {
         if (_opening is not { } opening || !opening.Read.IsCompleted || state.Unsaved.Pending is not null) return;
         ModelDocument? document = null;
-        string? failure = null;
+        Exception? failure = null;
         try { document = opening.Read.GetAwaiter().GetResult(); }
-        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException) { failure = e.Message; }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException) { failure = e; }
         if (document is not null && !renderer.Prepare(document)) return;
         (_opening, state.Opening) = (null, null);
         if (document is { Models.Count: 0, Animations.Count: > 0 })
@@ -52,7 +52,8 @@ internal sealed class ModelOpener(StudioState state, ViewportRenderer renderer, 
         }
 
         if (document is not null) state.Open(document);
-        state.Message = failure ?? $"Opened {Path.GetFileName(opening.Path)}" + (GameFolders.Protecting(opening.Path, state.Settings.RomfsPaths) is null ? "" : ". Game file: saving asks for a mod folder.");
+        if (failure is not null) state.Failed(failure);
+        else state.Message = $"Opened {Path.GetFileName(opening.Path)}" + (GameFolders.Protecting(opening.Path, state.Settings.RomfsPaths) is null ? "" : ". Game file: saving asks for a mod folder.");
         // A game folder above the file is offered as a romfs path, even if the file didn't open.
         if (GameFolders.Find(opening.Path) is { } own) state.RomfsOffer.Offer(own);
     }

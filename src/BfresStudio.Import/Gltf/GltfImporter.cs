@@ -9,17 +9,20 @@ namespace BfresStudio.Import;
 public static class GltfImporter
 {
     // Tells animation files from model-only ones.
-    public static bool HasAnimations(byte[] bytes) => GltfFile.Read(bytes, null).List("animations").Count > 0;
+    public static bool HasAnimations(byte[] bytes, string path) => GltfReading.Of(path, () => GltfFile.Read(bytes, null).List("animations").Count > 0);
 
     // Told by node names, else the preferred one.
-    public static int ModelOf(byte[] bytes, string path, ModelDocument document, int preferred)
+    public static int ModelOf(byte[] bytes, string path, ModelDocument document, int preferred) => GltfReading.Of(path, () =>
     {
         GltfFile file = GltfFile.Read(bytes, Path.GetDirectoryName(Path.GetFullPath(path)));
         return ModelMatch.Best(document, GltfScene.Hierarchy(file).Select(n => n.Name).ToHashSet(StringComparer.Ordinal), preferred);
-    }
+    });
 
     // like returns the game's clip of the same name and family, if any.
-    public static AnimationImport Read(byte[] bytes, string path, ModelDocument document, int modelIndex, Func<string, ClipKind, AnimationClip?> like)
+    public static AnimationImport Read(byte[] bytes, string path, ModelDocument document, int modelIndex, Func<string, ClipKind, AnimationClip?> like) =>
+        GltfReading.Of(path, () => Import(bytes, path, document, modelIndex, like));
+
+    private static AnimationImport Import(byte[] bytes, string path, ModelDocument document, int modelIndex, Func<string, ClipKind, AnimationClip?> like)
     {
         GltfScene scene = GltfScene.Read(GltfFile.Read(bytes, Path.GetDirectoryName(Path.GetFullPath(path))));
         ModelData model = document.Models[modelIndex];

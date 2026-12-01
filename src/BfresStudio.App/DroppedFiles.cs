@@ -15,10 +15,10 @@ internal sealed class DroppedFiles(StudioState state, ModelOpener opener)
         {
             try
             {
-                if (GltfImporter.HasAnimations(File.ReadAllBytes(path))) state.Animations.Exchange.RequestImport(path);
+                if (GltfImporter.HasAnimations(File.ReadAllBytes(path), path)) state.Animations.Exchange.RequestImport(path);
                 else state.ModelExchange.RequestImport(path: path);
             }
-            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException) { state.Message = e.Message; }
+            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException) { state.Failed(e); }
         }
     }
 }
