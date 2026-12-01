@@ -68,6 +68,21 @@ public sealed class ReplaceTextureTests : IDisposable
         Assert.Equal(64, Assert.Single(replaced.Editor!.Undo().Textures).Width);
     }
 
+    // Read as RRRG, the picture's brightness is the grey and its alpha stays alpha, in the file and when it is taken up again.
+    [Fact]
+    public void AGreyAndAlphaTextureHoldsItsAlphaInGreen()
+    {
+        byte[] rgba = new byte[16 * 16 * 4];
+        for (int i = 0; i < rgba.Length; i += 4) (rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]) = (200, 200, 200, 60);
+        TexturePlan plan = new(new StoredFormat("BC5", false), "RRRG", 16, 16, 5, TexturePacking.LuminanceAlpha, "");
+        BntxTexture made = TextureBaker.Bake("Mt_A_Alb", plan, rgba, 16, 16);
+        byte[] stored = made.ToRgba8();
+        Assert.Equal((200, 60), (stored[0], stored[1]));
+        TextureSource again = TextureSource.FromStored(made.Name, plan.Target, TextureBaker.SwizzleOf(made), 16, 16, made.MipCount, stored);
+        Assert.Equal(new byte[] { 200, 200, 200, 60 }, again.Rgba[..4]);
+        Assert.Equal(TexturePacking.LuminanceAlpha, again.Plan.Packing);
+    }
+
     // A replacement is stored as the file it replaces was, which for a TXTG is read from its header.
     [Theory]
     [InlineData("Mt_A_Alb")]

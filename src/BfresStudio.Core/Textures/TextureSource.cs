@@ -17,7 +17,7 @@ public sealed record TextureSource(int Width, int Height, byte[] Rgba, TexturePl
         return new TextureSource(width, height, picture, plan, plan, false, true);
     }
 
-    // The reverse of the encoder's packing: grey from the one channel, or a normal's X and Y back in red and green.
+    // The reverse of the encoder's packing: grey from the one channel, with its alpha where it has one, or a normal's X and Y back in red and green.
     private static byte[] Unpack(byte[] channels, TexturePacking packing)
     {
         if (packing == TexturePacking.Colour) return channels;
@@ -28,6 +28,7 @@ public sealed record TextureSource(int Width, int Height, byte[] Rgba, TexturePl
             (picture[i], picture[i + 1], picture[i + 2], picture[i + 3]) = packing switch
             {
                 TexturePacking.Luminance => (r, r, r, (byte)255),
+                TexturePacking.LuminanceAlpha => (r, r, r, channels[i + 1]),
                 TexturePacking.NormalXY => (r, channels[i + 1], (byte)0, (byte)255),
                 _ => (r, channels[i + 3], (byte)0, (byte)255),
             };

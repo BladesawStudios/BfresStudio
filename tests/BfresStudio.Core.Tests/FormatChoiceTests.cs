@@ -64,13 +64,22 @@ public sealed class FormatChoiceTests
         Assert.Equal(("111R", TexturePacking.Luminance), (kept.Swizzle, kept.Packing));
     }
 
+    [Theory]
+    [InlineData("BC5")]
+    [InlineData("RG8")]
+    public void AGreyAndAlphaReplacementStaysOne(string family)
+    {
+        TexturePlan kept = FormatChoices.Keep(Plan("BC1", "RGB1", TexturePacking.Colour), new StoredLayout(new StoredFormat(family, false), "RRRG"), TextureGame.Oot, "Mt_A_Alb", Grey);
+        Assert.Equal((family, "RRRG", TexturePacking.LuminanceAlpha), (kept.Target.Family, kept.Swizzle, kept.Packing));
+    }
+
     // A format no picture can be stored in, one the game's files cannot hold and selectors the encoder cannot pack for all fall back on the rules.
     [Theory]
     [InlineData("BC6H", "RGB1", false)]
     [InlineData("BC7", "RGB1", true)]
     [InlineData("BC7", "GGG1", false)]
     [InlineData("BC4", "1111", false)]
-    [InlineData("BC5", "RRRG", false)]
+    [InlineData("BC5", "GR11", false)]
     public void AReplacementThatCannotKeepTheFormatFollowsTheRules(string family, string swizzle, bool srgb)
     {
         TexturePlan rules = Plan("BC1", "RGB1", TexturePacking.Colour);

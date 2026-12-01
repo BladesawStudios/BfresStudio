@@ -56,6 +56,9 @@ public enum TexturePacking
 
     /// <summary>The X of a normal in red and its Y in alpha, as the ASTC normal maps are kept.</summary>
     NormalXA,
+
+    /// <summary>The brightness of the picture in red and its alpha in green, read as grey with alpha.</summary>
+    LuminanceAlpha,
 }
 
 /// <summary>Decides how a new texture is stored so that it matches what the game would have done: by its name (which says what it is for), its size and its picture.</summary>
@@ -177,12 +180,13 @@ public static partial class TextureRules
         return (packing == TexturePacking.Colour && !normal && (target.Srgb || role == "Alb"), normal);
     }
 
-    // A single channel, a two-channel normal or a colour, from what the format and swizzle hold.
+    // A single channel, grey with alpha, a two-channel normal or a colour, from what the format and swizzle hold.
     internal static TexturePacking PackingOf(string family, string swizzle)
     {
         if (family is "BC4" or "R8" or "R16" || swizzle is "RRRR" or "RRR1" or "R000") return TexturePacking.Luminance;
+        if (swizzle == "RRRG") return TexturePacking.LuminanceAlpha;
         if (swizzle == "RA01") return TexturePacking.NormalXA;
-        if (family is "BC5" or "BC5S" or "RG8" || swizzle is "RG11" or "RG01" or "RGGG" or "RRRG") return TexturePacking.NormalXY;
+        if (family is "BC5" or "BC5S" or "RG8" || swizzle is "RG11" or "RG01" or "RGGG") return TexturePacking.NormalXY;
         return TexturePacking.Colour;
     }
 

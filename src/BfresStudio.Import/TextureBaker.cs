@@ -105,7 +105,7 @@ public static class TextureBaker
         // The chain is made here, because what its channels hold decides how they are averaged (colour in linear light, masks as stored, normals as vectors made unit length again); the converter then only encodes it.
         MipMode mode = plan.Packing switch
         {
-            TexturePacking.Luminance => MipMode.Data,
+            TexturePacking.Luminance or TexturePacking.LuminanceAlpha => MipMode.Data,
             TexturePacking.NormalXY => MipMode.NormalXY,
             TexturePacking.NormalXA => MipMode.NormalXA,
             _ when plan.IsNormalMap => MipMode.NormalXYZ,
@@ -128,8 +128,11 @@ public static class TextureBaker
             switch (packing)
             {
                 case TexturePacking.Luminance:
-                    byte light = (byte)Math.Clamp((int)Math.Round(0.299 * r + 0.587 * g + 0.114 * b), 0, 255);
+                    byte light = Brightness(r, g, b);
                     (result[i], result[i + 1], result[i + 2], result[i + 3]) = (light, light, light, 255);
+                    break;
+                case TexturePacking.LuminanceAlpha:
+                    (result[i], result[i + 1], result[i + 2], result[i + 3]) = (Brightness(r, g, b), a, 0, 255);
                     break;
                 case TexturePacking.NormalXY:
                     (result[i], result[i + 1], result[i + 2], result[i + 3]) = (r, g, 0, 255);
@@ -146,6 +149,8 @@ public static class TextureBaker
 
         return result;
     }
+
+    private static byte Brightness(byte r, byte g, byte b) => (byte)Math.Clamp((int)Math.Round(0.299 * r + 0.587 * g + 0.114 * b), 0, 255);
 
     private static ChannelType Channel(char letter) => letter switch
     {

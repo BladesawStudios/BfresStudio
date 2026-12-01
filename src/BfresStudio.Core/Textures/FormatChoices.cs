@@ -76,7 +76,7 @@ public static class FormatChoices
 
     // Whether the encoder puts a picture's channels where these selectors read them from; a format of one channel holds the brightness, wherever it is read.
     private static bool Packs(StoredLayout layout) => Channels(layout.Format.Family) == 1 ? layout.Swizzle.Contains('R')
-        : layout.Swizzle is "RRR1" or "RRRR" or "R000" or "RG11" or "RG01" or "RGGG" or "RA01" || layout.Swizzle.StartsWith("RGB", StringComparison.Ordinal);
+        : layout.Swizzle is "RRR1" or "RRRR" or "R000" or "RRRG" or "RG11" or "RG01" or "RGGG" or "RA01" || layout.Swizzle.StartsWith("RGB", StringComparison.Ordinal);
 
     // The selectors for the picked family: the starting plan's own where the channels it stores fit, else as near as the family's channels allow.
     private static string Layout(TexturePlan start, string family, PictureTraits picture)
@@ -86,7 +86,7 @@ public static class FormatChoices
         int needed = start.Packing switch
         {
             TexturePacking.Luminance => 1,
-            TexturePacking.NormalXY => 2,
+            TexturePacking.NormalXY or TexturePacking.LuminanceAlpha => 2,
             TexturePacking.NormalXA => 4,
             _ => start.Swizzle.Contains('A') ? 4 : 3,
         };
