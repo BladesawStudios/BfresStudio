@@ -52,7 +52,7 @@ internal sealed class ModelOpener(StudioState state, ViewportRenderer renderer, 
         }
 
         if (document is not null) state.Open(document);
-        state.Message = failure ?? $"Opened {Path.GetFileName(opening.Path)}" + (GameFolders.IsVanilla(opening.Path) ? ". Game file: saving asks for a mod folder." : "");
+        state.Message = failure ?? $"Opened {Path.GetFileName(opening.Path)}" + (GameFolders.Protecting(opening.Path, state.Settings.RomfsPaths) is null ? "" : ". Game file: saving asks for a mod folder.");
         // A game folder above the file is offered as a romfs path, even if the file didn't open.
         if (GameFolders.Find(opening.Path) is { } own) state.RomfsOffer.Offer(own);
     }

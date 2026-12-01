@@ -89,7 +89,7 @@ internal sealed class AnimationImporting(StudioState state, BackgroundJob job, A
         foreach (IGrouping<string, ClipPlacement> group in placements.GroupBy(p => p.Target, StringComparer.OrdinalIgnoreCase))
         {
             string target = group.Key;
-            if (GameFolders.Find(group.Key) is { } romfs)
+            if (mods.Romfs(group.Key) is { } romfs)
             {
                 if (!folders.TryGetValue(romfs, out string? folder))
                 {
@@ -114,7 +114,6 @@ internal sealed class AnimationImporting(StudioState state, BackgroundJob job, A
             List<PackedSave> packs = [];
             foreach (var (source, target, clips) in files)
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(target))!);
                 if (AnimationSaver.Save(source, target, document, model, clips, romfs) is { } pack) packs.Add(pack);
             }
 

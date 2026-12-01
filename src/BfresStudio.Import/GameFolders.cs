@@ -38,6 +38,15 @@ public static class GameFolders
     // Game dumps are never written.
     public static bool IsVanilla(string path) => Find(path) is not null;
 
+    // The dump above a path, else the folder set as a romfs that holds it. Null for a path that may be written.
+    public static string? Protecting(string path, IEnumerable<string> romfsPaths) => Find(path) ?? romfsPaths.FirstOrDefault(romfs => Holds(romfs, path));
+
+    private static bool Holds(string folder, string path)
+    {
+        string relative = Path.GetRelativePath(Path.GetFullPath(folder), Path.GetFullPath(path));
+        return !Path.IsPathRooted(relative) && relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+    }
+
     // The folder above Model, outside a dump. Derived from the path, so mods never mix.
     public static string? ModRoot(string path) =>
         IsVanilla(path) ? null : Folders.Above(path).FirstOrDefault(dir => dir.Parent is not null && dir.Name.Equals("Model", StringComparison.OrdinalIgnoreCase))?.Parent!.FullName;

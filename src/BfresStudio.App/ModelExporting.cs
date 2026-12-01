@@ -4,7 +4,7 @@ using NativeFileDialogSharp;
 namespace BfresStudio;
 
 /// <summary>Writes a model of the open file, and the clips chosen to go with it, as a GLB where the user says.</summary>
-/// <remarks>The file is written, and its clips read, as a <see cref="BackgroundJob"/>. A path inside a game dump is refused.</remarks>
+/// <remarks>The file is written, and its clips read, as a <see cref="BackgroundJob"/>. A path inside a romfs is refused.</remarks>
 internal sealed class ModelExporting(StudioState state, BackgroundJob job)
 {
     public void Export(ModelExportRequest request)
@@ -22,11 +22,11 @@ internal sealed class ModelExporting(StudioState state, BackgroundJob job)
 
     private string? Destination(ModelDocument document)
     {
-        DialogResult result = Dialog.FileSave("glb", GameFolders.IsVanilla(document.Path) ? null : Path.GetDirectoryName(document.Path));
+        DialogResult result = Dialog.FileSave("glb", GameFolders.Protecting(document.Path, state.Settings.RomfsPaths) is null ? Path.GetDirectoryName(document.Path) : null);
         if (!result.IsOk) return null;
         string path = Path.ChangeExtension(result.Path, ".glb");
-        if (!GameFolders.IsVanilla(path)) return path;
-        state.Message = "That folder is inside a game dump, which is never written. Pick another.";
+        if (GameFolders.Protecting(path, state.Settings.RomfsPaths) is null) return path;
+        state.Message = "That folder is inside a romfs, which is never written. Pick another.";
         return null;
     }
 

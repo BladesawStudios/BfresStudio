@@ -136,7 +136,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.AddTextureRequested += textures.AddPictures;
         _state.AddGameTexturesRequested += textures.AddGameFiles;
         _state.ReplaceTextureRequested += textures.Replace;
-        _state.ExportImagesRequested += new ImageExporting(_state).Export;
+        _state.ExportImagesRequested += new ImageExporting(_state, mods).Export;
     }
 
     private void ExchangeFiles(ModFolder mods)

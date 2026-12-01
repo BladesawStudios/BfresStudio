@@ -47,7 +47,6 @@ internal static class BotwTextureFiles
         List<string> folders = [];
         foreach (string source in changed.Where(s => !InPack(s, modRoot)))
         {
-            Directory.CreateDirectory(folder);
             BfresOutput.Write(() => BfresFile.Write(read[source]), Path.Combine(folder, Path.GetFileName(source)), document, configured);
             folders.Add(folder);
         }

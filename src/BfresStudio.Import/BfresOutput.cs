@@ -33,6 +33,7 @@ internal static class BfresOutput
     public static void Replace(string path, byte[] bytes)
     {
         if (GameFolders.IsVanilla(path)) throw new InvalidOperationException("That path is inside a game dump, which is never written. Save into a mod folder instead.");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         string backup = path + ".bak", temp = path + ".tmp";
         if (File.Exists(path) && !File.Exists(backup)) File.Copy(path, backup);
         File.WriteAllBytes(temp, bytes);

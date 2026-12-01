@@ -38,7 +38,6 @@ internal static class BotwPacks
     {
         SarcFile pack = SarcFile.FromFile(from);
         foreach ((string name, byte[] data) in entries) pack.Set(name, data);
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         BfresOutput.Replace(target, pack.Write());
     }
 }
