@@ -5,7 +5,7 @@ using BntxSharp;
 namespace BfresStudio.Import;
 
 /// <summary>Finds the textures a model names but does not carry, where the game would: the model's own texture files, its mod and the game's folders.</summary>
-/// <remarks>BotW reads its model's Tex files (numbered models also the base name's). A mod wins over the game, whose textures are in Tex and, in TotK, TexToGo.</remarks>
+/// <remarks>BotW reads its model's Tex files (numbered models also the base name's, numbered faces the shared ones). A mod wins over the game, whose textures are in Tex and, in TotK, TexToGo.</remarks>
 internal sealed class TextureSources : IDisposable
 {
     private readonly string _romfs;

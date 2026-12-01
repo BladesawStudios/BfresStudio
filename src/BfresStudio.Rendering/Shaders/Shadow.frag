@@ -13,6 +13,6 @@ uniform float alphaReference;
 
 void main()
 {
-    float opacity = dot(texture(opacityMap, laidOn(mix(texCoord, secondCoord, opacityUv), opacityTransform)), opacityMask) + opacityBase;
+    float opacity = opened(dot(texture(opacityMap, laidOn(mix(texCoord, secondCoord, opacityUv), opacityTransform)), opacityMask) + opacityBase);
     if (!alphaPass(opacity, alphaFunction, alphaReference)) discard;
 }

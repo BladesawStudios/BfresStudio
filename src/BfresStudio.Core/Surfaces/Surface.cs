@@ -55,7 +55,7 @@ public sealed record Surface(SurfaceMap? Albedo, SurfaceMap? Normal, SurfaceMap?
 /// <summary>One texture behind a part of a surface: where it is read from and how it is laid on the shape.</summary>
 /// <remarks>
 /// <see cref="Channel"/> is 0 to 3 for red, green, blue and alpha, as the texture reads after its own channel selectors; it says nothing for an albedo, which is read for its colour, or a normal map, which is read for its red and green.
-/// <see cref="Uv"/> is 0 for the shape's first texture coordinates and 1 for its second, and <see cref="Transform"/> takes them to where the texture is read.
+/// <see cref="Uv"/> counts the shape's sets of texture coordinates from 0, and <see cref="Transform"/> takes them to where the texture is read.
 /// </remarks>
 public sealed record SurfaceMap(string Texture, int Channel = 0, int Uv = 0)
 {

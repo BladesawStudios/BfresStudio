@@ -40,7 +40,7 @@ void main()
     {
         vec4 sampled = texture(albedo, laidOn(mix(texCoord, secondCoord, albedoUv), albedoTransform));
         baseColor = sampled.rgb;
-        if (!alphaPass(sampled.a, alphaFunction, alphaReference)) discard;
+        if (!alphaPass(opened(sampled.a), alphaFunction, alphaReference)) discard;
     }
     vec3 lit = baseColor * (ambient + headlight * 0.62);
     color = vec4(mix(lit, tint * (0.35 + headlight * 0.75), tintAmount), 1.0);

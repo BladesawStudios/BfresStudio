@@ -18,13 +18,14 @@ internal sealed class GameShading(GL gl) : IDisposable
     public bool Use(TextureGame? game, in ModelPiece piece, TextureSet textures, in Matrix4x4 viewProjection, Vector3 eye, SunView? sun)
     {
         if (game is not { } known || piece.Data is not { } material || Find(known, material, textures) is not { } binding || ShaderOf(known) is not { } shader) return false;
-        if (!_programs.TryGetValue(known, out ShaderProgram? program)) _programs[known] = program = new ShaderProgram(gl, shader.File, ModelPass.Vertex, ShaderSource.Fragment(ShaderSource.Read(shader.File)));
+        if (!_programs.TryGetValue(known, out ShaderProgram? program)) _programs[known] = program = new ShaderProgram(gl, shader.File, ModelPass.Vertex, ShaderSource.OnModel(shader.File));
         program.Use();
         program.Set("viewProjection", viewProjection);
         program.Set("eye", eye);
         program.Set("alphaFunction", piece.AlphaFunction);
         program.Set("alphaReference", piece.AlphaReference);
         binding.Values(program);
+        piece.BindOpenings(gl, program);
         if (binding.Sun is not null && sun is { } view) Light(program, view, binding.Textures.Count);
         // Last unit first, leaving unit 0 active.
         for (int unit = binding.Textures.Count - 1; unit >= 0; unit--)

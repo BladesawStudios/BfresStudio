@@ -20,6 +20,7 @@ public sealed class ModelPass : IDisposable
         layout(location = 4) in vec3 tangent;
         layout(location = 5) in uvec4 bones;
         layout(location = 6) in vec4 weights;
+        layout(location = 7) in vec4 laterUvs;
         layout(std430, binding = 0) readonly buffer Palette { mat4 palette[]; };
         uniform mat4 viewProjection;
         out vec3 worldNormal;
@@ -27,6 +28,8 @@ public sealed class ModelPass : IDisposable
         out vec2 texCoord;
         out vec2 secondCoord;
         out vec3 worldTangent;
+        out vec2 thirdCoord;
+        out vec2 fourthCoord;
         void main()
         {
             mat4 skin = palette[bones.x] * weights.x + palette[bones.y] * weights.y + palette[bones.z] * weights.z + palette[bones.w] * weights.w;
@@ -35,6 +38,8 @@ public sealed class ModelPass : IDisposable
             worldPosition = placed.xyz;
             texCoord = uv;
             secondCoord = uv1;
+            thirdCoord = laterUvs.xy;
+            fourthCoord = laterUvs.zw;
             worldTangent = mat3(skin) * tangent;
             gl_Position = viewProjection * placed;
         }
@@ -50,7 +55,7 @@ public sealed class ModelPass : IDisposable
     public ModelPass(GL gl)
     {
         _gl = gl;
-        _program = new ShaderProgram(gl, "model", Vertex, ShaderSource.Fragment(ShaderSource.Read("Model.frag")));
+        _program = new ShaderProgram(gl, "model", Vertex, ShaderSource.OnModel("Model.frag"));
         _shading = new GameShading(gl);
         _sun = new SunPasses(gl);
         _fine = new FinePass(gl);
@@ -119,6 +124,7 @@ public sealed class ModelPass : IDisposable
             _program.Set("albedoTransform", piece.Albedo.Transform);
             _program.Set("alphaFunction", piece.AlphaFunction);
             _program.Set("alphaReference", piece.AlphaReference);
+            piece.BindOpenings(_gl, _program);
             if (piece.Albedo.Texture != 0) _gl.BindTexture(TextureTarget.Texture2D, piece.Albedo.Texture);
             piece.Draw(_gl);
         }

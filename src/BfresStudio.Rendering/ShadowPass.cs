@@ -24,6 +24,7 @@ internal readonly record struct ShadowCaster(ModelPiece Piece, ShadingTexture Op
             program.Set("opacityBase", opacity.Texture != 0 ? 0f : 1f);
             program.Set("alphaFunction", piece.AlphaFunction);
             program.Set("alphaReference", piece.AlphaReference);
+            piece.BindOpenings(gl, program);
             gl.BindTexture(TextureTarget.Texture2D, opacity.Texture);
             piece.Draw(gl);
         }
@@ -40,7 +41,7 @@ internal sealed class ShadowPass(GL gl) : IDisposable
 
     public ShadowMap Draw(Vector3 toSun, IReadOnlyList<ShadowCaster> casters)
     {
-        _program ??= new ShaderProgram(gl, "shadow", ModelPass.Vertex, ShaderSource.Fragment(ShaderSource.Read("Shadow.frag")));
+        _program ??= new ShaderProgram(gl, "shadow", ModelPass.Vertex, ShaderSource.OnModel("Shadow.frag"));
         if (_fbo == 0) Create();
         gl.BindFramebuffer(FramebufferTarget.Framebuffer, _fbo);
         gl.Viewport(0, 0, Side, Side);

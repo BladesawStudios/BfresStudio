@@ -16,7 +16,7 @@ internal sealed class SeenPass(GL gl) : IDisposable
 
     public SeenSurfaces Draw(IReadOnlyList<ShadowCaster> pieces, in Matrix4x4 viewProjection, Vector3 eye, int width, int height)
     {
-        _program ??= new ShaderProgram(gl, "seen", ModelPass.Vertex, ShaderSource.Fragment(ShaderSource.Read("Seen.frag")));
+        _program ??= new ShaderProgram(gl, "seen", ModelPass.Vertex, ShaderSource.OnModel("Seen.frag"));
         if (_target is null || _target.Width != width || _target.Height != height)
         {
             _target?.Dispose();
