@@ -12,7 +12,7 @@ public sealed class RomfsOfferDialog(StudioState state)
 
     public void Draw(Vector2 window)
     {
-        if (state.RomfsOffer is not { } folder || state.PendingAfterUnsaved is not null)
+        if (state.RomfsOffer.Folder is not { } folder || state.Unsaved.Pending is not null)
         {
             _opened = false;
             return;
@@ -44,7 +44,7 @@ public sealed class RomfsOfferDialog(StudioState state)
             if (add || no)
             {
                 ImGui.CloseCurrentPopup();
-                state.AnswerRomfsOffer(add);
+                state.RomfsOffer.Answer(add);
             }
 
             ImGui.EndPopup();

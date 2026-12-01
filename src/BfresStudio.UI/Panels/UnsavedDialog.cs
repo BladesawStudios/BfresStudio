@@ -12,7 +12,7 @@ public sealed class UnsavedDialog(StudioState state)
 
     public void Draw(Vector2 window)
     {
-        if (state.PendingAfterUnsaved is null)
+        if (state.Unsaved.Pending is null)
         {
             _opened = false;
             return;
@@ -40,7 +40,7 @@ public sealed class UnsavedDialog(StudioState state)
             if (answer is { } chosen)
             {
                 ImGui.CloseCurrentPopup();
-                state.AnswerUnsaved(chosen);
+                state.Unsaved.Answer(chosen);
             }
 
             ImGui.EndPopup();

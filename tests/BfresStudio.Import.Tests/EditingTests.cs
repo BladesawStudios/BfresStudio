@@ -227,21 +227,21 @@ public sealed class EditingTests
     {
         StudioState state = new();
         state.Open(Quad());
-        Assert.Empty(state.HiddenMaterials);
-        state.SetMaterialHidden(0, 0, true);
-        Assert.True(state.IsHidden(0, 0));
+        Assert.Empty(state.Visibility.HiddenMaterials);
+        state.Visibility.SetMaterialHidden(0, 0, true);
+        Assert.True(state.Visibility.IsHidden(0, 0));
         Assert.True(state.Dirty);
         bool ran = false;
-        state.GuardUnsaved(() => ran = true);
+        state.Unsaved.Guard(() => ran = true);
         Assert.False(ran);
-        state.AnswerUnsaved(UnsavedAnswer.Cancel);
+        state.Unsaved.Answer(UnsavedAnswer.Cancel);
         Assert.False(ran);
-        state.GuardUnsaved(() => ran = true);
-        state.AnswerUnsaved(UnsavedAnswer.Discard);
+        state.Unsaved.Guard(() => ran = true);
+        state.Unsaved.Answer(UnsavedAnswer.Discard);
         Assert.True(ran);
         Assert.True(state.Dirty);
         state.Undo();
-        Assert.False(state.IsHidden(0, 0));
+        Assert.False(state.Visibility.IsHidden(0, 0));
     }
 
     [Fact]
@@ -250,16 +250,16 @@ public sealed class EditingTests
         StudioState state = new();
         state.Open(Quad());
         int ran = 0;
-        state.GuardUnsaved(() => ran++);
+        state.Unsaved.Guard(() => ran++);
         // Hiding in the view changes nothing in the file, a refused edit changes nothing, and an edit that is undone leaves nothing.
-        state.SetShapesHidden([new ShapeSelection(0, 0)], true);
+        state.Visibility.SetShapesHidden([new ShapeSelection(0, 0)], true);
         state.Edit(new RenameShape(0, 0, state.Document!.Models[0].Shapes[0].Name));
-        state.GuardUnsaved(() => ran++);
-        state.SetMaterialHidden(0, 0, true);
+        state.Unsaved.Guard(() => ran++);
+        state.Visibility.SetMaterialHidden(0, 0, true);
         state.Undo();
-        state.GuardUnsaved(() => ran++);
+        state.Unsaved.Guard(() => ran++);
         Assert.Equal(3, ran);
-        Assert.Null(state.PendingAfterUnsaved);
+        Assert.Null(state.Unsaved.Pending);
     }
 
     [Fact]
@@ -267,16 +267,16 @@ public sealed class EditingTests
     {
         StudioState state = new();
         state.Open(Quad());
-        state.SetMaterialHidden(0, 0, true);
+        state.Visibility.SetMaterialHidden(0, 0, true);
         state.Opening = "next.bfres";
         state.Undo();
         state.Edit(new DeleteShape(0, 0));
-        Assert.True(state.IsHidden(0, 0));
+        Assert.True(state.Visibility.IsHidden(0, 0));
         Assert.Single(state.Document!.Models[0].Shapes);
         Assert.Contains("next.bfres", state.Message);
         state.Opening = null;
         state.Undo();
-        Assert.False(state.IsHidden(0, 0));
+        Assert.False(state.Visibility.IsHidden(0, 0));
     }
 
     [Fact]
@@ -284,13 +284,13 @@ public sealed class EditingTests
     {
         StudioState state = new();
         state.Open(Quad());
-        state.SelectShape(new ShapeSelection(0, 0));
+        state.Selection.SelectShape(new ShapeSelection(0, 0));
         bool shapes = false;
         state.DocumentEdited += changed => shapes = changed;
         state.Edit(new DeleteShape(0, 0));
         Assert.True(shapes);
-        Assert.Empty(state.SelectedShapes);
-        Assert.Null(state.Selected);
+        Assert.Empty(state.Selection.Shapes);
+        Assert.Null(state.Selection.Shape);
     }
 
     [Fact]
@@ -298,18 +298,18 @@ public sealed class EditingTests
     {
         StudioState state = new();
         state.Open(Quad());
-        state.SetMaterialHidden(0, 0, true);
+        state.Visibility.SetMaterialHidden(0, 0, true);
         bool ran = false, asked = false;
         state.SaveRequested += () => asked = true;
-        state.GuardUnsaved(() => ran = true);
-        state.AnswerUnsaved(UnsavedAnswer.Save);
+        state.Unsaved.Guard(() => ran = true);
+        state.Unsaved.Answer(UnsavedAnswer.Save);
         Assert.True(asked);
         Assert.False(ran);
-        state.Saved(false);
+        state.Unsaved.Saved(false);
         Assert.False(ran);
-        state.GuardUnsaved(() => ran = true);
-        state.AnswerUnsaved(UnsavedAnswer.Save);
-        state.Saved(true);
+        state.Unsaved.Guard(() => ran = true);
+        state.Unsaved.Answer(UnsavedAnswer.Save);
+        state.Unsaved.Saved(true);
         Assert.True(ran);
         Assert.False(state.Dirty);
     }

@@ -30,7 +30,7 @@ internal sealed class AnimationImporting(StudioState state, BackgroundJob job, A
         IReadOnlyList<FoundAnimations> used = AnimationSearch.Find(state.Animations.Listed(document), document, "", ClipScope.Used, game, state.Animations.Opened);
         string[] romfs = [.. state.Settings.RomfsPaths];
         string file = path;
-        int selected = state.SelectedModel;
+        int selected = state.Selection.Model;
         job.Start($"Reading {Path.GetFileName(file)}...", () =>
         {
             PendingImport pending = Offer(file, document, model, selected, used, romfs);

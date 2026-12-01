@@ -75,8 +75,8 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     {
         _opened = true;
         AppIdentity.ApplyTo(_window);
-        _state.CustomTitleBar = CustomTitleBar.Install(_window, _state);
-        _state.WindowCommandRequested += command =>
+        _state.Window.CustomTitleBar = CustomTitleBar.Install(_window, _state);
+        _state.Window.CommandRequested += command =>
         {
             switch (command)
             {
@@ -109,9 +109,9 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         {
             if (!SettingsStore.Save(_state.Settings, SettingsStore.DefaultPath)) _state.Message = "Could not save the preferences.";
         };
-        _state.DocumentChanged += () => _renderer.SetDocument(_state.Document, _state.ViewHiddenBones);
-        _state.ViewVisibilityChanged += () => _renderer.Edited(_state.Document, false, _state.ViewHiddenBones);
-        _state.DocumentEdited += geometry => _renderer.Edited(_state.Document, geometry, _state.ViewHiddenBones);
+        _state.DocumentChanged += () => _renderer.SetDocument(_state.Document, _state.Visibility.ViewHiddenBones);
+        _state.Visibility.ViewChanged += () => _renderer.Edited(_state.Document, false, _state.Visibility.ViewHiddenBones);
+        _state.DocumentEdited += geometry => _renderer.Edited(_state.Document, geometry, _state.Visibility.ViewHiddenBones);
         _state.OpenRequested += PickFile;
         _state.AddTextureRequested += AddTextures;
         _state.AddGameTexturesRequested += AddGameTextures;
@@ -277,7 +277,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         string romfs = GameFolders.Find(document.Path)!;
         if (_mods.Pick(romfs) is not { } folder)
         {
-            _state.Saved(false);
+            _state.Unsaved.Saved(false);
             return;
         }
 
@@ -295,12 +295,12 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             ModelSaver.Save(document, path, [.. _state.Settings.RomfsPaths, .. (GameFolders.Find(document.Path) is { } own ? new[] { own } : [])]);
             (int files, string? folder) = WriteGameTextures(path, document, modRoot);
             if (target is not null) _state.SetPath(path);
-            _state.Saved(true);
+            _state.Unsaved.Saved(true);
             _state.Message = $"Saved {Path.GetFileName(path)}" + (files == 0 ? "." : $" and {files} texture file{(files == 1 ? "" : "s")} in {folder}.");
         }
         catch (Exception e) when (e is InvalidDataException or InvalidOperationException or IOException or NotSupportedException or UnauthorizedAccessException)
         {
-            _state.Saved(false);
+            _state.Unsaved.Saved(false);
             _state.Message = e.Message;
         }
     }
@@ -347,7 +347,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     {
         if (_input.Mice.Count == 0) return;
         ICursor cursor = _input.Mice[0].Cursor;
-        CursorMode wanted = _state.CameraDragging ? CursorMode.Disabled : CursorMode.Normal;
+        CursorMode wanted = _state.Window.CameraDragging ? CursorMode.Disabled : CursorMode.Normal;
         if (cursor.CursorMode != wanted) cursor.CursorMode = wanted;
     }
 
@@ -359,7 +359,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         // A frame held up, by a dialog for one, moves the playing clip no further than a slow frame would.
         _state.Animations.Playback.Advance(Math.Min((float)delta, 0.1f), _state.Document?.FramesPerSecond ?? Playback.FramesPerSecond);
         _imgui.Update((float)delta);
-        _state.WindowMaximized = _window.WindowState == WindowState.Maximized;
+        _state.Window.Maximized = _window.WindowState == WindowState.Maximized;
         if (_shell.Draw(ImGui.GetIO().DisplaySize)) Quit();
         HidePointerWhileDragging();
 
@@ -380,7 +380,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             _window.Focus();
         }
 
-        _state.GuardUnsaved(Exit);
+        _state.Unsaved.Guard(Exit);
     }
 
     // The window goes at once and the process ends without releasing the GPU objects one by one: the game renderers hold thousands of them, and the operating system and the driver reclaim all of it

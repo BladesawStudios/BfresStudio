@@ -19,7 +19,7 @@ internal sealed class MaterialPickerHeader(StudioState state, MaterialListing li
         ImGui.InputTextWithHint("##filter", "Search materials and models   (@model  #shader)", ref listing.Filter, 128);
         ImGui.SameLine();
         // Another model has other objects and materials than what was meant a moment ago.
-        if (modelWidth > 0f && ModelChoice(document, modelWidth)) meant = destination.Settle(document, state.SelectedShapes);
+        if (modelWidth > 0f && ModelChoice(document, modelWidth)) meant = destination.Settle(document, state.Selection.Shapes);
         ImGui.SetNextItemWidth(targetWidth);
         if (meant.Replaces) ReplacedChoice(document, meant.Replaced);
         else ObjectChoice(destination.In(document));

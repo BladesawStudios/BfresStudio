@@ -39,7 +39,7 @@ public sealed class AddMaterialPicker
     {
         _wantOpen = true;
         _listing.Reset();
-        _destination.Add(_state.SelectedModel);
+        _destination.Add(_state.Selection.Model);
     }
 
     // Opens the window to put the picked material in the place of one a model has.
@@ -88,7 +88,7 @@ public sealed class AddMaterialPicker
     private void Browse(ModelDocument document, MaterialCatalogue catalogue)
     {
         if (_listing.Read(catalogue)) _facets.Read(catalogue);
-        MaterialPlacement meant = _destination.Settle(document, _state.SelectedShapes);
+        MaterialPlacement meant = _destination.Settle(document, _state.Selection.Shapes);
         _listing.Refresh(meant.SkinCounts, meant.Attributes);
         _header.Draw(document, catalogue, meant);
         float body = ImGui.GetContentRegionAvail().Y;

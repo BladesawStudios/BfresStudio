@@ -24,7 +24,7 @@ public sealed class ModelExportDialog(StudioState state)
 
         if (!_opened)
         {
-            _model = state.SelectedModel;
+            _model = state.Selection.Model;
             _clips.Reset();
             _animations = exchange.ExportAnimations || _clips.Any(document) && _clips.Picked.Length > 0;
         }

@@ -25,7 +25,7 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
         _pose = state.Animations.Pose(state.Document);
         renderer.Pose(_pose);
         state.Shaded?.Pose(_pose);
-        uint texture = renderer.Render(state.Camera, state.Viewport, state.SelectedShapes, state.HiddenMaterials, state.SelectedBone, state.Shaded, (int)size.X, (int)size.Y, state.ViewHiddenShapes, state.Game);
+        uint texture = renderer.Render(state.Camera, state.Viewport, state.Selection.Shapes, state.Visibility.HiddenMaterials, state.Selection.Bone, state.Shaded, (int)size.X, (int)size.Y, state.Visibility.ViewHiddenShapes, state.Game);
 
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         draw.AddImageRounded((IntPtr)texture, origin, origin + size, new Vector2(0, 1), new Vector2(1, 0), 0xFFFFFFFF, Theme.AreaRounding, ImDrawFlags.RoundCornersBottom);
@@ -63,13 +63,13 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
         Matrix4x4 viewProjection = state.Camera.View * state.Camera.Projection(Math.Max(size.X, 1f) / Math.Max(size.Y, 1f));
         ModelDocument shown = _pose is null ? document : PosedDocument.Whole(document, _pose);
         Pick pick = ScenePicker.Pick(shown, viewProjection, size, io.MousePos - origin, state.Viewport.ShowSkeleton,
-            _pose?.HiddenMaterials(state.HiddenMaterials) ?? state.HiddenMaterials, _pose is null ? state.ViewHiddenShapes : _pose.HiddenShapes(state.ViewHiddenShapes), state.ViewHiddenBones);
-        if (pick.Bone is { } bone) state.SelectBone(bone);
-        else if (pick.Shape is { } shape) state.SelectShape(shape);
+            _pose?.HiddenMaterials(state.Visibility.HiddenMaterials) ?? state.Visibility.HiddenMaterials, _pose is null ? state.Visibility.ViewHiddenShapes : _pose.HiddenShapes(state.Visibility.ViewHiddenShapes), state.Visibility.ViewHiddenBones);
+        if (pick.Bone is { } bone) state.Selection.SelectBone(bone);
+        else if (pick.Shape is { } shape) state.Selection.SelectShape(shape);
         else
         {
-            state.SelectShape(null);
-            state.SelectBone(null);
+            state.Selection.SelectShape(null);
+            state.Selection.SelectBone(null);
         }
     }
 

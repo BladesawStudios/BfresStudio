@@ -16,20 +16,20 @@ public sealed class ViewEyes(StudioState state)
         return all ? 1 : any ? 2 : 0;
     }
 
-    public int Shapes(int model, IEnumerable<int> shapes) => Combine(shapes.Select(s => state.IsShapeShown(model, s)));
+    public int Shapes(int model, IEnumerable<int> shapes) => Combine(shapes.Select(s => state.Visibility.IsShapeShown(model, s)));
 
     public int Bones(int model, IEnumerable<int> bones) =>
-        !state.Viewport.ShowSkeleton ? 0 : Combine(bones.Select(b => !state.ViewHiddenBones.Contains(new BoneSelection(model, b))));
+        !state.Viewport.ShowSkeleton ? 0 : Combine(bones.Select(b => !state.Visibility.ViewHiddenBones.Contains(new BoneSelection(model, b))));
 
     // A bone's eye follows its whole branch: closed when the skeleton or the bone itself is hidden, half when something below it is.
     public int Branch(int model, IReadOnlyList<BoneData> bones, int bone) =>
-        !state.Viewport.ShowSkeleton || state.ViewHiddenBones.Contains(new BoneSelection(model, bone)) ? 0 : Bones(model, ViewVisibility.Branch(bones, bone)) == 1 ? 1 : 2;
+        !state.Viewport.ShowSkeleton || state.Visibility.ViewHiddenBones.Contains(new BoneSelection(model, bone)) ? 0 : Bones(model, ViewVisibility.Branch(bones, bone)) == 1 ? 1 : 2;
 
     // Showing bones turns the skeleton overlay on, so they appear.
     public void SetBones(IEnumerable<BoneSelection> bones, bool hide)
     {
         if (!hide) state.Viewport.ShowSkeleton = true;
-        state.SetBonesHidden(bones, hide);
+        state.Visibility.SetBonesHidden(bones, hide);
     }
 
     // Models drawn: every shape and, when the skeleton overlay is on, every bone of them.
@@ -45,7 +45,7 @@ public sealed class ViewEyes(StudioState state)
     public void SetModels(ModelDocument document, IEnumerable<int> models, bool hide)
     {
         int[] chosen = [.. models];
-        state.SetShapesHidden(chosen.SelectMany(m => Enumerable.Range(0, document.Models[m].Shapes.Count).Select(s => new ShapeSelection(m, s))), hide);
-        state.SetBonesHidden(chosen.SelectMany(m => Enumerable.Range(0, document.Models[m].Skeleton.Count).Select(b => new BoneSelection(m, b))), hide);
+        state.Visibility.SetShapesHidden(chosen.SelectMany(m => Enumerable.Range(0, document.Models[m].Shapes.Count).Select(s => new ShapeSelection(m, s))), hide);
+        state.Visibility.SetBonesHidden(chosen.SelectMany(m => Enumerable.Range(0, document.Models[m].Skeleton.Count).Select(b => new BoneSelection(m, b))), hide);
     }
 }

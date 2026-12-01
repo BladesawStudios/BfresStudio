@@ -59,7 +59,7 @@ internal sealed class OutlinerSkeleton(StudioState state, OutlinerFolds folds, O
     private void Bone(int model, IReadOnlyList<BoneData> bones, int i, string id, int level, int kids, bool openByDefault)
     {
         BoneData bone = bones[i];
-        bool picked = state.SelectedBone is { } selected && selected.Model == model && selected.Bone == i;
+        bool picked = state.Selection.Bone is { } selected && selected.Model == model && selected.Bone == i;
         if (rename.Draw(id, bone.Name, level, out string? newName))
         {
             if (newName is not null) state.Edit(new RenameBone(model, i, newName));
@@ -69,7 +69,7 @@ internal sealed class OutlinerSkeleton(StudioState state, OutlinerFolds folds, O
         OutlinerHit hit = OutlinerRow.Draw(level, id, OutlinerGlyph.Bone, bone.Name, kids > 0 ? kids.ToString() : null, kids > 0 ? folds.IsOpen(id, openByDefault) : null, picked, Tip(bone), selectable: true, eye: eyes.Branch(model, bones, i));
         if (hit.Eye) eyes.SetBones(ViewVisibility.Branch(bones, i).Select(b => new BoneSelection(model, b)), eyes.Branch(model, bones, i) != 0);
         else if (hit.Toggled) folds.Toggle(id);
-        else if (hit.Clicked) state.SelectBone(picked ? null : new BoneSelection(model, i));
+        else if (hit.Clicked) state.Selection.SelectBone(picked ? null : new BoneSelection(model, i));
         rename.Offer(id, bone.Name, picked, hit.Eye || hit.Toggled);
     }
 

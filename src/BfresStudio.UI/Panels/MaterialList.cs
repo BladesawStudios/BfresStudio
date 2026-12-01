@@ -49,7 +49,7 @@ internal sealed class MaterialList(StudioState state, MaterialListing listing, M
             Centered("Clear some of the textures asked for to see more.", Theme.TextDim, ImGui.GetContentRegionAvail().X);
         }
 
-        if (listing.OnlyCompatible && state.SelectedShapes.Count > 0)
+        if (listing.OnlyCompatible && state.Selection.Shapes.Count > 0)
         {
             ImGui.Dummy(new Vector2(0, 4));
             Centered("Turn off Only compatible to see the ones the selection cannot draw.", Theme.TextDim, ImGui.GetContentRegionAvail().X);

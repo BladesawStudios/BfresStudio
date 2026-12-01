@@ -53,16 +53,16 @@ public sealed class TopBar(StudioState state, uint logo)
         ImGui.PopStyleColor();
         ImGui.PopStyleVar(2);
 
-        float buttons = state.CustomTitleBar ? ButtonWidth * 3f : 0f, right = rect.Width - buttons;
+        float buttons = state.Window.CustomTitleBar ? ButtonWidth * 3f : 0f, right = rect.Width - buttons;
         string title = state.Document is { } document ? Path.GetFileName(document.Path) + (state.Dirty ? " *" : "") : "BfresStudio";
         string shown = Props.Elide(title, Math.Max(40f, right - menuEnd - 40f));
         Vector2 size = ImGui.CalcTextSize(shown);
         float center = Math.Clamp(rect.Width / 2f, menuEnd + 20f + size.X / 2f, Math.Max(right - 20f - size.X / 2f, menuEnd + 20f + size.X / 2f));
         draw.AddText(origin + new Vector2(center - size.X / 2f, (height - size.Y) / 2f), ImGui.GetColorU32(Theme.TextDim), shown);
 
-        if (state.CustomTitleBar)
+        if (state.Window.CustomTitleBar)
         {
-            state.TitleDragRegion = (menuEnd + 6f, right, height);
+            state.Window.TitleDragRegion = (menuEnd + 6f, right, height);
             CaptionButtons(draw, origin, rect.Width, height);
         }
 
@@ -114,7 +114,7 @@ public sealed class TopBar(StudioState state, uint logo)
                 case 0:
                     draw.AddLine(c + new Vector2(-5, 0), c + new Vector2(5, 0), color, 1f);
                     break;
-                case 1 when state.WindowMaximized:
+                case 1 when state.Window.Maximized:
                     draw.AddRect(c + new Vector2(-5, -2), c + new Vector2(2, 5), color, 0f, ImDrawFlags.None, 1f);
                     draw.AddLine(c + new Vector2(-2, -5), c + new Vector2(5, -5), color, 1f);
                     draw.AddLine(c + new Vector2(5, -5), c + new Vector2(5, 2), color, 1f);
@@ -128,7 +128,7 @@ public sealed class TopBar(StudioState state, uint logo)
                     break;
             }
 
-            if (clicked) state.RequestWindow(commands[i]);
+            if (clicked) state.Window.Request(commands[i]);
         }
     }
 }
