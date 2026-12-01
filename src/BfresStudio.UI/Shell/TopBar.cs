@@ -5,7 +5,7 @@ namespace BfresStudio.UI;
 
 /// <summary>The strip along the top edge, which is also the window's title bar: the logo, the menus, the open file's name and, when the app draws the title bar itself, the window buttons.</summary>
 /// <remarks>
-/// It is flat and square-cornered, as dark as the gaps between areas. The File menu opens a file and the preferences through the state; <see cref="Draw"/> returns true when the user chose Quit.
+/// It is flat and square-cornered, as dark as the gaps between areas. The File menu opens a file and the preferences and looks for updates through the state; <see cref="Draw"/> returns true when the user chose Quit.
 /// When <see cref="StudioState.CustomTitleBar"/> is set the empty stretch between the menus and the window buttons is reported as the region that drags the window, and the buttons
 /// minimise, maximise or restore, and close it through the state.
 /// </remarks>
@@ -84,6 +84,7 @@ public sealed class TopBar(StudioState state, uint logo)
         if (ImGui.MenuItem("Export Model...", null, false, modelled)) state.ModelExchange.OpenExport();
         ImGui.Separator();
         if (ImGui.MenuItem("Preferences...", "Ctrl+,")) state.SettingsOpen = true;
+        if (ImGui.MenuItem("Check for Updates...", null, false, !state.Updates.Checking)) state.Updates.RequestCheck();
         ImGui.Separator();
         return ImGui.MenuItem("Quit", "Alt+F4");
     }

@@ -22,6 +22,12 @@
     <EmbeddedResource Include="Assets\icon256.png" LogicalName="icon256.png" />
   </ItemGroup>
 
+  <!-- Beside the program: the licence, and the changelog it shows after an update. -->
+  <ItemGroup>
+    <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\CHANGELOG.md" Link="CHANGELOG.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Silk.NET.Input" Version="2.23.0" />
     <PackageReference Include="NativeFileDialogSharp" Version="0.5.0" />
@@ -38,5 +44,7 @@
   <!-- The game renderers' model preparers, built into krs-pack\ and owl-pack\ beside the studio. -->
   <Import Project="$(AlberoLibRoot)\KingRenderingSharp\build\KingRenderingSharp.targets" />
   <Import Project="$(AlberoLibRoot)\OwlRenderingSharp\build\OwlRenderingSharp.targets" />
+  <!-- What turns a publish into a release; after the preparers' targets, whose files it trims and lists. -->
+  <Import Project="..\..\build\Release.targets" />
 
 </Project>

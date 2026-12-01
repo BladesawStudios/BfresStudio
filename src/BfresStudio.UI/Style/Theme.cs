@@ -21,7 +21,7 @@ public static class Theme
     public const float HeaderHeight = 30f, StatusHeight = 24f, TopBarHeight = 30f, RowHeight = 22f, LabelWidth = 118f;
 
     // The windows that ask something: their sizes (a height of 0 fits the content), the room under a list for what follows it, and their buttons.
-    public static readonly Vector2 DialogPadding = new(16, 14), ExportDialog = new(620, 640), ImportDialog = new(880, 520);
+    public static readonly Vector2 DialogPadding = new(16, 14), ExportDialog = new(620, 640), ImportDialog = new(880, 520), UpdateDialog = new(640, 460);
     public static readonly Vector2 DialogButton = new(110, 0), DialogWideButton = new(210, 0), DialogGap = new(0, 6);
     public const float DialogFooter = 76f, DialogButtonRow = 32f;
 

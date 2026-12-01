@@ -20,6 +20,10 @@ public sealed class StudioState
 
     public HostWindow Window { get; } = new();
 
+    public UpdateState Updates => _updates ??= new UpdateState(Settings.Updates);
+
+    private UpdateState? _updates;
+
     public SceneSelection Selection => _selection ??= new SceneSelection(this);
 
     private SceneSelection? _selection;

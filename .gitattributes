@@ -1,0 +1,2 @@
+# A shell script needs its lines ended as Linux ends them, wherever it is checked out.
+*.sh text eol=lf

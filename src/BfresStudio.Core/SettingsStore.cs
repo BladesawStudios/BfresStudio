@@ -9,11 +9,11 @@ namespace BfresStudio;
 /// </remarks>
 public static class SettingsStore
 {
-    private sealed record Stored(string? Navigation, float? OrbitSensitivity, float? ZoomSpeed, float? FlySpeed, bool? InvertZoom, string[]? RomfsPaths, bool? FastShadedPreview = null, string[]? DictionarySources = null, string? RomfsPath = null, string? GameOverride = null, bool? Supersampling = null, bool? FieldHaze = null);
+    private sealed record Stored(string? Navigation, float? OrbitSensitivity, float? ZoomSpeed, float? FlySpeed, bool? InvertZoom, string[]? RomfsPaths, bool? FastShadedPreview = null, string[]? DictionarySources = null, string? RomfsPath = null, string? GameOverride = null, bool? Supersampling = null, bool? FieldHaze = null, bool? CheckForUpdates = null, DateTime? LastUpdateCheck = null, string? SkippedVersion = null, string? SeenVersion = null);
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
 
-    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BfresStudio", "settings.json");
+    public static string DefaultPath => Path.Combine(UserFolders.Studio, "settings.json");
 
     public static void Load(StudioSettings settings, string path)
     {
@@ -33,6 +33,8 @@ public static class SettingsStore
             settings.GameOverride = Enum.TryParse(stored.GameOverride, out TextureGame game) ? game : null;
             foreach (string source in (stored.RomfsPaths ?? []).Concat(stored.DictionarySources ?? [])) settings.AddRomfsPath(source); // DictionarySources: the name an earlier version used
             if (stored.RomfsPath is { } romfs) settings.AddRomfsPath(romfs); // written by an earlier version, which kept one game folder
+            if (stored.CheckForUpdates is { } check) settings.Updates.CheckAtStart = check;
+            (settings.Updates.LastChecked, settings.Updates.Skipped, settings.Updates.Seen) = (stored.LastUpdateCheck, stored.SkippedVersion, stored.SeenVersion);
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -45,7 +47,9 @@ public static class SettingsStore
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            Stored stored = new(settings.Navigation.ToString(), settings.OrbitSensitivity, settings.ZoomSpeed, settings.FlySpeed, settings.InvertZoom, [.. settings.RomfsPaths], settings.FastShadedPreview, GameOverride: settings.GameOverride?.ToString(), Supersampling: settings.Supersampling, FieldHaze: settings.FieldHaze);
+            UpdateSettings updates = settings.Updates;
+            Stored stored = new(settings.Navigation.ToString(), settings.OrbitSensitivity, settings.ZoomSpeed, settings.FlySpeed, settings.InvertZoom, [.. settings.RomfsPaths], settings.FastShadedPreview, GameOverride: settings.GameOverride?.ToString(), Supersampling: settings.Supersampling, FieldHaze: settings.FieldHaze,
+                CheckForUpdates: updates.CheckAtStart, LastUpdateCheck: updates.LastChecked, SkippedVersion: updates.Skipped, SeenVersion: updates.Seen);
             File.WriteAllText(path, JsonSerializer.Serialize(stored, Options));
             return true;
         }

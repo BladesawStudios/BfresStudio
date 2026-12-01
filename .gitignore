@@ -5,3 +5,4 @@ obj/
 imgui.ini
 logs/
 --inspect/
+publish/

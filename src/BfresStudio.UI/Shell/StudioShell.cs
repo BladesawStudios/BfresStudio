@@ -24,6 +24,8 @@ public sealed class StudioShell
     private readonly ModelImportDialog _modelImport;
     private readonly ModelExportDialog _modelExport;
     private readonly AnimationImportDialog _animationImport;
+    private readonly UpdateDialog _update;
+    private readonly WhatsNewDialog _news;
     private readonly ShadedFailureReport _failures;
     private readonly ToastPanel _toast;
 
@@ -45,6 +47,8 @@ public sealed class StudioShell
         _modelImport = new ModelImportDialog(state, renderer);
         _modelExport = new ModelExportDialog(state);
         _animationImport = new AnimationImportDialog(state);
+        _update = new UpdateDialog(state);
+        _news = new WhatsNewDialog(state);
     }
 
     public bool Draw(System.Numerics.Vector2 window)
@@ -68,17 +72,24 @@ public sealed class StudioShell
         _modelImport.Draw(window);
         _modelExport.Draw(window);
         _animationImport.Draw(window);
+        // What the updater has to say waits until nothing else is asked, and an offer until the news is read.
+        bool free = !Asking;
+        _news.Draw(window, free);
+        _update.Draw(window, free && _state.Updates.News is null);
         return quit;
     }
 
     private bool HasTimeline => _state.Animations.Playback.Clip is not null;
 
+    // True while a window that asks something, or the preferences, is up.
+    private bool Asking => _state.SettingsOpen || _state.RomfsOffer.Folder is not null || _state.Unsaved.Pending is not null
+        || _state.Animations.Exchange.Pending is not null || _state.ModelExchange is { ExportOpen: true } or { Pending: not null };
+
     // The shortcuts work anywhere except while a text field has the keyboard, and not under a window that asks something.
     private void Shortcuts()
     {
         var io = ImGui.GetIO();
-        if (io.WantTextInput || _state.SettingsOpen || _state.RomfsOffer.Folder is not null || _state.Unsaved.Pending is not null) return;
-        if (_state.Animations.Exchange.Pending is not null || _state.ModelExchange is { ExportOpen: true } or { Pending: not null }) return;
+        if (io.WantTextInput || Asking || _state.Updates.Offer is not null || _state.Updates.News is not null) return;
         if (ImGui.IsKeyPressed(ImGuiKey.Delete, false)) DeleteSelection.Run(_state);
         if (HasTimeline) PlaybackKeys(_state.Animations.Playback);
         if (!io.KeyCtrl) return;

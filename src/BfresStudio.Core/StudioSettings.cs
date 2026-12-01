@@ -1,6 +1,6 @@
 namespace BfresStudio;
 
-/// <summary>The user's preferences: how the viewport is navigated and how sensitive it is, and which game romfs folders to use.</summary>
+/// <summary>The user's preferences: how the viewport is navigated and how sensitive it is, which game romfs folders to use, and how updates are looked for.</summary>
 /// <remarks>Every setter raises <see cref="Changed"/> when the value actually changes, which the app uses to save them. Values are clamped to the ranges the preferences window offers.</remarks>
 public sealed class StudioSettings
 {
@@ -9,7 +9,11 @@ public sealed class StudioSettings
     private bool _fastShadedPreview, _supersampling, _fieldHaze, _invertZoom;
     private readonly List<string> _romfsPaths = [];
 
+    public StudioSettings() => Updates.Changed += () => Changed?.Invoke();
+
     public event Action? Changed;
+
+    public UpdateSettings Updates { get; } = new();
 
     public NavigationStyle Navigation
     {

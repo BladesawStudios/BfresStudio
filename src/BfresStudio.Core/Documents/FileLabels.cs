@@ -10,11 +10,11 @@ public static class FileLabels
     public static IReadOnlyDictionary<string, string> For(IEnumerable<string> paths)
     {
         Dictionary<string, string> labels = new(StringComparer.OrdinalIgnoreCase);
-        foreach (IGrouping<string, string> named in paths.Distinct(StringComparer.OrdinalIgnoreCase).GroupBy(p => Path.GetFileName(p), StringComparer.OrdinalIgnoreCase))
+        foreach (IGrouping<string, string> named in paths.Distinct(StringComparer.OrdinalIgnoreCase).GroupBy(p => Parts(p).LastOrDefault() ?? "", StringComparer.OrdinalIgnoreCase))
         {
             string[] same = [.. named];
             // Each path's folders, the nearest first.
-            string[][] folders = [.. same.Select(p => (Path.GetDirectoryName(p) ?? "").Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Reverse().ToArray())];
+            string[][] folders = [.. same.Select(p => Parts(p).SkipLast(1).Reverse().ToArray())];
             int alike = 0;
             while (same.Length > 1 && folders.All(f => alike < f.Length && f[alike].Equals(folders[0][alike], StringComparison.OrdinalIgnoreCase))) alike++;
             for (int i = 0; i < same.Length; i++)
@@ -23,4 +23,7 @@ public static class FileLabels
 
         return labels;
     }
+
+    // Both separators divide a path on every system: one kept from a file written on Windows is read on Linux too.
+    private static string[] Parts(string path) => path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
 }
