@@ -6,14 +6,14 @@ namespace BfresStudio.UI;
 /// <summary>The preferences window: a dimmed backdrop and a centred rounded panel with a category list at the left and the category's settings at the right.</summary>
 /// <remarks>
 /// It is modal: the backdrop covers the whole window and takes the mouse, so nothing underneath reacts. Escape, the Done button or a click on the backdrop closes it. Changes apply at once
-/// to <see cref="StudioSettings"/>, which the app saves when it changes, so there is no apply or cancel. Navigation holds the viewport controls and Game holds where the user's game files are.
+/// to <see cref="StudioSettings"/>, which the app saves when it changes, so there is no apply or cancel. Navigation holds the viewport controls, Game holds where the user's game files are and Updates what version runs.
 /// </remarks>
 public sealed class SettingsWindow(StudioState state)
 {
     private const ImGuiWindowFlags Flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoScrollWithMouse;
     private const float SidebarWidth = 150f, FooterHeight = 44f;
 
-    private static readonly string[] Categories = ["Navigation", "Game"];
+    private static readonly string[] Categories = ["Navigation", "Game", "Updates"];
     private int _category;
     private bool _wasOpen;
 
@@ -92,7 +92,8 @@ public sealed class SettingsWindow(StudioState state)
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Theme.TabBody);
         ImGui.BeginChild("page", new Vector2(width - SidebarWidth - 8f, height - Theme.HeaderHeight - FooterHeight - 8f), ImGuiChildFlags.AlwaysUseWindowPadding);
         if (_category == 0) Navigation();
-        else Game();
+        else if (_category == 1) Game();
+        else UpdatesPage.Draw(state);
         ImGui.EndChild();
         ImGui.PopStyleColor();
         ImGui.PopStyleVar();
