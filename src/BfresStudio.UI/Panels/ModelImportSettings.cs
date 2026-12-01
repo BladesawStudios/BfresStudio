@@ -9,8 +9,6 @@ namespace BfresStudio.UI;
 /// </remarks>
 internal static class ModelImportSettings
 {
-    private static readonly string[] Turns = ["Not turned", "Turn +90 degrees about X", "Turn -90 degrees about X", "Turn 180 degrees about X"];
-
     public static void Draw(ModelDocument document, ModelImportChoices choices)
     {
         choices.Read(document);
@@ -24,8 +22,9 @@ internal static class ModelImportSettings
         if (!section.Open) return;
         FilePath.Draw(choices.Source.Path);
         ModelCombo.Row(document, ref choices.Model, Theme.ImportLabelWidth);
-        Row("Turn", Theme.ComboWidth);
-        ImGui.Combo("##turn", ref choices.Turn, Turns, Turns.Length);
+        Turn("Turn X", ref choices.Turn.X);
+        Turn("Turn Y", ref choices.Turn.Y);
+        Turn("Turn Z", ref choices.Turn.Z);
         Row("Scale", Theme.NumberWidth);
         ImGui.InputFloat("##scale", ref choices.Scale, 0f, 0f, "%.4g");
         if (choices.Scale <= 0f) choices.Scale = 1f;
@@ -64,6 +63,13 @@ internal static class ModelImportSettings
         if (choices.Replace) Note.Draw($"The model's {Words.Count(model.Shapes.Count, "object")} and {Words.Count(model.Skeleton.Count, "bone")} are replaced by the file's, with {Words.Count(imported.Bones.Count, "bone")}.", Theme.Warn);
         else if (choices.Skinned(model)) Unmatched(imported, model);
         else if (model.Skeleton.Count > 0) RideBone(choices, model);
+    }
+
+    // The turn about one axis, a step at a time.
+    private static void Turn(string label, ref float degrees)
+    {
+        Row(label, Theme.NumberWidth);
+        if (ImGui.InputFloat("##" + label, ref degrees, ModelImportOptions.TurnStep, ModelImportOptions.TurnStep, "%.0f°")) degrees = ModelImportOptions.Stepped(degrees);
     }
 
     // The bone that meshes without weights of their own follow.
