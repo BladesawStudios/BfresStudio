@@ -5,23 +5,32 @@ using Material = BfresSharp.Model.Material.Material;
 
 namespace BfresStudio.Import;
 
-/// <summary>Adds textures to a file, deletes them and stores them in another format.</summary>
-/// <remarks>A texture the file carries is in a BNTX among its external files. A file that carries none keeps its textures in the game's own folders.</remarks>
+/// <summary>Adds textures to a file, replaces them, deletes them and stores them in another format.</summary>
+/// <remarks>
+/// A texture the file carries is in a BNTX among its external files, and an edit changes it there. A texture it does not carry is in a texture file of the game: an edit of such a one leaves this file as it
+/// is and keeps the texture in the document, for the save to write.
+/// </remarks>
 internal sealed class TextureEdits(EditedFile edited)
 {
     public FileChange AddPicture(ModelDocument doc, AddTexture e) =>
-        Add(doc, e.Name, name => TextureBaker.Bake(name, e.Plan, e.Rgba, e.Width, e.Height), new TextureSource(e.Width, e.Height, e.Rgba, e.Plan, e.Plan, true, e.WriteGameFile));
+        Add(doc, e.Name, name => TextureBaker.Bake(name, e.Plan, e.Rgba, e.Width, e.Height), new TextureSource(e.Width, e.Height, e.Rgba, e.Plan, e.Plan, true, e.WriteGameFile), e.InTextureFile);
 
     public FileChange AddFromGame(ModelDocument doc, AddGameTexture e) =>
-        Add(doc, e.Name, name => BntxFile.Load(e.Bntx).Textures.FirstOrDefault(t => t.Name == name) ?? throw new InvalidOperationException($"\"{name}\" is not in that texture file."));
+        Add(doc, e.Name, name => BntxFile.Load(e.Bntx).Textures.FirstOrDefault(t => t.Name == name) ?? throw new InvalidOperationException($"\"{name}\" is not in that texture file."), null, e.InTextureFile, e.Bntx);
 
-    // The texture goes into the first BNTX the file carries. A file that carries none keeps its textures in the game's Tex folder, which an edit of this file cannot add to.
-    private FileChange Add(ModelDocument doc, string wanted, Func<string, BntxTexture> make, TextureSource? source = null)
+    // The texture goes into the first BNTX the file carries, and a file that carries none gets one, unless its textures belong in a texture file of the game.
+    private FileChange Add(ModelDocument doc, string wanted, Func<string, BntxTexture> make, TextureSource? source, bool outside, byte[]? copied = null)
     {
         string name = wanted.Trim();
         if (name.Length == 0) throw new InvalidOperationException("A texture needs a name.");
         if (doc.Textures.Any(t => t.Name == name)) throw new InvalidOperationException($"\"{name}\" is already a texture of this file.");
         string? key = edited.File.ExternalFiles.Keys.FirstOrDefault(k => BntxFile.IsBntx(edited.File.ExternalFiles[k].Data.Span));
+        if (key is null && outside)
+        {
+            BntxTexture made = make(name);
+            return Held(doc, made, source is null ? null : source with { WriteGameFile = true }, copied ?? Alone(made));
+        }
+
         bool created = false;
         if (key is null)
         {
@@ -40,12 +49,7 @@ internal sealed class TextureEdits(EditedFile edited)
         ReadOnlyMemory<byte> after = bntx.Save();
         external.Data = after;
         if (created) edited.File.ExternalFiles.Insert(edited.File.ExternalFiles.Count, key, external);
-        TextureImage? image = TextureLoader.Decode(texture);
-        ModelDocument next = doc with
-        {
-            Textures = [.. doc.Textures, TextureLoader.Describe(texture) with { Source = source }],
-            Images = image is null ? doc.Images : [.. doc.Images ?? [], image],
-        };
+        ModelDocument next = Showing(doc, TextureLoader.Describe(texture) with { Source = source }, TextureLoader.Decode(texture));
         return new(next, () =>
         {
             external.Data = before;
@@ -57,11 +61,69 @@ internal sealed class TextureEdits(EditedFile edited)
         });
     }
 
+    // The picture is stored where the texture is: in its BNTX, or for a texture of the game's files in the document until the save.
+    public FileChange Replace(ModelDocument doc, ReplaceTexture e)
+    {
+        TextureInfo info = Listed(doc, e.Name);
+        if (info.Depth > 1 || info.ArrayLength > 1) throw new InvalidOperationException($"\"{e.Name}\" holds layers, which one picture cannot replace.");
+        TextureSource source = new(e.Width, e.Height, e.Rgba, e.Plan, e.Plan, true, true);
+        try
+        {
+            if (info.Shared)
+            {
+                BntxTexture made = TextureBaker.Bake(e.Name, e.Plan, e.Rgba, e.Width, e.Height);
+                return Held(doc, made, source, Alone(made));
+            }
+
+            (string key, BntxFile bntx) = Carrying(e.Name);
+            BntxTexture texture = bntx.Textures.First(t => t.Name == e.Name);
+            TextureBaker.BakeInto(texture, e.Plan, e.Rgba, e.Width, e.Height);
+            return Encoded(doc, key, bntx, texture, source);
+        }
+        catch (NotSupportedException refused)
+        {
+            throw new InvalidOperationException($"\"{e.Name}\" could not be replaced: {refused.Message}", refused);
+        }
+    }
+
+    // The file as written, with the textures the document holds for other files put in a BNTX of their own for as long as the writing takes.
+    public byte[] Preview(ModelDocument doc, Func<byte[]> write)
+    {
+        BntxFile bntx = new() { Name = "preview" };
+        foreach (TextureInfo info in doc.Textures)
+            if (info.Held is { } held) bntx.Textures.Add(BntxFile.Load(held).Textures.First(t => t.Name == info.Name));
+        if (bntx.Textures.Count == 0 || edited.File.ExternalStringHashes.Count > 0) return write();
+        edited.File.ExternalFiles.Insert(edited.File.ExternalFiles.Count, "studio_preview.bntx", new ExternalFile { Data = bntx.Save() });
+        try { return write(); }
+        finally { edited.File.ExternalFiles.RemoveAt(edited.File.ExternalFiles.Count - 1); }
+    }
+
+    // A BNTX holding only this texture.
+    private static byte[] Alone(BntxTexture texture)
+    {
+        BntxFile bntx = new() { Name = texture.Name };
+        bntx.Textures.Add(texture);
+        return bntx.Save();
+    }
+
+    // The file is left as it is: the texture is in the document, which the save writes it from.
+    private static FileChange Held(ModelDocument doc, BntxTexture texture, TextureSource? source, byte[] bntx) =>
+        new(Showing(doc, TextureLoader.Describe(texture, shared: true) with { Source = source, Held = bntx }, TextureLoader.Decode(texture)), () => { }, () => { });
+
+    // The document with this texture in the list, in the place of the one of its name if there is one.
+    private static ModelDocument Showing(ModelDocument doc, TextureInfo info, TextureImage? image) => doc with
+    {
+        Textures = doc.Textures.Any(t => t.Name == info.Name) ? [.. doc.Textures.Select(t => t.Name == info.Name ? info : t)] : [.. doc.Textures, info],
+        Images = [.. (doc.Images ?? []).Where(i => i.Name != info.Name), .. image is null ? Array.Empty<TextureImage>() : [image]],
+    };
+
+    private static TextureInfo Listed(ModelDocument doc, string name) => doc.Textures.FirstOrDefault(t => t.Name == name) ?? throw new InvalidOperationException($"\"{name}\" is not a texture of this file.");
+
     // Every slot of every material that names the texture is cleared, so nothing is left pointing at it, and the texture leaves the list. A texture this file carries also comes out of the BNTX that holds it (a BNTX that
     // would be left empty cannot be written, so it leaves the file instead); a texture of the game's Tex folder was never in the file, so only the references go and the game's files are not touched.
     public FileChange Delete(ModelDocument doc, DeleteTexture e)
     {
-        TextureInfo info = doc.Textures.FirstOrDefault(t => t.Name == e.Name) ?? throw new InvalidOperationException($"\"{e.Name}\" is not a texture of this file.");
+        TextureInfo info = Listed(doc, e.Name);
         List<(Material Material, int Slot, int Model, int Index)> slots = [];
         for (int m = 0; m < edited.File.Models.Count; m++)
         {
@@ -119,7 +181,7 @@ internal sealed class TextureEdits(EditedFile edited)
     // The texture is encoded again in the picked format and takes its own place in its BNTX and in the list.
     public FileChange SetFormat(ModelDocument doc, SetTextureFormat e)
     {
-        TextureInfo info = doc.Textures.FirstOrDefault(t => t.Name == e.Name) ?? throw new InvalidOperationException($"\"{e.Name}\" is not a texture of this file.");
+        TextureInfo info = Listed(doc, e.Name);
         if (info.Stored is not { } stored) throw new InvalidOperationException($"The format of \"{e.Name}\" cannot be changed here.");
         (string key, BntxFile bntx) = Carrying(e.Name);
         BntxTexture texture = bntx.Textures.First(t => t.Name == e.Name);
@@ -137,15 +199,16 @@ internal sealed class TextureEdits(EditedFile edited)
             throw new InvalidOperationException($"\"{e.Name}\" could not be stored that way: {refused.Message}", refused);
         }
 
+        return Encoded(doc, key, bntx, texture, source);
+    }
+
+    // The BNTX with the texture stored again goes into the file, and the texture takes its own place in the list.
+    private FileChange Encoded(ModelDocument doc, string key, BntxFile bntx, BntxTexture texture, TextureSource source)
+    {
         ExternalFile external = edited.File.ExternalFiles[key];
         ReadOnlyMemory<byte> before = external.Data, after = bntx.Save();
         external.Data = after;
-        TextureImage? image = TextureLoader.Decode(texture);
-        ModelDocument next = doc with
-        {
-            Textures = [.. doc.Textures.Select(t => t.Name == e.Name ? TextureLoader.Describe(texture) with { Source = source } : t)],
-            Images = [.. (doc.Images ?? []).Where(i => i.Name != e.Name), .. image is null ? Array.Empty<TextureImage>() : [image]],
-        };
+        ModelDocument next = Showing(doc, TextureLoader.Describe(texture) with { Source = source }, TextureLoader.Decode(texture));
         return new(next, () => external.Data = before, () => external.Data = after);
     }
 

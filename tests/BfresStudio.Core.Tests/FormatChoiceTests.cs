@@ -48,6 +48,36 @@ public sealed class FormatChoiceTests
         Assert.Same(start, FormatChoices.Apply(start, "Mt_A_Alb", start.Target, Painted));
     }
 
+    [Fact]
+    public void AReplacementKeepsTheFormatOfTheTextureItReplaces()
+    {
+        TexturePlan rules = Plan("BC1", "RGB1", TexturePacking.Colour, srgb: true);
+        TexturePlan kept = FormatChoices.Keep(rules, new StoredLayout(new StoredFormat("BC5", false), "RG11"), TextureGame.Botw, "Mt_A_Nrm", Bumps);
+        Assert.Equal(("BC5", "RG11", TexturePacking.NormalXY, 7), (kept.Target.Family, kept.Swizzle, kept.Packing, kept.Mips));
+    }
+
+    // A mask read from a channel of its own stays read from there.
+    [Fact]
+    public void AOneChannelReplacementKeepsWhereItIsRead()
+    {
+        TexturePlan kept = FormatChoices.Keep(Plan("BC4", "RRR1", TexturePacking.Luminance), new StoredLayout(new StoredFormat("BC4", false), "111R"), TextureGame.Totk, "Mt_A_Msk", Grey);
+        Assert.Equal(("111R", TexturePacking.Luminance), (kept.Swizzle, kept.Packing));
+    }
+
+    // A format no picture can be stored in, one the game's files cannot hold and selectors the encoder cannot pack for all fall back on the rules.
+    [Theory]
+    [InlineData("BC6H", "RGB1", false)]
+    [InlineData("BC7", "RGB1", true)]
+    [InlineData("BC7", "GGG1", false)]
+    [InlineData("BC4", "1111", false)]
+    [InlineData("BC5", "RRRG", false)]
+    public void AReplacementThatCannotKeepTheFormatFollowsTheRules(string family, string swizzle, bool srgb)
+    {
+        TexturePlan rules = Plan("BC1", "RGB1", TexturePacking.Colour);
+        Assert.Same(rules, FormatChoices.Keep(rules, new StoredLayout(new StoredFormat(family, srgb), swizzle), TextureGame.Totk, "Mt_A_Alb", Painted));
+        Assert.Same(rules, FormatChoices.Keep(rules, null, TextureGame.Totk, "Mt_A_Alb", Painted));
+    }
+
     [Theory]
     [InlineData(TextureGame.Totk, "BC3", false, false, true)]
     [InlineData(TextureGame.Totk, "BC7", true, true, false)]

@@ -22,7 +22,7 @@ internal sealed class TextureSources : IDisposable
     public TextureSources(string model, string romfs, IReadOnlyList<string> folders)
     {
         (_romfs, _folders, _mod) = (romfs, folders, GameFolders.ModRoot(model));
-        _files = new RomfsFiles(romfs);
+        _files = new RomfsFiles(romfs, _mod is null ? [] : [_mod]);
         _unify = new Lazy<UnifyTex>(() => UnifyTex.Load(_files));
         _own = new Lazy<Dictionary<string, byte[]>>(() => OwnTextures(_files, RomfsFiles.StemOf(model)));
         _names = new Lazy<IReadOnlyDictionary<ulong, string>?>(() => _files.ExternalNames());

@@ -72,8 +72,22 @@ public static class TextureLoader
     }
 
     // A texture of the game's Tex folder is not in the file, so its format cannot be changed from here.
-    internal static TextureInfo Describe(BntxTexture texture, bool shared = false) =>
-        new(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount, shared, shared ? null : TextureBaker.StoredFormatOf(texture));
+    internal static TextureInfo Describe(BntxTexture texture, bool shared = false)
+    {
+        StoredFormat? stored = TextureBaker.StoredFormatOf(texture);
+        return new(texture.Name, texture.Format.ToString(), texture.Width, texture.Height, texture.Depth, texture.ArrayLength, texture.MipCount, shared, shared ? null : stored)
+        {
+            Layout = stored is { } format ? new StoredLayout(format, TextureBaker.SwizzleOf(texture)) : null,
+        };
+    }
+
+    // The selectors of a TXTG are numbers: 0 to 3 are R, G, B and A, 4 is zero and 5 is one.
+    private static StoredLayout? LayoutOf(TxtgFile file)
+    {
+        if (!file.TryGetTextureFormat(out TextureFormat format, out bool srgb) || TextureBaker.FamilyOf(format) is not { } family) return null;
+        var (red, green, blue, alpha) = file.ChannelSelectors;
+        return new StoredLayout(new StoredFormat(family, srgb), new string([.. new[] { red, green, blue, alpha }.Select(selector => "RGBA01"[selector])]));
+    }
 
     // A TXTG file as an image and its description, or null when the bytes are not a TXTG the decoder reads (an array or a cube is described by the file but has no image here).
     private static (TextureInfo Info, TextureImage Image)? DecodeTxtg(string name, byte[] data)
@@ -81,7 +95,7 @@ public static class TextureLoader
         try
         {
             TxtgFile file = TxtgFile.FromBytes(data);
-            TextureInfo info = new(name, file.FormatName, file.Width, file.Height, 1, file.LayerCount, file.MipCount, Shared: true);
+            TextureInfo info = new(name, file.FormatName, file.Width, file.Height, 1, file.LayerCount, file.MipCount, Shared: true) { Layout = LayoutOf(file) };
             if (file.LayerCount > 1 || file.MipCount == 0) return null;
             List<byte[]> levels = [];
             for (int mip = 0; mip < file.MipCount; mip++) levels.Add(file.Render(0, mip));

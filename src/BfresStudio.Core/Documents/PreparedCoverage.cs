@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace BfresStudio;
 
 /// <summary>What a file prepared for the game's renderer holds, by name, so an edit can be told apart from one that needs the file prepared again.</summary>
@@ -9,7 +11,8 @@ public sealed record PreparedCoverage(IReadOnlyList<ModelCoverage> Models, HashS
 {
     public static PreparedCoverage Of(ModelDocument document) => new(
         [.. document.Models.Select(ModelCoverage.Of)],
-        [.. document.Textures.Select(t => $"{t.Name}:{t.Width}x{t.Height}:{t.Format}")]);
+        // What a texture was made from is part of it: a new picture may keep the size and format of the old one.
+        [.. document.Textures.Select(t => $"{t.Name}:{t.Width}x{t.Height}:{t.Format}:{RuntimeHelpers.GetHashCode(t.Source)}")]);
 
     public ModelCoverage? Model(string name) => Models.FirstOrDefault(m => m.Name == name);
 

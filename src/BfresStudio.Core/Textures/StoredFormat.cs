@@ -16,3 +16,6 @@ public readonly record struct StoredFormat(string Family, bool Srgb)
     /// <summary>Reads what <see cref="ToString"/> wrote.</summary>
     public static StoredFormat Parse(string text) => text.EndsWith("/srgb", StringComparison.Ordinal) ? new StoredFormat(text[..^5], true) : new StoredFormat(text, false);
 }
+
+/// <summary>How a texture is stored: its format, and the channel selectors it is read through, written as <see cref="TexturePlan"/> writes them.</summary>
+public sealed record StoredLayout(StoredFormat Format, string Swizzle);

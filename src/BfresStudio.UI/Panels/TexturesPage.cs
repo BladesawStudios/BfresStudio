@@ -39,6 +39,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         if (Flow.Button("Add Game Files...")) state.RequestAddGameTextures();
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Add textures from the game's own texture files (.bntx, .bntx.zs or .txtg), such as ones in its Tex or TexToGo folder. A BNTX is copied as it is; a TXTG is decoded and stored again in the format the game uses for its name.");
+        ReplaceButton(document);
         DeleteButton(document);
         int quality = state.TextureQualitySteps;
         // The slider and its label go beside the buttons when they fit, and take a line of their own when they do not; the bar shrinks to the room that is left after the label.
@@ -51,10 +52,26 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         ImGui.Dummy(new Vector2(0, 2));
     }
 
-    // Removes the picked texture from the list and clears the material slots that name it. A texture of the game's Tex folder only loses its references here; the game's own files are never touched.
+    // Asks for a picture to put in the picked texture's place.
+    private void ReplaceButton(ModelDocument document)
+    {
+        TextureInfo? picked = Picked(document);
+        string? why = document.Editor is null ? "This file cannot be edited." : picked is null ? "Pick a texture first."
+            : picked.Depth > 1 || picked.ArrayLength > 1 ? "This texture holds layers, which one picture cannot replace." : null;
+        Flow.Next(Flow.ButtonWidth("Replace Selected..."));
+        ImGui.BeginDisabled(why is not null);
+        if (ImGui.Button("Replace Selected...") && picked is not null) state.RequestReplaceTexture(picked.Name);
+        ImGui.EndDisabled();
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            ImGui.SetTooltip(why ?? $"Put a picture in the place of {picked!.Name}. The name, every slot that uses it and, where a picture can be stored so, the format stay." + (picked.Shared ? " The game's own file is not touched." : ""));
+    }
+
+    private TextureInfo? Picked(ModelDocument document) => state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count ? document.Textures[state.SelectedTexture] : null;
+
+    // Removes the picked texture from the list and clears the material slots that name it. A texture of the game's files only loses its references here; those files are never touched.
     private void DeleteButton(ModelDocument document)
     {
-        TextureInfo? picked = state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count ? document.Textures[state.SelectedTexture] : null;
+        TextureInfo? picked = Picked(document);
         int users = picked is null ? 0 : document.Models.SelectMany(m => m.Materials).Sum(m => m.Textures.Count(t => t.Texture == picked.Name));
         string? why = document.Editor is null ? "This file cannot be edited." : picked is null ? "Pick a texture first." : null;
         Flow.Next(Flow.ButtonWidth("Delete Selected"));
@@ -82,7 +99,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         ImGui.BeginDisabled(document.Editor is null || !carried);
         if (Flow.Button("Export Selected...", first: true)) { _exportAll = false; ImGui.OpenPopup("export kind"); }
         ImGui.EndDisabled();
-        if (picked && !carried && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This texture is in the game's Tex folder, not in this file; export it from there.");
+        if (picked && !carried && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This texture is in the game's texture files, not in this file; export it from there.");
         ImGui.BeginDisabled(document.Editor is null || document.Textures.Count == 0);
         if (Flow.Button("Export All...")) { _exportAll = true; ImGui.OpenPopup("export kind"); }
         ImGui.EndDisabled();
@@ -143,8 +160,8 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         Image(draw, texture, min, max, 4f);
         if (picked) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Accent), Theme.WidgetRounding, ImDrawFlags.None, 2f);
         else if (hot) draw.AddRect(min, max, ImGui.GetColorU32(Theme.Hex(0x6a6a6a)), Theme.WidgetRounding, ImDrawFlags.None, 1f);
-        if (texture.Shared) draw.AddText(min + new Vector2(5f, 3f), ImGui.GetColorU32(Theme.TextDim), "Tex folder");
-        if (hot) ImGui.SetTooltip($"{texture.Name}\n{texture.Width} x {texture.Height}  {texture.Format}" + (texture.Shared ? "\nIn the game's Tex folder" : texture.Stored is null ? "" : "\nRight-click to change the format"));
+        if (texture.Shared) draw.AddText(min + new Vector2(5f, 3f), ImGui.GetColorU32(Theme.TextDim), "Game file");
+        if (hot) ImGui.SetTooltip($"{texture.Name}\n{texture.Width} x {texture.Height}  {texture.Format}" + (texture.Shared ? "\nIn the game's texture files" : texture.Stored is null ? "" : "\nRight-click to change the format"));
         if (clicked) state.SelectedTexture = picked ? -1 : index;
         return chosen;
     }
@@ -188,7 +205,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         if (texture.Shared)
         {
             ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.8f, 0.4f, 1f));
-            ImGui.TextWrapped("This texture is not stored in this file: it is read from the game's Tex folder by name, and other models may use the same texture (the Cmn textures are shared by many). Making a game file with this name and putting it in the game changes every model that uses it, not just this one.");
+            ImGui.TextWrapped("This texture is not stored in this file: the game reads it from its own texture files by name, and other models may use the same texture (the Cmn textures are shared by many). Replacing it changes every model that uses it, not just this one.");
             ImGui.PopStyleColor();
         }
         Props.Value("Format", texture.Format);

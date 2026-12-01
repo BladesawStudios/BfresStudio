@@ -143,6 +143,9 @@ public sealed class StudioState
 
     public string? Message { get; set; }
 
+    // What the user is told in a corner of the window, without being stopped.
+    public Notices Notices { get; } = new();
+
     public event Action? DocumentChanged;
 
     public event Action? OpenRequested;
@@ -169,6 +172,11 @@ public sealed class StudioState
     public int TextureQualitySteps { get; set; }
 
     public void RequestAddTexture() => AddTextureRequested?.Invoke();
+
+    /// <summary>Raised when the user asks to put a picture in a texture's place, with the texture's name; the app asks for the picture and makes the edit.</summary>
+    public event Action<string>? ReplaceTextureRequested;
+
+    public void RequestReplaceTexture(string name) => ReplaceTextureRequested?.Invoke(name);
 
     /// <summary>Raised when the user asks to add textures from the game's own texture files (BNTX or TXTG) instead of from pictures.</summary>
     public event Action? AddGameTexturesRequested;

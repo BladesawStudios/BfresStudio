@@ -60,6 +60,12 @@ public static class TextureBaker
         _ => null,
     };
 
+    // The name the rules give a format, or null for one they have no family for.
+    public static string? FamilyOf(TextureFormat format) => FormatChoices.Plain.Concat(FormatChoices.Astc).FirstOrDefault(f => FormatOf(f) == format);
+
+    // The selectors a texture is read through, written as a plan writes them.
+    public static string SwizzleOf(BntxTexture texture) => string.Concat(Enumerable.Range(0, 4).Select(i => i < texture.ChannelTypes.Length ? Letter(texture.ChannelTypes[i]) : "RGBA"[i]));
+
     public static BntxTexture Bake(string name, TexturePlan plan, byte[] rgba, int width, int height)
     {
         BntxTexture texture = new() { Name = name };
@@ -82,15 +88,13 @@ public static class TextureBaker
         if (texture.ArrayLength != 1 || texture.Depth != 1 || texture.TileMode != TileMode.Default) return null;
         if (!BntxFormats.TryFromBntx((uint)texture.Format, out TextureFormat format, out bool srgb, out bool snorm) || snorm) return null;
         if (format is not (<= TextureFormat.Bgr5A1 and not TextureFormat.Rgb10A2 or >= TextureFormat.Bc1 and not TextureFormat.Bc6)) return null;
-        string family = FormatChoices.Plain.Concat(FormatChoices.Astc).FirstOrDefault(f => FormatOf(f) == format) ?? format.ToString().ToUpperInvariant();
-        return new StoredFormat(family, srgb);
+        return new StoredFormat(FamilyOf(format) ?? format.ToString().ToUpperInvariant(), srgb);
     }
 
     // What a texture that is already in a file is made from: its own channels, decoded.
     public static TextureSource SourceOf(BntxTexture texture, StoredFormat stored)
     {
-        string swizzle = string.Concat(Enumerable.Range(0, 4).Select(i => i < texture.ChannelTypes.Length ? Letter(texture.ChannelTypes[i]) : "RGBA"[i]));
-        return TextureSource.FromStored(texture.Name, stored, swizzle, texture.Width, texture.Height, texture.MipCount, texture.ToRgba8());
+        return TextureSource.FromStored(texture.Name, stored, SwizzleOf(texture), texture.Width, texture.Height, texture.MipCount, texture.ToRgba8());
     }
 
     /// <summary>The picture packed, scaled and encoded as the plan says: every mip level in the plan's format.</summary>
