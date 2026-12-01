@@ -35,4 +35,7 @@ Leave off `--recursive`, as with anything that uses our monorepo [Albero](https:
 
 ---
 
+## Credits
+**The5thTear**: Lead Developer, Graphic Design, Documentation.
+
 &copy; Bladesaw Studios. 2026 &mdash; [AGPL-3.0](./LICENSE)
