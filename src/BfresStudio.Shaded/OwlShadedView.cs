@@ -32,6 +32,9 @@ internal sealed class OwlShadedView(StudioSettings settings, ShadedSettings look
 
     protected override bool DrawsCheaplyWhileMoving => Settings.FastShadedPreview;
 
+    protected override ShadedOptions Offers(ShadedGame game) =>
+        game == ShadedGame.Oot ? ShadedOptions.Supersampling | ShadedOptions.FastPreview | ShadedOptions.Lighting | ShadedOptions.SpherePreview : ShadedOptions.None;
+
     protected override int LookVersion => look.Version;
 
     protected override Func<CancellationToken, ModelLoads> Opening(ModelDocument document, string romfs)

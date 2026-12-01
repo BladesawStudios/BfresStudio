@@ -21,6 +21,7 @@ internal abstract class RendererView : IShadedProvider, IDisposable
     private readonly OpenModel _model = new();
     private volatile string _status = "";
     private volatile bool _failed;
+    private ShadedOptions _options;
     private readonly PictureNames _names = new();
     private readonly FailureReports _failures = new();
 
@@ -56,6 +57,8 @@ internal abstract class RendererView : IShadedProvider, IDisposable
 
     public string Status => _status;
 
+    public ShadedOptions Options => _failed ? ShadedOptions.None : _options;
+
     public ShadedFailure? TakeFailure() => _failures.Take();
 
     public bool Busy => !_failed && Document is not null && (_preparations.Running && _preparations.Loaded is null || _pictures.Empty && _thread?.Pending > 0);
@@ -68,6 +71,9 @@ internal abstract class RendererView : IShadedProvider, IDisposable
     protected abstract bool Available { get; }
 
     protected virtual bool DrawsCheaplyWhileMoving => false;
+
+    // What the pictures of a game's model take into account.
+    protected abstract ShadedOptions Offers(ShadedGame game);
 
     protected virtual int LookVersion => 0;
 
@@ -117,6 +123,7 @@ internal abstract class RendererView : IShadedProvider, IDisposable
         _preparations.Forget();
         Thumbnails.Forget();
         _failed = false;
+        _options = ShadedOptions.None;
         _pictures.Reset();
         _model.Forget();
         _status = "";
@@ -193,6 +200,7 @@ internal abstract class RendererView : IShadedProvider, IDisposable
             return;
         }
 
+        _options = Offers(GameFolders.Of(romfs));
         bool first = _model.State is null;
         _status = first ? "Preparing the model for the game's renderer" : "Updating the shaded view";
         // Make the thread on the window thread, before a worker posts to it.

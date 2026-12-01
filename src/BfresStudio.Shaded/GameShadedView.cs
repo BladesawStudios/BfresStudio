@@ -26,6 +26,8 @@ public sealed class GameShadedView : IShadedProvider, IDisposable
 
     public string Status => _active.Status;
 
+    public ShadedOptions Options => _active.Options;
+
     public bool Busy => _active.Busy;
 
     public string Activity => _active.Activity;

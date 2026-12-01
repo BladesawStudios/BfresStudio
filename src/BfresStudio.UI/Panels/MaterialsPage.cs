@@ -55,11 +55,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         float width = ImGui.GetContentRegionAvail().X - 4f, gap = 6f;
         int columns = Math.Max(1, (int)((width + gap) / (Thumb + gap)));
         float side = MathF.Floor((width - gap * (columns - 1)) / columns);
-        int shape = (int)state.PreviewShape;
-        ImGui.PushID("preview shape");
-        if (Props.Strip(width, ref shape, ["Mesh", "Sphere"])) state.PreviewShape = (PreviewShape)shape;
-        ImGui.PopID();
-        ImGui.Dummy(new Vector2(0, 2));
+        PreviewShapes(width);
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         int index = 0;
         for (int m = 0; m < document.Models.Count; m++)
@@ -71,6 +67,16 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
 
         if (state.Shaded is { Busy: true } shaded) GeneralPage.Dim(shaded.Activity);
         else if (state.Shaded is null) GeneralPage.Dim("Decompiled previews are not available.");
+    }
+
+    private void PreviewShapes(float width)
+    {
+        if (state.Shaded?.Options.HasFlag(ShadedOptions.SpherePreview) != true) return;
+        int shape = (int)state.PreviewShape;
+        ImGui.PushID("preview shape");
+        if (Props.Strip(width, ref shape, ["Mesh", "Sphere"])) state.PreviewShape = (PreviewShape)shape;
+        ImGui.PopID();
+        ImGui.Dummy(new Vector2(0, 2));
     }
 
     private void Tile(ImDrawListPtr draw, int model, int material, string name, float side)

@@ -21,6 +21,13 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
 
     protected override bool Draws(int model) => true;
 
+    protected override ShadedOptions Offers(ShadedGame game) => game switch
+    {
+        ShadedGame.Totk => ShadedOptions.Supersampling | ShadedOptions.FieldHaze,
+        ShadedGame.Botw => ShadedOptions.Supersampling,
+        _ => ShadedOptions.None,
+    };
+
     protected override Func<CancellationToken, ModelLoads> Opening(ModelDocument document, string romfs)
     {
         ShadedGame game = GameFolders.Of(romfs);

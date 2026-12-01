@@ -37,6 +37,9 @@ public interface IShadedProvider
     // One line saying what is missing, being prepared or failed.
     string Status { get; }
 
+    // None until a renderer takes the model up.
+    ShadedOptions Options { get; }
+
     bool Busy { get; }
 
     // A short title for what Busy is doing.

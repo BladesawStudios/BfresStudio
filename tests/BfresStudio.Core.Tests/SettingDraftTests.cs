@@ -146,6 +146,8 @@ public sealed class SettingDraftTests
 
         public string Status => "";
 
+        public ShadedOptions Options => ShadedOptions.None;
+
         public bool Busy => false;
 
         public string Activity => "";
