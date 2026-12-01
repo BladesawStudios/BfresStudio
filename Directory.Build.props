@@ -17,6 +17,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Authors>BladesawStudios</Authors>
     <Product>BfresStudio</Product>
+    <!-- The studio's version, which a release's tag matches; the updater compares the two. -->
+    <Version>1.0.0</Version>
   </PropertyGroup>
 
 </Project>
