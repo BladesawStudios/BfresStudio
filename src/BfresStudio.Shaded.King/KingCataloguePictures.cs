@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Security.Cryptography;
 using BfresStudio.Import;
 using BfresStudio.Rendering;
 
@@ -33,14 +32,16 @@ internal sealed class KingCataloguePictures(StudioSettings settings, ISharedCont
     private void Open(KingSession session, ShadedGame game, string romfs, ModelDocument document, IReadOnlyList<string> sources, CancellationToken token)
     {
         byte[] plain = document.Editor is { Dirty: true } editor ? editor.Write() : ModelFiles.ReadBytes(document.Path, sources);
-        bool known = KingModelSource.Prepared(game, $"{KingModelSource.StemOf(document.Path)}-{Convert.ToHexString(SHA256.HashData(plain))[..12]}");
-        (string name, string file) = KingModelSource.Write(game, document.Path, plain);
+        string? mod = GameFolders.ModRoot(document.Path);
+        string name = KingModelSource.NameOf(document.Path, plain, mod);
+        bool known = KingModelSource.Prepared(game, name);
+        string file = KingModelSource.Write(game, name, plain);
         token.ThrowIfCancellationRequested();
         if (_open == name) return;
         _open = null;
         try
         {
-            session.Open(game, romfs, KingModelSource.Cache(game), name, file, Report, token);
+            session.Open(game, romfs, KingModelSource.Cache(game), name, file, mod, Report, token);
         }
         catch (Exception e) when (token.IsCancellationRequested && !known && e is OperationCanceledException or InvalidOperationException or IOException)
         {

@@ -28,12 +28,14 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
         // A model with edits that are not saved is prepared from the file as it would be written, so what is drawn is what the document shows.
         byte[]? edited = document.Editor is { } editor && (editor.Dirty || document.HasHeldTextures) ? editor.WritePreview(document) : null;
         string path = document.Path;
+        string? mod = GameFolders.ModRoot(path);
         IReadOnlyList<string> sources = Settings.RomfsPaths;
         KingSession session = Session, copy = Copy;
         return cancel =>
         {
-            (string name, string file) = KingModelSource.Write(game, path, edited ?? ModelFiles.ReadBytes(path, sources));
-            string cache = KingModelSource.Cache(game), model = session.Prepare(game, romfs, cache, name, file, Report, cancel);
+            byte[] plain = edited ?? ModelFiles.ReadBytes(path, sources);
+            string name = KingModelSource.NameOf(path, plain, mod), file = KingModelSource.Write(game, name, plain);
+            string cache = KingModelSource.Cache(game), model = session.Prepare(game, romfs, cache, name, file, mod, Report, cancel);
             return new ModelLoads(() =>
             {
                 Report("Loading the model");

@@ -26,24 +26,24 @@ internal sealed class KingSession(RenderThread thread)
     public ModelPart? Part(string model, bool onlyModel) =>
         View.Parts.FirstOrDefault(p => p.Name == model) ?? (onlyModel && View.Parts.Count == 1 ? View.Parts[0] : null);
 
-    public void Open(ShadedGame game, string romfs, string cache, string name, string file, Action<string> status, CancellationToken cancel = default)
+    public void Open(ShadedGame game, string romfs, string cache, string name, string file, string? mod, Action<string> status, CancellationToken cancel = default)
     {
-        string model = Prepare(game, romfs, cache, name, file, status, cancel);
+        string model = Prepare(game, romfs, cache, name, file, mod, status, cancel);
         status("Loading the model");
         Load(game, romfs, cache, model);
     }
 
     private static string Target(ShadedGame game) => game == ShadedGame.Botw ? "botw" : "totk";
 
-    // Has the preparer make the model of a file, and returns what it is called in the cache.
-    public string Prepare(ShadedGame game, string romfs, string cache, string name, string file, Action<string> status, CancellationToken cancel = default)
+    // Has the preparer make the model of a file, and returns what it is called in the cache. A mod's folder, where there is one, is read before the game's.
+    public string Prepare(ShadedGame game, string romfs, string cache, string name, string file, string? mod, Action<string> status, CancellationToken cancel = default)
     {
         CacheLayout layout = new(cache);
         OutOfProcessPreparer preparer = _preparer ??= new OutOfProcessPreparer(keepAlive: true);
         status("Preparing the shared assets");
         preparer.EnsureSystemAssetsAsync(romfs, layout, status, cancel, Target(game)).GetAwaiter().GetResult();
         status($"Preparing {name}");
-        return preparer.PrepareAsync(new PrepareRequest(romfs, name, layout, Game: Target(game), ModelFile: file), status, cancel).GetAwaiter().GetResult();
+        return preparer.PrepareAsync(new PrepareRequest(romfs, name, layout, mod is null ? null : [mod], Game: Target(game), ModelFile: file), status, cancel).GetAwaiter().GetResult();
     }
 
     // Loads a prepared model in place of the one open, which stays if the new one cannot be.
