@@ -114,7 +114,7 @@ public sealed class ShadedFailureReportTests : IDisposable
 
         public void Preview(ModelDocument? shown) { }
 
-        public void SetHiddenMaterials(IReadOnlyCollection<int> materials) { }
+        public void SetHiddenMaterials(IReadOnlyCollection<MaterialSelection> materials) { }
 
         public void Pose(PosedFrame? frame) { }
 

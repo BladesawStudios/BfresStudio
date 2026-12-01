@@ -136,7 +136,7 @@ public sealed class ParameterDraftTests
 
         public ShadedFrame? Render(OrbitCamera camera, int width, int height) => null;
 
-        public void SetHiddenMaterials(IReadOnlyCollection<int> materials) { }
+        public void SetHiddenMaterials(IReadOnlyCollection<MaterialSelection> materials) { }
 
         public void Pose(PosedFrame? frame) { }
 

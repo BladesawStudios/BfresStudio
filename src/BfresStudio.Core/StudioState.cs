@@ -175,11 +175,7 @@ public sealed class StudioState
                 for (int i = 0; i < document.Models[m].Materials.Count; i++)
                     if (!document.Models[m].Materials[i].Visible) _hidden.Add(new MaterialSelection(m, i));
         // The game's renderer hides by material: one is hidden there when its bit is clear or when every shape that uses it is hidden from the view.
-        List<int> shadedHidden = [.. _hidden.Where(h => h.Model == 0).Select(h => h.Material)];
-        if (Document is { Models.Count: > 0 } first)
-            foreach (var group in first.Shapes0().Where(s => s.Material >= 0).GroupBy(s => s.Material))
-                if (!shadedHidden.Contains(group.Key) && group.All(s => _viewHiddenShapes.Contains(new ShapeSelection(0, s.Shape)))) shadedHidden.Add(group.Key);
-        Shaded?.SetHiddenMaterials(shadedHidden);
+        Shaded?.SetHiddenMaterials(Document?.UnseenMaterials(_hidden, _viewHiddenShapes) ?? []);
     }
 
     /// <summary>Raised after an edit, with whether the shapes or materials changed (so the geometry has to be uploaded again).</summary>

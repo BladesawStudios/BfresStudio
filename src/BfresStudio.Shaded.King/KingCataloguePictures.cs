@@ -23,10 +23,10 @@ internal sealed class KingCataloguePictures(StudioSettings settings, ISharedCont
         KingSession session = _session ??= new KingSession(Renderer);
         return token =>
         {
-            (ModelDocument document, string material) = CataloguePreviewModel.Build(request, sources);
+            (ModelDocument document, int model, string material) = CataloguePreviewModel.Build(request, sources);
             token.ThrowIfCancellationRequested();
             Open(session, game, romfs, document, sources, token);
-            return Draw(session, document, material);
+            return Draw(session, document, model, material);
         };
     }
 
@@ -52,14 +52,15 @@ internal sealed class KingCataloguePictures(StudioSettings settings, ISharedCont
         _open = name;
     }
 
-    private static ShadedFrame Draw(KingSession session, ModelDocument document, string material)
+    private static ShadedFrame Draw(KingSession session, ModelDocument document, int model, string material)
     {
-        ModelData data = document.Models[0];
+        ModelData data = document.Models[model];
+        var part = session.Part(data.Name, document.Models.Count == 1) ?? throw new InvalidOperationException($"{data.Name} has nothing the game's renderer draws.");
         int index = data.Materials.ToList().FindIndex(m => m.Name == material);
         List<ShapeData> shapes = index >= 0 ? [.. data.Shapes.Where(s => s.MaterialIndex == index && s.Indices.Length > 0)] : [];
         (Vector3 min, Vector3 max) = shapes.Count > 0
             ? (shapes.Select(s => s.Min).Aggregate(Vector3.Min), shapes.Select(s => s.Max).Aggregate(Vector3.Max))
-            : session.View.Bounds;
+            : part.Bounds;
         OrbitCamera camera = new();
         float radius = MathF.Max(Vector3.Distance(min, max) / 2f, 1e-3f);
         camera.Frame((min + max) / 2f, radius);
@@ -68,8 +69,7 @@ internal sealed class KingCataloguePictures(StudioSettings settings, ISharedCont
         camera.FarPlane = MathF.Max(camera.Distance + radius * 3f, 100f);
         session.View.Supersample = false;
         session.View.FieldHaze = false;
-        session.View.Hide(data.Materials.Select(m => m.Name).Where(n => n != material));
-        return new ShadedFrame(Size, Size, session.View.ReadRgba8(KingSession.CameraOf(camera), Size, Size));
+        return new ShadedFrame(Size, Size, session.View.ReadRgba8(KingSession.CameraOf(camera), Size, Size, material, part));
     }
 
     protected override void Close()

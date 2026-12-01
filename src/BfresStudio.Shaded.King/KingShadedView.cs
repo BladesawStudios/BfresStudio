@@ -10,7 +10,7 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
 {
     private const int PreviewSize = 192;
 
-    private readonly MaterialPictures<string, MaterialStamp> _previews = new();
+    private readonly MaterialPictures<(string Model, string Material), MaterialStamp> _previews = new();
     private KingSession? _session, _copy;
 
     private KingSession Session => _session ??= new KingSession(Renderer);
@@ -19,6 +19,8 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
     private KingSession Copy => _copy ??= new KingSession(Thumbnails.Renderer);
 
     protected override bool Available => KingSession.Available;
+
+    protected override bool Draws(int model) => true;
 
     protected override Func<CancellationToken, ModelLoads> Opening(ModelDocument document, string romfs)
     {
@@ -43,15 +45,20 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
     protected override Action<uint> Picture(OrbitCamera camera, int width, int height, bool cheap)
     {
         KingSession session = Session;
-        string[] hidden = HiddenNames();
-        ModelPose? pose = Posed is { } posed ? PoseOf(posed) : null;
+        (string Name, string[] Hidden, ModelPose? Pose)[] models =
+            [.. Document!.Models.Select((model, m) => (model.Name, HiddenNames(m), Posed(m) is { } posed ? PoseOf(posed) : null))];
         bool supersampling = Settings.Supersampling, haze = Settings.FieldHaze;
         return texture =>
         {
             session.View.Supersample = supersampling;
             session.View.FieldHaze = haze;
-            session.View.Hide(hidden);
-            session.View.Pose(pose);
+            foreach (var (name, hidden, pose) in models)
+            {
+                if (session.Part(name, models.Length == 1) is not { } part) continue;
+                part.Hide(hidden);
+                part.Pose(pose);
+            }
+
             session.View.Draw(KingSession.CameraOf(camera), width, height, texture);
         };
     }
@@ -69,23 +76,31 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
     {
         if (!HasMaterial(model, material)) return null;
         ModelDocument shown = Shown;
-        string name = shown.Models[0].Materials[material].Name;
-        bool ready = ThumbnailReady(name);
-        var cached = _previews.Latest(name);
+        string of = shown.Models[model].Name, name = shown.Models[model].Materials[material].Name;
+        bool ready = ThumbnailReady(of, name);
+        var cached = _previews.Latest((of, name));
         if (!ready) return cached?.Frame;
-        MaterialStamp stamp = Thumbnails.Stamp(shown, material);
-        if (cached?.Stamp == stamp || !_previews.Ask(name, stamp)) return cached?.Frame;
+        MaterialStamp stamp = Thumbnails.Stamp(shown, model, material);
+        if (cached?.Stamp == stamp || !_previews.Ask((of, name), stamp)) return cached?.Frame;
+        PostPreview(shown, model, name, stamp);
+        return cached?.Frame;
+    }
+
+    private void PostPreview(ModelDocument shown, int model, string material, MaterialStamp stamp)
+    {
+        string of = shown.Models[model].Name;
+        bool only = shown.Models.Count == 1;
         KingSession session = Copy;
-        ModelPose? pose = Thumbnails.Changes(shown) is { } changed ? PoseOf(changed) : null;
+        ModelPose? pose = Thumbnails.Changes(shown, model) is { } changed ? PoseOf(changed) : null;
         Thumbnails.Renderer.Post(() =>
         {
+            if (session.Part(of, only) is not { } part) return;
             session.View.Supersample = false;
             session.View.FieldHaze = false;
-            session.View.Pose(pose);
-            byte[] rgba = session.View.ReadRgba8(session.View.PreviewCamera(), PreviewSize, PreviewSize, name);
-            _previews.Keep(name, stamp, new ShadedFrame(PreviewSize, PreviewSize, rgba));
-        }, "preview:" + name);
-        return cached?.Frame;
+            part.Pose(pose);
+            byte[] rgba = session.View.ReadRgba8(session.View.PreviewCamera(part), PreviewSize, PreviewSize, material, part);
+            _previews.Keep((of, material), stamp, new ShadedFrame(PreviewSize, PreviewSize, rgba));
+        }, $"preview:{of}:{material}");
     }
 
     protected override void ForgetPreviews() => _previews.Clear();
