@@ -1,0 +1,37 @@
+<Project>
+
+  <!--
+    A publish with -p:StudioRelease=true, as publish.ps1 and publish-linux.sh do, makes a release. What only other systems run and what
+    nothing runs is removed, and the files that are left are listed in release-files.txt under the version: that list is what lets the studio
+    install and update itself.
+  -->
+  <Target Name="MakeStudioRelease" AfterTargets="Publish" DependsOnTargets="KrsPublishHelpers;OwlPublishHelpers" Condition="'$(StudioRelease)' == 'true'">
+    <Error Condition="'$(RuntimeIdentifier)' != 'win-x64' And '$(RuntimeIdentifier)' != 'linux-x64'" Text="A release is published for win-x64 or linux-x64." />
+    <PropertyGroup>
+      <_StudioSystem>$(RuntimeIdentifier.Split('-')[0])</_StudioSystem>
+      <!-- The folder of runtime files every system of this family shares. -->
+      <_StudioFamily>$(_StudioSystem)</_StudioFamily>
+      <_StudioFamily Condition="'$(_StudioSystem)' == 'linux'">unix</_StudioFamily>
+    </PropertyGroup>
+    <ItemGroup>
+      <_StudioRuntimes Include="$([System.IO.Directory]::GetDirectories('$(PublishDir)krs-pack/runtimes'))" Condition="Exists('$(PublishDir)krs-pack/runtimes')" />
+      <_StudioRuntimes Include="$([System.IO.Directory]::GetDirectories('$(PublishDir)owl-pack/runtimes'))" Condition="Exists('$(PublishDir)owl-pack/runtimes')" />
+      <_StudioOtherRuntimes Include="@(_StudioRuntimes)" Condition="'%(Filename)%(Extension)' != '$(RuntimeIdentifier)' And '%(Filename)%(Extension)' != '$(_StudioSystem)' And '%(Filename)%(Extension)' != '$(_StudioFamily)'" />
+    </ItemGroup>
+    <RemoveDir Directories="@(_StudioOtherRuntimes)" />
+
+    <!-- Symbols, import libraries and the documentation of the libraries' API. -->
+    <ItemGroup>
+      <_StudioXml Include="$(PublishDir)**\*.xml" />
+      <_StudioUnused Include="$(PublishDir)**\*.pdb;$(PublishDir)**\*.lib;$(PublishDir)**\*.exp" />
+      <_StudioUnused Include="@(_StudioXml)" Condition="Exists('%(RootDir)%(Directory)%(Filename).dll')" />
+    </ItemGroup>
+    <Delete Files="@(_StudioUnused)" />
+
+    <ItemGroup>
+      <_StudioReleased Include="$(PublishDir)**\*" Exclude="$(PublishDir)release-files.txt" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(PublishDir)release-files.txt" Lines="$(Version);@(_StudioReleased->'%(RecursiveDir)%(Filename)%(Extension)')" Overwrite="true" />
+  </Target>
+
+</Project>
