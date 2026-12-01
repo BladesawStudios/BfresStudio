@@ -15,6 +15,7 @@ public sealed class GeneralPage(StudioState state)
         if (Offered.HasFlag(ShadedOptions.Lighting)) Lighting();
         Performance();
         Camera();
+        if (EmptySpace.Clicked(float.MinValue, ImGui.GetCursorScreenPos().Y)) state.Selection.Clear();
     }
 
     // What the game's renderer takes into account, in the mode that uses it.

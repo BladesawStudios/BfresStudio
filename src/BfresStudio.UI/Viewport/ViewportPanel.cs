@@ -66,11 +66,7 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
             _pose?.HiddenMaterials(state.Visibility.HiddenMaterials) ?? state.Visibility.HiddenMaterials, _pose is null ? state.Visibility.ViewHiddenShapes : _pose.HiddenShapes(state.Visibility.ViewHiddenShapes), state.Visibility.ViewHiddenBones);
         if (pick.Bone is { } bone) state.Selection.SelectBone(bone);
         else if (pick.Shape is { } shape) state.Selection.SelectShape(shape);
-        else
-        {
-            state.Selection.SelectShape(null);
-            state.Selection.SelectBone(null);
-        }
+        else state.Selection.Clear();
     }
 
     private bool _pressed;

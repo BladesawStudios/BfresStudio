@@ -30,6 +30,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         }
 
         Grid(document);
+        float details = ImGui.GetCursorScreenPos().Y;
         _picker.Draw();
         if (state.Selection.Material is not { } selected) return;
         MaterialData material = document.Models[selected.Model].Materials[selected.Material];
@@ -37,6 +38,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         _animated.Draw(material);
         Textures(material);
         Settings(document, material, selected);
+        if (EmptySpace.Clicked(details, ImGui.GetCursorScreenPos().Y)) state.Selection.Clear();
     }
 
     private void Grid(ModelDocument document)

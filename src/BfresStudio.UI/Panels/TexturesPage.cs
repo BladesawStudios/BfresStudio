@@ -21,10 +21,12 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         }
 
         Grid(document);
+        float details = ImGui.GetCursorScreenPos().Y;
         if (state.SelectedTexture < 0 || state.SelectedTexture >= document.Textures.Count) return;
         TextureInfo texture = document.Textures[state.SelectedTexture];
         Preview(texture);
         Detail(texture);
+        if (EmptySpace.Clicked(details, ImGui.GetCursorScreenPos().Y)) state.SelectedTexture = -1;
     }
 
     private void AddRow(ModelDocument document)
