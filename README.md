@@ -11,7 +11,16 @@ A cross-platform viewer and editor for the BFRES models of Breath of the Wild (S
 
 ## Running it
 
-Download the zip from [Releases](https://github.com/BladesawStudios/BfresStudio/releases), unpack it and run `BfresStudio.exe`. It needs 64-bit Windows, the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and a graphics card with OpenGL 4.5.
+Download the build for your system from [Releases](https://github.com/BladesawStudios/BfresStudio/releases). Both need the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and a graphics card with OpenGL 4.5.
+
+**Windows.** Unpack the `win-x64` zip and run `BfresStudio.exe`. It needs 64-bit Windows.
+
+**Linux.** Unpack the `linux-x64` tar.gz and run it. It needs 64-bit Linux and GTK 3.
+
+```sh
+tar -xzf BfresStudio-*-linux-x64.tar.gz
+./BfresStudio/BfresStudio
+```
 
 Add your own romfs dump in Preferences, so textures, animations and materials can be found. It will automatically ask to add the path if you try to open a model before doing this so long as it can find ZSTD dictionaries in the same parent romfs folder.
 
