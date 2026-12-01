@@ -1,3 +1,7 @@
+using System.Numerics;
+using BfresSharp;
+using BfresSharp.Model;
+
 namespace BfresStudio.Import.Tests;
 
 public sealed class StateEditingTests
@@ -72,6 +76,44 @@ public sealed class StateEditingTests
         Assert.True(shapes);
         Assert.Empty(state.Selection.Shapes);
         Assert.Null(state.Selection.Shape);
+    }
+
+    // A triangle skinned to the last of three bones, the middle one of which nothing is bound to.
+    private static ModelDocument SkinnedPastAFreeBone()
+    {
+        ModelDocument document = BfresImporter.Read(BfresImporterTests.Triangle(default), "s.bfres");
+        ShapeData shape = document.Models[0].Shapes[0];
+        NewBone Bone(string name, int parent) => new(name, parent, Vector3.One, Quaternion.Identity, Vector3.Zero, Matrix4x4.Identity);
+        NewShape skinned = new("Skinned", 0, shape.Positions, shape.Normals, shape.Uvs, shape.Indices, new NewSkin(["used"], 1, [0, 0, 0], [1, 1, 1]));
+        document.Editor!.Apply(document, new Batch("Skin", [new DeleteShape(0, 0), new ReplaceSkeleton(0, [Bone("root", -1), Bone("free", 0), Bone("used", 0)]), new AddShapes(0, [skinned], 0)]));
+        ResFile file = BfresFile.Read(document.Editor.Write());
+        file.Models.Values[0].Skeleton.Bones.Values[1].SmoothMatrixIndex = -1;
+        return BfresImporter.Read(BfresFile.Write(file), "s.bfres");
+    }
+
+    // The bones that pull on a vertex of the first object, leaving out its unused slots.
+    private static int[] Pulling(ModelDocument document)
+    {
+        SkinData skin = document.Models[0].Shapes[0].Skin!;
+        return [.. skin.Bones.Where((_, slot) => skin.Weights[slot] > 0)];
+    }
+
+    [Fact]
+    public void DeletingABoneMovesTheSkinWithTheBonesAfterItAndHasTheGeometrySentAgain()
+    {
+        StudioState state = new();
+        state.Open(SkinnedPastAFreeBone());
+        Assert.Equal([2, 2, 2], Pulling(state.Document!));
+        bool geometry = false;
+        state.DocumentEdited += changed => geometry = changed;
+        state.Edit(new DeleteBone(0, 1));
+        Assert.True(geometry);
+        Assert.Equal([1, 1, 1], Pulling(state.Document!));
+        Assert.Equal([1, 1, 1], Pulling(BfresImporter.Read(state.Document!.Editor!.Write(), "s.bfres")));
+        geometry = false;
+        state.Undo();
+        Assert.True(geometry);
+        Assert.Equal([2, 2, 2], Pulling(state.Document!));
     }
 
     [Fact]

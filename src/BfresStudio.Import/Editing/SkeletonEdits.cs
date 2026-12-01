@@ -76,6 +76,8 @@ internal sealed class SkeletonEdits(EditedFile edited)
         ulong? hash = skeleton.Bones.HashOf(e.Bone);
         ushort[] mirrored = skeleton.MirroredBoneIndices;
         List<ushort> matrices = [.. skeleton.MatrixToBoneList];
+        // Told while the lists still match the skeleton. A list of matrices stays as it is.
+        Shape[] listing = [.. model.Shapes.Values.Where(s => SkinReader.ListsBones(skeleton, s))];
         Action reapply = () =>
         {
             skeleton.Bones.RemoveAt(e.Bone);
@@ -87,6 +89,7 @@ internal sealed class SkeletonEdits(EditedFile edited)
 
             foreach (Shape shape in model.Shapes.Values)
                 if (shape.BoneIndex > e.Bone) shape.BoneIndex--;
+            foreach (Shape shape in listing) Renumber(shape.SkinBoneIndices, e.Bone + 1, -1);
             for (int i = 0; i < skeleton.MatrixToBoneList.Count; i++)
                 if (skeleton.MatrixToBoneList[i] > e.Bone) skeleton.MatrixToBoneList[i]--;
             if (mirrored.Length > 0)
@@ -101,7 +104,7 @@ internal sealed class SkeletonEdits(EditedFile edited)
         return new(With(doc, e.Model, m => m with
         {
             Bones = [.. m.Skeleton.Where((_, i) => i != e.Bone).Select(b => b.Parent > e.Bone ? b with { Parent = b.Parent - 1 } : b)],
-            Shapes = [.. m.Shapes.Select(s => s.Bone > e.Bone ? s with { Bone = s.Bone - 1 } : s)],
+            Shapes = [.. m.Shapes.Select(s => s with { Bone = s.Bone > e.Bone ? s.Bone - 1 : s.Bone, Skin = Without(s.Skin, e.Bone) })],
         }), () =>
         {
             foreach (Bone other in skeleton.Bones.Values)
@@ -112,12 +115,23 @@ internal sealed class SkeletonEdits(EditedFile edited)
 
             foreach (Shape shape in model.Shapes.Values)
                 if (shape.BoneIndex >= e.Bone) shape.BoneIndex++;
+            foreach (Shape shape in listing) Renumber(shape.SkinBoneIndices, e.Bone, 1);
             skeleton.MatrixToBoneList.Clear();
             skeleton.MatrixToBoneList.AddRange(matrices);
             skeleton.MirroredBoneIndices = mirrored;
             skeleton.Bones.Insert(e.Bone, key, bone, hash);
         }, reapply);
     }
+
+    private static void Renumber(List<ushort> bones, int from, int by)
+    {
+        for (int i = 0; i < bones.Count; i++)
+            if (bones[i] >= from) bones[i] = (ushort)(bones[i] + by);
+    }
+
+    // Skin slots count the skeleton's bones, so those past the deleted one move down. Only an unused slot can name the deleted one.
+    private static SkinData? Without(SkinData? skin, int bone) =>
+        skin is null || skin.Bones.All(b => b < bone) ? skin : skin with { Bones = [.. skin.Bones.Select(b => b > bone ? b - 1 : b == bone ? 0 : b)] };
 
     // Stored as three rows for column vectors, translation in the fourth column.
     internal static Matrix3x4 InverseOf(Matrix4x4 world)

@@ -62,7 +62,7 @@ internal static class SkinReader
     }
 
     // Newer files list bones directly in the skin list; others list palette matrices.
-    private static bool ListsBones(Skeleton skeleton, Shape shape) =>
+    internal static bool ListsBones(Skeleton skeleton, Shape shape) =>
         shape.SkinBoneIndices.Count > 0 && shape.SkinBoneIndices.All(v => v < skeleton.Bones.Count && (skeleton.Bones.Values[v].SmoothMatrixIndex >= 0 || skeleton.Bones.Values[v].RigidMatrixIndex >= 0));
 
     // Skin lists of bones make the index a palette matrix; lists of matrices make it a slot.

@@ -93,7 +93,8 @@ public sealed class StudioState
     private void Replace(ModelDocument next, ModelDocument previous)
     {
         Document = next;
-        bool shapesChanged = !next.Models.Select(m => m.Shapes.Count).SequenceEqual(previous.Models.Select(m => m.Shapes.Count));
+        // The card holds each vertex's bones by their place among every model's.
+        bool shapesChanged = !next.Models.Select(m => (m.Shapes.Count, m.Skeleton.Count)).SequenceEqual(previous.Models.Select(m => (m.Shapes.Count, m.Skeleton.Count)));
         Selection.Follow(previous, next);
         Visibility.Follow(previous, next);
 
