@@ -17,6 +17,8 @@ Add your own romfs dump in Preferences, so textures, animations and materials ca
 
 ## Using it
 
+> This app is not for the faint of heart. You will achieve significantly better results if you're new to this stuff by reading the docs and educating yourself.
+
 See our documentation [here]().
 
 ## Building it
