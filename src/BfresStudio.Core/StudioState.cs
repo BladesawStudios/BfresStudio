@@ -365,6 +365,9 @@ public sealed class StudioState
         RefreshHidden();
     }
 
+    /// <summary>The position of the model the selection is in, or 0 with nothing selected: the one a command means unless the user picks another.</summary>
+    public int SelectedModel => Selected?.Model ?? SelectedBone?.Model ?? SelectedMaterial?.Model ?? 0;
+
     /// <summary>Selects a shape (or nothing) and, with it, the material the shape uses.</summary>
     public void SelectShape(ShapeSelection? selection)
     {

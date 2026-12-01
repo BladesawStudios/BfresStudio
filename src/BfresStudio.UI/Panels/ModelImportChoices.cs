@@ -1,12 +1,15 @@
 namespace BfresStudio.UI;
 
-/// <summary>What the user has chosen in the import window for the file that waits there: how it is read, what the import does to the model, and which meshes come with which materials.</summary>
+/// <summary>What the user has chosen in the import window for the file that waits there: which model it is for, how it is read, what the import does, and which meshes come with which materials.</summary>
 /// <remarks>
-/// <see cref="Read"/> reads the file again when a setting that changes how it is read has changed, and counts each reading. The meshes start ticked where they have triangles, each with the model's
-/// material of the same name as its own. A mesh that differs from an object only in its normals leaves the object as it is until its normals are asked for. Objects that are made get levels of detail unless those are turned off.
+/// <see cref="Read"/> reads the file again when the model or a setting that changes how it is read has changed, and counts each reading; the first reading picks the model by the names the file shares with it.
+/// The meshes start ticked where they have triangles, each with the model's material of the same name as its own. A mesh that differs from an object only in its normals leaves the object as it is until its normals are asked for. Objects that are made get levels of detail unless those are turned off.
 /// </remarks>
-internal sealed class ModelImportChoices(ModelSource source, bool adding)
+internal sealed class ModelImportChoices(ModelSource source, bool adding, int preferred)
 {
+    // The position of the model the import is for.
+    public int Model = preferred;
+
     // How the file is read.
     public int Turn;
     public float Scale = 1f;
@@ -18,8 +21,10 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding)
     public int[] Material = [];
     public bool[] Relight = [];
 
-    private (int Turn, float Scale)? _readWith;
+    private (int Model, int Turn, float Scale)? _readWith;
     private ImportedModel? _original;
+    // The model the original is of, or -1 before the file has told which it is for.
+    private int _originalOf = -1;
     private ImportMatch _match = ImportMatch.None;
 
     public ModelSource Source => source;
@@ -37,17 +42,18 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding)
 
     public void Read(ModelDocument document)
     {
-        ModelData model = document.Models[0];
-        var now = (Turn, Scale);
+        var now = (Model, Turn, Scale);
         if (_readWith == now) return;
-        _readWith = now;
         Readings++;
         ModelImportOptions options = new(Scale, Turn switch { 1 => 90f, 2 => -90f, 3 => 180f, _ => 0f });
         try
         {
-            _original ??= source.Original(document, 0);
-            Imported = RestScale.Restore(_original, source.Read(options));
-            _match = ImportMatch.Of(model, _original, Imported);
+            ImportedModel read = source.Read(options);
+            if (_originalOf < 0) Model = ModelMatch.Best(document, read, Model);
+            ImportedModel original = OriginalOf(document);
+            ModelData model = document.Models[Model];
+            Imported = RestScale.Restore(original, read);
+            _match = ImportMatch.Of(model, original, Imported);
             Error = null;
             if (Include.Length != Imported.Meshes.Count)
             {
@@ -63,6 +69,18 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding)
             Imported = null;
             Error = e.Message;
         }
+
+        _readWith = (Model, Turn, Scale);
+    }
+
+    // What a file that changes nothing of the model would hold. Taking up another model starts the choices that name its materials and bones over.
+    private ImportedModel OriginalOf(ModelDocument document)
+    {
+        if (_originalOf == Model && _original is { } known) return known;
+        _original = source.Original(document, Model);
+        _originalOf = Model;
+        (Include, RigidBone) = ([], 0);
+        return _original;
     }
 
     // Whether the meshes get the weights of bones: those of the file's own skeleton, or the model's bones of the same names.
@@ -97,7 +115,7 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding)
     {
         ImportedModel imported = Imported ?? throw new InvalidOperationException("There is no file to import.");
         bool bound = Bind && imported.Bones.Count > 0;
-        if (Replace) return ModelImport.ToReplaceEdit(model, 0, imported, Meshes, Materials, Match);
-        return RemoveObjects ? ModelImport.ToReplaceObjectsEdit(model, 0, imported, Meshes, Materials, bound, RigidBone, Match) : ModelImport.ToEdit(model, 0, imported, Meshes, Materials, bound, RigidBone);
+        if (Replace) return ModelImport.ToReplaceEdit(model, Model, imported, Meshes, Materials, Match);
+        return RemoveObjects ? ModelImport.ToReplaceObjectsEdit(model, Model, imported, Meshes, Materials, bound, RigidBone, Match) : ModelImport.ToEdit(model, Model, imported, Meshes, Materials, bound, RigidBone);
     }
 }

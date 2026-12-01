@@ -4,9 +4,9 @@ namespace BfresStudio;
 /// <remarks>It is one row of a <see cref="PendingImport"/>.</remarks>
 public sealed record ImportOffer(ImportedClip Imported, string Target, IReadOnlyList<string> HeldBy);
 
-/// <summary>The animations of a picked file, waiting for the user to say which to take in and where.</summary>
+/// <summary>The animations of a picked file, read for one model of the open file and waiting for the user to say which to take in and where.</summary>
 /// <remarks><see cref="Targets"/> are the animation files any of them can go into, and the notes are sentences about the picked file as a whole.</remarks>
-public sealed record PendingImport(string Path, IReadOnlyList<ImportOffer> Offers, IReadOnlyList<string> Targets, IReadOnlyList<string> Notes);
+public sealed record PendingImport(string Path, int Model, IReadOnlyList<ImportOffer> Offers, IReadOnlyList<string> Targets, IReadOnlyList<string> Notes);
 
 /// <summary>A clip and the animation file it is to be written into.</summary>
 /// <remarks>The file may be the open one, which takes the clip as an edit.</remarks>
@@ -19,17 +19,19 @@ public sealed class AnimationExchange
     // The import waiting in its window, or null.
     public PendingImport? Pending { get; set; }
 
-    // A file to import, or null for the app to ask which.
-    public event Action<string?>? ImportRequested;
+    // A file to import, or null for the app to ask which; and the model it is for, or null for the app to tell from the file.
+    public event Action<string?, int?>? ImportRequested;
 
-    public event Action<IReadOnlyList<ClipPlacement>>? ImportAccepted;
+    // The model the clips were read for, and where each is to go.
+    public event Action<int, IReadOnlyList<ClipPlacement>>? ImportAccepted;
 
-    public void RequestImport(string? path = null) => ImportRequested?.Invoke(path);
+    public void RequestImport(string? path = null, int? model = null) => ImportRequested?.Invoke(path, model);
 
     public void Accept(IReadOnlyList<ClipPlacement> placements)
     {
+        int model = Pending?.Model ?? 0;
         Pending = null;
-        ImportAccepted?.Invoke(placements);
+        ImportAccepted?.Invoke(model, placements);
     }
 
     // Puts the window away, for what it asks about is gone.

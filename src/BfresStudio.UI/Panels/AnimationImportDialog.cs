@@ -31,6 +31,7 @@ public sealed class AnimationImportDialog(StudioState state)
         }
 
         GeneralPage.Dim(pending.Path);
+        ReadFor(exchange, pending);
         foreach (string note in pending.Notes) Warning(note);
         float height = MathF.Max(Theme.RowHeight * 4f, ImGui.GetContentRegionAvail().Y - Theme.DialogFooter);
         ImGui.BeginChild("offers", new Vector2(0, height), ImGuiChildFlags.Border);
@@ -45,6 +46,16 @@ public sealed class AnimationImportDialog(StudioState state)
         ImGui.TextWrapped("The open file is changed until you save it. Another file is written at once, into your mod folder if it is a game file.");
         Footer(exchange, pending);
         Modal.End();
+    }
+
+    // Another model has the file read again for it; the window comes back with what that one takes.
+    private void ReadFor(AnimationExchange exchange, PendingImport pending)
+    {
+        int model = pending.Model;
+        if (state.Document is not { } document || !ModelCombo.Draw(document, ref model)) return;
+        ImGui.CloseCurrentPopup();
+        exchange.Pending = null;
+        exchange.RequestImport(pending.Path, model);
     }
 
     private void Start(PendingImport pending)

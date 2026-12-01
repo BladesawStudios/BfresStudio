@@ -4,7 +4,7 @@ using ImGuiNET;
 
 namespace BfresStudio.UI;
 
-/// <summary>The window that browses every material of the game's models, to pick one to add to the open model or to put in the place of one of its materials.</summary>
+/// <summary>The window that browses every material of the game's models, to pick one to add to a model of the open file or to put in the place of one of its materials.</summary>
 /// <remarks>
 /// Three columns. On the left the textures the material is wanted to take (see <see cref="SamplerMatrix"/>), which are kept until another game's materials are shown, and under them the models, each with how many materials are left under it. In the middle is the list of materials and the model each is in; the ones the selected objects cannot feed are dimmed. On the right is a picture of the
 /// picked material drawn by the game's renderer on the model it is from (made in the background, so moving through the list never waits), then its textures, vertex data and options, the vertex data marked against what the objects
@@ -34,7 +34,7 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
     private List<MaterialMatch> _matches = [];
     private List<(string Name, int Count)> _modelFacets = [];
     private string? _modelFacet;
-    private int _picked = -1, _target = -1, _replacing = -1;
+    private int _picked = -1, _model, _target = -1, _replacing = -1;
     private bool _previewOnTarget;
     private string _newName = "";
 
@@ -45,16 +45,18 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         (_lastAsked, _lastFound) = (default, default);
         _onlyCompatible = true;
         _modelFacet = null;
+        _model = state.SelectedModel;
         _target = -1;
         _replacing = -1;
         _replaces = false;
         _newName = "";
     }
 
-    // Opens the window to put the picked material in the place of one the model has.
-    public void OpenReplace(int material)
+    // Opens the window to put the picked material in the place of one a model has.
+    public void OpenReplace(int model, int material)
     {
         Open();
+        _model = model;
         _replacing = material;
         _replaces = true;
     }
@@ -105,10 +107,12 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
                 _textures.Clear();
             }
 
-            if (_target < 0 || _target >= document.Models[0].Shapes.Count)
-                _target = state.SelectedShapes.Count > 0 && state.SelectedShapes.First() is { Model: 0 } first && first.Shape < document.Models[0].Shapes.Count ? first.Shape : 0;
+            if ((uint)_model >= (uint)document.Models.Count) _model = 0;
+            ModelData chosen = document.Models[_model];
+            if (_target < 0 || _target >= chosen.Shapes.Count)
+                _target = state.SelectedShapes.Count > 0 && state.SelectedShapes.First() is { } first && first.Model == _model && first.Shape < chosen.Shapes.Count ? first.Shape : 0;
             // An undo behind the window can take away the material being replaced.
-            if (_replacing >= document.Models[0].Materials.Count) _replacing = -1;
+            if (_replacing >= chosen.Materials.Count) _replacing = -1;
             MaterialPlacement meant = Placement(document, _newName);
             _replaces = meant.Replaces;
             Refresh(catalogue, meant.SkinCounts, meant.Attributes);
@@ -183,12 +187,14 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
     {
         float width = ImGui.GetContentRegionAvail().X;
         float targetWidth = MathF.Min(290f, width * 0.3f);
-        ImGui.SetNextItemWidth(MathF.Max(120f, width - 160f - targetWidth - 10f));
+        float modelWidth = document.Models.Count > 1 ? MathF.Min(220f, width * 0.2f) : 0f;
+        ImGui.SetNextItemWidth(MathF.Max(120f, width - 160f - targetWidth - 10f - (modelWidth > 0f ? modelWidth + 8f : 0f)));
         ImGui.InputTextWithHint("##filter", "Search materials and models   (@model  #shader)", ref _filter, 128);
         ImGui.SameLine();
+        if (modelWidth > 0f) ModelChoice(document, modelWidth);
         ImGui.SetNextItemWidth(targetWidth);
-        if (meant.Replaces) ReplacedChoice(document.Models[0], meant.Replaced);
-        else ObjectChoice(document.Models[0]);
+        if (meant.Replaces) ReplacedChoice(document.Models[_model], meant.Replaced);
+        else ObjectChoice(document.Models[_model]);
         ImGui.SameLine();
         bool unknown = meant.SkinCounts is null;
         ImGui.BeginDisabled(unknown);
@@ -200,6 +206,20 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
         string subject = meant.Shapes.Count == 1 ? meant.Shapes[0].Name : $"all {meant.Shapes.Count} objects";
         GeneralPage.Dim($"{game}: {_matches.Count:N0} of {catalogue.Entries.Count:N0} materials" + (unknown || _onlyCompatible ? "." : $", {_matches.Count(m => m.Compatible):N0} can draw {subject}."));
         ImGui.Dummy(new Vector2(0, 6));
+    }
+
+    // Another model has its own objects and materials, so what was chosen among them starts over.
+    private void ModelChoice(ModelDocument document, float width)
+    {
+        int model = _model;
+        if (ModelCombo.Draw(document, ref model, "##model", width))
+        {
+            (_model, _target, _newName) = (model, -1, "");
+            if (_replacing >= 0) _replacing = 0;
+        }
+
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("The model of the file the material is for.");
+        ImGui.SameLine();
     }
 
     private void ObjectChoice(ModelData model)
@@ -338,7 +358,7 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
             if (clicked)
             {
                 // A name that asks to replace a material is kept while materials are browsed for it; a name for a new one follows the pick.
-                if (_picked != match.Entry && MaterialPlacement.IndexOf(document.Models[0], _newName.Trim()) < 0) _newName = "";
+                if (_picked != match.Entry && MaterialPlacement.IndexOf(document.Models[_model], _newName.Trim()) < 0) _newName = "";
                 _picked = match.Entry;
             }
 
@@ -355,9 +375,9 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
     {
         // The body takes what the footer under it leaves, so the footer ends where the other columns do; with nothing picked there is no footer.
         bool picked = _picked >= 0 && _picked < catalogue.Entries.Count;
-        if (picked && _replacing < 0 && _newName.Length == 0) _newName = NewName(document, catalogue.Entries[_picked].Name);
+        if (picked && _replacing < 0 && _newName.Length == 0) _newName = NewName(document.Models[_model], catalogue.Entries[_picked].Name);
         MaterialPlacement placement = Placement(document, _newName);
-        (string Text, Vector4 Color)[] notes = picked ? [.. PlacementNotes.For(document.Models[0], placement, catalogue.Kinds[catalogue.Entries[_picked].Kind], catalogue.SamplersOf(catalogue.Entries[_picked]))] : [];
+        (string Text, Vector4 Color)[] notes = picked ? [.. PlacementNotes.For(document.Models[_model], placement, catalogue.Kinds[catalogue.Entries[_picked].Kind], catalogue.SamplersOf(catalogue.Entries[_picked]))] : [];
         float room = ImGui.GetContentRegionAvail().X;
         float named = _replacing < 0 ? ImGui.GetFrameHeight() + FooterGap : 0f;
         float footer = picked ? FooterGap + named + AddHeight + notes.Sum(n => ImGui.CalcTextSize(n.Text, false, room).Y + FooterGap) : 0f;
@@ -459,10 +479,10 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
     // A picture of a copy of the open model with the material put in it as the button would; one that is added goes by a name nothing else has.
     private CataloguePreviewRequest OnModel(ModelDocument document, MaterialPlacement placement, MaterialCatalogue catalogue, MaterialEntry entry, string file)
     {
-        MaterialPlacement shown = placement.Replaces ? placement : MaterialPlacement.OnObject(document.Models[0], 0, _target, CataloguePreviewRequest.AddedName);
-        string seen = shown.Replaces ? document.Models[0].Materials[shown.Replaced].Name : CataloguePreviewRequest.AddedName;
-        string key = $"object|{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(document)}|{_replacing}|{shown.Replaced}|{_target}|{file}|{entry.Key}";
-        return new(key, file, seen, document, shown.Edit(catalogue.FileOf(entry), entry.Key, catalogue.Kinds[entry.Kind]));
+        MaterialPlacement shown = placement.Replaces ? placement : MaterialPlacement.OnObject(document.Models[_model], _model, _target, CataloguePreviewRequest.AddedName);
+        string seen = shown.Replaces ? document.Models[_model].Materials[shown.Replaced].Name : CataloguePreviewRequest.AddedName;
+        string key = $"object|{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(document)}|{_model}|{_replacing}|{shown.Replaced}|{_target}|{file}|{entry.Key}";
+        return new(key, file, seen, document, shown.Edit(catalogue.FileOf(entry), entry.Key, catalogue.Kinds[entry.Kind]), _model);
     }
 
     // One of two side by side buttons, lit when it is the one that is on.
@@ -512,13 +532,13 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
 
     // Where the picked material goes: in the place of the material the window was opened on, or on the object under the name.
     private MaterialPlacement Placement(ModelDocument document, string name) =>
-        _replacing >= 0 ? MaterialPlacement.InPlaceOf(document.Models[0], 0, _replacing) : MaterialPlacement.OnObject(document.Models[0], 0, _target, name);
+        _replacing >= 0 ? MaterialPlacement.InPlaceOf(document.Models[_model], _model, _replacing) : MaterialPlacement.OnObject(document.Models[_model], _model, _target, name);
 
     private void Place(ModelDocument document, MaterialCatalogue catalogue)
     {
         if (_picked < 0 || _picked >= catalogue.Entries.Count) return;
         MaterialEntry entry = catalogue.Entries[_picked];
-        string name = _newName.Trim().Length > 0 ? _newName : NewName(document, entry.Name);
+        string name = _newName.Trim().Length > 0 ? _newName : NewName(document.Models[_model], entry.Name);
         state.Edit(Placement(document, name).Edit(catalogue.FileOf(entry), entry.Key, catalogue.Kinds[entry.Kind]));
         ImGui.CloseCurrentPopup();
     }
@@ -576,9 +596,9 @@ public sealed class AddMaterialPicker(StudioState state, FrameImage images)
     }
 
     // The material's name with a number, taken until nothing in the model has it.
-    private static string NewName(ModelDocument document, string stem)
+    private static string NewName(ModelData model, string stem)
     {
-        HashSet<string> taken = [.. document.Models[0].Materials.Select(m => m.Name)];
+        HashSet<string> taken = [.. model.Materials.Select(m => m.Name)];
         if (!taken.Contains(stem)) return stem;
         for (int n = 1; ; n++)
         {

@@ -3,17 +3,17 @@ using NativeFileDialogSharp;
 
 namespace BfresStudio;
 
-/// <summary>Writes the open file's first model, and the clips chosen to go with it, as a GLB where the user says.</summary>
+/// <summary>Writes a model of the open file, and the clips chosen to go with it, as a GLB where the user says.</summary>
 /// <remarks>The file is written, and its clips read, as a <see cref="BackgroundJob"/>. A path inside a game dump is refused.</remarks>
 internal sealed class ModelExporting(StudioState state, BackgroundJob job)
 {
     public void Export(ModelExportRequest request)
     {
-        if (state.Document is not { Models.Count: > 0 } document || Destination(document) is not { } path) return;
+        if (state.Document is not { } document || (uint)request.Model >= (uint)document.Models.Count || Destination(document) is not { } path) return;
         string[] romfs = [.. state.Settings.RomfsPaths];
         job.Start($"Writing {Path.GetFileName(path)}...", () =>
         {
-            GltfExport export = GltfExporter.Write(document, 0, Read(document, request.Clips, romfs), request.Textures);
+            GltfExport export = GltfExporter.Write(document, request.Model, Read(document, request.Clips, romfs), request.Textures);
             File.WriteAllBytes(path, export.Bytes);
             string with = export.Animations == 0 ? "" : $" with {export.Animations} animation{(export.Animations == 1 ? "" : "s")}";
             return () => state.Message = string.Join(' ', export.Notes.Prepend($"Wrote {Path.GetFileName(path)}{with}."));

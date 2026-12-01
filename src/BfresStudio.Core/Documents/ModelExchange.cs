@@ -1,8 +1,8 @@
 namespace BfresStudio;
 
-/// <summary>What the user chose to go with a model that is written out: its textures' pictures and animation clips.</summary>
+/// <summary>Which model of the open file to write out, and what the user chose to go with it: its textures' pictures and animation clips.</summary>
 /// <remarks>The model itself always goes with its skeleton.</remarks>
-public sealed record ModelExportRequest(bool Textures, IReadOnlyList<ClipReference> Clips);
+public sealed record ModelExportRequest(int Model, bool Textures, IReadOnlyList<ClipReference> Clips);
 
 /// <summary>What the user asks of models that go out to other tools and come back, and the windows that ask it.</summary>
 /// <remarks>The windows raise the requests and the app answers them. It belongs to the main thread.</remarks>

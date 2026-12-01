@@ -96,11 +96,11 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
         else state.SelectMaterial(new MaterialSelection(model, material));
     }
 
-    // The menu of a right click on a thumbnail; the picker works on the first model of a file that can be edited, so the others have none.
+    // The menu of a right click on a thumbnail; only a file that can be edited has one.
     private void Menu(int model, int material)
     {
-        if (model != 0 || state.Document?.Editor is null || !PopupMenu.Begin($"materialMenu{material}", context: true)) return;
-        if (PopupMenu.Item("Replace...", "Put a material from the game in this one's place. Your textures stay on the samplers both have.")) _picker.OpenReplace(material);
+        if (state.Document?.Editor is null || !PopupMenu.Begin($"materialMenu{model}.{material}", context: true)) return;
+        if (PopupMenu.Item("Replace...", "Put a material from the game in this one's place. Your textures stay on the samplers both have.")) _picker.OpenReplace(model, material);
         PopupMenu.End();
     }
 

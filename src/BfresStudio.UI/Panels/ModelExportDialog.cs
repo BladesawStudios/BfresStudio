@@ -10,6 +10,7 @@ public sealed class ModelExportDialog(StudioState state)
 
     private readonly ClipPicker _clips = new(state);
     private bool _opened, _animations, _textures = true;
+    private int _model;
 
     public void Draw(System.Numerics.Vector2 window)
     {
@@ -23,6 +24,7 @@ public sealed class ModelExportDialog(StudioState state)
 
         if (!_opened)
         {
+            _model = state.SelectedModel;
             _clips.Reset();
             _animations = exchange.ExportAnimations || _clips.Any(document) && _clips.Picked.Length > 0;
         }
@@ -45,6 +47,7 @@ public sealed class ModelExportDialog(StudioState state)
     {
         ImGui.TextWrapped("Writes the model as one GLB file, Y up and in metres, which Blender opens as it is.");
         ImGui.Dummy(Theme.DialogGap);
+        ModelCombo.Draw(document, ref _model);
         ImGui.Checkbox("With pictures of the colour textures", ref _textures);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Each material's colour texture, inside the GLB.");
         if (!_clips.Any(document)) return;
@@ -59,7 +62,7 @@ public sealed class ModelExportDialog(StudioState state)
         if (ImGui.Button(label, Theme.DialogWideButton))
         {
             ImGui.CloseCurrentPopup();
-            exchange.RequestExport(new ModelExportRequest(_textures, clips));
+            exchange.RequestExport(new ModelExportRequest(_model, _textures, clips));
         }
 
         ImGui.SameLine();

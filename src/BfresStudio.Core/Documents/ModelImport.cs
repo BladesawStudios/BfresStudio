@@ -125,10 +125,10 @@ public static class ModelImport
         return new NewSkin(skin.BoneNames, width, bones, weights);
     }
 
-    // The document as it would be after the import: the model with the chosen meshes added (or, when replacing, only the chosen meshes), each with the material it was given.
-    public static ModelDocument Preview(ModelDocument document, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool replace, bool withImages, bool removeObjects = false)
+    // One model of the document as it would be after the import, alone: with the chosen meshes added (or, when replacing, only the chosen meshes), each with the material it was given.
+    public static ModelDocument Preview(ModelDocument document, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool replace, bool withImages, bool removeObjects = false)
     {
-        ModelData model = document.Models[0];
+        ModelData model = document.Models[modelIndex];
         List<ShapeData> shapes = replace || removeObjects ? [] : [.. model.Shapes];
         for (int i = 0; i < meshes.Count; i++)
         {
@@ -149,7 +149,7 @@ public static class ModelImport
             ? [.. imported.Bones.Select(b => new BoneData(b.Name, b.ParentIndex, b.Position, BoneRotation.Of(b.Rotation), b.Scale, b.BindWorld.Translation))]
             : model.Skeleton;
         ModelData after = model with { Shapes = shapes, Bones = bones };
-        return document with { Models = [after, .. document.Models.Skip(1)], Images = withImages ? document.Images : null, Editor = null };
+        return document with { Models = [after], Images = withImages ? document.Images : null, Editor = null };
     }
 
     // The corners of the box that holds a document's models, or null when they have no triangles.

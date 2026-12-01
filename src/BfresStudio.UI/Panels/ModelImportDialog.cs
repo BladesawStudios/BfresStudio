@@ -31,7 +31,7 @@ public sealed class ModelImportDialog(StudioState state, ViewportRenderer render
 
         if (!ReferenceEquals(_choices?.Source, source))
         {
-            _choices = new ModelImportChoices(source, exchange.Adding);
+            _choices = new ModelImportChoices(source, exchange.Adding, state.SelectedModel);
             _preview.Forget();
         }
 
@@ -42,10 +42,12 @@ public sealed class ModelImportDialog(StudioState state, ViewportRenderer render
         }
 
         ModelImportChoices choices = _choices;
-        ModelData model = document.Models[0];
         choices.Read(document);
         GeneralPage.Dim(source.Path);
-        Reading(choices);
+        Reading(document, choices);
+        // A change made just now is read before anything is said about it.
+        choices.Read(document);
+        ModelData model = document.Models[choices.Model];
         if (choices.Error is { } error) ImGui.TextColored(Theme.Bad, error);
         else if (choices.Imported is { } imported)
         {
@@ -58,9 +60,10 @@ public sealed class ModelImportDialog(StudioState state, ViewportRenderer render
         Modal.End();
     }
 
-    // The settings that change how the file is read.
-    private static void Reading(ModelImportChoices choices)
+    // The model the file is for, and the settings that change how it is read.
+    private static void Reading(ModelDocument document, ModelImportChoices choices)
     {
+        ModelCombo.Draw(document, ref choices.Model);
         ImGui.SetNextItemWidth(Flow.Fit(Theme.ComboWidth));
         ImGui.Combo("Turn", ref choices.Turn, Turns, Turns.Length);
         ImGui.SameLine();

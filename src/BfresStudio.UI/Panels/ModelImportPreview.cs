@@ -4,7 +4,7 @@ using ImGuiNET;
 
 namespace BfresStudio.UI;
 
-/// <summary>The two pictures of the import window, with one camera: the open model as it is, and as it would be after the import.</summary>
+/// <summary>The two pictures of the import window, with one camera: the model the import is for as it is, and as it would be after the import.</summary>
 /// <remarks>Each shape is drawn in the colour of its material, with the model's own textures, or as clay. Dragging either picture turns both.</remarks>
 internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposable
 {
@@ -15,7 +15,7 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
     private PreviewPanel? _before, _after;
     private (int Readings, bool Replace, bool Remove, bool Textured, string Meshes)? _shown;
     private (int Readings, bool Replace, bool Remove)? _framed;
-    private (ModelDocument Document, bool Textured)? _beforeShown;
+    private (ModelDocument Document, int Model, bool Textured)? _beforeShown;
     private int _look;
     private bool _bones = true;
 
@@ -56,18 +56,19 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
         var now = (choices.Readings, choices.Replace, choices.RemoveObjects, textured, $"{string.Join(',', choices.Meshes)}|{string.Join(',', choices.Materials)}");
         if (_shown == now) return;
         _shown = now;
-        ModelDocument after = ModelImport.Preview(document, choices.Imported!, choices.Meshes, choices.Materials, choices.Replace, textured, choices.RemoveObjects);
+        ModelDocument before = document with { Models = [document.Models[choices.Model]] };
+        ModelDocument after = ModelImport.Preview(document, choices.Model, choices.Imported!, choices.Meshes, choices.Materials, choices.Replace, textured, choices.RemoveObjects);
         _after!.Load(after);
-        if (_beforeShown is not { } was || !ReferenceEquals(was.Document, document) || was.Textured != textured)
+        if (_beforeShown is not { } was || !ReferenceEquals(was.Document, document) || was.Model != choices.Model || was.Textured != textured)
         {
-            _before!.Load(textured ? document : document with { Images = null });
-            _beforeShown = (document, textured);
+            _before!.Load(textured ? before : before with { Images = null });
+            _beforeShown = (document, choices.Model, textured);
         }
 
         // The camera moves only when the model it looks at has changed shape.
         if (_framed == (choices.Readings, choices.Replace, choices.RemoveObjects)) return;
         _framed = (choices.Readings, choices.Replace, choices.RemoveObjects);
-        Frame(ModelImport.Bounds(document), ModelImport.Bounds(after));
+        Frame(ModelImport.Bounds(before), ModelImport.Bounds(after));
     }
 
     private void Frame((Vector3 Min, Vector3 Max)? before, (Vector3 Min, Vector3 Max)? after)
