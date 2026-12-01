@@ -21,6 +21,13 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
 
     protected override bool Draws(int model) => true;
 
+    protected override ShadedOptions Offers(ShadedGame game) => game switch
+    {
+        ShadedGame.Totk => ShadedOptions.Supersampling | ShadedOptions.FieldHaze,
+        ShadedGame.Botw => ShadedOptions.Supersampling,
+        _ => ShadedOptions.None,
+    };
+
     protected override Func<CancellationToken, ModelLoads> Opening(ModelDocument document, string romfs)
     {
         ShadedGame game = GameFolders.Of(romfs);
@@ -33,13 +40,12 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
         return cancel =>
         {
             byte[] plain = edited ?? ModelFiles.ReadBytes(path, sources);
-            string name = KingModelSource.NameOf(path, plain, mod), file = KingModelSource.Write(game, name, plain);
-            string cache = KingModelSource.Cache(game), model = session.Prepare(game, romfs, cache, name, file, mod, Report, cancel);
+            string model = session.Prepare(game, romfs, KingModelSource.NameOf(path, plain, mod), plain, mod, Report, cancel);
             return new ModelLoads(() =>
             {
                 Report("Loading the model");
-                session.Load(game, romfs, cache, model);
-            }, _ => copy.Load(game, romfs, cache, model));
+                session.Load(game, romfs, model);
+            }, _ => copy.Load(game, romfs, model));
         };
     }
 
@@ -89,8 +95,10 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
 
     private void PostPreview(ModelDocument shown, int model, string material, MaterialStamp stamp)
     {
-        string of = shown.Models[model].Name;
+        ModelData data = shown.Models[model];
+        string of = data.Name;
         bool only = shown.Models.Count == 1;
+        OrbitCamera? framed = MaterialFraming.Of(data, data.Materials.ToList().FindIndex(m => m.Name == material));
         KingSession session = Copy;
         ModelPose? pose = Thumbnails.Changes(shown, model) is { } changed ? PoseOf(changed) : null;
         Thumbnails.Renderer.Post(() =>
@@ -99,7 +107,8 @@ internal sealed class KingShadedView(StudioSettings settings, ISharedContexts co
             session.View.Supersample = false;
             session.View.FieldHaze = false;
             part.Pose(pose);
-            byte[] rgba = session.View.ReadRgba8(session.View.PreviewCamera(part), PreviewSize, PreviewSize, material, part);
+            var camera = framed is null ? session.View.PreviewCamera(part) : KingSession.CameraOf(framed);
+            byte[] rgba = session.View.ReadRgba8(camera, PreviewSize, PreviewSize, material, part);
             _previews.Keep((of, material), stamp, new ShadedFrame(PreviewSize, PreviewSize, rgba));
         }, $"preview:{of}:{material}");
     }

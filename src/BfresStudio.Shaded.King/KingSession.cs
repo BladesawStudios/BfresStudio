@@ -25,31 +25,45 @@ internal sealed class KingSession(RenderThread thread)
     public ModelPart? Part(string model, bool onlyModel) =>
         View.Parts.FirstOrDefault(p => p.Name == model) ?? (onlyModel && View.Parts.Count == 1 ? View.Parts[0] : null);
 
-    public void Open(ShadedGame game, string romfs, string cache, string name, string file, string? mod, Action<string> status, CancellationToken cancel = default)
+    // For a passing picture, whose preparation is not kept once given up.
+    public void Open(ShadedGame game, string romfs, string name, byte[] plain, string? mod, Action<string> status, CancellationToken cancel)
     {
-        string model = Prepare(game, romfs, cache, name, file, mod, status, cancel);
+        string model = Prepare(game, romfs, name, plain, mod, status, cancel, disposable: true);
         status("Loading the model");
-        Load(game, romfs, cache, model);
+        Load(game, romfs, model);
     }
 
     private static string Target(ShadedGame game) => game == ShadedGame.Botw ? "botw" : "totk";
 
-    // Returns the cache name. The mod folder is read before the game's.
-    public string Prepare(ShadedGame game, string romfs, string cache, string name, string file, string? mod, Action<string> status, CancellationToken cancel = default)
+    // Returns the name Load takes, reading the mod folder before the game's. A disposable preparation cancelled part way leaves no files.
+    public string Prepare(ShadedGame game, string romfs, string name, byte[] plain, string? mod, Action<string> status, CancellationToken cancel = default, bool disposable = false)
     {
-        CacheLayout layout = new(cache);
-        OutOfProcessPreparer preparer = _preparer ??= new OutOfProcessPreparer(keepAlive: true);
-        status("Preparing the shared assets");
-        preparer.EnsureSystemAssetsAsync(romfs, layout, status, cancel, Target(game)).GetAwaiter().GetResult();
-        status($"Preparing {name}");
-        return preparer.PrepareAsync(new PrepareRequest(romfs, name, layout, mod is null ? null : [mod], Game: Target(game), ModelFile: file), status, cancel).GetAwaiter().GetResult();
+        string cache = KingModelSource.Cache(game);
+        using PreparationTurn turn = PreparationTurn.Wait(Path.Combine(cache, name), cancel);
+        bool fresh = !KingModelSource.Prepared(game, name);
+        try
+        {
+            string file = KingModelSource.Write(game, name, plain);
+            cancel.ThrowIfCancellationRequested();
+            CacheLayout layout = new(cache);
+            OutOfProcessPreparer preparer = _preparer ??= new OutOfProcessPreparer(keepAlive: true);
+            status("Preparing the shared assets");
+            preparer.EnsureSystemAssetsAsync(romfs, layout, status, cancel, Target(game)).GetAwaiter().GetResult();
+            status($"Preparing {name}");
+            return preparer.PrepareAsync(new PrepareRequest(romfs, name, layout, mod is null ? null : [mod], Game: Target(game), ModelFile: file), status, cancel).GetAwaiter().GetResult();
+        }
+        catch (Exception e) when (disposable && fresh && cancel.IsCancellationRequested && e is OperationCanceledException or InvalidOperationException or IOException)
+        {
+            KingModelSource.Discard(game, name);
+            throw;
+        }
     }
 
     // The open model stays if loading fails.
-    public void Load(ShadedGame game, string romfs, string cache, string model)
+    public void Load(ShadedGame game, string romfs, string model)
     {
         _gl ??= GpuApi.Create(thread.Context);
-        ModelView loaded = ModelView.Open(_gl, Target(game), romfs, new CacheLayout(cache), model);
+        ModelView loaded = ModelView.Open(_gl, Target(game), romfs, new CacheLayout(KingModelSource.Cache(game)), model);
         _view?.Dispose();
         _view = loaded;
     }

@@ -60,7 +60,7 @@ public sealed class SceneSelection(StudioState state)
         }
     }
 
-    internal void Clear()
+    public void Clear()
     {
         Shape = null;
         _shapes.Clear();

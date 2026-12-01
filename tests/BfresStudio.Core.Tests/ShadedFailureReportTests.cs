@@ -98,6 +98,8 @@ public sealed class ShadedFailureReportTests : IDisposable
 
         public string Status => "";
 
+        public ShadedOptions Options => ShadedOptions.None;
+
         public bool Busy => false;
 
         public string Activity => "";

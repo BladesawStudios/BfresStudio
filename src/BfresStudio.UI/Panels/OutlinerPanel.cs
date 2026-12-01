@@ -80,6 +80,8 @@ public sealed class OutlinerPanel
             ImGui.Dummy(new Vector2(0, 6));
             GeneralPage.Dim("Nothing matches.");
         }
+
+        if (EmptySpace.Clicked(float.MinValue, ImGui.GetCursorScreenPos().Y)) _state.Selection.Clear();
     }
 
     private void Archive(ModelDocument document)

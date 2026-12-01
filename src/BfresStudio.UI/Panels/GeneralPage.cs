@@ -12,10 +12,14 @@ public sealed class GeneralPage(StudioState state)
         File();
         Selection();
         Display();
-        if (state.Viewport.Mode == RenderMode.Shaded) Lighting();
+        if (Offered.HasFlag(ShadedOptions.Lighting)) Lighting();
         Performance();
         Camera();
+        if (EmptySpace.Clicked(float.MinValue, ImGui.GetCursorScreenPos().Y)) state.Selection.Clear();
     }
+
+    // What the game's renderer takes into account, in the mode that uses it.
+    private ShadedOptions Offered => state.Viewport.Mode == RenderMode.Shaded ? state.Shaded?.Options ?? ShadedOptions.None : ShadedOptions.None;
 
     private void File()
     {
@@ -104,17 +108,20 @@ public sealed class GeneralPage(StudioState state)
         if (Props.Check("Axes", ref axes)) state.Viewport.ShowAxes = axes;
         bool skeleton = state.Viewport.ShowSkeleton;
         if (Props.Check("Skeleton", ref skeleton)) state.Viewport.ShowSkeleton = skeleton;
-        if (state.Viewport.Mode != RenderMode.Shaded || state.Game != TextureGame.Totk) return;
+        if (!Offered.HasFlag(ShadedOptions.FieldHaze)) return;
         bool haze = state.Settings.FieldHaze;
         if (Props.Check("Field Haze", ref haze)) state.Settings.FieldHaze = haze;
     }
 
     private void Performance()
     {
+        ShadedOptions offered = Offered;
+        if ((offered & (ShadedOptions.Supersampling | ShadedOptions.FastPreview)) == 0) return;
         using Section section = Section.Begin("Performance");
         if (!section.Open) return;
         bool supersampling = state.Settings.Supersampling;
-        if (Props.Check("Supersampling", ref supersampling)) state.Settings.Supersampling = supersampling;
+        if (offered.HasFlag(ShadedOptions.Supersampling) && Props.Check("Supersampling", ref supersampling)) state.Settings.Supersampling = supersampling;
+        if (!offered.HasFlag(ShadedOptions.FastPreview)) return;
         bool fast = state.Settings.FastShadedPreview;
         if (Props.Check("Fast Preview", ref fast)) state.Settings.FastShadedPreview = fast;
         if (ImGui.IsItemHovered()) Tooltip.Show("While the view moves.");
