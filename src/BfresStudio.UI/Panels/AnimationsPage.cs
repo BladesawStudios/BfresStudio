@@ -39,8 +39,6 @@ public sealed class AnimationsPage(StudioState state)
         ImGui.SetNextItemWidth(-8f);
         ImGui.Combo("##kind", ref _kind, KindChoices, KindChoices.Length);
         Scope();
-        if (ImGui.Button("Open File...")) state.Animations.RequestOpenFile();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Or drop the file on the window.");
         Exchanging(document);
         if (state.Animations.Status is { } status) Note.Draw(status);
         else if (_scope == ClipScope.Used) Shown();
@@ -50,11 +48,19 @@ public sealed class AnimationsPage(StudioState state)
 
     private void Exchanging(ModelDocument document)
     {
-        if (document.Models.Count == 0) return;
-        if (ImGui.Button("Import glTF...")) state.Animations.Exchange.RequestImport();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Or drop a GLB or glTF on the window.");
-        ImGui.SameLine();
-        if (ImGui.Button("Export glTF...")) state.ModelExchange.OpenExport(animations: true);
+        bool model = document.Models.Count > 0;
+        if (DropMenu.Begin("Import", "import animations", first: true))
+        {
+            if (PopupMenu.Item("Game File...", "Or drop the file on the window.")) state.Animations.RequestOpenFile();
+            ImGui.BeginDisabled(!model);
+            if (PopupMenu.Item("glTF...", "Or drop a GLB or glTF on the window.")) state.Animations.Exchange.RequestImport();
+            ImGui.EndDisabled();
+            PopupMenu.End();
+        }
+
+        if (!model || !DropMenu.Begin("Export", "export animations")) return;
+        if (PopupMenu.Item("glTF...", "The model, with its animations.")) state.ModelExchange.OpenExport(animations: true);
+        PopupMenu.End();
     }
 
     private void Scope()
