@@ -64,7 +64,7 @@ internal sealed class OptionPicker
     {
         if (!ImGui.BeginCombo("##optionValue", "Value...")) return;
         foreach (var (value, uses) in values)
-            if (ImGui.Selectable($"{value}   ({uses:N0})")) filter.Set(_name, value);
+            if (ImGui.Selectable($"{OptionGlossary.Described(_name, value)}   ({uses:N0})")) filter.Set(_name, value);
         ImGui.EndCombo();
     }
 
@@ -76,7 +76,7 @@ internal sealed class OptionPicker
             bool clicked = ImGui.InvisibleButton(name, new Vector2(width, RowHeight));
             ImDrawListPtr draw = ImGui.GetWindowDrawList();
             draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Accent with { W = ImGui.IsItemHovered() ? 0.6f : 0.8f }), Theme.ListRounding);
-            draw.AddText(new Vector2(min.X + Inset, min.Y + (RowHeight - ImGui.GetTextLineHeight()) / 2f), ImGui.GetColorU32(Theme.TextBright), Props.Elide($"{name} = {value}", width - Inset * 2f - 16f));
+            draw.AddText(new Vector2(min.X + Inset, min.Y + (RowHeight - ImGui.GetTextLineHeight()) / 2f), ImGui.GetColorU32(Theme.TextBright), Props.Elide($"{name} = {OptionGlossary.Described(name, value)}", width - Inset * 2f - 16f));
             draw.AddText(new Vector2(max.X - Inset - 6f, min.Y + (RowHeight - ImGui.GetTextLineHeight()) / 2f), ImGui.GetColorU32(Theme.TextBright), "x");
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Click to let go");
             if (clicked) filter.Remove(name);

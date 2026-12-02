@@ -130,4 +130,12 @@ public sealed class MaterialSearchTests
         Assert.Equal([0], search.Run("", [2, 3], null, true).Select(m => m.Entry));
         Assert.Empty(search.Run("", [1, 3], null, true));
     }
+
+    [Fact]
+    public void KnownOptionValuesAreNamedAndOthersAreNot()
+    {
+        Assert.Equal("1: all metal", OptionGlossary.Described("o_material_behave", "1"));
+        Assert.Equal("7", OptionGlossary.Described("o_material_behave", "7"));
+        Assert.Null(OptionGlossary.Of("o_other", "1"));
+    }
 }
