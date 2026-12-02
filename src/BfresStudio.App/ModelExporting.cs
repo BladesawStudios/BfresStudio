@@ -13,7 +13,7 @@ internal sealed class ModelExporting(StudioState state, BackgroundJob job)
         string[] romfs = [.. state.Settings.RomfsPaths];
         job.Start($"Writing {Path.GetFileName(path)}...", () =>
         {
-            GltfExport export = GltfExporter.Write(document, request.Model, Read(document, request.Clips, romfs), request.Textures);
+            GltfExport export = GltfExporter.Write(document, request.Model, Read(document, request.Clips, romfs), request.Textures, state.Game);
             File.WriteAllBytes(path, export.Bytes);
             string with = export.Animations == 0 ? "" : $" with {export.Animations} animation{(export.Animations == 1 ? "" : "s")}";
             return () => state.Message = string.Join(' ', export.Notes.Prepend($"Wrote {Path.GetFileName(path)}{with}."));

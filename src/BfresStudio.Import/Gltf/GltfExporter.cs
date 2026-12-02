@@ -13,13 +13,13 @@ public sealed record GltfExport(byte[] Bytes, int Animations, IReadOnlyList<stri
 /// </remarks>
 public static class GltfExporter
 {
-    public static GltfExport Write(ModelDocument document, int modelIndex, IReadOnlyList<AnimationClip> clips, bool textures = true)
+    public static GltfExport Write(ModelDocument document, int modelIndex, IReadOnlyList<AnimationClip> clips, bool textures = true, TextureGame? game = null)
     {
         ModelData model = document.Models[modelIndex];
         GltfBuilder builder = new();
         JsonObject root = new() { ["asset"] = new JsonObject { ["version"] = "2.0", ["generator"] = "BfresStudio" } };
         (JsonArray nodes, JsonArray roots) = GltfModelWriter.Write(builder, root, model);
-        GltfMaterialWriter.Write(builder, root, document, model, textures);
+        GltfMaterialWriter.Write(builder, root, document, model, textures, game);
         GltfCarrier carrier = new(model, clips);
         int? carrierNode = carrier.Write(builder, root, nodes, roots);
         GltfAnimationWriter writer = new(builder, model, carrier, carrierNode, document.FramesPerSecond);
