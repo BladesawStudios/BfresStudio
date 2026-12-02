@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.3-alpha]
+
+- Fixes the interface being drawn in a corner of the window on high-resolution screens
+- Adds BfresStudio to the Start menu when it is missing, even if it was installed before
+- Release notes in the app are read from the changelog and shown with their formatting
+
 ## [0.0.2-alpha]
 
 - Open several files in tabs, each keeping its own selection, camera and undo history

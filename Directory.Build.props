@@ -18,7 +18,7 @@
     <Authors>BladesawStudios</Authors>
     <Product>BfresStudio</Product>
     <!-- The studio's version, which a release's tag matches; the updater compares the two. -->
-    <Version>0.0.2-alpha</Version>
+    <Version>0.0.3-alpha</Version>
   </PropertyGroup>
 
 </Project>
