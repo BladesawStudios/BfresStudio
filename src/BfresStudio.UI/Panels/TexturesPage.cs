@@ -146,7 +146,9 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         }
 
         float aspect = texture.Height == 0 ? 1f : texture.Width / (float)texture.Height;
-        Vector2 size = aspect >= 1f ? new Vector2(box.X, box.X / aspect) : new Vector2(box.Y * aspect, box.Y);
+        // Fits inside the box whichever way it is wider.
+        float across = MathF.Min(box.X, box.Y * aspect);
+        Vector2 size = new(across, across / MathF.Max(aspect, 0.01f));
         Vector2 at = (min + max) / 2f - size / 2f;
         draw.AddImage((IntPtr)handle, at, at + size);
     }
