@@ -91,7 +91,7 @@ internal sealed class TextureEdits(EditedFile edited)
     {
         BntxFile bntx = new() { Name = "preview" };
         foreach (TextureInfo info in doc.Textures)
-            if (info.Held is { } held) bntx.Textures.Add(BntxFile.Load(held).Textures.First(t => t.Name == info.Name));
+            if (info.Held is { } held && info.Source is not null) bntx.Textures.Add(BntxFile.Load(held).Textures.First(t => t.Name == info.Name));
         if (bntx.Textures.Count == 0 || edited.File.ExternalStringHashes.Count > 0) return write();
         edited.File.ExternalFiles.Insert(edited.File.ExternalFiles.Count, "studio_preview.bntx", new ExternalFile { Data = bntx.Save() });
         try { return write(); }

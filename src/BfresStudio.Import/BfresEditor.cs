@@ -19,6 +19,7 @@ public sealed class BfresEditor : IModelEditor
     private readonly SettingEdits _settings;
     private readonly TextureEdits _textures;
     private readonly TextureRenames _renames;
+    private readonly TextureLayers _layers;
     private readonly AnimationEdits _animations;
 
     public BfresEditor(ResFile file, Func<string, byte[]?>? readModel = null, IReadOnlyDictionary<ulong, string>? names = null,
@@ -30,6 +31,7 @@ public sealed class BfresEditor : IModelEditor
         _skeletons = new(_file);
         _textures = new(_file);
         _renames = new(_file, _textures);
+        _layers = new(_file, _textures);
         _materials = new(_file, readModel, new CopiedTextures(_textures, findTextures));
         _settings = new(_file);
         _animations = new(_file);
@@ -48,6 +50,8 @@ public sealed class BfresEditor : IModelEditor
     public byte[] Write() => BfresFile.Write(_file.File);
 
     public byte[] WritePreview(ModelDocument document) => _textures.Preview(document, Write);
+
+    public ShadedFrame? LayerPicture(ModelDocument document, string texture, int layer) => _layers.Picture(document, texture, layer);
 
     public void MarkSaved() => _history.MarkSaved();
 
@@ -84,6 +88,7 @@ public sealed class BfresEditor : IModelEditor
         AddGameTexture e => _textures.AddFromGame(doc, e),
         DeleteTexture e => _textures.Delete(doc, e),
         RenameTexture e => _renames.Rename(doc, e),
+        ReplaceTextureLayer e => _layers.Replace(doc, e),
         SetTextureFormat e => _textures.SetFormat(doc, e),
         SetTextureChannels e => _textures.SetChannels(doc, e),
         ReplaceTexture e => _textures.Replace(doc, e),

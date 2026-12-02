@@ -57,6 +57,9 @@ public sealed record DeleteTexture(string Name) : ModelEdit("Delete Texture");
 /// <summary>Gives a texture the file carries another name, and every material slot, material animation and picture that named it follows. A game texture is named by the game and cannot be renamed.</summary>
 public sealed record RenameTexture(string Name, string NewName) : ModelEdit("Rename Texture");
 
+/// <summary>Puts a picture in one layer of an array texture and leaves the other layers alone. The layer keeps the texture's size, format and mip levels, so the picture is resized and encoded to fit.</summary>
+public sealed record ReplaceTextureLayer(string Name, int Layer, int Width, int Height, byte[] Rgba) : ModelEdit("Replace Texture Layer");
+
 /// <summary>An object to put into a model: triangles in the model's space with their normals and texture coordinates, the material it uses (an index into the model's materials), and the skin weights when it is bound to bones.</summary>
 /// <remarks>
 /// <paramref name="Levels"/> is each extra detail level's share of triangles. Positions are in bind pose and moved to bone space for unskinned objects; empty normals or uvs write zeros. Null
@@ -108,6 +111,9 @@ public interface IModelEditor
 
     // The material's position in the file as opened, for pictures made from that file.
     int OriginalMaterial(int model, int index);
+
+    // One layer of an array texture as the game shows it; null when the texture has no such layer or cannot be read.
+    ShadedFrame? LayerPicture(ModelDocument document, string texture, int layer) => null;
 
     // Uncompressed.
     byte[] Write();

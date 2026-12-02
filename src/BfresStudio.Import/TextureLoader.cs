@@ -42,7 +42,7 @@ public static class TextureLoader
                 if (DecodeTxtg(name, data) is { } shared)
                 {
                     infos.Add(shared.Info);
-                    images.Add(shared.Image);
+                    if (shared.Image is { } picture) images.Add(picture);
                     continue;
                 }
 
@@ -85,15 +85,15 @@ public static class TextureLoader
         return new StoredLayout(new StoredFormat(family, srgb), new string([.. new[] { red, green, blue, alpha }.Select(selector => "RGBA01"[selector])]));
     }
 
-    // Arrays and cubes are described but not decoded.
-    private static (TextureInfo Info, TextureImage Image)? DecodeTxtg(string name, byte[] data)
+    // Arrays and cubes are described but not decoded, so they have no image.
+    private static (TextureInfo Info, TextureImage? Image)? DecodeTxtg(string name, byte[] data)
     {
         try
         {
             TxtgFile file = TxtgFile.FromBytes(data);
             StoredLayout? layout = LayoutOf(file);
             TextureInfo info = new(name, file.FormatName, file.Width, file.Height, 1, file.LayerCount, file.MipCount, Shared: true, layout?.Format) { Layout = layout, Original = data };
-            if (file.LayerCount > 1 || file.MipCount == 0) return null;
+            if (file.LayerCount > 1 || file.MipCount == 0) return (info, null);
             List<byte[]> levels = [];
             for (int mip = 0; mip < file.MipCount; mip++) levels.Add(file.Render(0, mip));
             // RGBA, as the swizzle is already applied.

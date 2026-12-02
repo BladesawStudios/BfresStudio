@@ -11,7 +11,7 @@ public static class GameTextureFiles
     {
         if (known is not { } game) return (0, null);
         if (game == TextureGame.Botw) return BotwTextureFiles.Write(document, modelPath, modRoot, romfsPaths);
-        TextureInfo[] pending = [.. document.Textures.Where(t => t.Source is { WriteGameFile: true })];
+        TextureInfo[] pending = [.. document.Textures.Where(t => t.Source is { WriteGameFile: true } || (t.Source is null && t.Held is not null))];
         if (pending.Length == 0) return (0, null);
         modRoot ??= GameFolders.ModRoot(modelPath);
         string folder = modRoot is null ? Path.GetDirectoryName(Path.GetFullPath(modelPath))! : Path.Combine(modRoot, game == TextureGame.Totk ? "TexToGo" : "Tex");
@@ -21,8 +21,7 @@ public static class GameTextureFiles
         using ZsDicSharp.ZsDic? dictionaries = game == TextureGame.Oot && romfs is not null ? ZsDicSharp.ZsDic.FromRomfs(romfs) : null;
         foreach (TextureInfo texture in pending)
         {
-            TextureSource source = texture.Source!;
-            byte[] bytes = TextureExport.Make(game, texture.Name, source.Plan, source.Rgba, source.Width, source.Height);
+            byte[] bytes = texture.Source is { } source ? TextureExport.Make(game, texture.Name, source.Plan, source.Rgba, source.Width, source.Height) : texture.Held!;
             string file = Path.Combine(folder, TextureExport.FileName(game, texture.Name));
             if (dictionaries is not null)
             {

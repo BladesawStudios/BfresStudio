@@ -26,22 +26,22 @@ internal static class GameTexture
         return TextureSource.FromStored(info.Name, stored, swizzle, txtg.Width, txtg.Height, txtg.MipCount, txtg.ToRgba8());
     }
 
-    public static byte[] Image(TextureInfo info, ImageFileKind kind)
+    public static byte[] Image(TextureInfo info, ImageFileKind kind, int layer = 0)
     {
         byte[] file = Bytes(info);
-        if (BntxFile.IsBntx(file)) return TextureImages.One(In(file, info.Name), kind);
+        if (BntxFile.IsBntx(file)) return TextureImages.One(In(file, info.Name), kind, layer);
         TxtgFile txtg = TxtgFile.FromBytes(file);
         return kind switch
         {
-            ImageFileKind.Png => txtg.ToPng(),
-            ImageFileKind.PngStored => TexSharp.PngWriter.Encode(txtg.ToRgba8(), txtg.Width, txtg.Height),
-            _ => txtg.ToDds().ToBytes(),
+            ImageFileKind.Png => txtg.ToPng(layer),
+            ImageFileKind.PngStored => TexSharp.PngWriter.Encode(txtg.ToRgba8(layer), txtg.Width, txtg.Height),
+            _ => txtg.ToDds(layer).ToBytes(),
         };
     }
 
-    private static byte[] Bytes(TextureInfo info) => info.Held ?? info.Original ?? throw new NotSupportedException($"There is no texture file to read \"{info.Name}\" from.");
+    internal static byte[] Bytes(TextureInfo info) => info.Held ?? info.Original ?? throw new NotSupportedException($"There is no texture file to read \"{info.Name}\" from.");
 
-    private static BntxTexture In(byte[] bntx, string name)
+    internal static BntxTexture In(byte[] bntx, string name)
     {
         IReadOnlyList<BntxTexture> held = [.. BntxFile.Load(bntx).Textures];
         return held.FirstOrDefault(t => t.Name == name) ?? (held.Count == 1 ? held[0] : throw new InvalidDataException($"\"{name}\" is not in its texture file."));

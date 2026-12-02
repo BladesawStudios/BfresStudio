@@ -97,6 +97,9 @@ public sealed record TextureInfo(string Name, string Format, int Width, int Heig
     // A replacement picture is stored the same way.
     public StoredLayout? Layout { get; init; }
 
+    // An array of pictures (a cube map's faces among them), one of which is shown and replaced at a time.
+    public bool Layered => ArrayLength > 1 && Depth <= 1;
+
     // A BNTX holding a shared texture added or changed here, which nothing on disk has yet.
     public byte[]? Held { get; init; }
 

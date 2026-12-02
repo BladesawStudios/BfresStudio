@@ -136,6 +136,9 @@ public sealed class StudioState
 
     public int SelectedTexture { get; set; } = -1;
 
+    // Which layer of an array texture the Textures tab shows and replaces.
+    public int SelectedLayer { get; set; }
+
     public PreviewShape PreviewShape { get; set; } = PreviewShape.Mesh;
 
     public InspectorTab Tab { get; set; }

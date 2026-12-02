@@ -87,6 +87,13 @@ internal sealed class TextureAdding(StudioState state)
         {
             LoadedPicture picture = TextureBaker.Read(result.Path);
             PictureTraits traits = PictureTraitsReader.Measure(picture.Rgba, picture.Width, picture.Height);
+            if (texture.Layered)
+            {
+                state.Edit(new ReplaceTextureLayer(name, state.SelectedLayer, picture.Width, picture.Height, picture.Rgba));
+                if (state.Message is null) state.Message = $"Replaced layer {state.SelectedLayer} of {name}. Save to write it.";
+                return;
+            }
+
             TexturePlan plan = FormatChoices.Keep(PlanFor(game, name, picture), texture.Layout, game, name, traits);
             state.Edit(new ReplaceTexture(name, picture.Width, picture.Height, picture.Rgba, plan));
             if (state.Message is null) state.Message = $"Replaced {name}: {plan.Width} x {plan.Height} {plan.Target.Family}, {plan.Mips} mip level{(plan.Mips == 1 ? "" : "s")}. Save to write it.";

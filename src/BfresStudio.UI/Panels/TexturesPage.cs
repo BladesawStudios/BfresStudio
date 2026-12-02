@@ -11,6 +11,7 @@ namespace BfresStudio.UI;
 public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
 {
     private const float Thumb = 72f;
+    private readonly TextureLayerPreview _layers = new(state);
 
     public void Draw()
     {
@@ -24,7 +25,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         float details = ImGui.GetCursorScreenPos().Y;
         if (state.SelectedTexture < 0 || state.SelectedTexture >= document.Textures.Count) return;
         TextureInfo texture = document.Textures[state.SelectedTexture];
-        Preview(texture);
+        Preview(document, texture);
         Detail(texture);
         if (EmptySpace.Clicked(details, ImGui.GetCursorScreenPos().Y)) state.SelectedTexture = -1;
     }
@@ -55,13 +56,13 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
     {
         TextureInfo? picked = Picked(document);
         string? why = document.Editor is null ? "This file cannot be edited." : picked is null ? "Pick a texture first."
-            : picked.Depth > 1 || picked.ArrayLength > 1 ? "This texture holds layers, which one picture cannot replace." : null;
+            : picked.Depth > 1 ? "This texture is a volume, which one picture cannot replace." : null;
         Flow.Next(Flow.ButtonWidth("Replace Selected..."));
         ImGui.BeginDisabled(why is not null);
         if (ImGui.Button("Replace Selected...") && picked is not null) state.RequestReplaceTexture(picked.Name);
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip(why ?? "Swaps the picture, keeps the name.");
+            ImGui.SetTooltip(why ?? (picked!.Layered ? $"Swaps the picture of layer {_layers.Layer(picked)}, keeps the rest." : "Swaps the picture, keeps the name."));
     }
 
     private TextureInfo? Picked(ModelDocument document) => state.SelectedTexture >= 0 && state.SelectedTexture < document.Textures.Count ? document.Textures[state.SelectedTexture] : null;
@@ -159,9 +160,9 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
     }
 
     // A texture with no decoded image shows its format.
-    private void Image(ImDrawListPtr draw, TextureInfo texture, Vector2 min, Vector2 max, float inset)
+    private void Image(ImDrawListPtr draw, TextureInfo texture, Vector2 min, Vector2 max, float inset, uint? shown = null)
     {
-        uint handle = renderer.TextureHandle(texture.Name);
+        uint handle = shown ?? renderer.TextureHandle(texture.Name);
         Vector2 box = max - min - new Vector2(inset * 2f);
         if (handle == 0)
         {
@@ -176,16 +177,17 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         draw.AddImage((IntPtr)handle, at, at + size);
     }
 
-    private void Preview(TextureInfo texture)
+    private void Preview(ModelDocument document, TextureInfo texture)
     {
         using Section section = Section.Begin("Preview");
         if (!section.Open) return;
+        if (texture.Layered) _layers.Slider(texture);
         float room = ImGui.GetContentRegionAvail().X - 8f;
         float aspect = texture.Height == 0 ? 1f : texture.Width / (float)texture.Height, height = Math.Clamp(room / Math.Max(aspect, 0.1f), 60f, 360f);
         Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(room, height);
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Field), Theme.WidgetRounding);
-        Image(draw, texture, min, max, 0f);
+        Image(draw, texture, min, max, 0f, texture.Layered ? _layers.Handle(document, texture, renderer) : null);
         ImGui.Dummy(new Vector2(room, height));
     }
 
