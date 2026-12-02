@@ -71,6 +71,6 @@ Leave off `--recursive`, as with anything that uses our monorepo [Albero](https:
 ## Credits
 **The5thTear**: Lead Developer, Graphic Design, Documentation.
 
-**TKMM Team**: Fancy github badges.
+**TKMM Team**: Fancy github shields reference.
 
 &copy; Bladesaw Studios. 2026 &mdash; [AGPL-3.0](./LICENSE)
