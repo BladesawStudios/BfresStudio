@@ -1,0 +1,46 @@
+name: Something broke
+description: A crash, an error message, a wrong result, or a file that won't open.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you got. Screenshots help.
+    validations:
+      required: true
+  - type: dropdown
+    id: game
+    attributes:
+      label: Game
+      options: [Breath of the Wild, Tears of the Kingdom, Ocarina of Time]
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: Which file?
+      description: The file name, such as `Enemy_Moriblin.Moriblin_Blue.bfres.mc`.
+  - type: dropdown
+    id: os
+    attributes:
+      label: System
+      options: [Windows, Linux]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: BfresStudio version
+      description: In Preferences → Updates.
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card
+      description: Only if it's about how things look, or the Decompiled view.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: If you see a notice about game shaders, paste `shaded.log` from `%APPDATA%\BfresStudio` (`~/.config/BfresStudio` on Linux).
+      render: text

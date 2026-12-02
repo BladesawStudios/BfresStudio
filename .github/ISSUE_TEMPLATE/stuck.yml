@@ -1,0 +1,43 @@
+name: I got stuck or confused
+description: Something was hard to find, unclear, or didn't do what you expected. This is the most useful kind of issue right now.
+labels: [feedback]
+body:
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did you get stuck?
+      options:
+        - Installing or first start
+        - Adding my romfs
+        - Opening a model
+        - Materials
+        - Textures
+        - Animations
+        - Importing or exporting with Blender
+        - Saving into a mod
+        - The docs
+        - Somewhere else
+    validations:
+      required: true
+  - type: textarea
+    id: trying
+    attributes:
+      label: What were you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened instead, or what was unclear?
+    validations:
+      required: true
+  - type: textarea
+    id: help
+    attributes:
+      label: What would have helped?
+      description: A clearer label, a message, a page in the docs, a button somewhere else. Anything.
+  - type: dropdown
+    id: game
+    attributes:
+      label: Game
+      options: [Breath of the Wild, Tears of the Kingdom, Ocarina of Time, Not game specific]
