@@ -27,6 +27,13 @@ public sealed class UpdateCheckerTests
         Assert.Equal("https://example.com/linux.tar.gz", (await Check(Release("1.3"), true)).Update!.DownloadUrl);
     }
 
+    [Fact]
+    public async Task ALabelAfterTheNumberIsLeftOutWhenComparing()
+    {
+        Assert.Equal(new Version(1, 3, 0, 0), (await Check(Release("v1.3.0-alpha"))).Update!.Version);
+        Assert.Null((await Check(Release("v1.2.0-alpha"))).Update);
+    }
+
     [Theory]
     [InlineData("v1.2.0")]
     [InlineData("1.2")]
