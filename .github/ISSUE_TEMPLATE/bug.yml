@@ -1,14 +1,7 @@
-name: Something broke
-description: A crash, an error message, a wrong result, or a file that won't open.
+name: My edit broke in the game
+description: You edited something, and it looks or behaves wrong in the game, or the app crashed.
 labels: [bug]
 body:
-  - type: textarea
-    id: what
-    attributes:
-      label: What happened?
-      description: What you did, what you expected, and what you got. Screenshots help.
-    validations:
-      required: true
   - type: dropdown
     id: game
     attributes:
@@ -22,6 +15,39 @@ body:
       label: Which file?
       description: The file name, such as `Enemy_Moriblin.Moriblin_Blue.bfres.mc`.
   - type: dropdown
+    id: edited
+    attributes:
+      label: What did you edit?
+      multiple: true
+      options:
+        - A material
+        - A texture
+        - An animation
+        - Objects or the skeleton
+        - Imported a model from Blender
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do?
+      description: The steps, as close as you can remember.
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What went wrong in the game?
+      description: How it looks or behaves, compared with what you expected. Screenshots or a short clip help a lot.
+    validations:
+      required: true
+  - type: dropdown
+    id: crash
+    attributes:
+      label: Did the app itself crash?
+      options: ["No", "Yes"]
+  - type: dropdown
     id: os
     attributes:
       label: System
@@ -33,14 +59,3 @@ body:
     attributes:
       label: BfresStudio version
       description: In Preferences → Updates.
-  - type: input
-    id: gpu
-    attributes:
-      label: Graphics card
-      description: Only if it's about how things look, or the Decompiled view.
-  - type: textarea
-    id: log
-    attributes:
-      label: Log
-      description: If you see a notice about game shaders, paste `shaded.log` from `%APPDATA%\BfresStudio` (`~/.config/BfresStudio` on Linux).
-      render: text
