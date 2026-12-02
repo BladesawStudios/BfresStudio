@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  • Shows models and their animations, up to the games' own decompiled shaders (Breath of the Wild's are far from finished)<br>
+  • Shows models and animations, up to the games' own shaders<br>
   • Imports and exports models and animations as glTF<br>
   • Edits materials, textures, objects and skeletons<br>
   • All of the bells, whistles, guidelines, and guardrails you could ever want.
