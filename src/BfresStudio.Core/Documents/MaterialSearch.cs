@@ -44,17 +44,17 @@ public sealed class MaterialSearch
         }
     }
 
-    public IReadOnlyList<MaterialMatch> Run(string query, IReadOnlyCollection<int>? shapeSkins, IReadOnlyCollection<string>? shapeAttributes, bool onlyCompatible, SamplerFilter? textures = null, MaterialTraits traits = MaterialTraits.None)
+    public IReadOnlyList<MaterialMatch> Run(string query, IReadOnlyCollection<int>? shapeSkins, IReadOnlyCollection<string>? shapeAttributes, bool onlyCompatible, SamplerFilter? textures = null, MaterialTraits traits = MaterialTraits.None, OptionFilter? options = null)
     {
         bool[]? accepted = textures is null or { IsEmpty: true } ? null : [.. _catalogue.SamplerSets.Select(textures.Accepts)];
         string[] words = query.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
-        bool[] compatibleKind = new bool[_catalogue.Kinds.Count];
+        bool[] compatibleKind = new bool[_catalogue.Kinds.Count], optioned = [.. _catalogue.Kinds.Select(k => options?.Accepts(k) ?? true)];
         for (int k = 0; k < compatibleKind.Length; k++) compatibleKind[k] = Compatible(_catalogue.Kinds[k], shapeSkins, shapeAttributes);
         List<MaterialMatch> found = [];
         for (int i = 0; i < _catalogue.Entries.Count; i++)
         {
             bool compatible = compatibleKind[_catalogue.Entries[i].Kind];
-            if (onlyCompatible && !compatible) continue;
+            if (onlyCompatible && !compatible || !optioned[_catalogue.Entries[i].Kind]) continue;
             if (accepted is not null && !accepted[_catalogue.Entries[i].Samplers]) continue;
             if ((_catalogue.Entries[i].Traits & traits) != traits) continue;
             int score = Score(i, words);

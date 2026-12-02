@@ -38,6 +38,26 @@ public sealed class MaterialSearchTests
     }
 
     [Fact]
+    public void OnlyMaterialsOfKindsWithEveryOptionAskedForAreListed()
+    {
+        MaterialCatalogue sample = Sample();
+        MaterialKind set = sample.Kinds[1] with { Options = new Dictionary<string, string> { ["o_material_behave"] = "1", ["o_other"] = "5" } };
+        MaterialCatalogue marked = sample with { Kinds = [sample.Kinds[0], set] };
+        int[] Asking(params (string, string)[] held)
+        {
+            OptionFilter filter = new();
+            foreach (var (name, value) in held) filter.Set(name, value);
+            return [.. new MaterialSearch(marked).Run("", null, null, false, null, MaterialTraits.None, filter).Select(m => m.Entry).Order()];
+        }
+
+        Assert.Equal([0, 1, 2], Asking());
+        Assert.Equal([1, 2], Asking(("o_material_behave", "1")));
+        Assert.Equal([1, 2], Asking(("o_material_behave", "1"), ("o_other", "5")));
+        Assert.Empty(Asking(("o_material_behave", "2")));
+        Assert.Equal([1, 2], Asking(("o_material_behave", "2"), ("o_material_behave", "1")));
+    }
+
+    [Fact]
     public void OnlyMaterialsWithEveryTextureAskedForAreListed()
     {
         Assert.Equal([0, 1, 2], Wanting());
