@@ -92,7 +92,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _input = _window.CreateInput();
         _scaling = new GuiScaling(_window, _state);
         _scaling.Remember();
-        _imgui = new ImGuiController(_gl, _window, ScaledInput.Wrap(_input), null, () =>
+        _imgui = new ImGuiController(_gl, ScaledView.Wrap(_window), ScaledInput.Wrap(_input), null, () =>
         {
             // No imgui.ini, as the shell places every area.
             ImGui.GetIO().NativePtr->IniFilename = null;
@@ -210,6 +210,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _state.Animations.Playback.Advance(Math.Min((float)delta, 0.1f), _state.Document?.FramesPerSecond ?? Playback.FramesPerSecond);
         _scaling.Apply(_imgui);
         _imgui.Update((float)delta);
+        _scaling.Enforce();
         _state.Window.Maximized = _window.WindowState == WindowState.Maximized;
         if (_shell.Draw(ImGui.GetIO().DisplaySize)) Quit();
         HidePointerWhileDragging();

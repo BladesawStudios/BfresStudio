@@ -30,7 +30,13 @@ internal sealed class GuiScaling(IWindow window, StudioState state)
     public float RasterScale => Wanted() * Pixels();
 
     // For the controller's own start, which builds the font once.
-    public void Remember() => (_scale, _text) = (Wanted(), state.Settings.TextSize);
+    public void Remember()
+    {
+        (_scale, _text) = (Wanted(), state.Settings.TextSize);
+        // Before the controller starts, which reads the size it is given.
+        ScaledView.Divisor = _scale;
+        ScaledInput.Divisor = _scale;
+    }
 
     public void Apply(ImGuiController controller)
     {
@@ -45,9 +51,20 @@ internal sealed class GuiScaling(IWindow window, StudioState state)
         }
 
         ScaledInput.Divisor = scale;
+        ScaledView.Divisor = scale;
         state.Window.GuiScale = scale;
         Width.SetValue(controller, Math.Max((int)MathF.Round(window.Size.X / scale), 1));
         Height.SetValue(controller, Math.Max((int)MathF.Round(window.Size.Y / scale), 1));
+    }
+
+    // Says what the frame is drawn in, whatever the controller made of the window's size: the interface's units, over the whole framebuffer. The controller works these out itself, but not the same way in
+    // every version or after every resize, and a wrong answer draws the interface in a corner of the window.
+    public void Enforce()
+    {
+        var io = ImGuiNET.ImGui.GetIO();
+        var units = ScaledView.Units(window.Size);
+        io.DisplaySize = new System.Numerics.Vector2(units.X, units.Y);
+        io.DisplayFramebufferScale = new System.Numerics.Vector2(window.FramebufferSize.X / (float)units.X, window.FramebufferSize.Y / (float)units.Y);
     }
 
     // The framebuffer is larger than the window on screens that scale the window themselves.
