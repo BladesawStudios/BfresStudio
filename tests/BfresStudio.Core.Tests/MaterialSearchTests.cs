@@ -137,5 +137,10 @@ public sealed class MaterialSearchTests
         Assert.Equal("1: all metal", OptionGlossary.Described("o_material_behave", "1"));
         Assert.Equal("7", OptionGlossary.Described("o_material_behave", "7"));
         Assert.Null(OptionGlossary.Of("o_other", "1"));
+        Assert.Equal("eye", OptionGlossary.Of("o_special_material_behave", "8"));
+        Assert.Equal("texture slot 3", OptionGlossary.Of("ns_metalness_select", "3"));
+        Assert.Equal("colour parameter 0", OptionGlossary.Of("ns_albedo_select", "110"));
+        Assert.Equal("none", OptionGlossary.Of("ns_ao_select", "300"));
+        Assert.Equal("worked out by the shader", OptionGlossary.Of("ns_albedo_select", "1000"));
     }
 }
