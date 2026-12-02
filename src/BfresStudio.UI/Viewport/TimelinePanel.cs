@@ -65,7 +65,8 @@ public sealed class TimelinePanel(StudioState state)
         float speed = playback.Speed;
         ImGui.SetNextItemWidth(SpeedWidth);
         if (ImGui.DragFloat("##speed", ref speed, 0.01f, 0.05f, 4f, "%.2fx", ImGuiSliderFlags.AlwaysClamp)) playback.Speed = speed;
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Playback speed: drag, or double-click to type");
+        if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) playback.Speed = 1f;
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Playback speed: drag, or double-click to type. Right-click for 1x");
         ImGui.SameLine(0, 12f);
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted($"{MathF.Min(playback.Frame, clip.FrameCount):0.0} / {clip.FrameCount}");
