@@ -55,7 +55,7 @@ internal sealed class TextureRenames(EditedFile edited, TextureEdits textures)
     private static ModelDocument Renamed(ModelDocument doc, string old, string name) => doc with
     {
         Textures = [.. doc.Textures.Select(t => t.Name == old ? t with { Name = name } : t)],
-        Images = doc.Images?.Select(i => i.Name == old ? i with { Name = name } : i).ToList(),
+        Images = doc.Images?.Select(i => i.Name == old ? i with { Name = name } : i.Name.EndsWith(':' + old) ? i with { Name = i.Name[..^old.Length] + name } : i).ToList(),
         Models = [.. doc.Models.Select(m => m with { Materials = [.. m.Materials.Select(x => x with { Textures = [.. x.Textures.Select(t => t.Texture == old ? t with { Texture = name } : t)] })] })],
         Animations = doc.Animations?.Select(a => a is MaterialClip clip ? Clip(clip, old, name) : a).ToList(),
     };

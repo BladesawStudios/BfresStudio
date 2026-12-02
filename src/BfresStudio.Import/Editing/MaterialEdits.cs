@@ -146,7 +146,7 @@ internal sealed class MaterialEdits(EditedFile edited, Func<string, byte[]?>? re
         string was = material.TextureRefs[e.Slot];
         if (was == name) throw new InvalidOperationException("The slot already has that texture.");
         material.TextureRefs[e.Slot] = name;
-        return new(ReplaceMaterial(doc, e.Model, e.Material, m => m with { Textures = [.. m.Textures.Select((t, i) => i == e.Slot ? t with { Texture = name } : t)] }),
+        return new(ReplaceMaterial(doc, e.Model, e.Material, m => m with { Textures = [.. m.Textures.Select((t, i) => i == e.Slot ? t with { Texture = name, Layer = 0 } : t)] }),
             () => material.TextureRefs[e.Slot] = was, () => material.TextureRefs[e.Slot] = name);
     }
 

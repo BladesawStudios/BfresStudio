@@ -10,7 +10,7 @@ namespace BfresStudio.Import;
 
 /// <summary>Lists the textures a BFRES file carries in its embedded BNTX files and decodes the ones asked for.</summary>
 /// <remarks>
-/// Only <c>wanted</c> textures are decoded, as that is slow. <see cref="TextureDecoding"/> passes GPU formats through and converts the rest to RGBA8; arrays, cubes and unknown formats get no image. A
+/// Only <c>wanted</c> textures are decoded, as that is slow. <see cref="TextureDecoding"/> passes GPU formats through and converts the rest to RGBA8; arrays and cubes get the picture of their first layer, volumes of their first slice, and unknown formats none. A
 /// single texture under another name is a stand-in (OoT's duplicates) and takes the wanted name.
 /// </remarks>
 public static class TextureLoader
@@ -28,7 +28,7 @@ public static class TextureLoader
             foreach (BntxTexture texture in bntx.Textures)
             {
                 infos.Add(Describe(texture));
-                if (wanted.Contains(texture.Name) && images.All(i => i.Name != texture.Name) && Decode(texture) is { } image) images.Add(image);
+                if (wanted.Contains(texture.Name) && images.All(i => i.Name != texture.Name) && (Decode(texture) ?? LayerImages.First(texture)) is { } image) images.Add(image);
             }
         }
 
@@ -62,7 +62,7 @@ public static class TextureLoader
             {
                 string listed = held.Count == 1 ? name : texture.Name;
                 infos.Add(Describe(texture, shared: true) with { Name = listed, Original = data });
-                if (images.All(i => i.Name != listed) && Decode(texture) is { } image) images.Add(image with { Name = listed });
+                if (images.All(i => i.Name != listed) && (Decode(texture) ?? LayerImages.First(texture)) is { } image) images.Add(image with { Name = listed });
             }
         }
         catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException) { }
@@ -85,15 +85,16 @@ public static class TextureLoader
         return new StoredLayout(new StoredFormat(family, srgb), new string([.. new[] { red, green, blue, alpha }.Select(selector => "RGBA01"[selector])]));
     }
 
-    // Arrays and cubes are described but not decoded, so they have no image.
-    private static (TextureInfo Info, TextureImage? Image)? DecodeTxtg(string name, byte[] data)
+    // An array has the picture of its first layer.
+    internal static (TextureInfo Info, TextureImage? Image)? DecodeTxtg(string name, byte[] data)
     {
         try
         {
             TxtgFile file = TxtgFile.FromBytes(data);
             StoredLayout? layout = LayoutOf(file);
             TextureInfo info = new(name, file.FormatName, file.Width, file.Height, 1, file.LayerCount, file.MipCount, Shared: true, layout?.Format) { Layout = layout, Original = data };
-            if (file.LayerCount > 1 || file.MipCount == 0) return (info, null);
+            if (file.LayerCount > 1) return (info, LayerImages.Image(name, LayerImages.Of(file, 0)));
+            if (file.MipCount == 0) return (info, null);
             List<byte[]> levels = [];
             for (int mip = 0; mip < file.MipCount; mip++) levels.Add(file.Render(0, mip));
             // RGBA, as the swizzle is already applied.

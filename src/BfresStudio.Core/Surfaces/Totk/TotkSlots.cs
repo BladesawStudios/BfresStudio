@@ -26,7 +26,7 @@ internal sealed class TotkSlots(MaterialData material)
     }
 
     public SurfaceMap? Holding(string texture) =>
-        material.Textures.FirstOrDefault(t => t.Texture == texture) is { Sampler: { } sampler } ? Bound(sampler) : null;
+        material.Textures.FirstOrDefault(t => t.Shown == texture) is { Sampler: { } sampler } ? Bound(sampler) : null;
 
     public string Filling(int slot) => material.SamplerFor(Samplers[slot]);
 

@@ -14,10 +14,10 @@ public static class AlbedoPicker
     {
         var candidates = material.Textures.Where(t => !t.Texture.Equals("dummy", StringComparison.OrdinalIgnoreCase)).ToList();
         // A BotW face gives its shader's first colour another sampler than the one of that name, which holds the lashes.
-        if (material.ShadingModel == "uking_mat" && candidates.FirstOrDefault(t => t.Sampler == material.SamplerFor("_a0")) is { } given && Has(given.Texture, ColourWords) && !Has(given.Texture, OtherWords)) return given.Texture;
-        if (candidates.FirstOrDefault(t => t.Sampler == "_a0") is { } named) return named.Texture;
-        if (candidates.FirstOrDefault(t => Has(t.Texture, ColourWords)) is { } coloured) return coloured.Texture;
-        return candidates.FirstOrDefault(t => !Has(t.Texture, OtherWords))?.Texture;
+        if (material.ShadingModel == "uking_mat" && candidates.FirstOrDefault(t => t.Sampler == material.SamplerFor("_a0")) is { } given && Has(given.Texture, ColourWords) && !Has(given.Texture, OtherWords)) return given.Shown;
+        if (candidates.FirstOrDefault(t => t.Sampler == "_a0") is { } named) return named.Shown;
+        if (candidates.FirstOrDefault(t => Has(t.Texture, ColourWords)) is { } coloured) return coloured.Shown;
+        return candidates.FirstOrDefault(t => !Has(t.Texture, OtherWords))?.Shown;
     }
 
     private static bool Has(string name, string[] words) => words.Any(w => name.Contains(w, StringComparison.OrdinalIgnoreCase));

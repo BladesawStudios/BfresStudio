@@ -12,13 +12,13 @@ internal sealed class TextureLayerPreview(StudioState state)
     public int Layer(TextureInfo texture)
     {
         if (_of != texture.Name) (_of, state.SelectedLayer) = (texture.Name, 0);
-        return state.SelectedLayer = Math.Clamp(state.SelectedLayer, 0, texture.ArrayLength - 1);
+        return state.SelectedLayer = Math.Clamp(state.SelectedLayer, 0, texture.Steps - 1);
     }
 
     public void Slider(TextureInfo texture)
     {
         float layer = Layer(texture);
-        if (Props.Slider($"Layer (of {texture.ArrayLength})", ref layer, 0, texture.ArrayLength - 1, "%.0f")) state.SelectedLayer = (int)MathF.Round(layer);
+        if (Props.Slider($"{(texture.Depth > 1 ? "Slice" : "Layer")} (of {texture.Steps})", ref layer, 0, texture.Steps - 1, "%.0f")) state.SelectedLayer = (int)MathF.Round(layer);
     }
 
     // 0 when the layer cannot be read.

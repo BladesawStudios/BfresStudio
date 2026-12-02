@@ -54,6 +54,21 @@ public sealed record AddGameTexture(string Name, byte[] Bntx, bool InTextureFile
 /// <summary>Removes a texture from the list: every material slot that names it is cleared, and a texture the file carries also leaves the BNTX that holds it (a BNTX left with no texture is removed from the file with it). A texture of the game's Tex folder only loses its references; the game's files are never touched.</summary>
 public sealed record DeleteTexture(string Name) : ModelEdit("Delete Texture");
 
+/// <summary>Makes an array (<see cref="LayeredKind.Array"/>), a cube map (six pictures, the faces) or a volume (the slices) from <paramref name="Layers"/>, all <paramref name="Width"/> by <paramref name="Height"/>. It is stored as
+/// <paramref name="Plan"/> says and written as the game's texture file of <paramref name="Game"/> when the model is saved.</summary>
+public sealed record AddLayeredTexture(string Name, TextureGame Game, LayeredKind Kind, int Width, int Height, IReadOnlyList<byte[]> Layers, TexturePlan Plan) : ModelEdit("Add Layered Texture");
+
+/// <summary>What the pictures of a layered texture make.</summary>
+public enum LayeredKind
+{
+    Array,
+    Cube,
+    Volume,
+}
+
+/// <summary>Chooses which layer of an array, or slice of a volume, the viewport shows on a material's texture slot. Only the view changes, not the file.</summary>
+public sealed record SetSlotLayer(int Model, int Material, int Slot, int Layer) : ModelEdit("Show Texture Layer");
+
 /// <summary>Gives a texture the file carries another name, and every material slot, material animation and picture that named it follows. A game texture is named by the game and cannot be renamed.</summary>
 public sealed record RenameTexture(string Name, string NewName) : ModelEdit("Rename Texture");
 

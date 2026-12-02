@@ -85,7 +85,14 @@ public enum MaterialBlend
 public sealed record AlphaClip(string Function, float Reference);
 
 /// <summary>One texture a material uses: the shader's sampler name and the texture it is bound to.</summary>
-public sealed record MaterialTexture(string Sampler, string Texture);
+/// <remarks>
+/// <see cref="Layer"/> is the layer of an array, or slice of a volume, the viewport shows for the slot. The game's shaders choose that themselves, so it is not saved. <see cref="Shown"/> is the name the viewport's
+/// picture of it goes by.
+/// </remarks>
+public sealed record MaterialTexture(string Sampler, string Texture, int Layer = 0)
+{
+    public string Shown => Layer > 0 && Texture.Length > 0 ? $"{Layer}:{Texture}" : Texture;
+}
 
 /// <summary>One texture a file uses, as the panels list it.</summary>
 /// <remarks>
@@ -99,6 +106,9 @@ public sealed record TextureInfo(string Name, string Format, int Width, int Heig
 
     // An array of pictures (a cube map's faces among them), one of which is shown and replaced at a time.
     public bool Layered => ArrayLength > 1 && Depth <= 1;
+
+    // Layers of an array, or slices of a volume, which can be looked at one by one.
+    public int Steps => Depth > 1 ? Depth : ArrayLength;
 
     // A BNTX holding a shared texture added or changed here, which nothing on disk has yet.
     public byte[]? Held { get; init; }

@@ -40,6 +40,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         if (Flow.Button("Add Game Files...")) state.RequestAddGameTextures();
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Add .bntx or .txtg files from the game.");
+        LayeredButton(document);
         ReplaceButton(document);
         DeleteButton(document);
         int quality = state.TextureQualitySteps;
@@ -50,6 +51,21 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Higher is sharper and bigger.");
         ExportRow(document);
         ImGui.Dummy(new Vector2(0, 2));
+    }
+
+    private void LayeredButton(ModelDocument document)
+    {
+        ImGui.BeginDisabled(document.Editor is null);
+        if (Flow.Button("Add Layered...")) ImGui.OpenPopup("layered kind");
+        ImGui.EndDisabled();
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Make an array, cube map or 3D texture from several pictures.");
+        if (!PopupMenu.Begin("layered kind")) return;
+        ImGui.TextDisabled("Make from several pictures");
+        ImGui.Separator();
+        if (PopupMenu.Item("Array", "Layers, which a material or the game picks one of.")) state.RequestAddLayered(LayeredKind.Array);
+        if (PopupMenu.Item("Cube map", "Six pictures, in the order +X, -X, +Y, -Y, +Z, -Z.")) state.RequestAddLayered(LayeredKind.Cube);
+        if (PopupMenu.Item("3D texture", "Slices of a volume. It has one mip level.")) state.RequestAddLayered(LayeredKind.Volume);
+        PopupMenu.End();
     }
 
     private void ReplaceButton(ModelDocument document)
@@ -181,13 +197,13 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
     {
         using Section section = Section.Begin("Preview");
         if (!section.Open) return;
-        if (texture.Layered) _layers.Slider(texture);
+        if (texture.Steps > 1) _layers.Slider(texture);
         float room = ImGui.GetContentRegionAvail().X - 8f;
         float aspect = texture.Height == 0 ? 1f : texture.Width / (float)texture.Height, height = Math.Clamp(room / Math.Max(aspect, 0.1f), 60f, 360f);
         Vector2 min = ImGui.GetCursorScreenPos(), max = min + new Vector2(room, height);
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         draw.AddRectFilled(min, max, ImGui.GetColorU32(Theme.Field), Theme.WidgetRounding);
-        Image(draw, texture, min, max, 0f, texture.Layered ? _layers.Handle(document, texture, renderer) : null);
+        Image(draw, texture, min, max, 0f, texture.Steps > 1 ? _layers.Handle(document, texture, renderer) : null);
         ImGui.Dummy(new Vector2(room, height));
     }
 

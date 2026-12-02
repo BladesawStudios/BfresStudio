@@ -178,6 +178,11 @@ public sealed class StudioState
 
     public void RequestReplaceTexture(string name) => ReplaceTextureRequested?.Invoke(name);
 
+    // Takes what the pictures make.
+    public event Action<LayeredKind>? AddLayeredRequested;
+
+    public void RequestAddLayered(LayeredKind kind) => AddLayeredRequested?.Invoke(kind);
+
     public event Action? AddGameTexturesRequested;
 
     public void RequestAddGameTextures() => AddGameTexturesRequested?.Invoke();

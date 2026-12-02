@@ -221,6 +221,7 @@ public sealed class MaterialsPage(StudioState state, ViewportRenderer renderer)
                 ImGui.EndCombo();
             }
 
+            SlotLayerPicker.Draw(state, texture, slot);
             ImGui.PopID();
         }
     }

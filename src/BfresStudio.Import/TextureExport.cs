@@ -8,7 +8,8 @@ namespace BfresStudio.Import;
 /// <remarks>Tears of the Kingdom takes a TXTG (TexToGo) and Ocarina of Time a BNTX (Tex), in the format planned for the name.</remarks>
 public static class TextureExport
 {
-    public static string FileName(TextureGame game, string name) => game == TextureGame.Totk ? name + ".txtg" : name + ".bntx";
+    // A TXTG for Tears of the Kingdom, unless the bytes are a BNTX, which it keeps its cube maps and volumes in.
+    public static string FileName(TextureGame game, string name, byte[]? bytes = null) => game == TextureGame.Totk && (bytes is null || !BntxFile.IsBntx(bytes)) ? name + ".txtg" : name + ".bntx";
 
     public static byte[] Make(TextureGame game, string name, TexturePlan plan, byte[] rgba, int width, int height) =>
         game == TextureGame.Totk ? Txtg(plan, rgba, width, height) : Bntx(name, plan, rgba, width, height);

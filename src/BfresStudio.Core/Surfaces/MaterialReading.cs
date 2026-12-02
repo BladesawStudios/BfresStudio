@@ -22,7 +22,7 @@ internal static class MaterialReading
     }
 
     public static string? TextureOf(this MaterialData material, string sampler) =>
-        material.Textures.FirstOrDefault(t => t.Sampler == sampler && t.Texture.Length > 0 && !t.Texture.Equals("dummy", StringComparison.OrdinalIgnoreCase))?.Texture;
+        material.Textures.FirstOrDefault(t => t.Sampler == sampler && t.Texture.Length > 0 && !t.Texture.Equals("dummy", StringComparison.OrdinalIgnoreCase))?.Shown;
 
     public static Vector4? Param(this MaterialData material, string name) => material.Params?.Where(p => p.Key == name).Select(p => (Vector4?)p.Value).FirstOrDefault();
 

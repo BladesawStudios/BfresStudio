@@ -22,7 +22,7 @@ public static class GameTextureFiles
         foreach (TextureInfo texture in pending)
         {
             byte[] bytes = texture.Source is { } source ? TextureExport.Make(game, texture.Name, source.Plan, source.Rgba, source.Width, source.Height) : texture.Held!;
-            string file = Path.Combine(folder, TextureExport.FileName(game, texture.Name));
+            string file = Path.Combine(folder, TextureExport.FileName(game, texture.Name, bytes));
             if (dictionaries is not null)
             {
                 file += ".zs";

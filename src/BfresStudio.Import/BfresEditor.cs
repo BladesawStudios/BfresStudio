@@ -19,6 +19,8 @@ public sealed class BfresEditor : IModelEditor
     private readonly SettingEdits _settings;
     private readonly TextureEdits _textures;
     private readonly TextureRenames _renames;
+    private readonly LayeredTextures _layered = new();
+    private readonly SlotLayers _slots;
     private readonly TextureLayers _layers;
     private readonly AnimationEdits _animations;
 
@@ -32,6 +34,7 @@ public sealed class BfresEditor : IModelEditor
         _textures = new(_file);
         _renames = new(_file, _textures);
         _layers = new(_file, _textures);
+        _slots = new(_layers);
         _materials = new(_file, readModel, new CopiedTextures(_textures, findTextures));
         _settings = new(_file);
         _animations = new(_file);
@@ -89,6 +92,8 @@ public sealed class BfresEditor : IModelEditor
         DeleteTexture e => _textures.Delete(doc, e),
         RenameTexture e => _renames.Rename(doc, e),
         ReplaceTextureLayer e => _layers.Replace(doc, e),
+        AddLayeredTexture e => _layered.Add(doc, e),
+        SetSlotLayer e => _slots.Set(doc, e),
         SetTextureFormat e => _textures.SetFormat(doc, e),
         SetTextureChannels e => _textures.SetChannels(doc, e),
         ReplaceTexture e => _textures.Replace(doc, e),

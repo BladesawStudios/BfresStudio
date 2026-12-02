@@ -14,24 +14,21 @@ internal sealed class TextureLayers(EditedFile edited, TextureEdits textures)
 {
     public ShadedFrame? Picture(ModelDocument doc, string name, int layer)
     {
-        if (doc.Textures.FirstOrDefault(t => t.Name == name) is not { } info || !info.Layered || layer < 0 || layer >= info.ArrayLength) return null;
+        if (doc.Textures.FirstOrDefault(t => t.Name == name) is not { } info || layer < 0 || layer >= info.Steps || info.Steps < 2) return null;
         try
         {
             if (!info.Shared)
             {
-                BntxTexture texture = textures.Carrying(name).Bntx.Textures.First(t => t.Name == name);
-                return new ShadedFrame(texture.Width, texture.Height, texture.Render(0, layer));
+                return LayerImages.Of(textures.Carrying(name).Bntx.Textures.First(t => t.Name == name), layer);
             }
 
             byte[] file = GameTexture.Bytes(info);
             if (BntxFile.IsBntx(file))
             {
-                BntxTexture texture = GameTexture.In(file, name);
-                return new ShadedFrame(texture.Width, texture.Height, texture.Render(0, layer));
+                return LayerImages.Of(GameTexture.In(file, name), layer);
             }
 
-            TxtgFile txtg = TxtgFile.FromBytes(file);
-            return new ShadedFrame(txtg.Width, txtg.Height, txtg.Render(layer));
+            return LayerImages.Of(TxtgFile.FromBytes(file), layer);
         }
         catch (Exception e) when (e is InvalidOperationException or InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException)
         {
@@ -68,11 +65,11 @@ internal sealed class TextureLayers(EditedFile edited, TextureEdits textures)
         bntx.Textures.First(t => t.Name == e.Name).ReplaceLayerFromDds(picture, e.Layer);
         ReadOnlyMemory<byte> after = bntx.Save();
         external.Data = after;
-        return new(doc with { }, () => external.Data = before, () => external.Data = after);
+        return new(Refreshed(doc, e), () => external.Data = before, () => external.Data = after);
     }
 
     // The texture file of the game is read, changed and held for the save.
-    private static FileChange Held(ModelDocument doc, TextureInfo info, ReplaceTextureLayer e, DdsImage picture)
+    private FileChange Held(ModelDocument doc, TextureInfo info, ReplaceTextureLayer e, DdsImage picture)
     {
         byte[] file = GameTexture.Bytes(info), bytes;
         if (BntxFile.IsBntx(file))
@@ -89,6 +86,14 @@ internal sealed class TextureLayers(EditedFile edited, TextureEdits textures)
             bytes = txtg.ToBytes();
         }
 
-        return new(doc with { Textures = [.. doc.Textures.Select(t => t.Name == e.Name ? t with { Held = bytes } : t)] }, () => { }, () => { });
+        ModelDocument next = doc with { Textures = [.. doc.Textures.Select(t => t.Name == e.Name ? t with { Held = bytes } : t)] };
+        return new(Refreshed(next, e), () => { }, () => { });
+    }
+
+    // The viewport's picture of the layer, if a slot shows it, is read again.
+    private ModelDocument Refreshed(ModelDocument doc, ReplaceTextureLayer e)
+    {
+        string shown = new MaterialTexture("", e.Name, e.Layer).Shown;
+        return doc.Images?.Any(i => i.Name == shown) != true ? doc with { } : doc with { Images = [.. doc.Images.Select(i => i.Name == shown && Picture(doc, e.Name, e.Layer) is { } frame ? LayerImages.Image(shown, frame) : i)] };
     }
 }

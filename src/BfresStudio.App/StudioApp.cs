@@ -136,6 +136,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         TextureAdding textures = new(_state);
         _state.AddTextureRequested += textures.AddPictures;
         _state.AddGameTexturesRequested += textures.AddGameFiles;
+        _state.AddLayeredRequested += new LayeredAdding(_state).Add;
         _state.ReplaceTextureRequested += textures.Replace;
         _state.ExportImagesRequested += new ImageExporting(_state, mods).Export;
     }
