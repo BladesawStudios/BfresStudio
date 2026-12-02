@@ -11,7 +11,6 @@ internal sealed class TextureMenus(StudioState state)
         if (!Drop("Add", "add", document.Editor is null, null)) return;
         if (PopupMenu.Item("Pictures...", "Formats are picked from the names.")) state.RequestAddTexture();
         ImGui.Separator();
-        ImGui.TextDisabled("Make from several pictures");
         if (PopupMenu.Item("Array", "Layers, which a material or the game picks one of.")) state.RequestAddLayered(LayeredKind.Array);
         if (PopupMenu.Item("Cube map", "Six pictures, in the order +X, -X, +Y, -Y, +Z, -Z.")) state.RequestAddLayered(LayeredKind.Cube);
         if (PopupMenu.Item("3D texture", "Slices of a volume. It has one mip level.")) state.RequestAddLayered(LayeredKind.Volume);
