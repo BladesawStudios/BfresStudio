@@ -12,6 +12,7 @@ namespace BfresStudio.UI;
 public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
 {
     private readonly ViewportHeader _header = new(state);
+    private readonly TabStrip _tabs = new(state);
     private readonly ViewportNavigation _navigation = new(state);
     private readonly NavigationGizmo _gizmo = new();
 
@@ -20,8 +21,11 @@ public sealed class ViewportPanel(StudioState state, ViewportRenderer renderer)
         Area.Begin("Viewport", rect, Theme.Area);
         _header.Draw(rect.Width);
 
-        Vector2 origin = ImGui.GetWindowPos() + new Vector2(0, Theme.HeaderHeight + 1f);
-        Vector2 size = new(rect.Width, rect.Height - Theme.HeaderHeight - 1f);
+        // The tabs sit between the header and the scene, so they never meet the area's rounded corners.
+        float strip = TabStrip.Shown(state) ? TabStrip.Height : 0f;
+        if (strip > 0f) _tabs.Draw(ImGui.GetWindowPos() + new Vector2(0, Theme.HeaderHeight + 1f), rect.Width);
+        Vector2 origin = ImGui.GetWindowPos() + new Vector2(0, Theme.HeaderHeight + 1f + strip);
+        Vector2 size = new(rect.Width, rect.Height - Theme.HeaderHeight - 1f - strip);
         // The scene is rendered in the pixels it is shown in, which are more than its units when the interface is scaled up.
         float pixels = ImGui.GetIO().DisplayFramebufferScale.X;
         _pose = state.Animations.Pose(state.Document);

@@ -13,7 +13,6 @@ public sealed class StudioShell
     private readonly ShellLayout _layout = new();
     private readonly StudioState _state;
     private readonly TopBar _topBar;
-    private readonly TabStrip _tabs;
     private readonly StatusBar _statusBar;
     private readonly OutlinerPanel _outliner;
     private readonly InspectorPanel _inspector;
@@ -42,7 +41,6 @@ public sealed class StudioShell
         _failures = new ShadedFailureReport(state, state.Notices, rendererName, ShadedLog.DefaultPath);
         _toast = new ToastPanel(state.Notices);
         _topBar = new TopBar(state, renderer.Logo.Handle);
-        _tabs = new TabStrip(state);
         _statusBar = new StatusBar(state, rendererName);
         _outliner = new OutlinerPanel(state);
         _inspector = new InspectorPanel(state, renderer);
@@ -60,13 +58,11 @@ public sealed class StudioShell
 
     public bool Draw(System.Numerics.Vector2 window)
     {
-        bool tabs = TabStrip.Shown(_state);
-        _layout.Place(window, HasTimeline ? _timeline.Height : null, tabs);
+        _layout.Place(window, HasTimeline ? _timeline.Height : null);
         Shortcuts();
         // Before the panels, so a disabled view isn't drawn again.
         _failures.Follow();
         bool quit = _topBar.Draw(_layout.TopBar);
-        if (tabs) _tabs.Draw(_layout.Tabs);
         _outliner.Draw(_layout.Left);
         if (HasTimeline) _timeline.Draw(_layout.Timeline);
         _inspector.Draw(_layout.Right);
@@ -126,6 +122,8 @@ public sealed class StudioShell
         var io = ImGui.GetIO();
         if (Asking || _state.Updates.Offer is not null || _state.Updates.News is not null) return;
         if (io.KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.S, false)) AskToSave(io.KeyShift);
+        // The way back from a scale that is hard to use, so it works whatever is typed into.
+        if (io.KeyCtrl && (ImGui.IsKeyPressed(ImGuiKey._0, false) || ImGui.IsKeyPressed(ImGuiKey.Keypad0, false))) _state.Settings.GuiScale = 0f;
         if (io.WantTextInput) return;
         if (ImGui.IsKeyPressed(ImGuiKey.Delete, false)) DeleteSelection.Run(_state);
         if (HasTimeline) PlaybackKeys(_state.Animations.Playback);

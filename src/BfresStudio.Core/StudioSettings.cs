@@ -9,7 +9,7 @@ public sealed class StudioSettings
     private bool _fastShadedPreview, _supersampling, _fieldHaze, _invertZoom;
     private readonly List<string> _romfsPaths = [], _recent = [], _session = [];
     private float _guiScale, _textSize = DefaultTextSize, _leftWidth, _rightWidth;
-    private bool _reopenLast = true;
+    private bool _reopenLast;
     private System.Numerics.Vector3? _background;
     private WindowPlacement? _window;
 

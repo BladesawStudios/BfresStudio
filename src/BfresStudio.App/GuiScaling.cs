@@ -14,7 +14,7 @@ namespace BfresStudio;
 internal sealed class GuiScaling(IWindow window, StudioState state)
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
-    private const float NormalDpi = 96f;
+    private const float NormalDpi = 96f, MinWidth = 960f, MinHeight = 540f, MinScale = 0.75f;
 
     private static readonly FieldInfo Width = typeof(ImGuiController).GetField("_windowWidth", Private)!, Height = typeof(ImGuiController).GetField("_windowHeight", Private)!;
     private static readonly FieldInfo FontTexture = typeof(ImGuiController).GetField("_fontTexture", Private)!;
@@ -53,7 +53,13 @@ internal sealed class GuiScaling(IWindow window, StudioState state)
     // The framebuffer is larger than the window on screens that scale the window themselves.
     private float Pixels() => window.FramebufferSize.X / (float)Math.Max(window.Size.X, 1);
 
-    private float Wanted() => state.Settings.GuiScale > 0f ? state.Settings.GuiScale : SystemScale();
+    // Never so large that the window holds less than the interface needs, so a scale that is too big can still be undone.
+    private float Wanted()
+    {
+        float asked = state.Settings.GuiScale > 0f ? state.Settings.GuiScale : SystemScale();
+        float room = MathF.Min(window.Size.X / MinWidth, window.Size.Y / MinHeight);
+        return MathF.Max(MathF.Min(asked, room), MinScale);
+    }
 
     // Windows says how far the user has scaled the screen the window is on; elsewhere the system has already scaled the window.
     private float SystemScale()

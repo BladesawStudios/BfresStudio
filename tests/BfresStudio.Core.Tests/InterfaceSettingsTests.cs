@@ -44,7 +44,7 @@ public sealed class InterfaceSettingsTests : IDisposable
         Assert.Equal(StudioSettings.DefaultTextSize, loaded.TextSize);
         Assert.Null(loaded.ViewportBackground);
         Assert.Null(loaded.Window);
-        Assert.True(loaded.ReopenLast);
+        Assert.False(loaded.ReopenLast);
         Assert.Empty(loaded.RecentFiles);
     }
 
