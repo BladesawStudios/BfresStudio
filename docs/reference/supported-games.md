@@ -1,4 +1,8 @@
+<p align="center"><img src="../../src/BfresStudio.App/Assets/icon256.png" width="192" alt="BfresStudio logo"></p>
+
 # Supported games and files
+
+> What BfresStudio can open, and what it can't.
 
 ## Games
 
@@ -8,7 +12,7 @@
 | Tears of the Kingdom | Switch | `.bfres.mc` | `.txtg` in `TexToGo/` |
 | Ocarina of Time | Switch 2 | `.bfres.zs` | `.bntx` in `Tex/` |
 
-Wii U files are not supported. Neither are shape keys, nor anything else the games don't use.
+Wii U files are not supported. Neither are shape keys, nor is anything else the games don't use.
 
 ## Files it reads
 
@@ -20,7 +24,7 @@ Wii U files are not supported. Neither are shape keys, nor anything else the gam
 | `.bntx`, `.txtg` | Textures |
 | `.gltf`, `.glb` | Models and animations to import |
 
-Some Ocarina of Time `.bfres.mc` files use a newer mesh codec version than BfresStudio reads. Every one of them has a `.bfres.zs` copy that opens.
+Some Ocarina of Time `.bfres.mc` files use a mesh codec version that isn't even included by the game itself, so BfresStudio can't read it. Every one of them has a `.bfres.zs` copy that opens fine.
 
 ## Romfs folders
 
@@ -28,6 +32,5 @@ BfresStudio recognises a game's romfs by its `System/RegionLangMask.txt` and its
 
 ## Not done
 
-- Resource size tables are not updated.
 - Camera animations are not supported.
-- Breath of the Wild's Decompiled view is unfinished.
+- Breath of the Wild's Decompiled view is heavily unfinished. Out of the three games, BotW switch has the least support by far.

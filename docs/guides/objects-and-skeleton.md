@@ -1,27 +1,35 @@
+<p align="center"><img src="../../src/BfresStudio.App/Assets/icon256.png" width="192" alt="BfresStudio logo"></p>
+
 # Objects and skeleton
 
-The outliner on the left lists the file's objects and bones. Use **Filter** to find one.
+> The outliner on the left is where you find, rename, hide and delete the parts of a model.
 
-<!-- screenshot: the outliner -->
+![Outliner](../images/objects-and-skeleton-outliner.png)
 
-## Rename
+The **objects**[1] are the meshes, and the **bones**[2] are the skeleton. Type in the **Filter**[3] to find one fast.
 
-Select it and press `F2`. `Enter` accepts, `Esc` cancels.
+## Rename something
 
-Renaming a bone or material also renames it in the file's animations, so they keep working. If another model in the file still uses the old name, its animation track is copied under the new name instead of moved.
+1. Select it.
+2. Press `F2`, type the new name, and press `Enter`. `Esc` backs out.
 
-## Delete
+Rename a bone or a material and the file's animations follow it, so nothing breaks. If another model in the same file still uses the old name, its animation gets a copy under the new name instead, so that model keeps working too.
 
-Select one or more and press `Delete`, or **Edit → Delete**. Deleting a bone renumbers the objects' bone lists so skinning follows.
+## Delete something
 
-## Show and hide
+1. Select it. You can select a few at once.
+2. Press `Delete`, or use **Edit → Delete**.
 
-The eye beside an object, bone or material hides it in the viewport. This only affects the view.
+Delete a bone and the objects' bone lists are renumbered for you, so the skinning still lines up.
 
-## Add and replace objects
+## Hide something
 
-See [Import and export models](import-and-export-models.md).
+The eye icon[4] beside an object, bone or material hides it in the viewport. It only changes what you see, not the file.
 
-## Selecting in the viewport
+> If you want an object itself to not render in game, uncheck "Visible" in the General tab when you have an object selected. -> *NOT*: "Show in View". <-
 
-Click a model to select it. Click empty space to select nothing.
+## Add or replace objects
+
+That's done with a glTF. See [Import and export models](import-and-export-models.md).
+
+> You can click a model in the viewport to select it, and click empty space to select nothing.

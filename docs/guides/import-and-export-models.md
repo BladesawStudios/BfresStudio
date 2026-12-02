@@ -1,44 +1,63 @@
+<p align="center"><img src="../../src/BfresStudio.App/Assets/icon256.png" width="192" alt="BfresStudio logo"></p>
+
 # Import and export models
 
-Models go in and out as glTF (`.gltf` or `.glb`). There is no other model format.
+> Models go in and out as glTF (`.gltf` or `.glb`). There's no other model format, so Blender, or anything else that speaks glTF, is your way in.
 
 ## Export a model
 
-1. **File → Export Model...**, or the same button at the top of the outliner.
-2. Choose whether to include animations and colour textures.
+1. **File → Export Model...**, or the **Export Model...** button at the top of the outliner.
+2. Choose whether to include the animations and the colour textures.
 3. Pick where to put it.
 
-<!-- screenshot: the export window -->
+![model export window](../images/import-and-export-models-exportwindow.png)
 
-Export writes the objects, skeleton, weights, materials and detail levels. Open it in Blender or any glTF viewer.
+You get the objects, skeleton, weights, materials and detail levels. Open it in Blender and you're ready to edit.
+
+## How the materials look in Blender
+
+With **Include colour textures** on, each material is set up from how the game's shader draws it, in the standard glTF slots, so Blender wires up the Principled BSDF for you.
+
+| Slot | Filled from |
+|------|-------------|
+| Base Color | The colour texture, times the game's tint |
+| Normal | The normal map |
+| Occlusion | An AO texture that stores it in red |
+| Emission | A colour texture, with the game's strength |
+| Roughness / Metallic | A single value, not a map |
+
+Texture scale, offset and turn come across too. Not everything fits glTF, so what the game does and what Blender shows won't be identical. **Decompiled** view is the accurate one.
+
+> Roughness and metalness are single values because glTF wants them packed into one texture the games don't have. Materials are never read back from Blender. See [Working with Blender](blender-external.md).
 
 ## Import a model
 
 Drop a glTF onto the window, or use **Add from glTF...** or **Replace from glTF...** at the top of the outliner. The import window opens.
 
-<!-- screenshot: the import window -->
+![The import window](../images/import-and-export-models-replacewindow.png)
+
+The **File**[1] section is about how your file is read:
 
 | Setting | What it does |
 |---------|--------------|
-| Model | Which model of the file the import goes into |
-| Turn X / Y / Z | Turns the model in 45° steps |
-| Scale | Scales it |
+| Model | Which model in the file this goes into |
+| Turn X / Y / Z | Turns it in 45° steps |
+| Scale | Makes it bigger or smaller |
+
+The **Import**[2] section is about what it does to your model:
+
+| Setting | What it does |
+|---------|--------------|
 | Replace objects | Deletes the current objects first |
-| Replace skeleton | Swaps the skeleton for the file's. Old animations won't match it |
-| Bind to this model's skeleton | Matches weights to your bones by name |
+| Replace skeleton | Swaps the skeleton for the file's. Old animations won't fit it |
+| Bind to this model's skeleton | Matches the weights to your bones by name |
 | Ride Bone | The bone a model with no skeleton follows |
 | Make detail levels | Makes LODs for the new objects |
 
-Notes under the settings tell you what was found: bones that don't exist in your model, meshes that need a material, and so on. Click **Import**.
+Read the notes[3] before you click **Import**. They'll tell you about bones that aren't in your model, meshes with no material, and so on.
 
-- **Add** keeps what's there and adds the file's objects.
-- **Replace** swaps the objects for the file's. Pick which meshes to take.
-- Check the preview before you import. It shows the result in the viewport.
+> **Add** keeps what's there and puts the file's objects next to it. **Replace** swaps them out, and lets you pick which meshes to take.
 
-## Bring the same model back
+## Bring it back again
 
-If you exported a model from BfresStudio, edited it elsewhere and import it again, nothing it stored is lost. Keep the glTF's names the same.
-
-## Damaged files
-
-A glTF that can't be read shows a **That file is damaged!** notice. The model you had open stays open.
+Export from BfresStudio, edit it, import it again, and nothing it stored is lost. Keep the names in the glTF the same and it'll match up.

@@ -1,15 +1,19 @@
+<p align="center"><img src="../../src/BfresStudio.App/Assets/icon256.png" width="192" alt="BfresStudio logo"></p>
+
 # Shortcuts
+
+> The shortcuttening..
 
 ## Anywhere
 
 | Key | Does |
 |-----|------|
-| `Ctrl+O` | Open |
-| `Ctrl+S` | Save |
-| `Ctrl+Shift+S` | Save As |
-| `Ctrl+,` | Preferences |
-| `Ctrl+Z` | Undo |
-| `Ctrl+Shift+Z` | Redo |
+| `Ctrl + O` | Open |
+| `Ctrl + S` | Save |
+| `Ctrl + Shift + S` | Save As |
+| `Ctrl + ,` | Preferences |
+| `Ctrl + Z` | Undo |
+| `Ctrl + Shift + Z` | Redo |
 | `Delete` | Delete the selection |
 | `F2` | Rename the selected object, bone or material |
 | `Esc` | Close a dialog, or cancel a rename |

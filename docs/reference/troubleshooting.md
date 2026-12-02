@@ -1,12 +1,17 @@
+<p align="center"><img src="../../src/BfresStudio.App/Assets/icon256.png" width="192" alt="BfresStudio logo"></p>
+
 # Troubleshooting
+
+> The notices you might see, and what to do about them.
 
 ## That file is damaged!
 
-A file couldn't be read, so it was skipped and what you had open stays open. Get a fresh copy of it, or export it again. If it is a game file, your dump may have a bad file.
+A file couldn't be read, so it was skipped and what you had open stays open. Get a fresh copy of it, or export it again.
+> If it is a game file, your dump may be partially / fully corrupted. A redump of the romfs or a redump of the whole game usually does the trick.
 
 ## That is not a game's romfs folder
 
-Pick the romfs that holds the whole `Pack` and `System` folders.
+Pick the romfs that holds the whole `Pack`, `System`, etc folders.
 
 ## Saving asks for a mod folder
 
