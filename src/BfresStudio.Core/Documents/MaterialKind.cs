@@ -11,14 +11,17 @@ public sealed record MaterialKind(
     int Uses,
     IReadOnlyDictionary<int, int> SkinCounts);
 
-/// <summary>One material of one of the game's models: which kind it is, the model file it is in (an index into <see cref="MaterialCatalogue.Files"/>), the key it has there, its name and the samplers it has (an index into <see cref="MaterialCatalogue.SamplerSets"/>).</summary>
-public sealed record MaterialEntry(int Kind, int File, string Key, string Name, int Samplers);
+/// <summary>One material of one of the game's models: which kind it is, the model file it is in (an index into <see cref="MaterialCatalogue.Files"/>), the key it has there, its name, the samplers it has (an index into <see cref="MaterialCatalogue.SamplerSets"/>) and what its render state does.</summary>
+public sealed record MaterialEntry(int Kind, int File, string Key, string Name, int Samplers, MaterialTraits Traits = MaterialTraits.None);
 
 /// <summary>Every material of every model of a game, grouped into kinds.</summary>
 /// <remarks>Each material is listed, not only one example per kind, so one can be found by the model it belongs to and a whole family of materials seen together. Many materials have the same sampler names, so each list of them is held once.</remarks>
 public sealed record MaterialCatalogue(IReadOnlyList<MaterialKind> Kinds, IReadOnlyList<string> Files, IReadOnlyList<MaterialEntry> Entries, IReadOnlyList<IReadOnlyList<string>> SamplerSets)
 {
     public static MaterialCatalogue Empty { get; } = new([], [], [], []);
+
+    // Every trait some material has.
+    public MaterialTraits Present => Entries.Aggregate(MaterialTraits.None, (all, e) => all | e.Traits);
 
     public IReadOnlyList<string> SamplersOf(MaterialEntry entry) => SamplerSets[entry.Samplers];
 

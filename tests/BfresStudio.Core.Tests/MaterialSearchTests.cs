@@ -25,6 +25,19 @@ public sealed class MaterialSearchTests
     }
 
     [Fact]
+    public void OnlyMaterialsWithEveryTraitAskedForAreListed()
+    {
+        MaterialCatalogue sample = Sample();
+        MaterialCatalogue marked = sample with { Entries = [sample.Entries[0] with { Traits = MaterialTraits.Translucent }, sample.Entries[1] with { Traits = MaterialTraits.Translucent | MaterialTraits.Cutout }, sample.Entries[2]] };
+        int[] Asking(MaterialTraits traits) => [.. new MaterialSearch(marked).Run("", null, null, false, null, traits).Select(m => m.Entry).Order()];
+        Assert.Equal(MaterialTraits.Translucent | MaterialTraits.Cutout, marked.Present);
+        Assert.Equal([0, 1, 2], Asking(MaterialTraits.None));
+        Assert.Equal([0, 1], Asking(MaterialTraits.Translucent));
+        Assert.Equal([1], Asking(MaterialTraits.Translucent | MaterialTraits.Cutout));
+        Assert.Empty(Asking(MaterialTraits.Additive));
+    }
+
+    [Fact]
     public void OnlyMaterialsWithEveryTextureAskedForAreListed()
     {
         Assert.Equal([0, 1, 2], Wanting());

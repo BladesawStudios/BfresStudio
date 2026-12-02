@@ -5,7 +5,7 @@ namespace BfresStudio.UI;
 
 /// <summary>The left column of the Add Material window: the textures a material is wanted to take, and under them the models the listed materials are in.</summary>
 /// <remarks>
-/// The textures are a <see cref="SamplerMatrix"/>, as tall as its rows up to most of the column. Each model is a row with how many materials are left under it; a click narrows the list to it and a second
+/// The textures are a <see cref="SamplerMatrix"/>, as tall as its rows up to most of the column, and under it <see cref="TraitToggles"/> ask for what the render state does. Each model is a row with how many materials are left under it; a click narrows the list to it and a second
 /// click lets go.
 /// </remarks>
 internal sealed class MaterialFacets(MaterialListing listing)
@@ -13,8 +13,13 @@ internal sealed class MaterialFacets(MaterialListing listing)
     private const float FacetRow = 22f;
 
     private readonly SamplerMatrix _matrix = new();
+    private readonly TraitToggles _traits = new();
 
-    public void Read(MaterialCatalogue catalogue) => _matrix.Read(catalogue);
+    public void Read(MaterialCatalogue catalogue)
+    {
+        _matrix.Read(catalogue);
+        _traits.Read(catalogue);
+    }
 
     public void Draw()
     {
@@ -24,6 +29,15 @@ internal sealed class MaterialFacets(MaterialListing listing)
             ImGui.BeginChild("textureFacets", new Vector2(0, MathF.Min(_matrix.Height, ImGui.GetContentRegionAvail().Y * 0.65f)), ImGuiChildFlags.None);
             ImGui.Dummy(new Vector2(0, 4));
             _matrix.Draw(listing.Textures);
+            ImGui.EndChild();
+            ImGui.Dummy(new Vector2(0, 8));
+        }
+
+        if (!_traits.IsEmpty)
+        {
+            ImGui.BeginChild("traitFacets", new Vector2(0, _traits.Height), ImGuiChildFlags.None);
+            ImGui.Dummy(new Vector2(0, 4));
+            listing.Traits = _traits.Draw(listing.Traits);
             ImGui.EndChild();
             ImGui.Dummy(new Vector2(0, 8));
         }

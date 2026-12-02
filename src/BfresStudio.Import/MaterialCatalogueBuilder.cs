@@ -18,7 +18,7 @@ public static class MaterialCatalogueBuilder
     // Model files the last build couldn't read.
     public static int Skipped;
 
-    public static string CachePath(string romfs) => SavedPerRomfs.PathOf("materials4", romfs);
+    public static string CachePath(string romfs) => SavedPerRomfs.PathOf("materials5", romfs);
 
     // Null when none is saved or it can't be read.
     public static MaterialCatalogue? LoadSaved(string romfs) => SavedPerRomfs.Load<MaterialCatalogue>(CachePath(romfs));
@@ -47,7 +47,7 @@ public static class MaterialCatalogueBuilder
     }
 
     // Samplers joined by spaces, so equal lists look up as one string.
-    private readonly record struct Found(string Kind, string File, string Key, string Name, string Samplers);
+    private readonly record struct Found(string Kind, string File, string Key, string Name, string Samplers, MaterialTraits Traits);
 
     // names resolves hashed option and material names.
     public static MaterialCatalogue Build(string romfs, IReadOnlyDictionary<ulong, string>? names, IProgress<string>? progress = null, CancellationToken cancel = default)
@@ -85,8 +85,14 @@ public static class MaterialCatalogueBuilder
         Dictionary<string, int> fileIndex = fileList.Select((f, i) => (f, i)).ToDictionary(f => f.f, f => f.i);
         List<string> sets = [.. found.Select(f => f.Samplers).Distinct().Order(StringComparer.Ordinal)];
         Dictionary<string, int> setIndex = sets.Select((s, i) => (s, i)).ToDictionary(s => s.s, s => s.i);
-        List<MaterialEntry> entries = [.. found.OrderBy(f => f.File, StringComparer.Ordinal).ThenBy(f => f.Name, StringComparer.Ordinal).ThenBy(f => f.Key, StringComparer.Ordinal).Select(f => new MaterialEntry(kindIndex[f.Kind], fileIndex[f.File], f.Key, f.Name, setIndex[f.Samplers]))];
+        List<MaterialEntry> entries = [.. found.OrderBy(f => f.File, StringComparer.Ordinal).ThenBy(f => f.Name, StringComparer.Ordinal).ThenBy(f => f.Key, StringComparer.Ordinal).Select(f => new MaterialEntry(kindIndex[f.Kind], fileIndex[f.File], f.Key, f.Name, setIndex[f.Samplers], f.Traits))];
         return new MaterialCatalogue(kinds, fileList, entries, [.. sets.Select(s => (IReadOnlyList<string>)s.Split(' ', StringSplitOptions.RemoveEmptyEntries))]);
+    }
+
+    private static MaterialTraits TraitsOf(BfresSharp.Model.Material.Material material, IReadOnlyDictionary<ulong, string>? names)
+    {
+        MaterialTraits traits = MaterialStateReader.BlendOf(material, names) switch { MaterialBlend.Alpha => MaterialTraits.Translucent, MaterialBlend.Additive => MaterialTraits.Additive, _ => MaterialTraits.None };
+        return MaterialStateReader.AlphaClipOf(material, names) is null ? traits : traits | MaterialTraits.Cutout;
     }
 
     private static void Collect(string key, BfresSharp.Model.Material.Material material, string file, IReadOnlyDictionary<ulong, string>? names, ConcurrentDictionary<string, Tally> tallies, ConcurrentBag<Found> found, List<int> skins)
@@ -107,6 +113,6 @@ public static class MaterialCatalogueBuilder
             tally.Uses++;
             foreach (int skin in skins) tally.SkinCounts[skin] = tally.SkinCounts.GetValueOrDefault(skin) + 1;
         }
-        found.Add(new Found(id, file, key, BfresImporter.Named(material.Name, names), samplers));
+        found.Add(new Found(id, file, key, BfresImporter.Named(material.Name, names), samplers, TraitsOf(material, names)));
     }
 }

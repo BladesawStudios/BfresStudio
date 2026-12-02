@@ -7,8 +7,8 @@ namespace BfresStudio;
 /// </remarks>
 public sealed class MaterialListing
 {
-    private (string Text, string Textures, bool Only, string? Model) _lastAsked;
-    private (string Text, string Textures, bool Only, string Objects) _lastFound;
+    private (string Text, string Textures, bool Only, string? Model, MaterialTraits Traits) _lastAsked;
+    private (string Text, string Textures, bool Only, string Objects, MaterialTraits Traits) _lastFound;
     private MaterialCatalogue? _catalogue;
     private MaterialSearch? _search;
     private IReadOnlyList<MaterialMatch> _found = [];
@@ -19,6 +19,9 @@ public sealed class MaterialListing
     public string Filter = "";
 
     public SamplerFilter Textures { get; } = new();
+
+    // What the render state of a material has to do; none asks nothing.
+    public MaterialTraits Traits { get; set; }
 
     public bool OnlyCompatible { get; set; } = true;
 
@@ -40,6 +43,7 @@ public sealed class MaterialListing
         (_lastAsked, _lastFound) = (default, default);
         OnlyCompatible = true;
         Model = null;
+        Traits = MaterialTraits.None;
     }
 
     // True when the catalogue changed.
@@ -51,6 +55,7 @@ public sealed class MaterialListing
         (_lastAsked, _lastFound) = (default, default);
         Picked = -1;
         Model = null;
+        Traits = MaterialTraits.None;
         Textures.Clear();
         return true;
     }
@@ -60,11 +65,11 @@ public sealed class MaterialListing
     {
         if (_catalogue is not { } catalogue) return;
         string textures = Textures.Key;
-        (string, string, bool, string?) asked = (Filter, textures, OnlyCompatible, Model);
-        (string, string, bool, string) found = (Filter, textures, OnlyCompatible && skins is not null, string.Join(',', skins ?? []) + "|" + string.Join(',', attributes ?? []));
+        (string, string, bool, string?, MaterialTraits) asked = (Filter, textures, OnlyCompatible, Model, Traits);
+        (string, string, bool, string, MaterialTraits) found = (Filter, textures, OnlyCompatible && skins is not null, string.Join(',', skins ?? []) + "|" + string.Join(',', attributes ?? []), Traits);
         bool narrowed = asked != _lastAsked, search = found != _lastFound;
         if (!narrowed && !search) return;
-        if (search) _found = _search!.Run(Filter, skins, attributes, found.Item3, Textures);
+        if (search) _found = _search!.Run(Filter, skins, attributes, found.Item3, Textures, Traits);
         (_lastAsked, _lastFound) = (asked, found);
         Narrow(catalogue);
         if (narrowed && Picked >= 0 && !_matches.Any(m => m.Entry == Picked)) Picked = -1;
