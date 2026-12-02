@@ -2,12 +2,16 @@
   <img src="https://raw.githubusercontent.com/BladesawStudios/BfresStudio/main/src/BfresStudio.App/Assets/icon256.png" width="200">
   <h1>BfresStudio</h1>
 
+  <a href="https://github.com/BladesawStudios/BfresStudio/releases/latest">
+    <img src="https://img.shields.io/github/v/release/BladesawStudios/BfresStudio?include_prereleases&style=for-the-badge&color=C71B42&labelColor=2A2C33&logo=github&label=Latest" alt="Latest release"/>
+  </a> &nbsp;
   <a href="https://github.com/BladesawStudios/BfresStudio">
     <img src="https://img.shields.io/github/stars/BladesawStudios/BfresStudio?style=for-the-badge&color=FFCB41&labelColor=2A2C33&logo=github&label=Stars" alt="Stars"/>
   </a> &nbsp;
   <a href="https://github.com/BladesawStudios/BfresStudio/releases">
     <img src="https://img.shields.io/github/downloads/BladesawStudios/BfresStudio/total?style=for-the-badge&color=31c059&labelColor=2A2C33&logo=github&label=Downloads" alt="Downloads"/>
   </a>
+  <br><br>
 </div>
 
 <p align="center">
