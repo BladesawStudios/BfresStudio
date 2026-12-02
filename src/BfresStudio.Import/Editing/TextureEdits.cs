@@ -221,7 +221,7 @@ internal sealed class TextureEdits(EditedFile edited)
         return new(next, () => external.Data = before, () => external.Data = after);
     }
 
-    private (string Key, BntxFile Bntx) Carrying(string name)
+    internal (string Key, BntxFile Bntx) Carrying(string name)
     {
         foreach (string key in edited.File.ExternalFiles.Keys)
         {

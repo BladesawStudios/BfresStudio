@@ -189,11 +189,12 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         ImGui.Dummy(new Vector2(room, height));
     }
 
-    private static void Detail(TextureInfo texture)
+    private void Detail(TextureInfo texture)
     {
         using Section section = Section.Begin("Details");
         if (!section.Open) return;
-        Props.Clipped("Name", texture.Name);
+        if (texture.Shared || state.Document?.Editor is null) Props.Clipped("Name", texture.Name);
+        else if (Props.Editable("Name", $"textureName{texture.Name}", texture.Name) is { } name) state.Edit(new RenameTexture(texture.Name, name));
         if (texture.Shared) Note.Draw("Game texture: changes show on every model that uses it.", Theme.Warn);
         Props.Value("Format", texture.Format);
         if (texture.Source is { } source) Props.Value("Chosen", source.HasAutomatic && source.Plan == source.Base ? "automatically" : "by hand");
