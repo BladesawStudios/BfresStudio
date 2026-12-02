@@ -5,7 +5,7 @@ namespace BfresStudio;
 
 /// <summary>Installs a published build the first time it runs from somewhere else, and hands over to the installed copy.</summary>
 /// <remarks>
-/// A build is copied into <see cref="InstallFolder.Default"/> when nothing whole is there or what is there is older, and the first install adds the studio to the system's menu. The installed copy is then
+/// A build is copied into <see cref="InstallFolder.Default"/> when nothing whole is there or what is there is older, and the studio is added to the system's menu if it is not in it. The installed copy is then
 /// started with the same arguments. When any of that fails the studio runs from where it is.
 /// </remarks>
 internal static class SelfInstall
@@ -19,7 +19,7 @@ internal static class SelfInstall
         {
             ReleaseFiles? installed = ReleaseFiles.Read(home);
             if (installed is not { Complete: true } || release.Version > installed.Version) release.CopyTo(home);
-            if (installed is null) MenuEntry.Create(home);
+            MenuEntry.Ensure(home);
             using Process? started = StudioProcess.Start(home, args.Select(Whole));
             return started is not null;
         }

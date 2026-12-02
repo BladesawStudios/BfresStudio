@@ -6,6 +6,19 @@ namespace BfresStudio;
 /// <remarks>It is best effort: the studio runs from its folder without an entry. Systems other than those two get none.</remarks>
 internal static class MenuEntry
 {
+    // Makes the entry if the menu has none, as when the studio was installed before entries were made or the user removed it.
+    public static void Ensure(string install)
+    {
+        if (!Exists()) Create(install);
+    }
+
+    private static bool Exists()
+    {
+        if (OperatingSystem.IsWindows()) return File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs, Environment.SpecialFolderOption.DoNotVerify), "BfresStudio.lnk"));
+        if (OperatingSystem.IsLinux()) return File.Exists(Path.Combine(UserFolders.Local, "applications", "BfresStudio.desktop"));
+        return true;
+    }
+
     public static void Create(string install)
     {
         try

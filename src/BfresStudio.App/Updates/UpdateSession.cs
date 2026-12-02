@@ -33,6 +33,8 @@ internal sealed class UpdateSession
         if (InstallFolder.Is(AppContext.BaseDirectory))
         {
             UpdateDownloader.Discard(InstallFolder.Staging);
+            // Whoever starts the installed copy directly still gets it into the menu.
+            MenuEntry.Ensure(AppContext.BaseDirectory);
             Announce();
         }
 
