@@ -18,6 +18,26 @@ public sealed class UnsavedQuestion(StudioState state)
         else Pending = proceed;
     }
 
+    // Asks about each tab with changes in turn, bringing it forward, and goes on once none is left to ask about.
+    public void GuardAll(Action proceed) => Next(proceed, []);
+
+    private void Next(Action proceed, HashSet<FileTab> skipped)
+    {
+        FileTab? dirty = state.Tabs.All.FirstOrDefault(t => t.Dirty && !skipped.Contains(t));
+        if (dirty is null)
+        {
+            proceed();
+            return;
+        }
+
+        state.Show(dirty);
+        Pending = () =>
+        {
+            skipped.Add(dirty);
+            Next(proceed, skipped);
+        };
+    }
+
     public void Answer(UnsavedAnswer answer)
     {
         Action? proceed = Pending;

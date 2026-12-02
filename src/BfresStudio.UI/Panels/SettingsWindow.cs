@@ -6,11 +6,11 @@ namespace BfresStudio.UI;
 /// <summary>The preferences window: a category list at the left and the category's settings at the right.</summary>
 /// <remarks>
 /// A <see cref="Dialog"/> that grows to hold the page showing. Changes apply at once to <see cref="StudioSettings"/>, which the app saves when it changes, so there is no apply or cancel. Navigation holds the
-/// viewport controls, Game where the user's game files are and Updates what version runs.
+/// viewport controls, Interface its size and background, Game where the user's game files are and Updates what version runs.
 /// </remarks>
 public sealed class SettingsWindow(StudioState state)
 {
-    private static readonly string[] Categories = ["Navigation", "Game", "Updates"];
+    private static readonly string[] Categories = ["Navigation", "Interface", "Game", "Updates"];
 
     private readonly Dialog _window = new(Theme.PreferencesMinimum, Vector2.Zero);
     private int _category;
@@ -61,7 +61,8 @@ public sealed class SettingsWindow(StudioState state)
     {
         Pane.Begin("page" + _category, Vector2.Zero, Theme.TabBody, Theme.PagePadding);
         if (_category == 0) NavigationPage.Draw(state.Settings);
-        else if (_category == 1) GamePage.Draw(state);
+        else if (_category == 1) InterfacePage.Draw(state);
+        else if (_category == 2) GamePage.Draw(state);
         else UpdatesPage.Draw(state);
         float needed = ImGui.GetCursorPosY() - ImGui.GetStyle().ItemSpacing.Y + Theme.PagePadding.Y;
         Pane.End();

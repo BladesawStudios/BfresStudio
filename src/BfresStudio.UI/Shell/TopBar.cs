@@ -39,6 +39,7 @@ public sealed class TopBar(StudioState state, uint logo)
         {
             if (ImGui.MenuItem(state.UndoLabel is { } undo ? $"Undo {undo}" : "Undo", "Ctrl+Z", false, state.UndoLabel is not null)) state.Undo();
             if (ImGui.MenuItem(state.RedoLabel is { } redo ? $"Redo {redo}" : "Redo", "Ctrl+Shift+Z", false, state.RedoLabel is not null)) state.Redo();
+            History();
             ImGui.Separator();
             string? target = DeleteSelection.Target(state);
             if (ImGui.MenuItem(target is null ? "Delete" : $"Delete {target}", "Delete", false, target is not null)) DeleteSelection.Run(state);
@@ -70,6 +71,7 @@ public sealed class TopBar(StudioState state, uint logo)
     private bool FileItems()
     {
         if (ImGui.MenuItem("Open...", "Ctrl+O")) state.RequestOpen();
+        Recent();
         if (ImGui.MenuItem("Save", "Ctrl+S", false, state.Document?.Editor is not null && state.Dirty)) state.RequestSave();
         if (ImGui.MenuItem("Save As...", "Ctrl+Shift+S", false, state.Document?.Editor is not null)) state.RequestSaveAs();
         ImGui.Separator();
@@ -83,6 +85,40 @@ public sealed class TopBar(StudioState state, uint logo)
         if (ImGui.MenuItem("Check for Updates...", null, false, !state.Updates.Checking)) state.Updates.RequestCheck();
         ImGui.Separator();
         return ImGui.MenuItem("Quit", "Alt+F4");
+    }
+
+    // The steps made so far, with the next ones to redo above; picking one goes there.
+    private void History()
+    {
+        IReadOnlyList<string> undo = state.UndoSteps, redo = state.RedoSteps;
+        if (!ImGui.BeginMenu("History", undo.Count + redo.Count > 0)) return;
+        for (int i = redo.Count - 1; i >= 0; i--)
+        {
+            ImGui.PushStyleColor(ImGuiCol.Text, Theme.TextDim);
+            bool picked = ImGui.MenuItem($"{redo[i]}##redo{i}");
+            ImGui.PopStyleColor();
+            if (picked) state.Jump(-(i + 1));
+        }
+
+        for (int i = 0; i < undo.Count; i++)
+            if (ImGui.MenuItem($"{undo[i]}##undo{i}", null, i == 0)) state.Jump(i);
+        ImGui.EndMenu();
+    }
+
+    // The files opened lately, newest first; one that is gone is forgotten when picked.
+    private void Recent()
+    {
+        IReadOnlyList<string> recent = state.Settings.RecentFiles;
+        if (!ImGui.BeginMenu("Open Recent", recent.Count > 0)) return;
+        foreach (string path in recent)
+        {
+            if (ImGui.MenuItem(Props.Elide(Path.GetFileName(path), 320f) + "##" + path)) state.RequestOpenPath(path);
+            if (ImGui.IsItemHovered()) Tooltip.Show(path);
+        }
+
+        ImGui.Separator();
+        if (ImGui.MenuItem("Clear Recent")) state.Settings.ClearRecent();
+        ImGui.EndMenu();
     }
 
     private void Logo(ImDrawListPtr draw, Vector2 c)

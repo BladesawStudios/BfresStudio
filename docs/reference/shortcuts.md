@@ -9,6 +9,8 @@
 | Key | Does |
 |-----|------|
 | `Ctrl + O` | Open |
+| `Ctrl + W` | Close the tab |
+| `Ctrl + Tab` / `Ctrl + Shift + Tab` | Next or previous tab |
 | `Ctrl + S` | Save |
 | `Ctrl + Shift + S` | Save As |
 | `Ctrl + ,` | Preferences |

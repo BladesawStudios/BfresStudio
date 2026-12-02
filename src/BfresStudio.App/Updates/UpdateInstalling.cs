@@ -35,7 +35,7 @@ internal sealed class UpdateInstalling
     private void Arrived(string build)
     {
         _state.Updates.DownloadEnded(true);
-        _state.Unsaved.Guard(() => Replace(build));
+        _state.Unsaved.GuardAll(() => Replace(build));
     }
 
     private void Replace(string build)

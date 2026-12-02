@@ -15,7 +15,22 @@ public sealed class ShellLayout
     // A small window squeezes the sides without changing these.
     private float _left = 300f, _right = 360f;
 
+    // The widths the user dragged to, kept between runs.
+    public float LeftWidth
+    {
+        get => _left;
+        set => _left = value;
+    }
+
+    public float RightWidth
+    {
+        get => _right;
+        set => _right = value;
+    }
+
     public Rect TopBar { get; private set; }
+
+    public Rect Tabs { get; private set; }
 
     public Rect StatusBar { get; private set; }
 
@@ -27,9 +42,9 @@ public sealed class ShellLayout
 
     public Rect Timeline { get; private set; }
 
-    public void Place(Vector2 window, float? timeline)
+    public void Place(Vector2 window, float? timeline, bool tabs = false)
     {
-        float gap = Theme.GapSize, top = Theme.TopBarHeight, bottom = window.Y - Theme.StatusHeight;
+        float gap = Theme.GapSize, bar = Theme.TopBarHeight, strip = tabs ? TabStrip.Height : 0f, top = bar + strip, bottom = window.Y - Theme.StatusHeight;
         float height = bottom - top - gap, available = window.X - gap * 4f;
         _left = Math.Clamp(_left, MinSide, MaxSide);
         _right = Math.Clamp(_right, MinSide, MaxSide);
@@ -41,7 +56,8 @@ public sealed class ShellLayout
         }
 
         float viewport = Math.Max(available - left - right, 1f);
-        TopBar = new Rect(0, 0, window.X, top);
+        TopBar = new Rect(0, 0, window.X, bar);
+        Tabs = new Rect(0, bar, window.X, strip);
         StatusBar = new Rect(0, bottom, window.X, Theme.StatusHeight);
         Left = new Rect(gap, top, left, height);
         float lines = MathF.Min(timeline ?? 0f, height * 0.45f);

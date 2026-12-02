@@ -54,6 +54,14 @@ Hover over the **? icon**[1] for more information.
 
 > If you've never modded Tears of the Kingdom, Breath of the Wild, or Ocarina of Time before: we would highly recommend making a quick detour and familiarizing yourself with the [Concepts](concepts.md): romfs, mods and what a file holds.
 
+## Open several files
+
+Each file opens in a tab under the top bar, so we can compare files side by side. Every tab keeps its own selection, hidden objects, camera and undo history. A dot on a tab means it has unsaved changes, and closing it (or quitting) asks about each one. **File → Open Recent** brings back what we opened lately, and the studio reopens the files from last time when it starts (turn that off under **Preferences → Interface**).
+
+## Make it bigger
+
+The interface is tiny on a 4K screen. **Preferences → Interface** has a GUI scale (Auto follows the screen's own scale setting) and a text size. The same page sets the viewport's background colour. **Edit → History** lists every step so far, and picking one goes there.
+
 ## Save into a mod
 
 As with any mod for any of the supported games, your edits get layered on top of the vanilla assets. 

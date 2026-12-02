@@ -25,6 +25,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     private GL _gl = null!;
     private IInputContext _input = null!;
     private ImGuiController _imgui = null!;
+    private GuiScaling _scaling = null!;
     private ViewportRenderer _renderer = null!;
     private StudioShell _shell = null!;
     private GameShadedView _shaded = null!;
@@ -32,6 +33,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     private AnimationLoader _animations = null!;
     private BackgroundJob _exchange = null!;
     private UpdateSession _updates = null!;
+    private WindowPlacement? _normal;
     private bool _opened; // true once there is a window with its context
 
     public void Run()
@@ -45,6 +47,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
             API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, ContextFlags.ForwardCompatible, new APIVersion(GraphicsRequirement.Major, GraphicsRequirement.Minor)),
             PreferredDepthBufferBits = 24,
         };
+        SettingsStore.Load(_state.Settings, SettingsStore.DefaultPath);
         _window = Window.Create(options);
         _window.Load += Load;
         _window.Render += Render;
@@ -87,12 +90,13 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         };
         _gl = _window.CreateOpenGL();
         _input = _window.CreateInput();
-        float scale = _window.FramebufferSize.X / (float)Math.Max(_window.Size.X, 1);
-        _imgui = new ImGuiController(_gl, _window, _input, null, () =>
+        _scaling = new GuiScaling(_window, _state);
+        _scaling.Remember();
+        _imgui = new ImGuiController(_gl, _window, ScaledInput.Wrap(_input), null, () =>
         {
             // No imgui.ini, as the shell places every area.
             ImGui.GetIO().NativePtr->IniFilename = null;
-            Fonts.Load(scale);
+            Fonts.Load(_scaling.RasterScale, _state.Settings.TextSize);
         });
         ModifierKeys.Follow(_input.Keyboards[0]);
         Theme.Apply();
@@ -101,19 +105,29 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _opener = new ModelOpener(_state, _renderer, _animations);
         _shell = new StudioShell(_state, _renderer, _gl.GetStringS(StringName.Renderer));
 
-        SettingsStore.Load(_state.Settings, SettingsStore.DefaultPath);
         _shaded = new GameShadedView(_state.Settings, _state.ShadedLook, new SharedContexts(_window, _gl));
         _state.Shaded = _shaded;
         _state.Shaders = new GameShaders(() => _state.Settings.RomfsPaths);
         _state.BrowseRomfsRequested += PickRomfs;
+        _state.Viewport.Background = _state.Settings.ViewportBackground;
         _state.Settings.Changed += () =>
         {
+            _state.Viewport.Background = _state.Settings.ViewportBackground;
             if (!SettingsStore.Save(_state.Settings, SettingsStore.DefaultPath)) _state.Message = "Could not save the preferences.";
         };
         _state.DocumentChanged += () => _renderer.SetDocument(_state.Document, _state.Visibility.ViewHiddenBones);
         _state.Visibility.ViewChanged += () => _renderer.Edited(_state.Document, false, _state.Visibility.ViewHiddenBones);
         _state.DocumentEdited += geometry => _renderer.Edited(_state.Document, geometry, _state.Visibility.ViewHiddenBones);
         _state.OpenRequested += PickFile;
+        _state.OpenPathRequested += _opener.Start;
+        if (_state.Settings is { LeftWidth: > 0f, RightWidth: > 0f } sides) _shell.SideWidths = (sides.LeftWidth, sides.RightWidth);
+        if (WindowRestore.Placement(_state.Settings.Window) is { } placed)
+        {
+            _window.Size = new Vector2D<int>(placed.Width, placed.Height);
+            if (WindowRestore.OnScreen(placed)) _window.Position = new Vector2D<int>(placed.X, placed.Y);
+            if (placed.Maximized) _window.WindowState = WindowState.Maximized;
+        }
+
         ModFolder mods = new(_state);
         WriteFiles(mods);
         _state.DocumentChanged += new CatalogueReader(_state).Follow;
@@ -125,6 +139,7 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _updates.Start();
         if (startupMode is { } mode) _state.Viewport.Mode = mode;
         if (startupFile is not null) _opener.Start(startupFile);
+        else if (_state.Settings.ReopenLast) _opener.StartMany(_state.Settings.LastSession.Where(File.Exists));
         _window.IsVisible = true;
     }
 
@@ -191,7 +206,9 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
         _exchange.Advance();
         _updates.Advance();
         // A stall, such as a dialog, advances the clip by one slow frame at most.
+        Remember();
         _state.Animations.Playback.Advance(Math.Min((float)delta, 0.1f), _state.Document?.FramesPerSecond ?? Playback.FramesPerSecond);
+        _scaling.Apply(_imgui);
         _imgui.Update((float)delta);
         _state.Window.Maximized = _window.WindowState == WindowState.Maximized;
         if (_shell.Draw(ImGui.GetIO().DisplaySize)) Quit();
@@ -209,18 +226,27 @@ internal sealed unsafe class StudioApp(string? startupFile, RenderMode? startupM
     // A minimised window is restored so the unsaved changes question shows.
     private void Quit()
     {
-        if (_state.Dirty)
+        if (_state.Tabs.AnyDirty)
         {
             if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
             _window.Focus();
         }
 
-        _state.Unsaved.Guard(Exit);
+        _state.Unsaved.GuardAll(Exit);
     }
 
     // Ends without freeing GPU objects: the game renderers hold thousands and the OS reclaims them. Render threads stop first, so none dies inside the driver.
+    // The restored window is the size it had when not maximised.
+    private void Remember()
+    {
+        if (_window.WindowState == WindowState.Normal) _normal = new WindowPlacement(_window.Position.X, _window.Position.Y, _window.Size.X, _window.Size.Y, false);
+    }
+
     private void Exit()
     {
+        _state.Settings.Window = _normal is { } normal ? normal with { Maximized = _window.WindowState == WindowState.Maximized } : _state.Settings.Window;
+        (_state.Settings.LeftWidth, _state.Settings.RightWidth) = _shell.SideWidths;
+        _state.Settings.SetSession(_state.Tabs.All.Select(t => t.Path));
         _window.IsVisible = false;
         _shaded.Dispose();
         Environment.Exit(0);

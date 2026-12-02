@@ -9,7 +9,7 @@ namespace BfresStudio;
 /// </remarks>
 public static class SettingsStore
 {
-    private sealed record Stored(string? Navigation, float? OrbitSensitivity, float? ZoomSpeed, float? FlySpeed, bool? InvertZoom, string[]? RomfsPaths, bool? FastShadedPreview = null, string[]? DictionarySources = null, string? RomfsPath = null, string? GameOverride = null, bool? Supersampling = null, bool? FieldHaze = null, bool? CheckForUpdates = null, DateTime? LastUpdateCheck = null, string? SkippedVersion = null, string? SeenVersion = null);
+    private sealed record Stored(string? Navigation, float? OrbitSensitivity, float? ZoomSpeed, float? FlySpeed, bool? InvertZoom, string[]? RomfsPaths, bool? FastShadedPreview = null, string[]? DictionarySources = null, string? RomfsPath = null, string? GameOverride = null, bool? Supersampling = null, bool? FieldHaze = null, bool? CheckForUpdates = null, DateTime? LastUpdateCheck = null, string? SkippedVersion = null, string? SeenVersion = null, float? GuiScale = null, float? TextSize = null, float[]? ViewportBackground = null, WindowPlacement? Window = null, float? LeftWidth = null, float? RightWidth = null, bool? ReopenLast = null, string[]? RecentFiles = null, string[]? LastSession = null);
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
 
@@ -33,6 +33,14 @@ public static class SettingsStore
             settings.GameOverride = Enum.TryParse(stored.GameOverride, out TextureGame game) ? game : null;
             foreach (string source in (stored.RomfsPaths ?? []).Concat(stored.DictionarySources ?? [])) settings.AddRomfsPath(source); // Read under an older name
             if (stored.RomfsPath is { } romfs) settings.AddRomfsPath(romfs); // Older settings held a single game folder
+            if (stored.GuiScale is { } gui) settings.GuiScale = gui;
+            if (stored.TextSize is { } text) settings.TextSize = text;
+            if (stored.ViewportBackground is { Length: 3 } color) settings.ViewportBackground = new System.Numerics.Vector3(color[0], color[1], color[2]);
+            if (stored.Window is { Width: > 100, Height: > 100 } window) settings.Window = window;
+            if (stored.LeftWidth is { } left) settings.LeftWidth = left;
+            if (stored.RightWidth is { } right) settings.RightWidth = right;
+            if (stored.ReopenLast is { } reopen) settings.ReopenLast = reopen;
+            settings.Restore(stored.RecentFiles ?? [], stored.LastSession ?? []);
             if (stored.CheckForUpdates is { } check) settings.Updates.CheckAtStart = check;
             (settings.Updates.LastChecked, settings.Updates.Skipped, settings.Updates.Seen) = (stored.LastUpdateCheck, stored.SkippedVersion, stored.SeenVersion);
         }
@@ -49,6 +57,8 @@ public static class SettingsStore
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             UpdateSettings updates = settings.Updates;
             Stored stored = new(settings.Navigation.ToString(), settings.OrbitSensitivity, settings.ZoomSpeed, settings.FlySpeed, settings.InvertZoom, [.. settings.RomfsPaths], settings.FastShadedPreview, GameOverride: settings.GameOverride?.ToString(), Supersampling: settings.Supersampling, FieldHaze: settings.FieldHaze,
+                GuiScale: settings.GuiScale, TextSize: settings.TextSize, ViewportBackground: settings.ViewportBackground is { } color ? [color.X, color.Y, color.Z] : null, Window: settings.Window, LeftWidth: settings.LeftWidth, RightWidth: settings.RightWidth,
+                ReopenLast: settings.ReopenLast, RecentFiles: [.. settings.RecentFiles], LastSession: [.. settings.LastSession],
                 CheckForUpdates: updates.CheckAtStart, LastUpdateCheck: updates.LastChecked, SkippedVersion: updates.Skipped, SeenVersion: updates.Seen);
             File.WriteAllText(path, JsonSerializer.Serialize(stored, Options));
             return true;

@@ -17,10 +17,10 @@ public sealed class SettingDraftTests
         _state.Open(Document(_editor));
     }
 
-    private static ModelDocument Document(IModelEditor editor)
+    private static ModelDocument Document(IModelEditor editor, string path = "m.bfres")
     {
         MaterialData material = new("mat", "a", "s", [], [], 1, 0, Parameters: [Rough, Metal], RenderInfos: [Priority]);
-        return new ModelDocument("m.bfres", "Switch", "10", [new ModelData("m", [], [material])], [], [], editor, []);
+        return new ModelDocument(path, "Switch", "10", [new ModelData("m", [], [material])], [], [], editor, []);
     }
 
     private static MaterialSetting At2(double number) => Rough with { Numbers = [number] };
@@ -99,7 +99,7 @@ public sealed class SettingDraftTests
     public void WhatWasHeldAgainstAnotherDocumentIsDropped()
     {
         _state.Draft.Hold(At, false, At2(2));
-        _state.Open(Document(_editor));
+        _state.Open(Document(_editor, "other.bfres"));
         Assert.Same(Rough, _state.Draft.Shown(At, false, Rough));
         _state.Draft.Settle(false);
         Assert.Empty(_editor.Edits);

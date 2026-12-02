@@ -43,7 +43,20 @@ public sealed class StudioState
 
     private SettingDraft? _draft;
 
-    public ModelDocument? Document { get; private set; }
+    // The open files; the one in front is what the rest of this state is about.
+    public FileTabs Tabs { get; } = new();
+
+    public ModelDocument? Document
+    {
+        get => _document;
+        private set
+        {
+            _document = value;
+            if (value is not null && Tabs.Current is { } tab) tab.Document = value;
+        }
+    }
+
+    private ModelDocument? _document;
 
     // The file being read. The one on screen stays but takes no edits, which would be lost with it.
     public string? Opening { get; set; }
@@ -85,6 +98,18 @@ public sealed class StudioState
 
         try { Replace(editor.Apply(document, edit), document); }
         catch (Exception e) when (e is InvalidOperationException or InvalidDataException or IOException or UnauthorizedAccessException) { Failed(e); }
+    }
+
+    // Every step that can be undone, the latest first, and every one that can be redone, the next first.
+    public IReadOnlyList<string> UndoSteps => Document?.Editor?.UndoLabels ?? [];
+
+    public IReadOnlyList<string> RedoSteps => Document?.Editor?.RedoLabels ?? [];
+
+    // Goes back or forward until the step is the last one made: positive undoes that many, negative redoes.
+    public void Jump(int steps)
+    {
+        for (; steps > 0 && UndoLabel is not null; steps--) Undo();
+        for (; steps < 0 && RedoLabel is not null; steps++) Redo();
     }
 
     public void Undo()
@@ -153,6 +178,11 @@ public sealed class StudioState
 
     public event Action? OpenRequested;
 
+    // Takes the path of a file to open, as from the recent files.
+    public event Action<string>? OpenPathRequested;
+
+    public void RequestOpenPath(string path) => OpenPathRequested?.Invoke(path);
+
     // The preference, else what the open file indicates; null when neither says.
     public TextureGame? Game => Settings.GameOverride ?? (Document is null ? null : GameProfiles.Detect(Document));
 
@@ -212,8 +242,17 @@ public sealed class StudioState
     // The app answers by opening a file or setting Message.
     public void RequestOpen() => OpenRequested?.Invoke();
 
+    // Opens the file in a tab of its own, or brings its tab forward if it is open already.
     public void Open(ModelDocument document)
     {
+        if (Tabs.Find(document.Path) is { } open)
+        {
+            Show(open);
+            return;
+        }
+
+        Store();
+        Tabs.Add(new FileTab(document));
         Document = document;
         Visibility.ShowAll();
         Selection.Clear();
@@ -224,6 +263,93 @@ public sealed class StudioState
         Camera.Frame((min + max) / 2f, MathF.Max((max - min).Length() / 2f, 0.01f));
         DocumentChanged?.Invoke();
         Shaded?.DocumentChanged(document);
+        Visibility.Refresh();
+    }
+
+    // Brings a tab forward, giving the one leaving its place in the state to come back to.
+    public void Show(FileTab tab)
+    {
+        int index = IndexOf(tab);
+        if (Opening is not null || index < 0 || index == Tabs.Active) return;
+        Store();
+        Tabs.Active = index;
+        Recall(tab);
+    }
+
+    // Closes a tab without asking; the caller has asked. The next one comes forward, or the studio is left empty.
+    public void CloseTab(FileTab tab)
+    {
+        if (Opening is not null || IndexOf(tab) < 0) return;
+        bool front = Tabs.Current == tab;
+        if (front) Store();
+        Tabs.Remove(tab);
+        if (!front) return;
+        if (Tabs.Current is { } next) Recall(next);
+        else Empty();
+    }
+
+    // Brings the tab forward and closes it once any changes in it are saved or given up.
+    public void RequestCloseTab(FileTab tab)
+    {
+        if (Opening is not null || IndexOf(tab) < 0) return;
+        Show(tab);
+        Unsaved.Guard(() => CloseTab(tab));
+    }
+
+    // Puts the tab in front by its number.
+    public void ShowIndex(int index)
+    {
+        if ((uint)index < (uint)Tabs.All.Count) Show(Tabs.All[index]);
+    }
+
+    public void ShowNext(int step)
+    {
+        int count = Tabs.All.Count;
+        if (count > 1) ShowIndex(((Tabs.Active + step) % count + count) % count);
+    }
+
+    private int IndexOf(FileTab tab)
+    {
+        for (int i = 0; i < Tabs.All.Count; i++)
+            if (Tabs.All[i] == tab) return i;
+        return -1;
+    }
+
+    // Writes the state the tab in front keeps into the tab.
+    private void Store()
+    {
+        if (Tabs.Current is not { } tab) return;
+        tab.Selection = Selection.Remember();
+        tab.Hidden = Visibility.Remember();
+        tab.Camera ??= new OrbitCamera();
+        tab.Camera.CopyFrom(Camera);
+        (tab.SelectedTexture, tab.SelectedLayer, tab.Tab) = (SelectedTexture, SelectedLayer, Tab);
+    }
+
+    private void Recall(FileTab tab)
+    {
+        Document = tab.Document;
+        Selection.Recall(tab.Selection);
+        Visibility.Recall(tab.Hidden);
+        if (tab.Camera is { } camera) Camera.CopyFrom(camera);
+        (SelectedTexture, SelectedLayer, Tab) = (tab.SelectedTexture, tab.SelectedLayer, tab.Tab);
+        Message = null;
+        Animations.Close();
+        DocumentChanged?.Invoke();
+        Shaded?.DocumentChanged(tab.Document);
+        Visibility.Refresh();
+    }
+
+    private void Empty()
+    {
+        _document = null;
+        Selection.Clear();
+        Visibility.ShowAll();
+        SelectedTexture = -1;
+        Message = null;
+        Animations.Close();
+        DocumentChanged?.Invoke();
+        Shaded?.DocumentChanged(null);
         Visibility.Refresh();
     }
 

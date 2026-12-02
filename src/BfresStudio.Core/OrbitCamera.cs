@@ -43,6 +43,12 @@ public sealed class OrbitCamera
     // A perspective copy that later camera moves don't change, for the game renderers.
     public OrbitCamera PerspectiveCopy() => new() { Target = Target, Distance = Distance, Yaw = Yaw, Pitch = Pitch, FovDegrees = FovDegrees, NearPlane = NearPlane, FarPlane = FarPlane };
 
+    // Takes the other's view, as when a tab comes back.
+    public void CopyFrom(OrbitCamera other)
+    {
+        (Target, Distance, Yaw, Pitch, FovDegrees, NearPlane, FarPlane, Orthographic) = (other.Target, other.Distance, other.Yaw, other.Pitch, other.FovDegrees, other.NearPlane, other.FarPlane, other.Orthographic);
+    }
+
     public Matrix4x4 Projection(float aspect)
     {
         float fov = FovDegrees * MathF.PI / 180f;

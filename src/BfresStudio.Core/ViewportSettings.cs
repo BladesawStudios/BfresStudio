@@ -11,4 +11,7 @@ public sealed class ViewportSettings
     public bool ShowAxes { get; set; } = true;
 
     public bool ShowSkeleton { get; set; } = false;
+
+    // Null for the default gradient.
+    public System.Numerics.Vector3? Background { get; set; }
 }

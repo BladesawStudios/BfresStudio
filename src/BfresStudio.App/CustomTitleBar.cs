@@ -88,11 +88,12 @@ internal static class CustomTitleBar
             if (bottom) return HTBOTTOM;
         }
 
-        // The window is per-monitor DPI aware, so its units are pixels.
+        // The window is per-monitor DPI aware, so its units are pixels, and the interface's are that many of them (see GuiScaling).
         if (_state is { } state && state.Window.CustomTitleBar)
         {
             (float from, float to, float barHeight) = state.Window.TitleDragRegion;
-            if (y < barHeight && x >= from && x < to) return HTCAPTION;
+            float scale = state.Window.GuiScale;
+            if (y < barHeight * scale && x >= from * scale && x < to * scale) return HTCAPTION;
         }
 
         return HTCLIENT;

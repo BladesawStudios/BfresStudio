@@ -115,6 +115,12 @@ public interface IModelEditor
 
     string? RedoLabel { get; }
 
+    // Every step that can be undone, the latest first.
+    IReadOnlyList<string> UndoLabels => UndoLabel is { } label ? [label] : [];
+
+    // Every step that can be redone, the next first.
+    IReadOnlyList<string> RedoLabels => RedoLabel is { } label ? [label] : [];
+
     ModelDocument Undo();
 
     ModelDocument Redo();

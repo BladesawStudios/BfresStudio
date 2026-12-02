@@ -14,7 +14,10 @@ public sealed class HostWindow
 
     public bool Maximized { get; set; }
 
-    // The top bar's drag span in interface pixels, which the app reads when Windows hit-tests the pointer.
+    // Window pixels in each unit the interface is laid out in.
+    public float GuiScale { get; set; } = 1f;
+
+    // The top bar's drag span in interface units, which the app scales to window pixels when Windows hit-tests the pointer.
     public (float From, float To, float Height) TitleDragRegion { get; set; }
 
     public event Action<WindowCommand>? CommandRequested;

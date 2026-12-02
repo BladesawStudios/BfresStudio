@@ -119,7 +119,7 @@ public sealed class ViewportRenderer : IDisposable
         _target.Begin(width, height);
         _gl.ClearDepth(1.0);
         _gl.Clear(ClearBufferMask.DepthBufferBit | ClearBufferMask.ColorBufferBit);
-        _background.Draw();
+        _background.Draw(settings.Background);
         if (frame is null) _model.Draw(viewProjection, camera.Eye, settings.Mode == RenderMode.Shaded ? RenderMode.Clay : settings.Mode, selected, hidden, SelectionColor, null, hiddenShapes, game);
         _grid.Draw(seen, viewProjection, settings);
         if (frame is not null) _shadedImage.Draw(frame);

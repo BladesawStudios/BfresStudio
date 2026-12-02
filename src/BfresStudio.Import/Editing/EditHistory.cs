@@ -18,6 +18,10 @@ internal sealed class EditHistory
 
     public string? RedoLabel => _redo.Count == 0 ? null : _redo[^1].Edit.Label;
 
+    public IReadOnlyList<string> UndoLabels => [.. _undo.AsEnumerable().Reverse().Select(s => s.Edit.Label)];
+
+    public IReadOnlyList<string> RedoLabels => [.. _redo.AsEnumerable().Reverse().Select(s => s.Edit.Label)];
+
     public bool Dirty => !ReferenceEquals(Last, _saved);
 
     public void MarkSaved() => _saved = Last;

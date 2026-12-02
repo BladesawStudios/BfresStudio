@@ -59,6 +59,15 @@ public sealed class SceneVisibility(StudioState state)
         ViewApplied();
     }
 
+    internal HiddenMemo Remember() => new([.. _shapes], [.. _bones]);
+
+    internal void Recall(HiddenMemo? memo)
+    {
+        ShowAll();
+        foreach (ShapeSelection shape in memo?.Shapes ?? []) _shapes.Add(shape);
+        foreach (BoneSelection bone in memo?.Bones ?? []) _bones.Add(bone);
+    }
+
     internal void ShowAll()
     {
         _shapes.Clear();

@@ -44,6 +44,10 @@ public sealed class BfresEditor : IModelEditor
 
     public string? RedoLabel => _history.RedoLabel;
 
+    public IReadOnlyList<string> UndoLabels => _history.UndoLabels;
+
+    public IReadOnlyList<string> RedoLabels => _history.RedoLabels;
+
     public bool Dirty => _history.Dirty;
 
     public IReadOnlySet<int> RemovedShapes(int model) => _file.RemovedShapes(model);

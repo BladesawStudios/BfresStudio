@@ -60,6 +60,17 @@ public sealed class SceneSelection(StudioState state)
         }
     }
 
+    internal SelectionMemo Remember() => new(Shape, [.. _shapes], Bone, Material);
+
+    internal void Recall(SelectionMemo? memo)
+    {
+        Shape = memo?.Shape;
+        _shapes.Clear();
+        foreach (ShapeSelection shape in memo?.Shapes ?? []) _shapes.Add(shape);
+        Bone = memo?.Bone;
+        Material = memo?.Material;
+    }
+
     public void Clear()
     {
         Shape = null;
