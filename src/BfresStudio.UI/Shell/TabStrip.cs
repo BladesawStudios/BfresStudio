@@ -13,19 +13,16 @@ public sealed class TabStrip(StudioState state)
     // Whether there is anything to draw; one file's name is already in the title.
     public static bool Shown(StudioState state) => state.Tabs.All.Count >= 2;
 
-    // Draws into the window that is current, at the origin given.
-    public void Draw(Vector2 origin, float width)
+    public void Draw(Rect rect)
     {
-        Rect rect = new(origin.X, origin.Y, width, Height);
+        Area.Begin("Tab Strip", rect, Theme.Gap, 0f);
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
-        draw.AddRectFilled(rect.Min, rect.Min + rect.Size, ImGui.GetColorU32(Theme.TabIdle));
-        draw.AddLine(rect.Min + new Vector2(0, Height), rect.Min + new Vector2(width, Height), ImGui.GetColorU32(Theme.Separator));
         IReadOnlyList<FileTab> tabs = state.Tabs.All;
-        float each = Math.Clamp((rect.Width - Theme.GapSize * 2f - Gap * (tabs.Count - 1)) / tabs.Count, MinWidth, MaxWidth);
+        float each = Math.Clamp((rect.Width - Gap * (tabs.Count - 1)) / tabs.Count, MinWidth, MaxWidth);
         FileTab? close = null;
         for (int i = 0; i < tabs.Count; i++)
         {
-            Vector2 min = rect.Min + new Vector2(Theme.GapSize + i * (each + Gap), 2f), size = new(each, rect.Height - 2f);
+            Vector2 min = rect.Min + new Vector2(i * (each + Gap), 2f), size = new(each, rect.Height - 2f);
             ImGui.SetCursorScreenPos(min);
             ImGui.PushID(i);
             bool clicked = ImGui.InvisibleButton("tab", size);
@@ -35,13 +32,14 @@ public sealed class TabStrip(StudioState state)
             ImGui.PopID();
         }
 
+        Area.End();
         if (close is not null) state.RequestCloseTab(close);
     }
 
     private void DrawTab(ImDrawListPtr draw, FileTab tab, bool front, Vector2 min, Vector2 size, bool hot, bool clicked, ref FileTab? close)
     {
         Vector2 max = min + size;
-        Vector4 fill = front ? Theme.Area : hot ? Theme.TabIdleHover : Theme.TabIdle;
+        Vector4 fill = front ? Theme.Header : hot ? Theme.TabIdleHover : Theme.TabIdle;
         draw.AddRectFilled(min, max, ImGui.GetColorU32(fill), Theme.WidgetRounding, ImDrawFlags.RoundCornersTop);
         if (front) draw.AddRectFilled(min, new Vector2(max.X, min.Y + 2f), ImGui.GetColorU32(Theme.Accent), Theme.WidgetRounding, ImDrawFlags.RoundCornersTop);
 

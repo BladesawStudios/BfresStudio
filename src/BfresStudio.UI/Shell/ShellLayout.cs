@@ -30,6 +30,9 @@ public sealed class ShellLayout
 
     public Rect TopBar { get; private set; }
 
+    // Above the viewport only; empty without tabs.
+    public Rect Tabs { get; private set; }
+
     public Rect StatusBar { get; private set; }
 
     public Rect Left { get; private set; }
@@ -40,7 +43,7 @@ public sealed class ShellLayout
 
     public Rect Timeline { get; private set; }
 
-    public void Place(Vector2 window, float? timeline)
+    public void Place(Vector2 window, float? timeline, bool tabs = false)
     {
         float gap = Theme.GapSize, top = Theme.TopBarHeight, bottom = window.Y - Theme.StatusHeight;
         float height = bottom - top - gap, available = window.X - gap * 4f;
@@ -58,7 +61,9 @@ public sealed class ShellLayout
         StatusBar = new Rect(0, bottom, window.X, Theme.StatusHeight);
         Left = new Rect(gap, top, left, height);
         float lines = MathF.Min(timeline ?? 0f, height * 0.45f);
-        Viewport = new Rect(gap * 2f + left, top, viewport, height - (timeline is null ? 0f : lines + gap));
+        float strip = tabs ? TabStrip.Height : 0f;
+        Tabs = new Rect(gap * 2f + left, top, viewport, strip);
+        Viewport = new Rect(gap * 2f + left, top + strip, viewport, height - strip - (timeline is null ? 0f : lines + gap));
         Timeline = new Rect(Viewport.X, top + height - lines, viewport, lines);
         Right = new Rect(gap * 3f + left + viewport, top, right, height);
         // Drag from the current width, so a squeezed side doesn't jump.
