@@ -1,13 +1,25 @@
-<p align="center"><img src="src/BfresStudio.App/Assets/icon256.png" width="192" alt="BfresStudio logo"></p>
+<div align="center">
+  <img src="https://raw.githubusercontent.com/BladesawStudios/BfresStudio/main/src/BfresStudio.App/Assets/icon256.png" width="200">
+  <h1>BfresStudio</h1>
 
-# BfresStudio
+  <a href="https://github.com/BladesawStudios/BfresStudio">
+    <img src="https://img.shields.io/github/stars/BladesawStudios/BfresStudio?style=for-the-badge&color=FFCB41&labelColor=2A2C33&logo=github&label=Stars" alt="Stars"/>
+  </a> &nbsp;
+  <a href="https://github.com/BladesawStudios/BfresStudio/releases">
+    <img src="https://img.shields.io/github/downloads/BladesawStudios/BfresStudio/total?style=for-the-badge&color=31c059&labelColor=2A2C33&logo=github&label=Downloads" alt="Downloads"/>
+  </a>
+</div>
 
-A cross-platform viewer and editor for the BFRES models of Breath of the Wild (Switch), Tears of the Kingdom and Ocarina of Time (Switch 2)
+<p align="center">
+  A cross-platform viewer and editor for the BFRES models of Breath of the Wild (Switch), Tears of the Kingdom and Ocarina of Time (Switch 2)
+</p>
 
-- Shows models and their animations, up to the games' own decompiled shaders (Breath of the Wild's are far from finished)
-- Imports and exports models and animations as glTF
-- Edits materials, textures, objects and skeletons
-- All of the bells, whistles, guidelines, and guardrails you could ever want.
+<p align="center">
+  • Shows models and their animations, up to the games' own decompiled shaders (Breath of the Wild's are far from finished)<br>
+  • Imports and exports models and animations as glTF<br>
+  • Edits materials, textures, objects and skeletons<br>
+  • All of the bells, whistles, guidelines, and guardrails you could ever want.
+</p>
 
 ## Running it
 
@@ -54,5 +66,7 @@ Leave off `--recursive`, as with anything that uses our monorepo [Albero](https:
 
 ## Credits
 **The5thTear**: Lead Developer, Graphic Design, Documentation.
+
+**TKMM Team**: Fancy github badges.
 
 &copy; Bladesaw Studios. 2026 &mdash; [AGPL-3.0](./LICENSE)
