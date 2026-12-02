@@ -25,7 +25,7 @@ public sealed class WhatsNewDialog(StudioState state)
 
         ImGui.TextWrapped($"BfresStudio was updated to {news.Version}.");
         ImGui.Dummy(Theme.DialogGap);
-        NotesBox.Draw(news.Notes, Theme.DialogButtonRow + Theme.DialogGap.Y, !_window.Resized);
+        NotesBox.Draw(news.Notes, Theme.DialogButtonRow + Theme.DialogGap.Y, !_window.Resized, state.Updates.OpenLink);
         ImGui.Dummy(Theme.DialogGap);
         if (ImGui.Button("Close", Theme.DialogButton))
         {

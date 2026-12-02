@@ -39,14 +39,28 @@ public sealed class UpdateChecker(HttpClient http, Version current, bool linux)
         response.EnsureSuccessStatusCode();
         GitHubRelease? release = JsonSerializer.Deserialize<GitHubRelease>(await response.Content.ReadAsStringAsync(limit.Token));
         if (release is null || release.Draft || release.Prerelease) return new UpdateCheck(false, null);
-        return new UpdateCheck(true, Newer(release));
+        return new UpdateCheck(true, Newer(release) is { } update ? update with { Notes = await NotesAsync(release.Tag!, update.Version, limit.Token) } : null);
     }
+
+    // The notes are the version's part of the changelog in the repository, at the release's tag. The release's own description is never read. Without them the update is still offered.
+    private async Task<string> NotesAsync(string tag, Version version, CancellationToken cancel)
+    {
+        try
+        {
+            using HttpResponseMessage response = await http.GetAsync(ChangelogAt(tag), cancel);
+            if (!response.IsSuccessStatusCode) return "";
+            return ChangelogReader.Section(await response.Content.ReadAsStringAsync(cancel), version) ?? "";
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { return ""; }
+    }
+
+    public static string ChangelogAt(string tag) => $"https://raw.githubusercontent.com/BladesawStudios/BfresStudio/{Uri.EscapeDataString(tag)}/CHANGELOG.md";
 
     private UpdateInfo? Newer(GitHubRelease release)
     {
         if (!AppVersion.TryParse(release.Tag, out Version version) || version <= current || !Secure(release.PageUrl)) return null;
         string? download = release.Assets?.FirstOrDefault(a => ForThisSystem(a.Name ?? ""))?.DownloadUrl;
-        return new UpdateInfo(version, ReleaseNotesText.ToPlain(release.Body), release.PageUrl!, Secure(download) ? download : null);
+        return new UpdateInfo(version, "", release.PageUrl!, Secure(download) ? download : null);
     }
 
     // Releases carry a .zip for Windows and a .tar.gz named "linux" for Linux, which keeps executable bits.

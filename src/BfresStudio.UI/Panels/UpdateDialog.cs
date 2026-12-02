@@ -27,7 +27,7 @@ public sealed class UpdateDialog(StudioState state)
 
         ImGui.TextWrapped($"BfresStudio {offer.Version.ToString(3)} is available. This is {AppVersion.Text}.");
         ImGui.Dummy(Theme.DialogGap);
-        NotesBox.Draw(offer.Notes.Length > 0 ? offer.Notes : "The release has no notes.", Theme.DialogButtonRow + Theme.DialogGap.Y, !_window.Resized);
+        NotesBox.Draw(offer.Notes.Length > 0 ? offer.Notes : "This release has no notes.", Theme.DialogButtonRow + Theme.DialogGap.Y, !_window.Resized, updates.OpenLink);
         ImGui.Dummy(Theme.DialogGap);
         if (updates.Downloaded is { } done) Downloading(updates, done);
         else Choices(updates);

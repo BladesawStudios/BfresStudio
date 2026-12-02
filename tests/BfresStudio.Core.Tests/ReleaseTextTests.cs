@@ -19,13 +19,6 @@ public sealed class ReleaseTextTests
     }
 
     [Fact]
-    public void NotesLoseTheirMarkingsAndKeepTheirWords()
-    {
-        string plain = ReleaseNotesText.ToPlain("# Title\r\n\r\n![shot](a.png)\r\n\r\n\r\n- *one* <b>two</b> `release_files` and snake_case_name, __three__\r\n");
-        Assert.Equal("Title\n\n- one two release_files and snake_case_name, three", plain);
-    }
-
-    [Fact]
     public void ShippedChangelogHasTheRunningVersion()
     {
         DirectoryInfo? folder = new(AppContext.BaseDirectory);

@@ -9,10 +9,9 @@ public sealed record GitHubAsset(
     [property: JsonPropertyName("browser_download_url")] string? DownloadUrl);
 
 /// <summary>What the studio reads of a release as GitHub describes it.</summary>
-/// <remarks>The names are those of GitHub's answer; anything it leaves out is null or false.</remarks>
+/// <remarks>The names are those of GitHub's answer; anything it leaves out is null or false. Its description is not read: the notes come from the changelog.</remarks>
 public sealed record GitHubRelease(
     [property: JsonPropertyName("tag_name")] string? Tag,
-    [property: JsonPropertyName("body")] string? Body,
     [property: JsonPropertyName("html_url")] string? PageUrl,
     [property: JsonPropertyName("draft")] bool Draft,
     [property: JsonPropertyName("prerelease")] bool Prerelease,

@@ -80,6 +80,12 @@ public sealed class UpdateState(UpdateSettings settings)
         if (Offer is { } offer) PageRequested?.Invoke(offer.PageUrl);
     }
 
+    // A link in the notes opens in the browser, if it is a web address.
+    public void OpenLink(string url)
+    {
+        if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) PageRequested?.Invoke(url);
+    }
+
     public void Announce(WhatsNew news) => News = news;
 
     public void CloseNews() => News = null;

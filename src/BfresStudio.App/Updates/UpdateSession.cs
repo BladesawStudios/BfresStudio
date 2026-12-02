@@ -57,7 +57,7 @@ internal sealed class UpdateSession
         if (seen is null) return;
         string changelog = Path.Combine(AppContext.BaseDirectory, "CHANGELOG.md");
         if (File.Exists(changelog) && ChangelogReader.Section(File.ReadAllText(changelog), AppVersion.Current) is { } section)
-            _state.Updates.Announce(new WhatsNew(AppVersion.Text, ReleaseNotesText.ToPlain(section)));
+            _state.Updates.Announce(new WhatsNew(AppVersion.Text, section));
     }
 
     private void Check(bool asked)
