@@ -100,3 +100,6 @@ Your edited / new textures go in different places depending on the game.
 ## Delete a texture
 
 **Delete Selected** takes it out of the file. Hover over the button first to see how many material slots that empties.
+---
+
+**Next:** [Animations](animations.md) · [Back to the guide list](../getting-started.md#next)

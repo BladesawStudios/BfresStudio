@@ -77,4 +77,4 @@ MyMod/romfs/
 ## Next
 
 - Guides: [import and export models](guides/import-and-export-models.md), [objects and skeleton](guides/objects-and-skeleton.md), [materials](guides/materials.md), [textures](guides/textures.md), [animations](guides/animations.md), [viewport and shading](guides/viewport-and-shading.md), [working with Blender](guides/blender-external.md)
-- Reference: [shortcuts](reference/shortcuts.md), [texture suffixes](reference/suffix.md), [shader options](reference/shader-options.md), [supported games and files](reference/supported-games.md), [troubleshooting](reference/troubleshooting.md)
+- Reference: [concepts](concepts.md), [shortcuts](reference/shortcuts.md), [texture suffixes](reference/suffix.md), [shader options](reference/shader-options.md), [supported games and files](reference/supported-games.md), [troubleshooting](reference/troubleshooting.md)

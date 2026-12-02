@@ -41,3 +41,7 @@
 | `5` | Switch between perspective and orthographic |
 
 Style, fly speed, zoom speed, orbit sensitivity and zoom inversion are under **Preferences → Navigation**.
+
+---
+
+[Back to the guide list](../getting-started.md#next)

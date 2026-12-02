@@ -42,3 +42,7 @@ The **timeline**[4] has a scrubber, a playback speed (right-click it to go back 
 Edited animations save along with the file, and any game animation file you changed is written into your mod.
 
 > Camera animations aren't supported.
+
+---
+
+**Next:** [Viewport and shading](viewport-and-shading.md) · [Back to the guide list](../getting-started.md#next)

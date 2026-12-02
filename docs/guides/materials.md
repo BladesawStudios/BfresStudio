@@ -59,3 +59,7 @@ A texture that is an array or a 3D texture gets a **Layer** (or **Slice**) slide
 Each material has a decompiled preview. **Show in Textures tab** jumps to a texture the material uses.
 
 Decompiled previews aren't yet available for every game. (BotW has the least support, as previously stated. Then Ocarina of Time, then Tears of the Kingdom.)
+
+---
+
+**Next:** [Textures](textures.md) · [Back to the guide list](../getting-started.md#next)

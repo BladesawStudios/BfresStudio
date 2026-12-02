@@ -61,3 +61,7 @@ Read the notes[3] before you click **Import**. They'll tell you about bones that
 ## Bring it back again
 
 Export from BfresStudio, edit it, import it again, and nothing it stored is lost. Keep the names in the glTF the same and it'll match up.
+
+---
+
+**Next:** [Objects and skeleton](objects-and-skeleton.md) · [Back to the guide list](../getting-started.md#next)

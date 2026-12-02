@@ -65,3 +65,7 @@ Blender can leave a model turned or sized differently from the game. The import 
 ## Version
 
 The round trip tests (to ensure no data is lost on any of the games) were done on Blender 5.3. Older versions probably work, but we won't make any promises.
+
+---
+
+[Back to the guide list](../getting-started.md#next)

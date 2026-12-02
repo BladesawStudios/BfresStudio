@@ -52,3 +52,7 @@ The other values (`1`, `2`, `3`, `7`) are used but we don't know what they are y
 ## Breath of the Wild
 
 None yet. Its options are a long chain of calculation steps (`uking_color0_A` and so on) that the app doesn't read, so there's nothing reliable to translate (yet).
+
+---
+
+[Back to the guide list](../getting-started.md#next)

@@ -33,3 +33,7 @@ The eye icon[4] beside an object, bone or material hides it in the viewport. It 
 That's done with a glTF. See [Import and export models](import-and-export-models.md).
 
 > You can click a model in the viewport to select it, and click empty space to select nothing.
+
+---
+
+**Next:** [Materials](materials.md) · [Back to the guide list](../getting-started.md#next)

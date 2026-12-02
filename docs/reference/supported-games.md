@@ -34,3 +34,7 @@ BfresStudio recognises a game's romfs by its `System/RegionLangMask.txt` and its
 
 - Camera animations are not supported.
 - Breath of the Wild's Decompiled view is heavily unfinished. Out of the three games, BotW switch has the least support by far.
+
+---
+
+[Back to the guide list](../getting-started.md#next)

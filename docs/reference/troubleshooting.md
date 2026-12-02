@@ -36,3 +36,7 @@ Set **Game Profile** on the **General** tab.
 ## Still stuck
 
 Contact me on Discord (*@strongery08*), or [make an issue](https://github.com/BladesawStudios/BfresStudio/issues).
+
+---
+
+[Back to the guide list](../getting-started.md#next)

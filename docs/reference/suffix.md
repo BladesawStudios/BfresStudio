@@ -53,3 +53,7 @@ These are all the suffixes the app knows from each game's own textures. The ones
 - **Alpha**: a colour picture with transparency can't be a plain BC1, so it gets BC3 (BC7 in OoT).
 
 The **Quality** slider on the Textures tab moves the format up or down from the game's choice.
+
+---
+
+[Back to the guide list](../getting-started.md#next)

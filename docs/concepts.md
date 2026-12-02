@@ -47,3 +47,7 @@ A model you export as glTF and import again will come back the same as it was: t
 BfresStudio paired with Blender is capable of round-tripping every single model from any of the supported games without losing or changing any data.
 
 Convert it to something else in between and if something is lost, it's gone forever, be wary as there are sometimes advanced techniques put into practice for some materials (hidden vertex data, extra UV maps, etc). This was tested on the latest version of Blender (5.3 as of 12/01/26).
+
+---
+
+[Back to the guide list](getting-started.md#next)

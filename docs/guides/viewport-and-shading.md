@@ -55,3 +55,6 @@ The overlays menu turns the **Grid**, **Axes** and **Skeleton** on and off. They
 The **Camera** section sets the lens (perspective or orthographic), field of view, distance and clip planes. The controls are in [Getting started](../getting-started.md#have-a-look-around), and the numpad snaps to front, side and top views. They're all in [Shortcuts](../reference/shortcuts.md).
 
 ![Camera options](../images/viewport-and-shading-camoptions.png)
+---
+
+**Next:** [Working with Blender](blender-external.md) · [Back to the guide list](../getting-started.md#next)
