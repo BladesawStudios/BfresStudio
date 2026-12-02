@@ -5,6 +5,7 @@
 - Open several files in tabs, each keeping its own selection, camera and undo history
 - GUI scale and text size in Preferences, so the interface fits a 4K screen (thanks Bubbles)
 - Viewport background colour, Open Recent, an undo history list under Edit, and the window remembers its size and position
+- Proper markdown rendering of release notes and a dedicated changelog file
 
 ## [0.0.1-alpha]
 
