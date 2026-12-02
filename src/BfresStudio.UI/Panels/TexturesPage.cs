@@ -12,6 +12,7 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
 {
     private const float Thumb = 72f;
     private readonly TextureLayerPreview _layers = new(state);
+    private readonly TextureMenus _menus = new(state);
 
     public void Draw()
     {
@@ -23,49 +24,38 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
 
         Grid(document);
         float details = ImGui.GetCursorScreenPos().Y;
-        if (state.SelectedTexture < 0 || state.SelectedTexture >= document.Textures.Count) return;
+        if (state.SelectedTexture < 0 || state.SelectedTexture >= document.Textures.Count)
+        {
+            Controls();
+            return;
+        }
+
         TextureInfo texture = document.Textures[state.SelectedTexture];
         Preview(document, texture);
         Detail(texture);
+        Controls();
         if (EmptySpace.Clicked(details, ImGui.GetCursorScreenPos().Y)) state.SelectedTexture = -1;
     }
 
     private void AddRow(ModelDocument document)
     {
-        ImGui.BeginDisabled(document.Editor is null);
-        if (Flow.Button("Add Textures...", first: true)) state.RequestAddTexture();
-        ImGui.EndDisabled();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Formats are picked from the names.");
-        ImGui.BeginDisabled(document.Editor is null);
-        if (Flow.Button("Add Game Files...")) state.RequestAddGameTextures();
-        ImGui.EndDisabled();
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Add .bntx or .txtg files from the game.");
-        LayeredButton(document);
+        _menus.Add(document);
         ReplaceButton(document);
         DeleteButton(document);
-        int quality = state.TextureQualitySteps;
-        float label = ImGui.CalcTextSize("Quality").X + ImGui.GetStyle().ItemInnerSpacing.X;
-        Flow.Next(80f + label);
-        ImGui.SetNextItemWidth(MathF.Max(80f, MathF.Min(130f, ImGui.GetContentRegionAvail().X - label)));
-        if (ImGui.SliderInt("Quality", ref quality, TextureQuality.Lowest, TextureQuality.Highest, TextureQuality.Describe(quality))) state.TextureQualitySteps = TextureQuality.Clamp(quality);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Higher is sharper and bigger.");
-        ExportRow(document);
+        _menus.Import(document);
+        _menus.Export(document, Picked(document) is not null);
         ImGui.Dummy(new Vector2(0, 2));
     }
 
-    private void LayeredButton(ModelDocument document)
+    // Quality is for the pictures added or replaced after it is set.
+    private void Controls()
     {
-        ImGui.BeginDisabled(document.Editor is null);
-        if (Flow.Button("Add Layered...")) ImGui.OpenPopup("layered kind");
-        ImGui.EndDisabled();
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Make an array, cube map or 3D texture from several pictures.");
-        if (!PopupMenu.Begin("layered kind")) return;
-        ImGui.TextDisabled("Make from several pictures");
-        ImGui.Separator();
-        if (PopupMenu.Item("Array", "Layers, which a material or the game picks one of.")) state.RequestAddLayered(LayeredKind.Array);
-        if (PopupMenu.Item("Cube map", "Six pictures, in the order +X, -X, +Y, -Y, +Z, -Z.")) state.RequestAddLayered(LayeredKind.Cube);
-        if (PopupMenu.Item("3D texture", "Slices of a volume. It has one mip level.")) state.RequestAddLayered(LayeredKind.Volume);
-        PopupMenu.End();
+        using Section section = Section.Begin("Controls");
+        if (!section.Open) return;
+        int quality = state.TextureQualitySteps;
+        ImGui.SetNextItemWidth(MathF.Max(80f, MathF.Min(180f, ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize("Quality").X - 12f)));
+        if (ImGui.SliderInt("Quality", ref quality, TextureQuality.Lowest, TextureQuality.Highest, TextureQuality.Describe(quality))) state.TextureQualitySteps = TextureQuality.Clamp(quality);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Higher is sharper and bigger. It applies to textures you add or replace.");
     }
 
     private void ReplaceButton(ModelDocument document)
@@ -100,38 +90,6 @@ public sealed class TexturesPage(StudioState state, ViewportRenderer renderer)
         ImGui.EndDisabled();
         string? tip = why ?? (users == 0 ? null : $"Clears {Words.Count(users, "material slot")}.");
         if (tip is not null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(tip);
-    }
-
-    private bool _exportAll;
-
-    private void ExportRow(ModelDocument document)
-    {
-        bool picked = Picked(document) is not null;
-        ImGui.BeginDisabled(document.Editor is null || !picked);
-        if (Flow.Button("Export Selected...", first: true)) { _exportAll = false; ImGui.OpenPopup("export kind"); }
-        ImGui.EndDisabled();
-        if (!picked && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Pick a texture first.");
-        ImGui.BeginDisabled(document.Editor is null || document.Textures.Count == 0);
-        if (Flow.Button("Export All...")) { _exportAll = true; ImGui.OpenPopup("export kind"); }
-        ImGui.EndDisabled();
-        ExportKinds();
-    }
-
-    private void ExportKinds()
-    {
-        if (!PopupMenu.Begin("export kind")) return;
-        ImGui.TextDisabled(_exportAll ? "Export all textures as" : "Export the selected texture as");
-        ImGui.Separator();
-        if (PopupMenu.Item("PNG, as the game shows it", "For editing.")) Export(ImageFileKind.Png);
-        if (PopupMenu.Item("PNG, channels as stored", "Raw channels, for packed maps.")) Export(ImageFileKind.PngStored);
-        if (PopupMenu.Item("DDS, every mip level", "Keeps the stored format.")) Export(ImageFileKind.Dds);
-        PopupMenu.End();
-    }
-
-    private void Export(ImageFileKind kind)
-    {
-        state.ImageKind = kind;
-        state.RequestExportImages(_exportAll);
     }
 
     private void Grid(ModelDocument document)
