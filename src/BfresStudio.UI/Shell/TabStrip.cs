@@ -8,7 +8,7 @@ namespace BfresStudio.UI;
 public sealed class TabStrip(StudioState state)
 {
     public const float Height = 28f;
-    private const float MaxWidth = 220f, MinWidth = 70f, Gap = 2f, Cross = 14f;
+    private const float MaxWidth = 220f, MinWidth = 70f, Gap = 2f, Cross = 14f, Inset = Theme.AreaRounding + 2f;
 
     // Whether there is anything to draw; one file's name is already in the title.
     public static bool Shown(StudioState state) => state.Tabs.All.Count >= 2;
@@ -18,11 +18,11 @@ public sealed class TabStrip(StudioState state)
         Area.Begin("Tab Strip", rect, Theme.Gap, 0f);
         ImDrawListPtr draw = ImGui.GetWindowDrawList();
         IReadOnlyList<FileTab> tabs = state.Tabs.All;
-        float each = Math.Clamp((rect.Width - Gap * (tabs.Count - 1)) / tabs.Count, MinWidth, MaxWidth);
+        float each = Math.Clamp((rect.Width - Inset * 2f - Gap * (tabs.Count - 1)) / tabs.Count, MinWidth, MaxWidth);
         FileTab? close = null;
         for (int i = 0; i < tabs.Count; i++)
         {
-            Vector2 min = rect.Min + new Vector2(i * (each + Gap), 2f), size = new(each, rect.Height - 2f);
+            Vector2 min = rect.Min + new Vector2(Inset + i * (each + Gap), 2f), size = new(each, rect.Height - 2f);
             ImGui.SetCursorScreenPos(min);
             ImGui.PushID(i);
             bool clicked = ImGui.InvisibleButton("tab", size);

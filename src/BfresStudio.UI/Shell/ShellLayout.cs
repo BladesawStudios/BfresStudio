@@ -61,8 +61,8 @@ public sealed class ShellLayout
         StatusBar = new Rect(0, bottom, window.X, Theme.StatusHeight);
         Left = new Rect(gap, top, left, height);
         float lines = MathF.Min(timeline ?? 0f, height * 0.45f);
-        float strip = tabs ? TabStrip.Height : 0f;
-        Tabs = new Rect(gap * 2f + left, top, viewport, strip);
+        float strip = tabs ? TabStrip.Height + gap : 0f;
+        Tabs = new Rect(gap * 2f + left, top, viewport, TabStrip.Height);
         Viewport = new Rect(gap * 2f + left, top + strip, viewport, height - strip - (timeline is null ? 0f : lines + gap));
         Timeline = new Rect(Viewport.X, top + height - lines, viewport, lines);
         Right = new Rect(gap * 3f + left + viewport, top, right, height);
