@@ -1,17 +1,23 @@
+<p align="center"><img src="../src/BfresStudio.App/Assets/icon256.png" width="192" alt="BfresStudio logo"></p>
+
 # Getting started
 
-Install it, point it at your game, open a model and save it into a mod.
+> Install it, point it at your game, open a model, and save it into a mod.
 
 ## Install
 
-Grab a build as described in [Running it](../README.md#running-it) and run it. It installs itself on first run, so from then on you can open it from your Start menu or applications menu.
+Grab a build as described in [Running it](../README.md#running-it), and run it.
+
+It installs itself on first run, so from then on you can open it from your Start menu or applications menu.
 
 ## Add your romfs
 
-You need your own dump of the game.
+> You need your own dump of one of the [supported games](reference/supported-games.md).
 
-1. **File → Preferences...** (`Ctrl+,`), then **Game**.
-2. **Add Folder...** and pick your romfs, the folder that has `Pack` in it.
+1. **File → Preferences...** (`Ctrl + ,`), then **Game**.
+2. **Add Folder...** and pick your romfs, (the folder that has `Pack`, `System`, etc in it.)
+
+![Preferences button](images/getting-started-prefs.png)
 
 ![Romfs paths in Preferences](images/getting-started-romfs.png)
 
@@ -19,16 +25,17 @@ If you open a file from inside a dump you haven't added, BfresStudio offers to a
 
 ## Open a model
 
-**File → Open...** (`Ctrl+O`), or drag a file onto the window. The game's models are in the `Model` folder of your romfs.
+**File → Open...** (`Ctrl + O`), or drag a file onto the window. The game's models are in the `Model` folder of your romfs.
 
 ![The main window](images/getting-started-window.png)
 
-The file's objects and bones are on the left, the viewport is in the middle, and the **General**, **Materials**, **Textures** and **Animations** tabs are on the right.
+The file's **objects and bones**[1] are on the left, the **viewport**[2] is in the middle, and the **General**, **Materials**, **Textures** and **Animations**[3] tabs are on the right.
 
-## Look around
+## Have a look around
 
-Controls follow Blender. If you'd rather have Unity's, switch under **Preferences → Navigation**.
+Controls follow the standard Blender scheme. If you'd rather have Unity's, switch under **Preferences → Navigation**.
 
+---
 |                          | Blender                      | Unity              |
 |--------------------------|------------------------------|--------------------|
 | Orbit                    | Middle or right drag         | `Alt` + left drag  |
@@ -37,9 +44,15 @@ Controls follow Blender. If you'd rather have Unity's, switch under **Preference
 | Frame model or selection | `F`                          | `F`                |
 | Reset view               | `Home`                       | `Home`             |
 
-The spheres at the top right of the viewport change how the model is drawn. **Decompiled** uses the game's own shaders: it's the most accurate view and the heaviest.
+---
+
+The spheres at the top right of the viewport change how the model is drawn. **Decompiled** uses the game's own shaders: it's the most accurate view and the heaviest. 
+
+Hover over the **? icon**[1] for more information.
 
 ![The shading buttons](images/getting-started-shading.png)
+
+> If you've never modded Tears of the Kingdom, Breath of the Wild, or Ocarina of Time before: we would highly recommend making a quick detour and familiarizing yourself with the [Concepts](concepts.md): romfs, mods and what a file holds.
 
 ## Save into a mod
 
@@ -58,7 +71,10 @@ MyMod/romfs/
 ```
 
 - Pick the `romfs` folder itself, not the `Model` folder inside it.
-- Only textures you added or changed get their own files. The game already has the rest.
-- Breath of the Wild has no texture folder. Its textures go into the model's `.Tex.sbfres` in `Model/`, mips included.
-- To keep working, open the model **from your mod**. `Ctrl+S` then saves it in place. If you open the game's copy again and save it into the same mod, it replaces your earlier work.
-- Saving over a file keeps a copy of its first version as `.bak`. Delete those before you share your mod.
+- To keep working, open the model **from your mod**. `Ctrl + S` then saves it in place. If you open the game's copy again and save it into the same mod, it replaces your earlier work.
+- Saving over a file keeps a copy of its first version as `.bak`. Remember to delete those before you publish your mod.
+
+## Next
+
+- Guides: [import and export models](guides/import-and-export-models.md), [objects and skeleton](guides/objects-and-skeleton.md), [materials](guides/materials.md), [textures](guides/textures.md), [animations](guides/animations.md), [viewport and shading](guides/viewport-and-shading.md), [working with Blender](guides/blender-external.md)
+- Reference: [shortcuts](reference/shortcuts.md), [texture suffixes](reference/suffix.md), [shader options](reference/shader-options.md), [supported games and files](reference/supported-games.md), [troubleshooting](reference/troubleshooting.md)
