@@ -9,7 +9,8 @@ public sealed class LevelsDialog(StudioState state)
 {
     private readonly Dialog _window = new();
     private int? _model;
-    private int _count;
+    // -1 is Auto; the last number picked is kept for when Auto is ticked off.
+    private int _count, _last;
 
     public void Draw(Vector2 window)
     {
@@ -25,7 +26,7 @@ public sealed class LevelsDialog(StudioState state)
         if (_model != index)
         {
             _model = index;
-            _count = -1;
+            (_count, _last) = (-1, Math.Min(DetailLevels.Usual(model).Count, DetailLevels.MostLevels));
         }
 
         if (!_window.Begin("Regenerate Detail Levels", window, Theme.QuestionDialog))
@@ -37,11 +38,15 @@ public sealed class LevelsDialog(StudioState state)
         ImGui.TextWrapped($"Makes the lower detail levels of every object in {model.Name} again from its top level. Objects that cannot have them remade are left as they are.");
         ImGui.Dummy(Theme.DialogGap);
         Props.Row("Detail Levels", Theme.DialogLabelWidth);
+        bool auto = _count < 0;
+        if (ImGui.Checkbox("Auto (" + Math.Min(DetailLevels.Usual(model).Count, DetailLevels.MostLevels) + ")", ref auto)) _count = auto ? -1 : _last;
+        if (ImGui.IsItemHovered()) Tooltip.Show("Gives each object as many levels as it has now.");
+        Props.Row("Detail Levels", Theme.DialogLabelWidth);
         ImGui.SetNextItemWidth(Theme.ComboWidth);
-        string[] names = ["Auto (" + Math.Min(DetailLevels.Usual(model).Count, DetailLevels.MostLevels) + ")", .. Enumerable.Range(0, DetailLevels.MostLevels + 1).Select(n => n == 0 ? "None" : n.ToString())];
-        int chosen = _count + 1;
-        if (ImGui.Combo("##levels", ref chosen, names, names.Length)) _count = chosen - 1;
-        if (ImGui.IsItemHovered()) Tooltip.Show("Auto gives each object as many levels as it has now.");
+        ImGui.BeginDisabled(auto);
+        int shown = auto ? _last : _count;
+        if (ImGui.SliderInt("##levels", ref shown, 0, DetailLevels.MostLevels, shown == 0 ? "None" : "%d")) _count = _last = shown;
+        ImGui.EndDisabled();
         ImGui.Dummy(Theme.DialogGap);
         bool apply = false, cancel = false;
         if (ImGui.Button("Regenerate", Theme.DialogButton + new Vector2(30, 0))) apply = true;
