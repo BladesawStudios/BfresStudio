@@ -7,7 +7,7 @@ namespace BfresStudio;
 /// </remarks>
 public static class DetailLevels
 {
-    public const int MostLevels = 6;
+    public const int MostLevels = 12;
 
     // How the games step the levels down, measured on OoT, TotK and BotW: about a tenth of the object each level, never below a twentieth. One level or two (TotK, BotW) go lower at once.
     private const float Step = 0.105f, Smallest = 0.05f;

@@ -52,7 +52,7 @@ The **Import**[2] section is about what it does to your model:
 | Replace skeleton | Swaps the skeleton for the file's. Old animations won't fit it |
 | Bind to this model's skeleton | Matches the weights to your bones by name |
 | Ride Bone | The bone a model with no skeleton follows |
-| Detail Levels | How many lower LODs each new object gets. "Same as the file" is right for almost every model. If another tool left the file with too few, pick the number you want instead (up to 6) |
+| Detail Levels | How many lower LODs each new object gets. "Same as the file" is right for almost every model. If another tool left the file with too few, pick the number you want instead (up to 12) |
 
 Read the notes[3] before you click **Import**. They'll tell you about bones that aren't in your model, meshes with no material, and so on.
 
