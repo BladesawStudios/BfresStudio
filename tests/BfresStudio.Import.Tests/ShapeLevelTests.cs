@@ -181,4 +181,12 @@ public sealed class ShapeLevelTests
         ModelDocument document = BfresImporter.Read(Model(0), "m.bfres");
         Assert.Throws<InvalidOperationException>(() => document.Editor!.Apply(document, new RegenerateLevels(0, 2, [99])));
     }
+
+    [Fact]
+    public void RegeneratingWithNoCountKeepsEachObjectsNumberOfLevels()
+    {
+        ModelDocument document = WithSheet(0.5f, 0.25f, 0.1f);
+        ModelDocument after = document.Editor!.Apply(document, new RegenerateLevels(0, null));
+        Assert.Equal(3, after.Models[0].Shapes[^1].Levels!.Count);
+    }
 }

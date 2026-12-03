@@ -4,7 +4,7 @@ using ImGuiNET;
 namespace BfresStudio.UI;
 
 /// <summary>The question asked before the detail levels of a model's objects are made again: how many each gets.</summary>
-/// <remarks>It starts at the number the model's objects usually have. Making them again is one edit, so one undo takes it back.</remarks>
+/// <remarks>It starts on Auto, which keeps each object's own number of levels. Making them again is one edit, so one undo takes it back.</remarks>
 public sealed class LevelsDialog(StudioState state)
 {
     private readonly Dialog _window = new();
@@ -25,7 +25,7 @@ public sealed class LevelsDialog(StudioState state)
         if (_model != index)
         {
             _model = index;
-            _count = Math.Min(DetailLevels.Usual(model).Count, DetailLevels.MostLevels);
+            _count = -1;
         }
 
         if (!_window.Begin("Regenerate Detail Levels", window, Theme.QuestionDialog))
@@ -38,7 +38,10 @@ public sealed class LevelsDialog(StudioState state)
         ImGui.Dummy(Theme.DialogGap);
         Props.Row("Detail Levels", Theme.DialogLabelWidth);
         ImGui.SetNextItemWidth(Theme.ComboWidth);
-        ImGui.SliderInt("##levels", ref _count, 0, DetailLevels.MostLevels, _count == 0 ? "None" : "%d");
+        string[] names = ["Auto (" + Math.Min(DetailLevels.Usual(model).Count, DetailLevels.MostLevels) + ")", .. Enumerable.Range(0, DetailLevels.MostLevels + 1).Select(n => n == 0 ? "None" : n.ToString())];
+        int chosen = _count + 1;
+        if (ImGui.Combo("##levels", ref chosen, names, names.Length)) _count = chosen - 1;
+        if (ImGui.IsItemHovered()) Tooltip.Show("Auto gives each object as many levels as it has now.");
         ImGui.Dummy(Theme.DialogGap);
         bool apply = false, cancel = false;
         if (ImGui.Button("Regenerate", Theme.DialogButton + new Vector2(30, 0))) apply = true;
@@ -47,6 +50,6 @@ public sealed class LevelsDialog(StudioState state)
         if (apply || cancel) _window.Close();
         _window.End();
         if (apply || cancel) state.ModelExchange.CloseLevels();
-        if (apply) state.Edit(new RegenerateLevels(index, _count));
+        if (apply) state.Edit(new RegenerateLevels(index, _count < 0 ? null : _count));
     }
 }

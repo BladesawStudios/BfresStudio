@@ -36,7 +36,12 @@ public static class DetailLevels
     }
 
     // The shares an object gets when its levels are made again: its own as far as they go, else the model's usual ones.
-    public static IReadOnlyList<float> For(ShapeData shape, ModelData model, int count) => Shares(shape.Levels is { Count: > 0 } own ? own : Usual(model), Math.Clamp(count, 0, MostLevels));
+    // No count keeps the number of levels the object has, or the model's usual number when it has none.
+    public static IReadOnlyList<float> For(ShapeData shape, ModelData model, int? count)
+    {
+        IReadOnlyList<float> known = shape.Levels is { Count: > 0 } own ? own : Usual(model);
+        return Shares(known, Math.Clamp(count ?? known.Count, 0, MostLevels));
+    }
 
     // The most common level count, the larger one on a tie.
     public static IReadOnlyList<float> Usual(ModelData model)

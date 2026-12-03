@@ -32,9 +32,9 @@ public sealed record Batch(string Name, IReadOnlyList<ModelEdit> Edits) : ModelE
 /// <summary>Removes a shape from its model, and its vertex buffer too when no other shape draws from it. The material stays.</summary>
 public sealed record DeleteShape(int Model, int Shape) : ModelEdit("Delete Object");
 
-/// <summary>Makes the detail levels of a model's objects again from their top level, <paramref name="Count"/> of them each. Without <paramref name="Shapes"/> every object that can have levels is done, else the ones listed.</summary>
+/// <summary>Makes the detail levels of a model's objects again from their top level, <paramref name="Count"/> of them each, or as many as each object has now when it is null. Without <paramref name="Shapes"/> every object that can have levels is done, else the ones listed.</summary>
 /// <remarks>Each object keeps the shares it has as far as they go, and a model whose objects have none follows the model's usual ones. Objects whose levels cannot be remade (clustered ones, and ones that share their vertices) are left alone.</remarks>
-public sealed record RegenerateLevels(int Model, int Count, IReadOnlyList<int>? Shapes = null) : ModelEdit("Regenerate Detail Levels");
+public sealed record RegenerateLevels(int Model, int? Count, IReadOnlyList<int>? Shapes = null) : ModelEdit("Regenerate Detail Levels");
 
 /// <summary>Removes a material that no shape uses; the shapes after it keep pointing at the materials they had.</summary>
 public sealed record DeleteMaterial(int Model, int Material) : ModelEdit("Delete Material");
