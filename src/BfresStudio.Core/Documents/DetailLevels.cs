@@ -9,11 +9,11 @@ public static class DetailLevels
 {
     public const int MostLevels = 6;
 
-    // How much of the level above each further level keeps, when it has no share to go by.
-    private const float Halving = 0.5f, Smallest = 0.02f;
+    // How the games step the levels down, measured on OoT, TotK and BotW: about a tenth of the object each level, never below a twentieth. One level or two (TotK, BotW) go lower at once.
+    private const float Step = 0.105f, Smallest = 0.05f;
 
     // Gives every added object its detail levels, judged by the model as it was before the edit. A count asks for that many further levels on every object instead, which is for a file whose own
-    // levels were lost: the shares it has are kept as far as they go and the rest halve each time.
+    // levels were lost: the shares it has are kept as far as they go and the rest step down as the games do.
     public static ModelEdit Given(ModelEdit edit, ModelData model, int? count = null)
     {
         IReadOnlyList<float> usual = Usual(model);
@@ -25,9 +25,10 @@ public static class DetailLevels
     {
         List<float> shares = [.. known.Take(count)];
         float last = shares.Count > 0 ? shares[^1] : 1f;
+        float step = shares.Count == 0 ? count switch { 1 => 0.75f, 2 => 0.3f, _ => Step } : Step;
         while (shares.Count < count)
         {
-            last = MathF.Max(last * Halving, Smallest);
+            last = MathF.Max(last - step, MathF.Min(Smallest, last));
             shares.Add(last);
         }
 

@@ -51,16 +51,22 @@ public sealed class DetailLevelsTests
     public void ACountOverridesWhatTheFileHas()
     {
         ModelData lost = Model(Shape("body", 0.5f), Shape("eye", 0.5f));
-        Assert.Equal([0.5f, 0.25f, 0.125f], LevelsOf(lost, 3, "body")[0]);
-        Assert.Equal([0.5f, 0.25f], LevelsOf(lost, 2, "new")[0]);
+        IReadOnlyList<float> three = LevelsOf(lost, 3, "body")[0];
+        Assert.Equal([0.395f, 0.29f], three.Skip(1).Select(s => MathF.Round(s, 3)));
+        Assert.Equal(0.5f, LevelsOf(lost, 2, "new")[0][0]);
         Assert.Equal([0.5f], LevelsOf(Model(Shape("a", 0.5f, 0.2f, 0.1f)), 1, "a")[0]);
         Assert.Empty(LevelsOf(Model(Shape("a", 0.5f)), 0, "a")[0]);
     }
 
     [Fact]
-    public void ACountOnAFileWithNoLevelsStartsFromHalf()
+    public void ACountOnAFileWithNoLevelsStepsDownAsTheGamesDo()
     {
-        Assert.Equal([0.5f, 0.25f, 0.125f], LevelsOf(Model(Shape("a"), Shape("b")), 3, "a")[0]);
+        Assert.Equal([0.25f], DetailLevels.Shares([], 1).Select(s => MathF.Round(s, 3)));
+        Assert.Equal([0.7f, 0.4f], DetailLevels.Shares([], 2).Select(s => MathF.Round(s, 3)));
+        float[] nine = [.. DetailLevels.Shares([], 9)];
+        Assert.Equal(0.895f, nine[0], 0.001f);
+        Assert.Equal(0.05f, nine[^1], 0.01f);
+        Assert.Equal(nine.Order(), nine.OrderDescending().Reverse());
     }
 
     [Fact]
@@ -68,6 +74,6 @@ public sealed class DetailLevelsTests
     {
         Assert.Equal(DetailLevels.MostLevels, LevelsOf(Model(Shape("a")), 99, "a")[0].Count);
         Assert.Empty(LevelsOf(Model(Shape("a", 0.5f)), -4, "a")[0]);
-        Assert.All(DetailLevels.Shares([0.01f], 6), share => Assert.True(share >= 0.02f || share == 0.01f));
+        Assert.All(DetailLevels.Shares([0.01f], 6), share => Assert.True(share == 0.01f));
     }
 }
