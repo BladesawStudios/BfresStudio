@@ -23,6 +23,7 @@ public sealed class StudioShell
     private readonly RomfsOfferDialog _offer;
     private readonly UnsavedDialog _unsaved;
     private readonly ModelImportDialog _modelImport;
+    private readonly LevelsDialog _levels;
     private readonly ModelExportDialog _modelExport;
     private readonly AnimationImportDialog _animationImport;
     private readonly UpdateDialog _update;
@@ -52,6 +53,7 @@ public sealed class StudioShell
         _offer = new RomfsOfferDialog(state);
         _unsaved = new UnsavedDialog(state);
         _modelImport = new ModelImportDialog(state, renderer);
+        _levels = new LevelsDialog(state);
         _modelExport = new ModelExportDialog(state);
         _animationImport = new AnimationImportDialog(state);
         _update = new UpdateDialog(state);
@@ -82,6 +84,7 @@ public sealed class StudioShell
         _offer.Draw(window, !Requested);
         _unsaved.Draw(window);
         _modelImport.Draw(window);
+        _levels.Draw(window);
         _modelExport.Draw(window);
         _animationImport.Draw(window);
         // Update news waits for other windows, and an offer waits for the news.

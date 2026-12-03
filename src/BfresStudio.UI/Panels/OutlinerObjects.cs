@@ -1,3 +1,5 @@
+using ImGuiNET;
+
 namespace BfresStudio.UI;
 
 /// <summary>The Objects group of one model in the outliner: a row for each shape.</summary>
@@ -37,5 +39,13 @@ internal sealed class OutlinerObjects(StudioState state, OutlinerFolds folds, Ou
         if (hit.Eye) state.Visibility.SetShapesHidden([new ShapeSelection(m, s)], shown);
         else if (hit.Clicked) state.Selection.SelectShape(picked && state.Selection.Shapes.Count == 1 ? null : new ShapeSelection(m, s));
         rename.Offer(rowId, shape.Name, picked && state.Selection.Shapes.Count == 1, hit.Eye);
+        if (PopupMenu.Begin("object menu " + rowId, 230f, context: true))
+        {
+            // The whole selection when this object is in it.
+            int[] these = picked ? [.. state.Selection.Shapes.Where(x => x.Model == m).Select(x => x.Shape)] : [s];
+            if (ImGui.MenuItem(these.Length == 1 ? "Replace from glTF..." : $"Replace {these.Length} Objects from glTF...", null, false, state.Document?.Editor is not null))
+                state.ModelExchange.RequestReplaceObjects(new ObjectTargets(m, these));
+            PopupMenu.End();
+        }
     }
 }

@@ -30,7 +30,7 @@ public sealed class ModelImportDialog(StudioState state, ViewportRenderer render
 
         if (!ReferenceEquals(_choices?.Source, source))
         {
-            _choices = new ModelImportChoices(source, exchange.Adding, state.Selection.Model);
+            _choices = new ModelImportChoices(source, exchange.Adding, state.Selection.Model, exchange.Targets);
             _preview.Forget();
         }
 

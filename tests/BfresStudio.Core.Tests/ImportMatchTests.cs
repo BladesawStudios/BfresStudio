@@ -105,4 +105,32 @@ public sealed class ImportMatchTests
         Assert.True(match.Kept.ContainsKey(0));
         Assert.Equal(1f, back.Meshes[0].Positions[2].Y, 4);
     }
+
+    [Fact]
+    public void AMeshTakesThePlaceOfTheObjectsPickedUnderTheirNames()
+    {
+        Batch edit = ModelImport.ToReplaceSelectedEdit(Model(), 0, Imported(arm: 0.5f), [0], [0], true, 0, [1, 0]);
+        Assert.Equal([1, 0], edit.Edits.OfType<DeleteShape>().Select(d => d.Shape));
+        NewShape made = Assert.Single(Assert.Single(edit.Edits.OfType<AddShapes>()).Shapes);
+        // The first object, in the file's order, gives its name.
+        Assert.Equal("Square", made.Name);
+        Assert.Equal("Replace Objects", edit.Label);
+    }
+
+    [Fact]
+    public void ReplacingOnlyOneObjectLeavesTheOthers()
+    {
+        Batch edit = ModelImport.ToReplaceSelectedEdit(Model(), 0, Imported(), [0], [0], true, 0, [1]);
+        Assert.Equal([1], edit.Edits.OfType<DeleteShape>().Select(d => d.Shape));
+        Assert.Equal("Empty", Assert.Single(Assert.Single(edit.Edits.OfType<AddShapes>()).Shapes).Name);
+        Assert.Equal("Replace Object", edit.Label);
+    }
+
+    [Fact]
+    public void ReplacingWithNoMeshesDeletesAndNothingPicksNothing()
+    {
+        Assert.Empty(ModelImport.ToReplaceSelectedEdit(Model(), 0, Imported(), [], [], true, 0, [0]).Edits.OfType<AddShapes>());
+        Assert.Throws<InvalidOperationException>(() => ModelImport.ToReplaceSelectedEdit(Model(), 0, Imported(), [0], [0], true, 0, []));
+        Assert.Throws<InvalidOperationException>(() => ModelImport.ToReplaceSelectedEdit(Model(), 0, Imported(), [0], [0], true, 0, [7]));
+    }
 }

@@ -97,6 +97,7 @@ public sealed class OutlinerPanel
             if (ImGui.MenuItem("Replace from glTF...")) _state.ModelExchange.RequestImport();
             if (ImGui.MenuItem("Add from glTF...")) _state.ModelExchange.RequestImport(true);
             ImGui.EndDisabled();
+            if (ImGui.MenuItem("Regenerate Detail Levels...", null, false, document.Editor is not null && document.Models.Count == 1)) _state.ModelExchange.AskLevels(0);
             ImGui.Separator();
             if (ImGui.MenuItem("Export Model...", null, false, document.Models.Count > 0)) _state.ModelExchange.OpenExport();
             PopupMenu.End();
@@ -109,6 +110,12 @@ public sealed class OutlinerPanel
         OutlinerHit hit = OutlinerRow.Draw(1, key, OutlinerGlyph.Model, document.Models[m].Name, null, _folds.IsOpen(key, true), false, null, eye: _eyes.Models(document, [m]));
         if (hit.Eye) _eyes.SetModels(document, [m], _eyes.Models(document, [m]) != 0);
         else if (hit.Toggled) _folds.Toggle(key);
+        if (PopupMenu.Begin(key + " menu", 230f, context: true))
+        {
+            if (ImGui.MenuItem("Regenerate Detail Levels...", null, false, document.Editor is not null)) _state.ModelExchange.AskLevels(m);
+            PopupMenu.End();
+        }
+
         return _folds.IsOpen(key, true);
     }
 }

@@ -4,6 +4,9 @@ namespace BfresStudio;
 /// <remarks>The model itself always goes with its skeleton.</remarks>
 public sealed record ModelExportRequest(int Model, bool Textures, IReadOnlyList<ClipReference> Clips);
 
+/// <summary>The objects of a model that an import takes the place of.</summary>
+public sealed record ObjectTargets(int Model, IReadOnlyList<int> Shapes);
+
 /// <summary>What the user asks of models that go out to other tools and come back, and the windows that ask it.</summary>
 /// <remarks>The windows raise the requests and the app answers them. It belongs to the main thread.</remarks>
 public sealed class ModelExchange
@@ -17,6 +20,16 @@ public sealed class ModelExchange
 
     // Otherwise the import starts out replacing the objects.
     public bool Adding { get; private set; }
+
+    // The model whose detail levels the user is being asked about, or null.
+    public int? LevelsModel { get; private set; }
+
+    public void AskLevels(int model) => LevelsModel = model;
+
+    public void CloseLevels() => LevelsModel = null;
+
+    // The objects the pending import replaces, or null when it works on the whole model.
+    public ObjectTargets? Targets { get; private set; }
 
     public event Action<ModelExportRequest>? ExportRequested;
 
@@ -35,7 +48,14 @@ public sealed class ModelExchange
 
     public void RequestImport(bool add = false, string? path = null)
     {
-        Adding = add;
+        (Adding, Targets) = (add, null);
+        ImportRequested?.Invoke(path);
+    }
+
+    // Asks for a file whose meshes take the place of the objects.
+    public void RequestReplaceObjects(ObjectTargets targets, string? path = null)
+    {
+        (Adding, Targets) = (false, targets);
         ImportRequested?.Invoke(path);
     }
 
@@ -43,5 +63,6 @@ public sealed class ModelExchange
     {
         CloseExport();
         Pending = null;
+        Targets = null;
     }
 }

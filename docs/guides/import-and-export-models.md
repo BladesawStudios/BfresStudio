@@ -58,6 +58,14 @@ Read the notes[3] before you click **Import**. They'll tell you about bones that
 
 > **Add** keeps what's there and puts the file's objects next to it. **Replace** swaps them out, and lets you pick which meshes to take.
 
+## Replace only some objects
+
+Right-click an object in the Outliner and choose **Replace from glTF...** to swap just that object. Select several first to replace them together. The file's meshes take the place of the objects in order, each keeping that object's name, bone and detail levels, and starting with its material. The rest of the model is untouched.
+
+## Regenerate detail levels
+
+Right-click the model in the Outliner and choose **Regenerate Detail Levels...** to make the LODs of every object again from its top level. Pick how many each gets. It keeps the steps an object already has and continues from there, the way the games' own models step down.
+
 ## Bring it back again
 
 Export from BfresStudio, edit it, import it again, and nothing it stored is lost. Keep the names in the glTF the same and it'll match up.

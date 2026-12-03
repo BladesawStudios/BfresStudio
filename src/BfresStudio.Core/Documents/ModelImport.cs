@@ -91,6 +91,34 @@ public static class ModelImport
         return new Batch("Replace Objects", edits);
     }
 
+    // Takes the place of the given objects of a model: they are deleted, and the meshes come in their stead, the first under the name of the first object and so on, so each keeps that object's bone, vertex
+    // layout and detail levels. Meshes past the objects join as new ones.
+    public static Batch ToReplaceSelectedEdit(ModelData model, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool useSkeleton, int rigidBone, IReadOnlyList<int> targets)
+    {
+        int[] objects = [.. targets.Distinct().Order()];
+        if (objects.Length == 0 || objects.Any(t => (uint)t >= (uint)model.Shapes.Count)) throw new InvalidOperationException("Pick the objects to replace.");
+        List<ModelEdit> edits = [.. objects.Reverse().Select(t => (ModelEdit)new DeleteShape(modelIndex, t))];
+        if (meshes.Count > 0) edits.Add(Hung(ToEdit(model, modelIndex, Named(imported, meshes, [.. objects.Select(t => model.Shapes[t].Name)]), meshes, materials, useSkeleton, rigidBone), model));
+        return new Batch(objects.Length == 1 ? "Replace Object" : "Replace Objects", edits);
+    }
+
+    // The model with the wanted meshes, in order, under the names given.
+    private static ImportedModel Named(ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<string> names)
+    {
+        ImportedMesh[] renamed = [.. imported.Meshes];
+        for (int k = 0; k < meshes.Count && k < names.Count; k++)
+        {
+            ImportedMesh mesh = imported.Meshes[meshes[k]];
+            renamed[meshes[k]] = new ImportedMesh
+            {
+                Name = names[k], MaterialIndex = mesh.MaterialIndex, Positions = mesh.Positions, Normals = mesh.Normals, Uvs = mesh.Uvs, Colors = mesh.Colors, Influences = mesh.Influences, BoneIndices = mesh.BoneIndices,
+                Weights = mesh.Weights, RigidBone = mesh.RigidBone, Indices = mesh.Indices,
+            };
+        }
+
+        return new ImportedModel { Name = imported.Name, Bones = imported.Bones, Meshes = renamed, Materials = imported.Materials, Notes = imported.Notes };
+    }
+
     // A mesh replacing a same-named object keeps its bone, which shows and hides it, and its bones per vertex, which the material's shaders are built for.
     private static AddShapes Hung(AddShapes edit, ModelData model) => edit with { Shapes = [.. edit.Shapes.Select(made => Hung(made, model))] };
 
@@ -122,10 +150,10 @@ public static class ModelImport
     }
 
     // The one model as the import would leave it.
-    public static ModelDocument Preview(ModelDocument document, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool replace, bool withImages, bool removeObjects = false)
+    public static ModelDocument Preview(ModelDocument document, int modelIndex, ImportedModel imported, IReadOnlyList<int> meshes, IReadOnlyList<int> materials, bool replace, bool withImages, bool removeObjects = false, IReadOnlySet<int>? without = null)
     {
         ModelData model = document.Models[modelIndex];
-        List<ShapeData> shapes = replace || removeObjects ? [] : [.. model.Shapes];
+        List<ShapeData> shapes = replace || removeObjects ? [] : [.. model.Shapes.Where((_, i) => without?.Contains(i) != true)];
         for (int i = 0; i < meshes.Count; i++)
         {
             ImportedMesh mesh = imported.Meshes[meshes[i]];

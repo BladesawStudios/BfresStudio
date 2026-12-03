@@ -21,7 +21,7 @@ internal static class ModelImportSettings
         using Section section = Section.Begin("File");
         if (!section.Open) return;
         FilePath.Draw(choices.Source.Path);
-        ModelCombo.Row(document, ref choices.Model, Theme.ImportLabelWidth);
+        if (choices.Targets is null) ModelCombo.Row(document, ref choices.Model, Theme.ImportLabelWidth);
         Turn("Turn X", ref choices.Turn.X);
         Turn("Turn Y", ref choices.Turn.Y);
         Turn("Turn Z", ref choices.Turn.Z);
@@ -37,12 +37,17 @@ internal static class ModelImportSettings
     {
         using Section section = Section.Begin("Import");
         if (!section.Open) return;
-        ImGui.BeginDisabled(choices.Replace);
-        bool removing = choices.Replace || choices.RemoveObjects;
-        if (ImGui.Checkbox("Replace objects", ref removing)) choices.RemoveObjects = removing;
-        ImGui.EndDisabled();
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Tooltip.Show("Deletes the current objects first.");
-        if (imported.Bones.Count > 0)
+        if (choices.Targets is { } targets) Targeted(choices, targets, model);
+        else
+        {
+            ImGui.BeginDisabled(choices.Replace);
+            bool removing = choices.Replace || choices.RemoveObjects;
+            if (ImGui.Checkbox("Replace objects", ref removing)) choices.RemoveObjects = removing;
+            ImGui.EndDisabled();
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) Tooltip.Show("Deletes the current objects first.");
+        }
+
+        if (imported.Bones.Count > 0 && choices.Targets is null)
         {
             ImGui.Checkbox("Replace skeleton", ref choices.Replace);
             if (ImGui.IsItemHovered()) Tooltip.Show("Old animations won't match the new skeleton.");
@@ -59,6 +64,15 @@ internal static class ModelImportSettings
         if (choices.Replace) Note.Draw($"The model's {Words.Count(model.Shapes.Count, "object")} and {Words.Count(model.Skeleton.Count, "bone")} are replaced by the file's, with {Words.Count(imported.Bones.Count, "bone")}.", Theme.Warn);
         else if (choices.Skinned(model)) Unmatched(imported, model);
         else if (model.Skeleton.Count > 0) RideBone(choices, model);
+    }
+
+    // Says which objects the meshes take the place of, and when there are not as many meshes as objects.
+    private static void Targeted(ModelImportChoices choices, ObjectTargets targets, ModelData model)
+    {
+        string[] names = [.. targets.Shapes.Order().Where(s => (uint)s < (uint)model.Shapes.Count).Select(s => model.Shapes[s].Name)];
+        Note.Draw($"Replaces {(names.Length == 1 ? names[0] : $"{names.Length} objects: {string.Join(", ", names.Take(4))}{(names.Length > 4 ? ", ..." : "")}")} with the ticked meshes, in order, each taking over an object's name, bone and material.");
+        int meshes = choices.Meshes.Length;
+        if (meshes < names.Length) Note.Draw($"Only {Words.Count(meshes, "mesh", "meshes")} for {Words.Count(names.Length, "object")}: the rest are deleted.", Theme.Warn);
     }
 
     // Which detail levels the new objects get: the file's own, or a number of them to make no matter what the file has.

@@ -125,4 +125,60 @@ public sealed class ShapeLevelTests
 
         Assert.All(ShapeReader.Indices(shape.Meshes[1], (int)buffer.VertexCount), v => Assert.Equal(1f, tangents[v * 3], 3));
     }
+
+    private static ModelDocument WithSheet(params float[] levels)
+    {
+        ModelDocument document = BfresImporter.Read(Model(0), "m.bfres");
+        return document.Editor!.Apply(document, new AddShapes(0, [Sheet(false, levels)], 0));
+    }
+
+    [Fact]
+    public void RegeneratedLevelsReplaceTheOnesAnObjectHad()
+    {
+        ModelDocument document = WithSheet(0.5f);
+        ModelDocument after = document.Editor!.Apply(document, new RegenerateLevels(0, 3));
+        ShapeData sheet = after.Models[0].Shapes[^1];
+        Assert.Equal(3, sheet.Levels!.Count);
+        // The first level keeps the share it had, and the rest step down from it.
+        Assert.Equal(0.5f, sheet.Levels[0], 1);
+        Assert.True(sheet.Levels[0] > sheet.Levels[1] && sheet.Levels[1] > sheet.Levels[2]);
+        Assert.Equal(128 * 3, sheet.Indices.Length);
+        ShapeData read = BfresImporter.Read(after.Editor!.Write(), "m.bfres").Models[0].Shapes[^1];
+        Assert.Equal(sheet.Levels.Count, read.Levels!.Count);
+        Assert.Equal(sheet.VertexCount, read.VertexCount);
+        Assert.All(Enumerable.Range(0, read.VertexCount), v => Assert.Equal(read.Positions[v * 3] / 2f, read.Uvs[v * 2], 4));
+    }
+
+    [Fact]
+    public void RegeneratingToNoLevelsLeavesOneAndUndoBringsThemBack()
+    {
+        ModelDocument document = WithSheet(0.5f, 0.25f);
+        byte[] before = document.Editor!.Write();
+        ModelDocument none = document.Editor.Apply(document, new RegenerateLevels(0, 0));
+        Assert.Null(none.Models[0].Shapes[^1].Levels);
+        Assert.Equal(81, none.Models[0].Shapes[^1].VertexCount);
+        byte[] flat = none.Editor!.Write();
+        document.Editor.Undo();
+        Assert.Equal(before, document.Editor.Write());
+        document.Editor.Redo();
+        Assert.Equal(flat, document.Editor.Write());
+    }
+
+    [Fact]
+    public void RegeneratingNamedObjectsLeavesTheOthersAlone()
+    {
+        ModelDocument document = WithSheet(0.5f);
+        document = document.Editor!.Apply(document, new AddShapes(0, [Sheet(false, 0.5f) with { Name = "Other" }], 0));
+        ShapeData other = document.Models[0].Shapes[^1];
+        ModelDocument after = document.Editor!.Apply(document, new RegenerateLevels(0, 2, [document.Models[0].Shapes.Count - 2]));
+        Assert.Equal(2, after.Models[0].Shapes[^2].Levels!.Count);
+        Assert.Equal(other.Levels, after.Models[0].Shapes[^1].Levels);
+    }
+
+    [Fact]
+    public void RegeneratingAnObjectThatHasNothingToDoIsRefused()
+    {
+        ModelDocument document = BfresImporter.Read(Model(0), "m.bfres");
+        Assert.Throws<InvalidOperationException>(() => document.Editor!.Apply(document, new RegenerateLevels(0, 2, [99])));
+    }
 }

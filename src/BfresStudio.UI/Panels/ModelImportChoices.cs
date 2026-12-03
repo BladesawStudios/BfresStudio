@@ -7,15 +7,18 @@ namespace BfresStudio.UI;
 /// <see cref="Read"/> rereads on any change that affects reading, picking the model by shared names the first time. Meshes start ticked with same-named materials. Normal-only differences keep the
 /// object until asked. New objects get detail levels unless turned off.
 /// </remarks>
-internal sealed class ModelImportChoices(ModelSource source, bool adding, int preferred)
+internal sealed class ModelImportChoices(ModelSource source, bool adding, int preferred, ObjectTargets? targets = null)
 {
-    public int Model = preferred;
+    public int Model = targets?.Model ?? preferred;
+
+    // The objects the meshes take the place of, when it is only some.
+    public ObjectTargets? Targets => targets;
 
     // The turn is in degrees per axis.
     public Vector3 Turn;
     public float Scale = 1f;
 
-    public bool Bind = true, Replace, RemoveObjects = !adding;
+    public bool Bind = true, Replace, RemoveObjects = !adding && targets is null;
     public int RigidBone;
 
     // How many further detail levels every new object gets; -1 goes by the file.
@@ -51,7 +54,7 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding, int pr
         try
         {
             ImportedModel read = source.Read(options);
-            if (_originalOf < 0) Model = ModelMatch.Best(document, read, Model);
+            if (_originalOf < 0 && targets is null) Model = ModelMatch.Best(document, read, Model);
             ImportedModel original = OriginalOf(document);
             ModelData model = document.Models[Model];
             Imported = RestScale.Restore(original, read);
@@ -61,6 +64,10 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding, int pr
             {
                 Include = [.. Imported.Meshes.Select(m => m.Indices.Length >= 3)];
                 Material = ModelImport.GuessMaterials(model, Imported);
+                // A mesh in the place of an object starts with that object's material.
+                if (targets is not null)
+                    for (int k = 0; k < Material.Length && k < targets.Shapes.Count; k++)
+                        if ((uint)targets.Shapes.Order().ElementAt(k) < (uint)model.Shapes.Count) Material[k] = model.Shapes[targets.Shapes.Order().ElementAt(k)].MaterialIndex;
                 Relight = new bool[Imported.Meshes.Count];
             }
 
@@ -97,7 +104,7 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding, int pr
 
     public bool Changes(ModelData model)
     {
-        if (Replace ? !_match.Skeleton : !RemoveObjects) return true;
+        if (targets is not null || (Replace ? !_match.Skeleton : !RemoveObjects)) return true;
         int[] meshes = Meshes;
         return meshes.Any(i => !Keeps(i) || model.Shapes[Match.Kept[i]].MaterialIndex != Material[i]) || model.Shapes.Count - _match.Unwritten.Count > meshes.Length;
     }
@@ -112,6 +119,7 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding, int pr
     {
         ImportedModel imported = Imported ?? throw new InvalidOperationException("There is no file to import.");
         bool bound = Bind && imported.Bones.Count > 0;
+        if (targets is not null) return ModelImport.ToReplaceSelectedEdit(model, Model, imported, Meshes, Materials, bound, RigidBone, targets.Shapes);
         if (Replace) return ModelImport.ToReplaceEdit(model, Model, imported, Meshes, Materials, Match);
         return RemoveObjects ? ModelImport.ToReplaceObjectsEdit(model, Model, imported, Meshes, Materials, bound, RigidBone, Match) : ModelImport.ToEdit(model, Model, imported, Meshes, Materials, bound, RigidBone);
     }

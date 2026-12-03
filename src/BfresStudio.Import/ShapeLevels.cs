@@ -20,15 +20,16 @@ internal sealed class ShapeLevels
 
     public int Count => _levels.Count;
 
-    public static ShapeLevels Of(NewShape source)
+    public static ShapeLevels Of(NewShape source) => Of(new SurfaceVertices(source.Positions, source.Normals, source.Uvs, source.Skin), source.Indices, source.Levels ?? []);
+
+    public static ShapeLevels Of(SurfaceVertices surface, uint[] indices, IEnumerable<float> shares)
     {
         ShapeLevels made = new();
-        SurfaceVertices surface = new(source.Positions, source.Normals, source.Uvs, source.Skin);
-        uint[] triangles = source.Indices;
+        uint[] triangles = indices;
         made.Add(triangles);
-        foreach (float share in source.Levels ?? [])
+        foreach (float share in shares)
         {
-            int wanted = Math.Max((int)MathF.Round(share * (source.Indices.Length / 3)), 1);
+            int wanted = Math.Max((int)MathF.Round(share * (indices.Length / 3)), 1);
             if (wanted < triangles.Length / 3) triangles = Simplificator.Reduce(surface, triangles, wanted);
             made.Add(triangles);
         }

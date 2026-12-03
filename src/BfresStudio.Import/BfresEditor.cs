@@ -14,6 +14,7 @@ public sealed class BfresEditor : IModelEditor
     private readonly EditHistory _history = new();
     private readonly EntryEdits _entries;
     private readonly ObjectEdits _objects;
+    private readonly LevelEdits _levels;
     private readonly SkeletonEdits _skeletons;
     private readonly MaterialEdits _materials;
     private readonly SettingEdits _settings;
@@ -30,6 +31,7 @@ public sealed class BfresEditor : IModelEditor
         _file = new(file, names);
         _entries = new(_file);
         _objects = new(_file);
+        _levels = new(_file);
         _skeletons = new(_file);
         _textures = new(_file);
         _renames = new(_file, _textures);
@@ -82,6 +84,7 @@ public sealed class BfresEditor : IModelEditor
         RenameBone e => _entries.Rename(doc, e),
         DeleteShape e => _objects.Delete(doc, e),
         AddShapes e => _objects.Add(doc, e),
+        RegenerateLevels e => _levels.Regenerate(doc, e),
         ReplaceSkeleton e => _skeletons.Replace(doc, e),
         DeleteBone e => _skeletons.DeleteBone(doc, e),
         AddMaterial e => _materials.Add(doc, e),

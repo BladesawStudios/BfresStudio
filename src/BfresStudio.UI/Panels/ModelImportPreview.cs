@@ -66,7 +66,7 @@ internal sealed class ModelImportPreview(ViewportRenderer renderer) : IDisposabl
         if (_shown == now) return;
         _shown = now;
         ModelDocument before = document with { Models = [document.Models[choices.Model]] };
-        ModelDocument after = ModelImport.Preview(document, choices.Model, choices.Imported!, choices.Meshes, choices.Materials, choices.Replace, textured, choices.RemoveObjects);
+        ModelDocument after = ModelImport.Preview(document, choices.Model, choices.Imported!, choices.Meshes, choices.Materials, choices.Replace, textured, choices.RemoveObjects, choices.Targets is { } targets ? targets.Shapes.ToHashSet() : null);
         _after!.Load(after);
         if (_beforeShown is not { } was || !ReferenceEquals(was.Document, document) || was.Model != choices.Model || was.Textured != textured)
         {
