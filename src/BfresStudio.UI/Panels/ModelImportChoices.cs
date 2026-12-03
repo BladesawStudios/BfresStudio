@@ -15,8 +15,11 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding, int pr
     public Vector3 Turn;
     public float Scale = 1f;
 
-    public bool Bind = true, Replace, RemoveObjects = !adding, MakeLevels = true;
+    public bool Bind = true, Replace, RemoveObjects = !adding;
     public int RigidBone;
+
+    // How many further detail levels every new object gets; -1 goes by the file.
+    public int LevelCount = -1;
     public bool[] Include = [];
     public int[] Material = [];
     public bool[] Relight = [];
@@ -102,7 +105,7 @@ internal sealed class ModelImportChoices(ModelSource source, bool adding, int pr
     public ModelEdit Edit(ModelData model)
     {
         ModelEdit edit = Unlevelled(model);
-        return MakeLevels ? DetailLevels.Given(edit, model) : edit;
+        return DetailLevels.Given(edit, model, LevelCount < 0 ? null : LevelCount);
     }
 
     private ModelEdit Unlevelled(ModelData model)

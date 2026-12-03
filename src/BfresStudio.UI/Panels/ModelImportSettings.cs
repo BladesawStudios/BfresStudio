@@ -54,15 +54,22 @@ internal static class ModelImportSettings
             if (ImGui.IsItemHovered()) Tooltip.Show("Weights by bone name.");
         }
 
-        if (model.Shapes.Any(s => s.Levels is { Count: > 0 }))
-        {
-            ImGui.Checkbox("Make detail levels", ref choices.MakeLevels);
-            if (ImGui.IsItemHovered()) Tooltip.Show("Generates LODs for new objects.");
-        }
+        DetailLevelRow(choices, model);
 
         if (choices.Replace) Note.Draw($"The model's {Words.Count(model.Shapes.Count, "object")} and {Words.Count(model.Skeleton.Count, "bone")} are replaced by the file's, with {Words.Count(imported.Bones.Count, "bone")}.", Theme.Warn);
         else if (choices.Skinned(model)) Unmatched(imported, model);
         else if (model.Skeleton.Count > 0) RideBone(choices, model);
+    }
+
+    // Which detail levels the new objects get: the file's own, or a number of them to make no matter what the file has.
+    private static void DetailLevelRow(ModelImportChoices choices, ModelData model)
+    {
+        int usual = DetailLevels.Usual(model).Count;
+        string[] names = ["Same as the file (" + usual + ")", .. Enumerable.Range(0, DetailLevels.MostLevels + 1).Select(n => n == 0 ? "None" : n.ToString())];
+        int chosen = choices.LevelCount + 1;
+        Row("Detail Levels", Theme.ComboWidth);
+        if (ImGui.Combo("##levels", ref chosen, names, names.Length)) choices.LevelCount = chosen - 1;
+        if (ImGui.IsItemHovered()) Tooltip.Show("How many lower detail levels each new object gets. The file's own count is right unless another tool left it with too few; then pick the number here.");
     }
 
     private static void Turn(string label, ref float degrees)

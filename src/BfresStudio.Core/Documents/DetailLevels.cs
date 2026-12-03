@@ -7,11 +7,31 @@ namespace BfresStudio;
 /// </remarks>
 public static class DetailLevels
 {
-    // Gives every added object its detail levels, judged by the model as it was before the edit.
-    public static ModelEdit Given(ModelEdit edit, ModelData model)
+    public const int MostLevels = 6;
+
+    // How much of the level above each further level keeps, when it has no share to go by.
+    private const float Halving = 0.5f, Smallest = 0.02f;
+
+    // Gives every added object its detail levels, judged by the model as it was before the edit. A count asks for that many further levels on every object instead, which is for a file whose own
+    // levels were lost: the shares it has are kept as far as they go and the rest halve each time.
+    public static ModelEdit Given(ModelEdit edit, ModelData model, int? count = null)
     {
         IReadOnlyList<float> usual = Usual(model);
-        return Given(edit, model, usual);
+        return Given(edit, model, usual, count is { } wanted ? Math.Clamp(wanted, 0, MostLevels) : null);
+    }
+
+    // The shares of a given number of levels, starting from the ones there are.
+    public static IReadOnlyList<float> Shares(IReadOnlyList<float> known, int count)
+    {
+        List<float> shares = [.. known.Take(count)];
+        float last = shares.Count > 0 ? shares[^1] : 1f;
+        while (shares.Count < count)
+        {
+            last = MathF.Max(last * Halving, Smallest);
+            shares.Add(last);
+        }
+
+        return shares;
     }
 
     // The most common level count, the larger one on a tie.
@@ -22,12 +42,18 @@ public static class DetailLevels
         return [.. Enumerable.Range(0, common.Key).Select(level => Middle([.. common.Select(l => l[level]).Order()]))];
     }
 
-    private static ModelEdit Given(ModelEdit edit, ModelData model, IReadOnlyList<float> usual) => edit switch
+    private static ModelEdit Given(ModelEdit edit, ModelData model, IReadOnlyList<float> usual, int? count) => edit switch
     {
-        Batch batch => batch with { Edits = [.. batch.Edits.Select(e => Given(e, model, usual))] },
-        AddShapes add => add with { Shapes = [.. add.Shapes.Select(made => made with { Levels = model.Shapes.FirstOrDefault(s => s.Name == made.Name) is { } was ? was.Levels ?? [] : usual })] },
+        Batch batch => batch with { Edits = [.. batch.Edits.Select(e => Given(e, model, usual, count))] },
+        AddShapes add => add with { Shapes = [.. add.Shapes.Select(made => made with { Levels = Of(made, model, usual, count) })] },
         _ => edit,
     };
+
+    private static IReadOnlyList<float> Of(NewShape made, ModelData model, IReadOnlyList<float> usual, int? count)
+    {
+        IReadOnlyList<float> known = model.Shapes.FirstOrDefault(s => s.Name == made.Name) is { } was ? was.Levels ?? [] : usual;
+        return count is { } wanted ? Shares(known.Count > 0 ? known : usual, wanted) : known;
+    }
 
     private static float Middle(float[] ordered) => (ordered[(ordered.Length - 1) / 2] + ordered[ordered.Length / 2]) / 2f;
 }
