@@ -37,7 +37,7 @@ public sealed class LevelsDialog(StudioState state)
 
         ImGui.TextWrapped($"Makes the lower detail levels of every object in {model.Name} again from its top level. Objects that cannot have them remade are left as they are.");
         ImGui.Dummy(Theme.DialogGap);
-        Props.Row("Detail Levels", Theme.DialogLabelWidth);
+        Props.Row("", Theme.DialogLabelWidth);
         bool auto = _count < 0;
         if (ImGui.Checkbox("Auto (" + Math.Min(DetailLevels.Usual(model).Count, DetailLevels.MostLevels) + ")", ref auto)) _count = auto ? -1 : _last;
         if (ImGui.IsItemHovered()) Tooltip.Show("Gives each object as many levels as it has now.");
