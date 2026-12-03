@@ -3,7 +3,7 @@
 ## [0.0.4-alpha]
 
 - Choose how many detail levels (LODs) new objects get when replacing a model, for files another tool left with too few
-- Generated detail levels step down the way the games do
+- Generated detail levels step down the way the games do (higher accuracy)
 
 ## [0.0.3-alpha]
 
