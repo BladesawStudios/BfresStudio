@@ -4,7 +4,7 @@
 
 - Right-click an object to replace it, or several selected ones, from a glTF
 - Right-click a model to regenerate its detail levels, with an Auto option that keeps each object's count
-- Up to 12 detail levels
+- Allow up to 12 detail levels
 
 ## [0.0.4-alpha]
 
