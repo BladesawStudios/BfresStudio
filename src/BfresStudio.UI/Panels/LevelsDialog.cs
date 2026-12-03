@@ -25,7 +25,7 @@ public sealed class LevelsDialog(StudioState state)
         if (_model != index)
         {
             _model = index;
-            _count = DetailLevels.Usual(model).Count;
+            _count = Math.Min(DetailLevels.Usual(model).Count, DetailLevels.MostLevels);
         }
 
         if (!_window.Begin("Regenerate Detail Levels", window, Theme.QuestionDialog))
@@ -37,12 +37,12 @@ public sealed class LevelsDialog(StudioState state)
         ImGui.TextWrapped($"Makes the lower detail levels of every object in {model.Name} again from its top level. Objects that cannot have them remade are left as they are.");
         ImGui.Dummy(Theme.DialogGap);
         string[] names = [.. Enumerable.Range(0, DetailLevels.MostLevels + 1).Select(n => n == 0 ? "None" : n.ToString())];
-        Props.Row("Detail Levels", Theme.ImportLabelWidth);
-        ImGui.SetNextItemWidth(Theme.NumberWidth);
+        Props.Row("Detail Levels", Theme.DialogLabelWidth);
+        ImGui.SetNextItemWidth(Theme.ShortFieldWidth);
         ImGui.Combo("##levels", ref _count, names, names.Length);
         ImGui.Dummy(Theme.DialogGap);
         bool apply = false, cancel = false;
-        if (ImGui.Button("Regenerate", Theme.DialogButton)) apply = true;
+        if (ImGui.Button("Regenerate", Theme.DialogButton + new Vector2(30, 0))) apply = true;
         ImGui.SameLine();
         if (ImGui.Button("Cancel", Theme.DialogButton)) cancel = true;
         if (apply || cancel) _window.Close();
